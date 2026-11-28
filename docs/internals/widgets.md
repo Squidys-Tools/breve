@@ -1,7 +1,8 @@
 # Shelf widgets
 
 Decisions behind [Shelf widgets](../user/widgets.md). Each widget is a [droplet](droplets.md) in
-`src/droplets/`, its rules in `crates/model` (`droplets`, `calendar`, `pomodoro`, `stats`, `weather`).
+`src/droplets/`, its rules in `crates/model` (`droplets`, `calendar`, `pomodoro`, `stats`, `stay_awake`,
+`weather`).
 
 - **They live on Home, a page of their own.** Every open tray has two pages, Home and the shelf, as Droppy's has
   (`src/island/pager.rs`, rules in `model::pager`; `tray_cause::sections` says what each page shows), and the
@@ -19,9 +20,15 @@ Decisions behind [Shelf widgets](../user/widgets.md). Each widget is a [droplet]
 - **Nothing runs off screen.** A card books its next redraw (the stats' next sample, the countdown's next
   second) from its own render as a `Booking`, and the callback redraws only while the island says the row shows.
   The weather fetches from its render when one is due, so a retry waits for the next look. Folded, the row
-  costs nothing; opened again, its render books the next round. The one exception is the Pomodoro's end: a
-  single timer for the moment it is due, cancelled by a generation counter, so the chime and the passing
-  activity come even with the tray folded. Switching the Pomodoro off stops it.
+  costs nothing; opened again, its render books the next round. The exceptions are the Pomodoro's and Stay
+  Awake's ends: a single timer for the moment each is due, cancelled by a generation counter, so they end even
+  with the tray folded. Switching either off stops it.
+- **Card motion reads the clock.** GPUI's `with_animation` has no window access from a card, so Stay Awake uses it
+  only to ask for frames while something moves; the card works out where its motion is from `Instant::now()`
+  against the rules in `model::stay_awake::motion`. Nothing is drawn once it settles.
+- **Stay Awake is a power request**, not `SetThreadExecutionState`, which belongs to a thread and would need one
+  kept alive. The request (system and display required) is held only while on: pausing, stopping, switching the
+  droplet off and quitting all close it. Like a video player's, it doesn't stop lid close or Sleep.
 - **Weather has no key and no town.** Open-Meteo needs no account, so there is nothing to ship or leak, and it
   has no reverse geocoding, so the card says *My location*. The position comes from Windows' Geolocator on a
   thread of its own (it blocks), rounded to two decimals before it leaves the PC. Windows refusing it is told
