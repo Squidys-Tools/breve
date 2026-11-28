@@ -78,6 +78,7 @@ icons! {
     Snow => "snow",
     Speaker => "speaker",
     Star => "star",
+    Stop => "stop",
     StemBuds => "stem-buds",
     Sun => "sun",
     SunCloud => "sun-cloud",

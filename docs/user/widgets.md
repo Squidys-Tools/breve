@@ -17,8 +17,8 @@ capsule under the notch or a sideways swipe (see [The notch](notch.md)).
   same volume as in Windows' volume mixer, so a change in either shows in both.
 - **Stay Awake**: keeps the computer and its screen from going to sleep, after Droppy's. Scroll the wheel beside
   the mug, or click a length on it, to pick how long: ∞ until you stop it, or ten minutes at a time up to five
-  hours. Then click the mug to start. The ring around it counts the time down, and a click on the mug stops it
-  early.
+  hours. Then click the mug to start. The ring around it counts the time down. Pause lets the computer sleep
+  again but keeps the time left for when you resume; Stop ends it.
 
 A drag or a drop opens the tray on the shelf; the capsule turns back to the widgets.
 

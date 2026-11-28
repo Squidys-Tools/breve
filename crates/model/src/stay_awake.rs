@@ -1,5 +1,6 @@
 //! Stay Awake's rules: keep the computer and its display awake until switched off, or for a length
-//! picked on a wheel in steps of ten minutes. Changing the length while awake starts it over.
+//! picked on a wheel in steps of ten minutes. Changing the length while awake starts it over. A
+//! timed stay can be paused, keeping its time left while the computer may sleep.
 
 use std::time::{Duration, Instant};
 
@@ -63,6 +64,8 @@ pub enum Awake {
     Off,
     /// `ends` is `None` until switched off.
     On { ends: Option<Instant> },
+    /// A timed stay put aside with `left` to go; asleep is allowed meanwhile.
+    Paused { left: Duration },
 }
 
 #[derive(Debug, Default)]
@@ -80,27 +83,46 @@ impl StayAwake {
         self.awake
     }
 
+    /// Keeping the computer awake: on, and not paused.
     pub fn is_on(&self) -> bool {
         match self.awake {
             Awake::On { .. } => true,
-            Awake::Off => false,
+            Awake::Off | Awake::Paused { .. } => false,
         }
     }
 
-    /// On for the chosen length from `now`, or off.
-    pub fn toggle(&mut self, now: Instant) {
-        self.awake = match self.awake {
-            Awake::Off => self.from(now),
-            Awake::On { .. } => Awake::Off,
-        };
+    /// On for the chosen length from `now`, if off.
+    pub fn start(&mut self, now: Instant) {
+        match self.awake {
+            Awake::Off => self.awake = self.from(now),
+            Awake::On { .. } | Awake::Paused { .. } => {}
+        }
+    }
+
+    /// Put a timed stay aside with its time left; one until switched off has nothing to keep.
+    pub fn pause(&mut self, now: Instant) {
+        if let Awake::On { ends: Some(ends) } = self.awake {
+            self.awake = Awake::Paused {
+                left: ends.saturating_duration_since(now),
+            };
+        }
+    }
+
+    /// Carry on a paused stay from `now` with the time it had left.
+    pub fn resume(&mut self, now: Instant) {
+        if let Awake::Paused { left } = self.awake {
+            self.awake = Awake::On {
+                ends: Some(now + left),
+            };
+        }
     }
 
     pub fn stop(&mut self) {
         self.awake = Awake::Off;
     }
 
-    /// Turn the wheel `by` places, as far as it goes; while awake the new length starts from
-    /// `now`. True if the length changed.
+    /// Turn the wheel `by` places, as far as it goes; while on the new length starts from `now`.
+    /// True if the length changed.
     pub fn step(&mut self, by: i32, now: Instant) -> bool {
         let Some(length) = self.length.step(by) else {
             return false;
@@ -118,22 +140,25 @@ impl StayAwake {
         }
     }
 
-    /// The time left of a timed stay.
+    /// The time left of a timed stay, running or paused.
     pub fn remaining(&self, now: Instant) -> Option<Duration> {
         match self.awake {
             Awake::On { ends: Some(ends) } => Some(ends.saturating_duration_since(now)),
+            Awake::Paused { left } => Some(left),
             Awake::On { ends: None } | Awake::Off => None,
         }
     }
 
     /// How many of the ring's `ticks` are lit: all while on until switched off, none while off,
     /// and for a timed stay its share of the time left. A tick goes out only once its share is
-    /// gone, so the last one lasts to the end.
+    /// gone, so the last one lasts to the end. A paused stay keeps the ticks it had.
     pub fn lit(&self, now: Instant, ticks: usize) -> usize {
         match (self.awake, self.length.duration()) {
             (Awake::Off, _) => 0,
-            (Awake::On { ends: None }, _) | (Awake::On { .. }, None) => ticks,
-            (Awake::On { ends: Some(_) }, Some(full)) => {
+            (Awake::On { ends: None }, _) | (Awake::On { .. } | Awake::Paused { .. }, None) => {
+                ticks
+            }
+            (Awake::On { ends: Some(_) } | Awake::Paused { .. }, Some(full)) => {
                 let left = self.remaining(now).unwrap_or_default();
                 let share = left.as_secs_f64() / full.as_secs_f64();
                 ((share * ticks as f64).ceil() as usize).min(ticks)
@@ -141,9 +166,12 @@ impl StayAwake {
         }
     }
 
-    /// How long until the countdown next reads a new second.
+    /// How long until the running countdown next reads a new second.
     pub fn until_next_second(&self, now: Instant) -> Option<Duration> {
-        let left = self.remaining(now)?;
+        let Awake::On { ends: Some(ends) } = self.awake else {
+            return None;
+        };
+        let left = ends.saturating_duration_since(now);
         if left.is_zero() {
             return None;
         }
@@ -247,18 +275,18 @@ mod tests {
     const MINUTE: Duration = Duration::from_secs(60);
 
     #[test]
-    fn until_off_stays_on_until_toggled() {
+    fn until_off_stays_on_until_stopped() {
         let t = Instant::now();
         let mut stay = StayAwake::default();
         stay.step(-6, t);
         assert_eq!(stay.length(), Length::UntilOff);
-        stay.toggle(t);
+        stay.start(t);
         assert_eq!(stay.awake(), Awake::On { ends: None });
         assert_eq!(stay.remaining(t), None);
         assert_eq!(stay.until_next_second(t), None, "nothing to redraw");
         assert_eq!(stay.lit(t, 60), 60);
         assert!(!stay.finish(t + Duration::from_secs(1 << 30)));
-        stay.toggle(t);
+        stay.stop();
         assert_eq!(stay.awake(), Awake::Off);
         assert_eq!(stay.lit(t, 60), 0);
     }
@@ -268,7 +296,7 @@ mod tests {
         let t = Instant::now();
         let mut stay = StayAwake::default();
         assert_eq!(stay.length(), Length::Minutes(60));
-        stay.toggle(t);
+        stay.start(t);
         assert_eq!(clock(stay.remaining(t).unwrap()), "1:00:00");
         assert_eq!(clock(stay.remaining(t + SECOND).unwrap()), "59:59");
         let ends = t + 60 * MINUTE;
@@ -277,6 +305,44 @@ mod tests {
         assert_eq!(stay.awake(), Awake::Off);
         assert_eq!(stay.length(), Length::Minutes(60), "the length is kept");
         assert!(!stay.finish(ends));
+    }
+
+    #[test]
+    fn a_pause_keeps_the_time_left_and_lets_go() {
+        let t = Instant::now();
+        let mut stay = StayAwake::default();
+        stay.pause(t);
+        assert_eq!(stay.awake(), Awake::Off, "nothing to pause");
+        stay.start(t);
+        let paused = t + 18 * MINUTE;
+        stay.pause(paused);
+        assert_eq!(stay.awake(), Awake::Paused { left: 42 * MINUTE });
+        assert!(!stay.is_on(), "the computer may sleep");
+        let later = paused + 60 * MINUTE;
+        assert_eq!(stay.remaining(later), Some(42 * MINUTE));
+        assert_eq!(stay.lit(later, 60), 42);
+        assert_eq!(stay.until_next_second(later), None, "a still clock");
+        assert!(!stay.finish(later));
+        stay.start(later);
+        assert_eq!(stay.awake(), Awake::Paused { left: 42 * MINUTE });
+        stay.resume(later);
+        assert_eq!(
+            stay.awake(),
+            Awake::On {
+                ends: Some(later + 42 * MINUTE)
+            }
+        );
+        stay.pause(later);
+        stay.stop();
+        assert_eq!(stay.awake(), Awake::Off);
+        stay.step(-6, later);
+        stay.start(later);
+        stay.pause(later);
+        assert_eq!(
+            stay.awake(),
+            Awake::On { ends: None },
+            "until off has no time to keep"
+        );
     }
 
     #[test]
@@ -300,7 +366,7 @@ mod tests {
     fn stepping_while_awake_starts_over() {
         let t = Instant::now();
         let mut stay = StayAwake::default();
-        stay.toggle(t);
+        stay.start(t);
         let later = t + 10 * MINUTE;
         stay.step(1, later);
         assert_eq!(
@@ -318,7 +384,7 @@ mod tests {
         let t = Instant::now();
         let mut stay = StayAwake::default();
         assert_eq!(stay.lit(t, 60), 0);
-        stay.toggle(t);
+        stay.start(t);
         assert_eq!(stay.lit(t, 60), 60);
         assert_eq!(
             stay.lit(t + SECOND, 60),
@@ -372,7 +438,7 @@ mod tests {
         let t = Instant::now();
         let mut stay = StayAwake::default();
         assert_eq!(stay.until_next_second(t), None);
-        stay.toggle(t);
+        stay.start(t);
         assert_eq!(stay.until_next_second(t), Some(SECOND));
         let at = t + Duration::from_millis(300);
         assert_eq!(stay.until_next_second(at), Some(Duration::from_millis(700)));
