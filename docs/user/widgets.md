@@ -16,7 +16,7 @@ capsule under the notch or a sideways swipe (see [The notch](notch.md)).
   set its volume, or click the speaker beside it to mute it; moving a muted app's slider unmutes it. It is the
   same volume as in Windows' volume mixer, so a change in either shows in both.
 - **Stay Awake**: keeps the computer and its screen from going to sleep, after Droppy's. Scroll the wheel beside
-  the mug, or click a length on it, to pick how long: ∞ until you stop it, or ten minutes at a time up to four
+  the mug, or click a length on it, to pick how long: ∞ until you stop it, or ten minutes at a time up to five
   hours. Then click the mug to start. The ring around it counts the time down, and a click on the mug stops it
   early.
 

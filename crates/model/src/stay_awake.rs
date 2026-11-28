@@ -4,7 +4,7 @@
 use std::time::{Duration, Instant};
 
 const STEP_MINUTES: u32 = 10;
-const MAX_MINUTES: u32 = 4 * 60;
+const MAX_MINUTES: u32 = 5 * 60;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Length {
@@ -188,6 +188,47 @@ impl Wheel {
     }
 }
 
+/// How long the wheel takes to settle after a turn.
+pub const TURN: Duration = Duration::from_millis(280);
+
+/// The wheel's motion: after a turn the rows start where they were and ease into place. A turn
+/// while one is still moving starts from wherever the rows are, so quick scrolls flow together.
+#[derive(Debug, Default)]
+pub struct Turning {
+    /// How far, in rows, the rows sat from their place when the turn began.
+    from: f32,
+    started: Option<Instant>,
+    /// Bumped on every turn, so each one is a fresh animation.
+    count: u64,
+}
+
+impl Turning {
+    /// The rows were moved `by` places along the wheel at `now`.
+    pub fn turn(&mut self, by: i32, now: Instant) {
+        self.from = self.offset(now) + by as f32;
+        self.started = Some(now);
+        self.count += 1;
+    }
+
+    /// How far, in rows down the wheel, the rows are from their place: easing out from `from`
+    /// to nothing over [`TURN`].
+    pub fn offset(&self, now: Instant) -> f32 {
+        let Some(started) = self.started else {
+            return 0.0;
+        };
+        let t = now.saturating_duration_since(started).as_secs_f32() / TURN.as_secs_f32();
+        if t >= 1.0 {
+            return 0.0;
+        }
+        self.from * (1.0 - t).powi(3)
+    }
+
+    /// The turn under way, by its count, while the rows are still moving.
+    pub fn moving(&self, now: Instant) -> Option<u64> {
+        (self.offset(now) != 0.0).then_some(self.count)
+    }
+}
+
 /// `h:mm:ss`, or `mm:ss` under an hour, counting a started second as whole.
 pub fn clock(left: Duration) -> String {
     let seconds = left.as_secs() + u64::from(left.subsec_nanos() > 0);
@@ -250,8 +291,8 @@ mod tests {
         assert!(stay.step(1, t));
         assert_eq!(stay.length(), Length::Minutes(10));
         assert!(!stay.step(100, t), "past the end stays put");
-        assert!(stay.step(23, t));
-        assert_eq!(stay.length(), Length::Minutes(240));
+        assert!(stay.step(29, t));
+        assert_eq!(stay.length(), Length::Minutes(300));
         assert!(!stay.step(1, t));
     }
 
@@ -304,6 +345,26 @@ mod tests {
         assert_eq!(wheel.scroll(0.4), -1, "small scrolls add up");
         assert_eq!(wheel.scroll(-0.5), 0, "turning back starts over");
         assert_eq!(wheel.scroll(-0.5), 1);
+    }
+
+    #[test]
+    fn a_turn_eases_into_place_and_a_second_one_carries_on() {
+        let t = Instant::now();
+        let mut turning = Turning::default();
+        assert_eq!(turning.offset(t), 0.0);
+        assert_eq!(turning.moving(t), None);
+        turning.turn(1, t);
+        assert_eq!(turning.offset(t), 1.0, "the rows start where they were");
+        let half = turning.offset(t + TURN / 2);
+        assert!(0.0 < half && half < 0.5, "and ease out: {half}");
+        assert_eq!(turning.moving(t + TURN / 2), Some(1));
+        let mid = t + TURN / 4;
+        let before = turning.offset(mid);
+        turning.turn(1, mid);
+        assert_eq!(turning.offset(mid), before + 1.0, "no jump");
+        assert_eq!(turning.moving(mid), Some(2));
+        assert_eq!(turning.offset(mid + TURN), 0.0);
+        assert_eq!(turning.moving(mid + TURN), None);
     }
 
     #[test]

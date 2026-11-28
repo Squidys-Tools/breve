@@ -9,8 +9,8 @@ use std::f32::consts::TAU;
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyElement, Bounds, ClickEvent, Context, Div, FontWeight, MouseButton, Pixels, Rgba,
-    ScrollWheelEvent, Stateful, Window, canvas, div, point, prelude::*, px, rgb, rgba,
+    Animation, AnimationExt, AnyElement, Bounds, ClickEvent, Context, Div, FontWeight, MouseButton,
+    Pixels, ScrollWheelEvent, Stateful, Window, canvas, div, point, prelude::*, px, rgb, rgba,
 };
 
 use super::{Card, Droplet, Effect, keep_press};
@@ -18,7 +18,7 @@ use crate::booking::Booking;
 use crate::icons::{self, Icon};
 use crate::win32::power::KeepAwake;
 use crate::{Island, log};
-use model::stay_awake::{Awake, Length, StayAwake, Wheel, clock};
+use model::stay_awake::{Awake, Length, StayAwake, TURN, Turning, Wheel, clock};
 
 const WIDTH: f32 = 170.0;
 const ORANGE: u32 = 0xff9f0a;
@@ -32,9 +32,8 @@ const MAJOR: (f32, f32) = (9.0, 2.2);
 /// The grey disc behind Start, inside the ticks.
 const DISC: f32 = 54.0;
 const DISC_FILL: u32 = 0x7878802e;
-/// A wheel row's height, the chosen one's taller.
-const ROW: f32 = 20.0;
-const CHOSEN_ROW: f32 = 24.0;
+/// A wheel row's height: five fill the card.
+const ROW: f32 = super::CARD / 5.0;
 /// A scroll notch in pixels, reading a line as eight: Windows scrolls three lines a notch.
 const NOTCH: f32 = 24.0;
 
@@ -42,6 +41,7 @@ const NOTCH: f32 = 24.0;
 pub struct State {
     stay: StayAwake,
     wheel: Wheel,
+    turning: Turning,
     /// Held exactly while `stay` is on, unless Windows refused it.
     request: Option<KeepAwake>,
     ticking: Booking,
@@ -77,7 +77,7 @@ impl Card for State {
             self.tick(after, cx);
         }
         let side = match self.stay.awake() {
-            Awake::Off => wheel(self.stay.length(), cx).into_any_element(),
+            Awake::Off => wheel(self.stay.length(), &self.turning, now, cx).into_any_element(),
             Awake::On { .. } => countdown(self.stay.remaining(now).map(clock)),
         };
         div()
@@ -101,6 +101,7 @@ impl State {
                 if !self.stay.step(by, now) {
                     return;
                 }
+                self.turning.turn(by, now);
             }
         }
         log(&format!(
@@ -257,42 +258,67 @@ fn paint_ticks(bounds: Bounds<Pixels>, on: bool, lit: usize, window: &mut Window
     }
 }
 
-/// The lengths around the chosen one, which is bright; the others shrink and fade with distance,
-/// a click on one moves the wheel to it, and scrolling turns it.
-fn wheel(chosen: Length, cx: &mut Context<Island>) -> Stateful<Div> {
-    let rows = (-2..=2).map(|by: i32| {
+/// The lengths around the chosen one, on a wheel: the nearer a row is to the middle, the larger
+/// and brighter. A click on a row turns the wheel to it, and so does scrolling; after a turn the
+/// rows ease into place, redrawn only while they move.
+fn wheel(
+    chosen: Length,
+    turning: &Turning,
+    now: Instant,
+    cx: &mut Context<Island>,
+) -> Stateful<Div> {
+    let offset = turning.offset(now);
+    let middle = super::CARD / 2.0;
+    let rows = (-3..=3).filter_map(|by: i32| {
+        let length = chosen.step(by)?;
+        let away = (by as f32 + offset).abs();
+        let (size, alpha) = if away < 1.0 {
+            (16.0 - 4.0 * away, 1.0 - 0.6 * away)
+        } else if away < 2.0 {
+            (12.0 - 1.5 * (away - 1.0), 0.4 - 0.22 * (away - 1.0))
+        } else {
+            (10.5, (0.18 * (3.0 - away)).max(0.0))
+        };
         let row = div()
-            .id(("stay-awake-length", (by + 2) as usize))
-            .h(px(if by == 0 { CHOSEN_ROW } else { ROW }))
+            .id(("stay-awake-length", (by + 3) as usize))
+            .absolute()
+            .left_0()
+            .w_full()
+            .top(px(middle + (by as f32 + offset - 0.5) * ROW))
+            .h(px(ROW))
             .flex()
             .items_center()
-            .justify_center();
-        let Some(length) = chosen.step(by) else {
-            return row;
-        };
-        let (size, colour, weight): (f32, Rgba, FontWeight) = match by.abs() {
-            0 => (16.0, rgb(0xffffff), FontWeight::SEMIBOLD),
-            1 => (12.0, rgba(0xebebf566), FontWeight::NORMAL),
-            _ => (10.5, rgba(0xebebf52e), FontWeight::NORMAL),
-        };
-        let row = row
+            .justify_center()
             .text_size(px(size))
-            .font_weight(weight)
-            .text_color(colour)
+            .font_weight(if away < 0.5 {
+                FontWeight::SEMIBOLD
+            } else {
+                FontWeight::NORMAL
+            })
+            .text_color(rgba(0xffffff00 | (alpha * 255.0) as u32))
             .child(length.label());
-        match by {
+        Some(match by {
             0 => row,
             by => pressable(row, Press::Step(by), cx),
-        }
+        })
+    });
+    // GPUI's animation element asks for frames until its time is up; the rows read where they
+    // are from `turning` on each of them.
+    let frames = turning.moving(now).map(|turn| {
+        div().with_animation(
+            ("stay-awake-turn", turn as usize),
+            Animation::new(TURN),
+            |frames, _| frames,
+        )
     });
     div()
         .id("stay-awake-wheel")
+        .relative()
         .flex_1()
         .h_full()
-        .flex()
-        .flex_col()
-        .justify_center()
+        .overflow_hidden()
         .children(rows)
+        .children(frames)
         .on_scroll_wheel(cx.listener(|this, event: &ScrollWheelEvent, _window, cx| {
             cx.stop_propagation();
             let notches = f32::from(event.delta.pixel_delta(px(8.0)).y) / NOTCH;
