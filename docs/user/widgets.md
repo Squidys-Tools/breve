@@ -15,9 +15,10 @@ capsule under the notch or a sideways swipe (see [The notch](notch.md)).
 - **Audio**: a volume slider for every app playing sound, after Droppy's Audio Control. Drag an app's slider to
   set its volume, or click the speaker beside it to mute it; moving a muted app's slider unmutes it. It is the
   same volume as in Windows' volume mixer, so a change in either shows in both.
-- **Stay Awake**: keeps the computer and its screen from going to sleep, after Droppy's. Pick how long (∞ for
-  until you turn it off, or 30 minutes, 1 or 2 hours), then click the mug. Click it again to stop early; picking
-  another length while it is on starts that length over from now.
+- **Stay Awake**: keeps the computer and its screen from going to sleep, after Droppy's. Scroll the wheel beside
+  the mug, or click a length on it, to pick how long: ∞ until you stop it, or ten minutes at a time up to four
+  hours. Then click the mug to start. The ring around it counts the time down, and a click on the mug stops it
+  early.
 
 A drag or a drop opens the tray on the shelf; the capsule turns back to the widgets.
 

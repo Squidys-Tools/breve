@@ -1,14 +1,16 @@
-//! The Stay Awake card, after Droppy's: a mug that keeps the computer and its display awake, until
-//! pressed again or for a chosen length. The rules are in `model::stay_awake`; the keeping is a
-//! power request (`win32::power`), held while it is on and dropped when it goes off, so quitting
-//! topsy lets the computer sleep again. A timed stay books one timer for its end; the countdown is
-//! redrawn only while the card is drawn.
+//! The Stay Awake card, after Droppy's and Clock's timer: a ring of ticks around a mug that starts
+//! and stops it, and beside it a wheel of lengths in steps of ten minutes, or the countdown while
+//! it runs. The rules are in `model::stay_awake`; the keeping is a power request
+//! (`win32::power`), held while it is on and dropped when it goes off, so quitting topsy lets the
+//! computer sleep again. A timed stay books one timer for its end; the countdown and its ticks
+//! are redrawn only while the card is drawn.
 
+use std::f32::consts::TAU;
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyElement, ClickEvent, Context, Div, FontWeight, MouseButton, Stateful, div, prelude::*, px,
-    rgb, rgba,
+    AnyElement, Bounds, ClickEvent, Context, Div, FontWeight, MouseButton, Pixels, Rgba,
+    ScrollWheelEvent, Stateful, Window, canvas, div, point, prelude::*, px, rgb, rgba,
 };
 
 use super::{Card, Droplet, Effect, keep_press};
@@ -16,18 +18,30 @@ use crate::booking::Booking;
 use crate::icons::{self, Icon};
 use crate::win32::power::KeepAwake;
 use crate::{Island, log};
-use model::stay_awake::{Awake, LENGTHS, Length, StayAwake, clock};
+use model::stay_awake::{Awake, Length, StayAwake, Wheel, clock};
 
-const WIDTH: f32 = 150.0;
-const AMBER: u32 = 0xffb340;
-const AMBER_TINT: u32 = 0xffb34033;
-const DIM: u32 = 0xffffff80;
-const GREY: u32 = 0xffffff26;
-const BUTTON: f32 = 44.0;
+const WIDTH: f32 = 170.0;
+const ORANGE: u32 = 0xff9f0a;
+const GREEN: u32 = 0x30d158;
+const RING: f32 = 80.0;
+const TICKS: usize = 60;
+/// Ticks stand on this circle and reach outwards, every fifth one further.
+const TICK_FROM: f32 = 30.0;
+const MINOR: (f32, f32) = (6.0, 1.3);
+const MAJOR: (f32, f32) = (9.0, 2.2);
+/// The grey disc behind Start, inside the ticks.
+const DISC: f32 = 54.0;
+const DISC_FILL: u32 = 0x7878802e;
+/// A wheel row's height, the chosen one's taller.
+const ROW: f32 = 20.0;
+const CHOSEN_ROW: f32 = 24.0;
+/// A scroll notch in pixels, reading a line as eight: Windows scrolls three lines a notch.
+const NOTCH: f32 = 24.0;
 
 #[derive(Default)]
 pub struct State {
     stay: StayAwake,
+    wheel: Wheel,
     /// Held exactly while `stay` is on, unless Windows refused it.
     request: Option<KeepAwake>,
     ticking: Booking,
@@ -38,7 +52,7 @@ pub struct State {
 #[derive(Clone, Copy)]
 enum Press {
     Toggle,
-    Choose(Length),
+    Step(i32),
 }
 
 impl Droplet for State {
@@ -62,69 +76,18 @@ impl Card for State {
         if let Some(after) = self.stay.until_next_second(now) {
             self.tick(after, cx);
         }
-        let on = self.stay.is_on();
-        let lengths = div()
-            .p(px(2.0))
-            .rounded_full()
-            .bg(rgba(0xffffff14))
-            .flex()
-            .flex_row()
-            .children(LENGTHS.map(|length| tab(length, self.stay.length(), cx)));
-        let (fill, color) = match on {
-            true => (rgb(AMBER), rgb(0x000000)),
-            false => (rgba(GREY), rgb(0xffffff)),
+        let side = match self.stay.awake() {
+            Awake::Off => wheel(self.stay.length(), cx).into_any_element(),
+            Awake::On { .. } => countdown(self.stay.remaining(now).map(clock)),
         };
-        let mug = div()
-            .id("stay-awake-toggle")
-            .size(px(BUTTON))
-            .flex_shrink_0()
-            .rounded_full()
-            .bg(fill)
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(icons::icon(Icon::Coffee, 22.0, color));
-        let status = match self.stay.awake() {
-            Awake::Off => "Off".to_owned(),
-            Awake::On { ends: None } => "On".to_owned(),
-            Awake::On { ends: Some(ends) } => clock(ends.saturating_duration_since(now)),
-        };
-        let words = div()
-            .flex()
-            .flex_col()
-            .child(
-                div()
-                    .text_size(px(11.0))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(rgba(DIM))
-                    .child("Stay awake"),
-            )
-            .child(
-                div()
-                    .text_size(px(20.0))
-                    // GPUI's default line height (1.618) would push the card past its 104 px.
-                    .line_height(px(24.0))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(if on { rgb(AMBER) } else { rgb(0xffffff) })
-                    .child(status),
-            );
         div()
             .size_full()
             .flex()
-            .flex_col()
-            .justify_between()
-            .py(px(2.0))
-            .child(div().flex().justify_center().child(lengths))
-            .child(
-                div()
-                    .flex()
-                    .flex_row()
-                    .items_center()
-                    .gap(px(12.0))
-                    .pb(px(6.0))
-                    .child(pressable(mug, Press::Toggle, cx))
-                    .child(words),
-            )
+            .flex_row()
+            .items_center()
+            .gap(px(12.0))
+            .child(ring(self.stay.is_on(), self.stay.lit(now, TICKS), cx))
+            .child(side)
             .into_any_element()
     }
 }
@@ -134,9 +97,17 @@ impl State {
         let now = Instant::now();
         match press {
             Press::Toggle => self.stay.toggle(now),
-            Press::Choose(length) => self.stay.choose(length, now),
+            Press::Step(by) => {
+                if !self.stay.step(by, now) {
+                    return;
+                }
+            }
         }
-        log(&format!("stay awake {:?}", self.stay.awake()));
+        log(&format!(
+            "stay awake {:?} {:?}",
+            self.stay.length(),
+            self.stay.awake()
+        ));
         self.sync();
         self.book_end(now, cx);
         cx.notify();
@@ -205,25 +176,166 @@ impl State {
     }
 }
 
-/// One length in the switch; the chosen one is tinted.
-fn tab(length: Length, chosen: Length, cx: &mut Context<Island>) -> Stateful<Div> {
-    let id = match length {
-        Length::UntilOff => 0,
-        Length::Minutes(minutes) => minutes as usize,
-    };
-    let base = div()
-        .id(("stay-awake-length", id))
-        .px(px(7.0))
-        .py(px(2.0))
-        .rounded_full()
-        .text_size(px(11.0))
-        .font_weight(FontWeight::SEMIBOLD)
-        .child(length.label());
-    if length == chosen {
-        base.bg(rgba(AMBER_TINT)).text_color(rgb(AMBER))
+/// The ring of ticks, and inside it the mug with Start or Stop: the card's one button.
+fn ring(on: bool, lit: usize, cx: &mut Context<Island>) -> Stateful<Div> {
+    let (word, colour) = if on {
+        ("Stop", ORANGE)
     } else {
-        pressable(base.text_color(rgba(DIM)), Press::Choose(length), cx)
+        ("Start", GREEN)
+    };
+    let disc = div()
+        .size(px(DISC))
+        .rounded_full()
+        .when(!on, |disc| disc.bg(rgba(DISC_FILL)))
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .child(icons::icon(Icon::Coffee, 24.0, rgb(colour)))
+        .child(
+            div()
+                .text_size(px(10.0))
+                // GPUI's default line height (1.618) would push the mug off centre.
+                .line_height(px(12.0))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(rgb(colour))
+                .child(word),
+        );
+    let button = div()
+        .id("stay-awake-toggle")
+        .relative()
+        .size(px(RING))
+        .flex_shrink_0()
+        .rounded_full()
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(
+            canvas(
+                |_, _, _| {},
+                move |bounds, (), window, _| paint_ticks(bounds, on, lit, window),
+            )
+            .absolute()
+            .size_full(),
+        )
+        .child(disc);
+    pressable(button, Press::Toggle, cx)
+}
+
+/// The ticks, grouped by look so each group is one path: off they are all grey; on, the first
+/// `lit` clockwise from the top are orange and the rest a dim orange.
+fn paint_ticks(bounds: Bounds<Pixels>, on: bool, lit: usize, window: &mut Window) {
+    let centre = bounds.center();
+    for major in [false, true] {
+        let (length, width) = if major { MAJOR } else { MINOR };
+        for lit_group in [true, false] {
+            let colour = match (on, lit_group, major) {
+                (false, _, false) => rgba(0x78788059),
+                (false, _, true) => rgba(0x7878808c),
+                (true, true, _) => rgb(ORANGE),
+                (true, false, false) => rgba(ORANGE << 8 | 0x38),
+                (true, false, true) => rgba(ORANGE << 8 | 0x52),
+            };
+            let mut path = gpui::PathBuilder::stroke(px(width));
+            let mut any = false;
+            for tick in 0..TICKS {
+                if (tick % 5 == 0) != major || (tick < lit || !on) != lit_group {
+                    continue;
+                }
+                let angle = tick as f32 / TICKS as f32 * TAU;
+                let (sin, cos) = angle.sin_cos();
+                let at =
+                    |radius: f32| point(centre.x + px(radius * sin), centre.y - px(radius * cos));
+                path.move_to(at(TICK_FROM));
+                path.line_to(at(TICK_FROM + length));
+                any = true;
+            }
+            if any && let Ok(path) = path.build() {
+                window.paint_path(path, colour);
+            }
+        }
     }
+}
+
+/// The lengths around the chosen one, which is bright; the others shrink and fade with distance,
+/// a click on one moves the wheel to it, and scrolling turns it.
+fn wheel(chosen: Length, cx: &mut Context<Island>) -> Stateful<Div> {
+    let rows = (-2..=2).map(|by: i32| {
+        let row = div()
+            .id(("stay-awake-length", (by + 2) as usize))
+            .h(px(if by == 0 { CHOSEN_ROW } else { ROW }))
+            .flex()
+            .items_center()
+            .justify_center();
+        let Some(length) = chosen.step(by) else {
+            return row;
+        };
+        let (size, colour, weight): (f32, Rgba, FontWeight) = match by.abs() {
+            0 => (16.0, rgb(0xffffff), FontWeight::SEMIBOLD),
+            1 => (12.0, rgba(0xebebf566), FontWeight::NORMAL),
+            _ => (10.5, rgba(0xebebf52e), FontWeight::NORMAL),
+        };
+        let row = row
+            .text_size(px(size))
+            .font_weight(weight)
+            .text_color(colour)
+            .child(length.label());
+        match by {
+            0 => row,
+            by => pressable(row, Press::Step(by), cx),
+        }
+    });
+    div()
+        .id("stay-awake-wheel")
+        .flex_1()
+        .h_full()
+        .flex()
+        .flex_col()
+        .justify_center()
+        .children(rows)
+        .on_scroll_wheel(cx.listener(|this, event: &ScrollWheelEvent, _window, cx| {
+            cx.stop_propagation();
+            let notches = f32::from(event.delta.pixel_delta(px(8.0)).y) / NOTCH;
+            this.update_droplet(cx, |stay: &mut State, _, cx| {
+                let by = stay.wheel.scroll(notches);
+                if by != 0 {
+                    stay.press(Press::Step(by), cx);
+                }
+                None::<Effect>
+            });
+        }))
+}
+
+/// The time left, or ∞ while on until switched off.
+fn countdown(left: Option<String>) -> AnyElement {
+    let until_stopped = left.is_none();
+    let (text, size) = match left {
+        Some(left) if left.len() > 5 => (left, 22.0),
+        Some(left) => (left, 26.0),
+        None => ("∞".to_owned(), 32.0),
+    };
+    div()
+        .flex_1()
+        .flex()
+        .flex_col()
+        .justify_center()
+        .child(
+            div()
+                .text_size(px(size))
+                .line_height(px(size + 4.0))
+                .font_weight(FontWeight::LIGHT)
+                .text_color(rgb(0xffffff))
+                .child(text),
+        )
+        .when(until_stopped, |column| {
+            column.child(
+                div()
+                    .text_size(px(10.5))
+                    .text_color(rgba(0xebebf599))
+                    .child("until stopped"),
+            )
+        })
+        .into_any_element()
 }
 
 /// Make `element` a button for `press`. The press stays inside the card: the island under it
