@@ -41,6 +41,9 @@ release build (see [Building](building.md)). Each script states its usage in its
   automation, and checks what `topsy --check-selection` reads back: one file, a zip, several, none, the showing one
   of two tabs both ways, a second window in front, and a file on the desktop. Quick convert reads the selection
   through Explorer's own objects, which Windows updates have changed before, so run it after a feature update.
+- `check-displays.ps1`: switches the primary monitor to a narrower resolution for a few seconds (not saved, and
+  put back however the script ends) and checks the top edge above the new centre brings the notch down, then the
+  same once the mode is back. The screen goes black for a moment at each switch.
 - `check-glass.ps1`: the blur proof described in [Glass](../internals/glass.md). Shows a stripe window
   (`stripes.ps1`) at the top of the screen for about 50 s.
 - `trace-width.ps1` / `shot.ps1`: sample or screenshot the notch (or, with `shot.ps1 -Rect`, any part of the

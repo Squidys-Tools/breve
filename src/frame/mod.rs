@@ -202,6 +202,13 @@ impl Frame {
         }
     }
 
+    /// Hang from `anchor` on a monitor of `scale` from the next frame: the displays changed.
+    pub fn hang_from(&mut self, anchor: (i32, i32), scale: f32) {
+        self.anchor = Some(anchor);
+        self.scale = scale;
+        self.applied = None;
+    }
+
     /// What the notch is drawn with right now.
     fn look(&self) -> Glass {
         if self.black { Glass::Solid } else { self.glass }

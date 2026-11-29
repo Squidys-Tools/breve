@@ -18,6 +18,10 @@ and re-centred every frame as the spring moves (see [Glass](glass.md)). User-fac
   asked when the edge, a drag to it or a jiggle happens, so it costs nothing in between. Games drag the mouse
   about freely, hence the rule. A maximized window doesn't count (with an auto-hidden taskbar it overhangs the
   monitor too), nor does the desktop.
+- **It hangs from the primary monitor, and follows it.** When the displays change, the notch and the edge that
+  reveals it move to the primary monitor's top centre, at its scale. GPUI's windows keep the display broadcasts to
+  themselves, so a hidden window of topsy's own hears them; a scale change reaches only the windows on that
+  monitor, so it is heard as the island's own resize.
 - **Hidden is a 1 px window with an empty region.** GPUI can't draw into an empty window, and keeping the window
   avoids recreating it and the activation that brings (see [Findings](findings.md)).
 - **It is raised whenever it appears.** At launch the island hands the foreground back to the app that had it,

@@ -67,6 +67,17 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
     unsafe { CallNextHookEx(None, code, wparam, lparam) }
 }
 
+/// Reveal the notch from `zone` from now on; nothing without the hook.
+pub fn set_edge(zone: EdgeZone) {
+    let mut guard = HOOK_STATE.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(state) = guard.as_mut() {
+        match &mut state.edge {
+            Some(edge) => edge.retarget(zone),
+            None => state.edge = Some(EdgeWatch::new(zone)),
+        }
+    }
+}
+
 /// Install the low-level mouse hook on a dedicated thread (hooks need a message
 /// loop on the thread that installed them). Safe to call once; later calls are no-ops.
 pub fn spawn_mouse_hook(

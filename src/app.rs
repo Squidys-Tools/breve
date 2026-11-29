@@ -112,6 +112,24 @@ impl Island {
         self.on_sent(vec![path], cx);
     }
 
+    /// The displays changed: hang from the primary monitor again, at its scale, and reveal from
+    /// the top row above it.
+    pub(crate) fn follow_displays(&mut self, cx: &mut Context<Self>) {
+        let Some((anchor, scale)) = win32::displays::primary_top_center() else {
+            return;
+        };
+        if self.frame.anchor == Some(anchor) && self.scale == scale {
+            return;
+        }
+        log(&format!(
+            "displays changed: hanging from {anchor:?} at {scale}"
+        ));
+        self.scale = scale;
+        self.frame.hang_from(anchor, scale);
+        win32::set_edge(edge_zone(anchor, scale));
+        cx.notify();
+    }
+
     /// Paths sent from Explorer's Send to (or given on the command line): park them and open
     /// the tray so they are seen to land.
     fn on_sent(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
@@ -128,6 +146,11 @@ impl Island {
             Delivery::Quit => cx.quit(),
         }
     }
+}
+
+/// The top row above the notch hanging from `anchor`, which reveals it.
+fn edge_zone((center_x, top): (i32, i32), scale: f32) -> EdgeZone {
+    EdgeZone::centered(center_x, top, (PEEK.0 * scale).round() as i32)
 }
 
 /// Hand each event from a thread's channel to a view (the island, the basket), on the UI
@@ -247,7 +270,16 @@ pub fn run() {
                         (backdrop, _) => backdrop,
                     };
                     let frame = Frame::new(hwnd, scale, glass, black, backdrop);
-                    cx.new(move |_| Island::new(hwnd, scale, frame, persistence))
+                    cx.new(move |cx| {
+                        // A scale change reaches only the windows on that monitor, as a resize.
+                        cx.observe_window_bounds(window, |island: &mut Island, window, cx| {
+                            if window.scale_factor() != island.scale {
+                                island.follow_displays(cx);
+                            }
+                        })
+                        .detach();
+                        Island::new(hwnd, scale, frame, persistence)
+                    })
                 }
             },
         );
@@ -390,16 +422,13 @@ pub fn run() {
         let events = if config.no_hook {
             async_channel::bounded(1).1
         } else {
-            // The top row above the notch reveals it.
-            let zone = island.read(cx).frame.anchor.map(|(center_x, top)| {
-                EdgeZone::centered(
-                    center_x,
-                    top,
-                    (PEEK.0 * island.read(cx).scale).round() as i32,
-                )
-            });
+            let island = island.read(cx);
+            let zone = (island.frame.anchor).map(|anchor| edge_zone(anchor, island.scale));
             win32::spawn_mouse_hook(JiggleConfig::default(), zone)
         };
+        forward(cx, &island, win32::displays::changes(), |island, (), cx| {
+            island.follow_displays(cx)
+        });
         // Both hear the hook: the island the top edge, the basket the jiggle.
         let (island_hook, basket_hook) = (island.clone(), basket.clone());
         cx.spawn(async move |cx| {
