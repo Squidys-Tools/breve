@@ -117,7 +117,7 @@ impl Verb {
 }
 
 /// A job done in less than this never shows its progress, so a small zip leaves the notch alone.
-pub const QUIET: Duration = Duration::from_millis(400);
+const QUIET: Duration = Duration::from_millis(400);
 
 /// An archive job's bytes so far out of its total, told in whole percents: [`Progress::advance`]
 /// speaks once [`QUIET`] has passed, and then only when the percent moves, so a job reports at
@@ -153,11 +153,6 @@ impl Progress {
         self.told = Some(percent);
         Some(percent)
     }
-
-    /// Whether it has been told at all, and so is on screen.
-    pub fn is_told(&self) -> bool {
-        self.told.is_some()
-    }
 }
 
 #[cfg(test)]
@@ -169,7 +164,6 @@ mod tests {
         let t = Instant::now();
         let mut progress = Progress::new(1000, t);
         assert_eq!(progress.advance(500, t), None, "a quick job says nothing");
-        assert!(!progress.is_told());
         let after = t + QUIET;
         assert_eq!(
             progress.advance(0, after),
