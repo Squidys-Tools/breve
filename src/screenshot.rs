@@ -99,7 +99,12 @@ fn sweep(dir: &Path, kept: &[PathBuf]) {
     let aged = files
         .filter_map(Result::ok)
         .filter_map(|file| {
-            let age = file.metadata().ok()?.modified().ok()?.elapsed().ok()?;
+            let metadata = file.metadata().ok()?;
+            let age = (metadata.is_file().then_some(metadata))?
+                .modified()
+                .ok()?
+                .elapsed()
+                .ok()?;
             Some((file.path(), age))
         })
         .collect();

@@ -182,6 +182,9 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPA
 
 unsafe fn read(hwnd: HWND) -> Option<Copy> {
     unsafe {
+        if !WATCHING.load(Ordering::Relaxed) && !SCREENSHOTS.load(Ordering::Relaxed) {
+            return None;
+        }
         let app = owner_exe();
         let capture = SCREENSHOTS.load(Ordering::Relaxed)
             && (app.as_deref().and_then(Path::file_name))

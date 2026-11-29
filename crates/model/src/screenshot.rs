@@ -4,8 +4,8 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-/// The exes Windows' capture tools copy from: Snipping Tool (Win+Shift+S and Print Screen)
-/// and the screen-clipping host of older builds.
+/// The exes Windows' capture tools copy from: Snipping Tool (Win+Shift+S and Print Screen),
+/// and Snip & Sketch and the screen-clipping host of older builds.
 const TOOLS: [&str; 3] = [
     "snippingtool.exe",
     "screenclippinghost.exe",
