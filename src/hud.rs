@@ -1,5 +1,6 @@
-//! The HUDs, after Droppy's: when the volume, the brightness or the battery changes, the notch
-//! drops down a little wider and shows it (an icon and a bar of segments), then folds away.
+//! The HUDs, after Droppy's: when the volume, the brightness or the battery changes, or Caps Lock
+//! or Num Lock is pressed, the notch drops down a little wider and shows it (an icon and a bar of
+//! segments, or a label), then folds away.
 //! Over an open tray the HUD sits on top of it instead. The rules are in `model::hud`.
 
 use std::time::{Duration, Instant};
@@ -10,12 +11,13 @@ use crate::autostart::RegString;
 use crate::frame::{Mode, PEEK};
 use crate::icons::{self, Icon};
 use crate::log::LogErr;
-use crate::win32::{battery, brightness, volume};
+use crate::win32::{battery, brightness, keys, volume};
 use crate::{Island, config, log};
-use model::hud::{Battery, BatteryWatch, Hud, Power, SEGMENTS, Saver, lit};
+use model::hud::{Battery, BatteryWatch, Hud, Lock, LockKey, Power, SEGMENTS, Saver, lit};
 use model::update::Nightly;
 
 const VOLUME_KEYS: RegString<'static> = RegString::new(r"Software\topsy", "VolumeKeys");
+const LOCK_KEYS: RegString<'static> = RegString::new(r"Software\topsy", "LockKeys");
 /// How long a HUD stays after the last change.
 const LINGER: Duration = Duration::from_millis(1500);
 /// An update or the welcome says so once, so it stays long enough to read and click.
@@ -45,7 +47,13 @@ impl State {
     pub fn shows_update(&self) -> bool {
         match self.shown {
             Some(Hud::Update(_)) => true,
-            Some(Hud::Volume { .. } | Hud::Brightness(_) | Hud::Battery(_) | Hud::Welcome)
+            Some(
+                Hud::Volume { .. }
+                | Hud::Brightness(_)
+                | Hud::Battery(_)
+                | Hud::Welcome
+                | Hud::Lock(_),
+            )
             | None => false,
         }
     }
@@ -66,6 +74,7 @@ pub enum Event {
     Saver(Saver),
     Update(Nightly),
     Welcome,
+    Lock(Lock),
 }
 
 /// topsy has the volume keys unless switched off (`VolumeKeys` = `off`).
@@ -79,18 +88,39 @@ pub fn set_volume_keys(on: bool) -> windows::core::Result<()> {
     } else {
         VOLUME_KEYS.set("off")?;
     }
-    volume::take_keys(on && !config::get().no_keys);
+    keys::take_volume(on && !config::get().no_keys);
     Ok(())
 }
 
-/// Start watching the volume keys, the brightness and the battery, and show what they report.
+/// Caps Lock and Num Lock show a HUD unless switched off (`LockKeys` = `off`).
+pub fn shows_lock_keys() -> bool {
+    LOCK_KEYS.value().as_deref() != Some("off")
+}
+
+pub fn set_lock_keys(on: bool) -> windows::core::Result<()> {
+    if on {
+        LOCK_KEYS.remove()?;
+    } else {
+        LOCK_KEYS.set("off")?;
+    }
+    keys::watch_locks(on && !config::get().no_lock_hud);
+    Ok(())
+}
+
+/// Start watching the volume and lock keys, the brightness and the battery, and show what they
+/// report.
 pub fn start(cx: &mut App, island: &Entity<Island>) {
     let (events, heard) = async_channel::unbounded();
     let sound = events.clone();
     volume::start(move |level, muted| {
         sound.try_send(Event::Volume { level, muted }).log_err();
     });
-    volume::take_keys(takes_volume_keys() && !config::get().no_keys);
+    keys::take_volume(takes_volume_keys() && !config::get().no_keys);
+    let locks = events.clone();
+    keys::on_lock(move |lock| {
+        locks.try_send(Event::Lock(lock)).log_err();
+    });
+    keys::watch_locks(shows_lock_keys() && !config::get().no_lock_hud);
     let light = events.clone();
     brightness::watch(move |percent| {
         light.try_send(Event::Brightness(percent)).log_err();
@@ -122,10 +152,11 @@ impl State {
             Event::Saver(saver) => Hud::Battery(self.battery.saver(saver, Instant::now())?),
             Event::Update(version) => Hud::Update(version),
             Event::Welcome => Hud::Welcome,
+            Event::Lock(lock) => Hud::Lock(lock),
         };
         let linger = match hud {
             Hud::Update(_) | Hud::Welcome => ONCE_LINGER,
-            Hud::Volume { .. } | Hud::Brightness(_) | Hud::Battery(_) => LINGER,
+            Hud::Volume { .. } | Hud::Brightness(_) | Hud::Battery(_) | Hud::Lock(_) => LINGER,
         };
         log(&format!("hud {hud:?} (mode {mode:?})"));
         self.shown = Some(hud);
@@ -267,6 +298,23 @@ fn row(hud: Hud) -> Div {
                     .child("Rest the cursor up here"),
             )
             .child(div().text_color(rgba(0xffffffb3)).child("topsy")),
+        Hud::Lock(Lock { key, on }) => base
+            .text_xs()
+            .child(icon(if on { Icon::Lock } else { Icon::Unlock }))
+            .child(
+                div()
+                    .flex_1()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(match key {
+                        LockKey::Caps => "Caps Lock",
+                        LockKey::Num => "Num Lock",
+                    }),
+            )
+            .child(
+                div()
+                    .text_color(rgba(0xffffffb3))
+                    .child(if on { "On" } else { "Off" }),
+            ),
     }
 }
 

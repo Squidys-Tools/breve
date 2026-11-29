@@ -23,6 +23,8 @@ pub enum Setting {
     Screenshots,
     /// Take the volume keys and show topsy's HUD for them (`hud`).
     VolumeHud,
+    /// Show a HUD for Caps Lock and Num Lock (`hud`).
+    LockHud,
     /// Downloads and Bluetooth audio in the notch (`activity`).
     LiveActivities,
     /// The open notch's glass follows the screen (`look`).
@@ -44,6 +46,7 @@ impl Setting {
         Setting::Screenshots,
         Setting::QuickConvert,
         Setting::VolumeHud,
+        Setting::LockHud,
         Setting::LiveActivities,
         Setting::Updates,
     ];
@@ -58,6 +61,7 @@ impl Setting {
             Setting::Clipboard => "Clipboard &history",
             Setting::Screenshots => "&Screenshots to the shelf",
             Setting::VolumeHud => "&Volume HUD",
+            Setting::LockHud => "&Caps Lock HUD",
             Setting::LiveActivities => "&Live Activities",
             Setting::Updates => "Check for &updates",
             Setting::QuickConvert => "&Quick convert",
@@ -78,6 +82,7 @@ impl Setting {
             Setting::Clipboard => clipboard::is_enabled(),
             Setting::Screenshots => screenshot::is_enabled(),
             Setting::VolumeHud => hud::takes_volume_keys(),
+            Setting::LockHud => hud::shows_lock_keys(),
             Setting::LiveActivities => activity::is_enabled(),
             Setting::Updates => update::is_enabled(),
             Setting::QuickConvert => quick_convert::is_enabled(),
@@ -99,6 +104,7 @@ impl Setting {
             Setting::Clipboard => clipboard::set_enabled(on),
             Setting::Screenshots => screenshot::set_enabled(on),
             Setting::VolumeHud => hud::set_volume_keys(on),
+            Setting::LockHud => hud::set_lock_keys(on),
             Setting::LiveActivities => activity::set_enabled(on),
             Setting::Updates => update::set_enabled(on),
             Setting::QuickConvert => quick_convert::set_enabled(on),

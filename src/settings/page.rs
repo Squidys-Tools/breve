@@ -381,9 +381,11 @@ impl Setting {
     /// The settings page's section that holds it.
     fn section(self) -> Section {
         match self {
-            Setting::Black | Setting::LiveGlass | Setting::VolumeHud | Setting::LiveActivities => {
-                Section::Notch
-            }
+            Setting::Black
+            | Setting::LiveGlass
+            | Setting::VolumeHud
+            | Setting::LockHud
+            | Setting::LiveActivities => Section::Notch,
             Setting::Clipboard => Section::Clipboard,
             Setting::Autostart
             | Setting::SendTo
@@ -403,6 +405,7 @@ impl Setting {
             Setting::Clipboard => "Keep what you copy, to paste it again later",
             Setting::Screenshots => "Win+Shift+S captures wait on the shelf",
             Setting::VolumeHud => "The volume keys' level, in the notch",
+            Setting::LockHud => "Caps Lock and Num Lock, on or off",
             Setting::LiveActivities => "Downloads and Bluetooth audio",
             Setting::Updates => "Newer nightlies, installed on restart",
             Setting::QuickConvert => "A ring of conversions for Explorer's files",

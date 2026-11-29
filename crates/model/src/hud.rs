@@ -1,6 +1,6 @@
-//! The HUDs that grow out of the notch when the volume, brightness or battery changes, an update
-//! is ready or topsy starts for the first time: what each one shows, and which battery changes
-//! are worth showing.
+//! The HUDs that grow out of the notch when the volume, brightness or battery changes, a lock
+//! key is pressed, an update is ready or topsy starts for the first time: what each one shows,
+//! and which battery changes and key presses are worth showing.
 
 use std::time::{Duration, Instant};
 
@@ -27,6 +27,42 @@ pub enum Hud {
     Update(Nightly),
     /// topsy's first launch says where the notch is; clicking it opens the tray.
     Welcome,
+    /// Caps Lock or Num Lock was just pressed.
+    Lock(Lock),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LockKey {
+    Caps,
+    Num,
+}
+
+/// A lock key just pressed, and whether its lock is now on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Lock {
+    pub key: LockKey,
+    pub on: bool,
+}
+
+/// Follows the lock keys as the keyboard hook sees them, before Windows applies them: a held key
+/// repeats its key-down without a key-up, and only the first one toggles the lock.
+#[derive(Default)]
+pub struct LockWatch {
+    caps_held: bool,
+    num_held: bool,
+}
+
+impl LockWatch {
+    /// `key` went down or up while its lock was `was_on`; the press, if this is a new one.
+    pub fn key(&mut self, key: LockKey, down: bool, was_on: bool) -> Option<Lock> {
+        let held = match key {
+            LockKey::Caps => &mut self.caps_held,
+            LockKey::Num => &mut self.num_held,
+        };
+        let pressed = down && !*held;
+        *held = down;
+        pressed.then_some(Lock { key, on: !was_on })
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -192,6 +228,35 @@ mod tests {
             Some(low(12, false)),
             "unplugged while low"
         );
+    }
+
+    #[test]
+    fn a_held_lock_key_is_one_press_and_shows_the_lock_it_leaves() {
+        let mut watch = LockWatch::default();
+        let caps = |on| {
+            Some(Lock {
+                key: LockKey::Caps,
+                on,
+            })
+        };
+        assert_eq!(watch.key(LockKey::Caps, true, false), caps(true));
+        assert_eq!(
+            watch.key(LockKey::Caps, true, true),
+            None,
+            "auto-repeat is not a press"
+        );
+        assert_eq!(watch.key(LockKey::Caps, true, true), None);
+        assert_eq!(
+            watch.key(LockKey::Num, true, true),
+            Some(Lock {
+                key: LockKey::Num,
+                on: false
+            }),
+            "each key is held on its own"
+        );
+        assert_eq!(watch.key(LockKey::Caps, false, true), None);
+        assert_eq!(watch.key(LockKey::Num, false, false), None);
+        assert_eq!(watch.key(LockKey::Caps, true, true), caps(false));
     }
 
     #[test]

@@ -50,6 +50,8 @@ pub struct Config {
     pub no_media: bool,
     /// `TOPSY_NO_KEYS`: leave the volume keys to Windows, whatever the setting says.
     pub no_keys: bool,
+    /// `TOPSY_NO_LOCK_HUD`: no Caps Lock or Num Lock HUD, whatever the setting says.
+    pub no_lock_hud: bool,
     /// `TOPSY_NO_WIDGETS`: no shelf widgets in the tray, whatever the lineup says, so the live
     /// checks find the shelf where they expect it.
     pub no_widgets: bool,
@@ -116,6 +118,7 @@ impl Config {
             no_tray: var("TOPSY_NO_TRAY").is_some(),
             no_media: var("TOPSY_NO_MEDIA").is_some(),
             no_keys: var("TOPSY_NO_KEYS").is_some(),
+            no_lock_hud: var("TOPSY_NO_LOCK_HUD").is_some(),
             no_widgets: var("TOPSY_NO_WIDGETS").is_some(),
             no_quick_convert: var("TOPSY_NO_QUICK_CONVERT").is_some(),
             player: text("TOPSY_PLAYER").and_then(|v| Size::parse(&v)),
@@ -169,6 +172,7 @@ mod tests {
         assert!(!c.no_widgets && config(&[("TOPSY_NO_WIDGETS", "1")]).no_widgets);
         assert!(config(&[("TOPSY_NO_MEDIA", "1")]).no_media);
         assert!(!c.no_quick_convert && config(&[("TOPSY_NO_QUICK_CONVERT", "1")]).no_quick_convert);
+        assert!(!c.no_lock_hud && config(&[("TOPSY_NO_LOCK_HUD", "1")]).no_lock_hud);
         assert!(c.seed.is_none() && c.exit_after.is_none() && c.state.is_none());
         assert!(c.transform.is_none() && c.replaces.is_none() && c.fake_device.is_none());
         assert!(c.player.is_none());

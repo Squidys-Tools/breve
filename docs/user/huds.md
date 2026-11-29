@@ -1,7 +1,8 @@
 # HUDs
 
 When the volume, the brightness or the battery changes, the notch drops down a little wider and shows it: an
-icon and a bar lit up to the level, or for the battery what happened, the charge and a battery cell. It folds
+icon and a bar lit up to the level, for the battery what happened, the charge and a battery cell, and for Caps Lock
+or Num Lock whether it is now on. It folds
 away 1.5 seconds after the last change, later if the cursor is on it. Over an open tray it shows as a pill
 across the top instead.
 
@@ -15,6 +16,11 @@ both. On Windows older than 11 24H2, Battery Saver stands in for Energy Saver.
 With the *Volume HUD* setting on (the default), topsy takes the volume keys from Windows, so Windows' own volume
 flyout no longer shows, and steps the volume itself, as Windows does. Turn *Volume HUD* off in the settings
 window to give the keys back to Windows (see [Tray icon and settings](settings.md)).
+
+## Caps Lock and Num Lock
+
+Pressing Caps Lock or Num Lock shows whether it is now on or off. The keys still work as they always do; topsy
+only watches them. Turn *Caps Lock HUD* off in the settings to stop it.
 
 ## Good to know
 
