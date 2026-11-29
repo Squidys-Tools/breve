@@ -1,8 +1,8 @@
 //! The settings page's controls, drawn as the island draws: white on the dark glass.
 
 use gpui::{
-    ClickEvent, Context, Div, FontWeight, MouseDownEvent, Stateful, Window, div, prelude::*, px,
-    rgb, rgba,
+    ClickEvent, Context, Div, FontWeight, MouseDownEvent, SharedString, Stateful, Window, div,
+    prelude::*, px, rgb, rgba,
 };
 
 use super::page::{Effect, State};
@@ -100,7 +100,11 @@ pub(super) fn switch(on: bool) -> Div {
         .child(div().size(px(12.0)).rounded_full().bg(knob))
 }
 
-pub(super) fn button(id: &'static str, label: &'static str, primary: bool) -> Stateful<Div> {
+pub(super) fn button(
+    id: &'static str,
+    label: impl Into<SharedString>,
+    primary: bool,
+) -> Stateful<Div> {
     div()
         .id(id)
         .flex_none()
@@ -116,7 +120,7 @@ pub(super) fn button(id: &'static str, label: &'static str, primary: bool) -> St
                 .bg(rgba(FILL))
                 .hover(|button| button.bg(rgba(FILL_HOVER))),
         })
-        .child(label)
+        .child(label.into())
 }
 
 pub(super) fn dot() -> Div {

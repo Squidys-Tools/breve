@@ -3,7 +3,8 @@
 //! `Island::update_settings`.
 
 use gpui::{
-    ClickEvent, Context, Div, FontWeight, MouseButton, Window, div, prelude::*, px, rgb, rgba,
+    ClickEvent, Context, Div, FontWeight, MouseButton, Stateful, Window, div, prelude::*, px, rgb,
+    rgba,
 };
 
 use super::about::about;
@@ -11,8 +12,9 @@ use super::controls::{
     DIM, FILL, FILL_HOVER, button, dot, grid, keep_press, pressable, row, switch,
 };
 use crate::settings::Setting;
-use crate::{Island, clipboard, droplets, update};
+use crate::{Island, clipboard, droplets, quick_convert, update, win32};
 use model::droplets::Lineup;
+use model::hotkey::{DEFAULT, Heard, Hotkey, Recorded, Refused};
 
 /// The page's least width; its height is the tray's.
 pub const WIDTH: f32 = 620.0;
@@ -60,6 +62,11 @@ pub struct State {
     on: [bool; Setting::ALL.len()],
     keep_days: u32,
     lineup: Lineup,
+    shortcut: Hotkey,
+    /// Waiting for Quick convert's new shortcut to be pressed.
+    recording: bool,
+    refused: Option<Refused>,
+    taken: bool,
 }
 
 impl Default for State {
@@ -69,6 +76,10 @@ impl Default for State {
             on: [false; Setting::ALL.len()],
             keep_days: clipboard::DEFAULT_DAYS,
             lineup: Lineup::new([]),
+            shortcut: DEFAULT,
+            recording: false,
+            refused: None,
+            taken: false,
         }
     }
 }
@@ -80,6 +91,8 @@ impl State {
         self.on = Setting::ALL.map(Setting::is_on);
         self.keep_days = clipboard::keep_days();
         self.lineup = droplets::saved();
+        self.shortcut = quick_convert::shortcut();
+        self.taken = quick_convert::taken();
     }
 
     pub fn show(&mut self, section: Section) -> Option<Effect> {
@@ -96,7 +109,44 @@ impl State {
         if let Some(at) = Setting::ALL.iter().position(|s| *s == setting) {
             self.on[at] = on;
         }
+        self.taken = quick_convert::taken();
         Some(Effect::Setting(setting, on))
+    }
+
+    fn record(&mut self) -> Option<Effect> {
+        self.recording = !self.recording;
+        self.refused = None;
+        win32::hotkey::record(self.recording);
+        Some(Effect::Redraw)
+    }
+
+    /// What the recording heard: a press it refused, or how it ended.
+    pub fn heard(&mut self, heard: Heard) -> Option<Effect> {
+        self.refused = heard.refused;
+        match heard.recorded {
+            Some(Recorded::Hotkey(hotkey)) => {
+                self.recording = false;
+                match quick_convert::set_shortcut(hotkey) {
+                    Ok(()) => self.shortcut = hotkey,
+                    Err(err) => {
+                        eprintln!("topsy: could not change Quick convert's shortcut: {err}")
+                    }
+                }
+                self.taken = quick_convert::taken();
+            }
+            Some(Recorded::Cancelled) => self.recording = false,
+            None => {}
+        }
+        Some(Effect::Redraw)
+    }
+
+    /// Leaving the page ends a recording, so the keys go back to the app in front.
+    pub fn stop_recording(&mut self) {
+        if self.recording {
+            self.recording = false;
+            self.refused = None;
+            win32::hotkey::record(false);
+        }
     }
 
     fn keep(&mut self, days: u32) -> Option<Effect> {
@@ -197,7 +247,36 @@ impl State {
         let toggle = pressable(div().id(("setting", setting as usize)), cx, move |state| {
             state.toggle(setting)
         });
-        div().child(toggle.child(row(&setting.label(), setting.description(), switch(on))))
+        let (description, shortcut) = match setting {
+            Setting::QuickConvert => (self.shortcut_line(on), Some(self.shortcut_button(cx))),
+            _ => (setting.description(), None),
+        };
+        let control = (div().flex().items_center().gap(px(8.0)))
+            .children(shortcut)
+            .child(switch(on));
+        div().child(toggle.child(row(&setting.label(), description, control)))
+    }
+
+    /// Quick convert's shortcut; a click records a new one.
+    fn shortcut_button(&self, cx: &mut Context<Island>) -> Stateful<Div> {
+        let label = match self.recording {
+            true => "Press keys".into(),
+            false => self.shortcut.to_string(),
+        };
+        pressable(
+            button("quick-convert-shortcut", label, self.recording),
+            cx,
+            |state| state.record(),
+        )
+    }
+
+    fn shortcut_line(&self, on: bool) -> &'static str {
+        match (self.recording, self.refused) {
+            (true, Some(refused)) => refused.message(),
+            (true, None) => "Press the new shortcut, or Esc",
+            (false, _) if on && self.taken => "Another app has this shortcut",
+            (false, _) => Setting::QuickConvert.description(),
+        }
     }
 
     fn widgets(&self, cx: &mut Context<Island>) -> Div {
@@ -306,9 +385,11 @@ impl Setting {
                 Section::Notch
             }
             Setting::Clipboard => Section::Clipboard,
-            Setting::Autostart | Setting::SendTo | Setting::Screenshots | Setting::Updates => {
-                Section::General
-            }
+            Setting::Autostart
+            | Setting::SendTo
+            | Setting::Screenshots
+            | Setting::QuickConvert
+            | Setting::Updates => Section::General,
         }
     }
 
@@ -324,6 +405,7 @@ impl Setting {
             Setting::VolumeHud => "The volume keys' level, in the notch",
             Setting::LiveActivities => "Downloads and Bluetooth audio",
             Setting::Updates => "Newer nightlies, installed on restart",
+            Setting::QuickConvert => "A ring of conversions for Explorer's files",
         }
     }
 }

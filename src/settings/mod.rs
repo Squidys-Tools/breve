@@ -9,7 +9,7 @@ mod page;
 pub(crate) use page::{Effect, Section, State, WIDTH};
 
 use crate::win32::sendto;
-use crate::{activity, autostart, clipboard, hud, look, screenshot, update};
+use crate::{activity, autostart, clipboard, hud, look, quick_convert, screenshot, update};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Setting {
@@ -29,17 +29,20 @@ pub enum Setting {
     LiveGlass,
     /// A nightly checks for a newer one and downloads it (`update`).
     Updates,
+    /// A shortcut opens a ring of conversions for Explorer's selection (`quick_convert`).
+    QuickConvert,
 }
 
 impl Setting {
     /// In the order the menu and the page show them.
-    pub const ALL: [Setting; 9] = [
+    pub const ALL: [Setting; 10] = [
         Setting::Black,
         Setting::LiveGlass,
         Setting::Autostart,
         Setting::SendTo,
         Setting::Clipboard,
         Setting::Screenshots,
+        Setting::QuickConvert,
         Setting::VolumeHud,
         Setting::LiveActivities,
         Setting::Updates,
@@ -57,6 +60,7 @@ impl Setting {
             Setting::VolumeHud => "&Volume HUD",
             Setting::LiveActivities => "&Live Activities",
             Setting::Updates => "Check for &updates",
+            Setting::QuickConvert => "&Quick convert",
         }
     }
 
@@ -76,6 +80,7 @@ impl Setting {
             Setting::VolumeHud => hud::takes_volume_keys(),
             Setting::LiveActivities => activity::is_enabled(),
             Setting::Updates => update::is_enabled(),
+            Setting::QuickConvert => quick_convert::is_enabled(),
         }
     }
 
@@ -96,6 +101,7 @@ impl Setting {
             Setting::VolumeHud => hud::set_volume_keys(on),
             Setting::LiveActivities => activity::set_enabled(on),
             Setting::Updates => update::set_enabled(on),
+            Setting::QuickConvert => quick_convert::set_enabled(on),
         }
     }
 

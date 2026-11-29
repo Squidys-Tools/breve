@@ -37,6 +37,8 @@ on the page, and the other way round.
 - **Clipboard history** and how long it is kept; see [Clipboard history](clipboard-history.md).
 - **Screenshots to the shelf** parks each Win+Shift+S capture on the shelf; see [Screenshots](shelf.md#screenshots).
   On until you turn it off. Saved in `HKCU\Software\topsy\Screenshots`.
+- **Quick convert** opens a ring of conversions for the files selected in Explorer when you press its shortcut,
+  Alt+F unless you change it beside the switch; see [Quick convert](quick-convert.md). Off until you turn it on.
 - **Volume HUD** lets topsy take the volume keys; see [HUDs](huds.md).
 - **Live Activities** shows downloads and Bluetooth audio in the notch; see [Live Activities](live-activities.md).
 - **Check for updates** keeps a nightly build up to date; see below. On until you turn it off. Saved in

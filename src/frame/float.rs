@@ -26,6 +26,13 @@ impl Frame {
         frame
     }
 
+    /// Floating, evenly glazed, and round: Quick convert's ring.
+    pub fn disc(self) -> Self {
+        let mut frame = self.menu();
+        frame.radius = f32::MAX;
+        frame
+    }
+
     /// A notch of its own hanging from the top edge, glazed down to the basket's darker floor so
     /// the text low in it reads over any backdrop: the clipboard palette.
     pub fn hanging(mut self) -> Self {

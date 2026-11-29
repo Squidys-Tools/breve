@@ -43,6 +43,8 @@ pub struct Config {
     /// `TOPSY_NO_WIDGETS`: no shelf widgets in the tray, whatever the lineup says, so the live
     /// checks find the shelf where they expect it.
     pub no_widgets: bool,
+    /// `TOPSY_NO_QUICK_CONVERT`: never register Quick convert's shortcut, whatever the setting says.
+    pub no_quick_convert: bool,
     /// `TOPSY_PLAYER=mini|player|expanded`: open the floating player at startup at this size,
     /// in the middle of the screen, leaving the saved one alone.
     pub player: Option<Size>,
@@ -101,6 +103,7 @@ impl Config {
             no_media: var("TOPSY_NO_MEDIA").is_some(),
             no_keys: var("TOPSY_NO_KEYS").is_some(),
             no_widgets: var("TOPSY_NO_WIDGETS").is_some(),
+            no_quick_convert: var("TOPSY_NO_QUICK_CONVERT").is_some(),
             player: text("TOPSY_PLAYER").and_then(|v| Size::parse(&v)),
             demo: var("TOPSY_DEMO").is_some(),
             seed: var("TOPSY_SEED").map(|s| std::env::split_paths(&s).collect()),
@@ -145,6 +148,7 @@ mod tests {
         assert!(!c.no_hook && !c.no_tray && !c.no_media && !c.no_keys && !c.demo && !c.log);
         assert!(!c.no_widgets && config(&[("TOPSY_NO_WIDGETS", "1")]).no_widgets);
         assert!(config(&[("TOPSY_NO_MEDIA", "1")]).no_media);
+        assert!(!c.no_quick_convert && config(&[("TOPSY_NO_QUICK_CONVERT", "1")]).no_quick_convert);
         assert!(c.seed.is_none() && c.exit_after.is_none() && c.state.is_none());
         assert!(c.transform.is_none() && c.replaces.is_none() && c.fake_device.is_none());
         assert!(c.player.is_none());

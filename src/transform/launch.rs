@@ -158,7 +158,6 @@ impl Panel {
 
 /// Run `action` on `paths` with `options`, without the panel. An action that doesn't suit the
 /// files, or needs more than the options say (Trim's range), opens the panel on it instead.
-#[expect(dead_code, reason = "Quick convert's ring is the first caller")]
 pub fn run(
     cx: &mut App,
     island: &Entity<Island>,
