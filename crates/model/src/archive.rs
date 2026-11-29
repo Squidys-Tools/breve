@@ -3,6 +3,7 @@
 
 use std::ffi::OsStr;
 use std::path::{Component, Path, PathBuf};
+use std::time::{Duration, Instant};
 
 /// How many numbered names to try before giving up on finding a free one.
 const MAX_TRIES: u32 = 999;
@@ -98,9 +99,100 @@ fn safe_part(part: &str) -> bool {
         && !numbered_device
 }
 
+/// What an archive job does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Verb {
+    Zip,
+    Extract,
+}
+
+impl Verb {
+    /// What a failed one says.
+    pub fn failure(self) -> &'static str {
+        match self {
+            Verb::Zip => "Couldn't zip",
+            Verb::Extract => "Couldn't extract",
+        }
+    }
+}
+
+/// A job done in less than this never shows its progress, so a small zip leaves the notch alone.
+pub const QUIET: Duration = Duration::from_millis(400);
+
+/// An archive job's bytes so far out of its total, told in whole percents: [`Progress::advance`]
+/// speaks once [`QUIET`] has passed, and then only when the percent moves, so a job reports at
+/// most a hundred times however big it is.
+#[derive(Clone, Copy, Debug)]
+pub struct Progress {
+    total: u64,
+    done: u64,
+    quiet_until: Instant,
+    told: Option<u8>,
+}
+
+impl Progress {
+    /// A job of `total` bytes that began at `started`.
+    pub fn new(total: u64, started: Instant) -> Self {
+        Self {
+            total,
+            done: 0,
+            quiet_until: started + QUIET,
+            told: None,
+        }
+    }
+
+    /// `bytes` more are through at `now`: the percent to show, if it should be told. Never past
+    /// the total, so a file that grew since it was measured doesn't overshoot.
+    pub fn advance(&mut self, bytes: u64, now: Instant) -> Option<u8> {
+        self.done = self.done.saturating_add(bytes).min(self.total);
+        let percent = u128::from(self.done) * 100 / u128::from(self.total.max(1));
+        let percent = u8::try_from(percent).unwrap_or(100);
+        if now < self.quiet_until || self.told.is_some_and(|told| percent <= told) {
+            return None;
+        }
+        self.told = Some(percent);
+        Some(percent)
+    }
+
+    /// Whether it has been told at all, and so is on screen.
+    pub fn is_told(&self) -> bool {
+        self.told.is_some()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn progress_waits_out_the_quiet_then_speaks_only_on_whole_percents() {
+        let t = Instant::now();
+        let mut progress = Progress::new(1000, t);
+        assert_eq!(progress.advance(500, t), None, "a quick job says nothing");
+        assert!(!progress.is_told());
+        let after = t + QUIET;
+        assert_eq!(
+            progress.advance(0, after),
+            Some(50),
+            "where it is, once it has run a while"
+        );
+        assert_eq!(progress.advance(5, after), None, "under one percent");
+        assert_eq!(progress.advance(5, after), Some(51));
+        assert_eq!(
+            progress.advance(10_000, after),
+            Some(100),
+            "a file that grew"
+        );
+        assert_eq!(progress.advance(1, after), None);
+
+        let total = u64::MAX / 100 * 100;
+        let mut big = Progress::new(total, t);
+        let told = (0..200).filter_map(|_| big.advance(total / 100, after));
+        assert_eq!(told.count(), 100, "every percent once, without overflow");
+        let mut empty = Progress::new(0, t);
+        assert_eq!(empty.advance(0, after), Some(0));
+        assert_eq!(empty.advance(0, after), None);
+    }
 
     fn first(source: &str, is_dir: bool, n: usize) -> Vec<PathBuf> {
         zip_paths(Path::new(source), is_dir)

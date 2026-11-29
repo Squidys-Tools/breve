@@ -9,6 +9,7 @@ use crate::island::COLLAPSE_AFTER_LEAVE;
 use crate::log::LogErr;
 use crate::win32::{self, MenuEntry};
 use crate::{Island, archive, log, new_folder};
+use model::archive::Verb;
 use model::selection::common_parent;
 use model::shelf::{Item, Kind};
 
@@ -124,10 +125,16 @@ impl Island {
             }),
             Action::Extract => {
                 if let Some(zip) = paths.into_iter().next() {
-                    let job = move || archive::extract(&zip);
-                    file_job("extract", name, job, cx, |this: &mut Self, folder, cx| {
-                        this.add_paths(vec![folder], cx);
-                    });
+                    let job = move |watch: &mut archive::Watch| archive::extract(&zip, watch);
+                    archive::job::run(
+                        Verb::Extract,
+                        name,
+                        job,
+                        cx,
+                        |this: &mut Self, folder, cx| {
+                            this.add_paths(vec![folder], cx);
+                        },
+                    );
                 }
             }
             Action::NewFolder => {

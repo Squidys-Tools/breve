@@ -13,7 +13,8 @@ Decisions behind [the shelf](../user/shelf.md) and [the tray icon and settings](
   the PDF app registers; with a browser as the default there is none and the shell returns a generic icon. So
   `icon::pixels` draws the first page with pdfium when it is installed. Parking a file never downloads pdfium;
   only Transform does.
-- **Zips are written and extracted on a worker thread**, and what they made is deleted if they fail half-way.
+- **Zips are written and extracted on a worker thread**, and what they made is deleted if they fail half-way or
+  are cancelled.
   Links and junctions inside a folder are left out. An entry name is checked by `model::archive::entry_path`
   before anything is written, including the names Windows would trim into `..`.
 - **Ctrl and Shift are read with `GetAsyncKeyState` at the click**, not from GPUI's event: the island never has

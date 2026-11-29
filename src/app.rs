@@ -345,10 +345,12 @@ pub fn run() {
         });
         basket.update(cx, |basket, cx| basket.settle_restored(cx));
 
-        // However the app ends, the writer threads land the queued shelf and basket saves first.
+        // However the app ends, the writer threads land the queued shelf and basket saves first,
+        // and a zip or extraction underway is cancelled and cleaned up.
         {
             let island = island.clone();
             cx.on_app_quit(move |cx| {
+                crate::archive::job::stop_all();
                 let basket = island.update(cx, |island, _| {
                     if let Some(writer) = island.writer.take() {
                         writer.drain();

@@ -170,8 +170,10 @@ fn run(
             let candidates = combined_paths(&sources, name, "zip")
                 .ok_or_else(|| io::Error::other("No folder to put the zip in"))?;
             let out = reserve(candidates)?;
+            let mut percent = |percent: u8| step(0, None, f32::from(percent) / 100.0);
             outcome.outputs.push(into(out, |out| {
-                archive::compress_files(&sources, out, cancel)
+                let mut watch = archive::Watch::new(cancel, &mut percent);
+                archive::compress_files(&sources, out, &mut watch)
             })?);
             tell(card(0, inputs, &outcome.outputs));
         }

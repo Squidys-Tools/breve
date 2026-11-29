@@ -13,6 +13,7 @@ use gpui::{
 
 use crate::icons::{Icon, icon};
 use crate::log::LogErr;
+use model::archive::Verb;
 use model::shelf::Item;
 use windows::Win32::Foundation::HWND;
 
@@ -389,7 +390,7 @@ fn names(items: &[Item]) -> String {
 }
 
 /// Zip files and folders into one zip beside the first on a worker thread, and hand the zip to
-/// `park` when it is done. A failed zip leaves nothing on disk and nothing to park.
+/// `park` when it is done. A failed or cancelled zip leaves nothing on disk and nothing to park.
 pub(crate) fn zip<T: 'static>(
     paths: Vec<PathBuf>,
     cx: &mut Context<T>,
@@ -399,11 +400,12 @@ pub(crate) fn zip<T: 'static>(
         .map(|p| p.file_name().unwrap_or(p.as_os_str()).to_string_lossy())
         .collect::<Vec<_>>()
         .join(", ");
-    file_job("zip", name, move || archive::compress_all(&paths), cx, park);
+    let job = move |watch: &mut archive::Watch| archive::compress_all(&paths, watch);
+    archive::job::run(Verb::Zip, name, job, cx, park);
 }
 
-/// Run `job`, which makes a file or folder (a zip, an extracted folder), on a worker thread and
-/// hand what it made to `done`. A failed job is logged and `done` never runs.
+/// Run `job`, which makes a file or folder, on a worker thread and hand what it made to `done`.
+/// A failed job is logged and `done` never runs.
 fn file_job<T: 'static>(
     what: &'static str,
     name: String,

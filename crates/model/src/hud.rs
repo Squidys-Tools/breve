@@ -1,9 +1,10 @@
 //! The HUDs that grow out of the notch when the volume, brightness or battery changes, a lock
-//! key is pressed, an update is ready or topsy starts for the first time: what each one shows,
-//! and which battery changes and key presses are worth showing.
+//! key is pressed, an update is ready, topsy starts for the first time or a zip failed: what each
+//! one shows, and which battery changes and key presses are worth showing.
 
 use std::time::{Duration, Instant};
 
+use crate::archive::Verb;
 use crate::update::Nightly;
 
 /// Segments in a HUD's bar, as in Droppy's.
@@ -29,6 +30,8 @@ pub enum Hud {
     Welcome,
     /// Caps Lock or Num Lock was just pressed.
     Lock(Lock),
+    /// A zip or an extraction failed while the Live Activities, which would say so, are off.
+    ArchiveFailed(Verb),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
