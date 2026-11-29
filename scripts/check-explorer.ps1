@@ -131,19 +131,24 @@ try {
     if ($Only -contains 'tabs') {
         Write-Host 'two tabs'
         $keys = New-Object -ComObject WScript.Shell
+        # Keystrokes go to whatever is in front: never type into a window the user has moved to.
+        function Send-Keys($text) {
+            if ((Front) -ne $hwnd1) { throw 'the Explorer window lost the front; stopped before typing into another app' }
+            $keys.SendKeys($text)
+        }
         Bring-Front $hwnd1
-        $keys.SendKeys('^t'); Start-Sleep -Milliseconds 1200
-        $keys.SendKeys('%d'); Start-Sleep -Milliseconds 400
-        $keys.SendKeys("$dir2~")
-        if (-not (Wait-Until { @(Entries-On $dir2 | Where-Object { [int64]$_.HWND -eq $hwnd1 }).Count -gt 0 } 5000)) {
+        Send-Keys '^t'; Start-Sleep -Milliseconds 1500
+        Send-Keys '%d'; Start-Sleep -Milliseconds 600
+        Send-Keys "$dir2~"
+        if (-not (Wait-Until { @(Entries-On $dir2 | Where-Object { [int64]$_.HWND -eq $hwnd1 }).Count -gt 0 } 10000)) {
             Fail 'the second tab did not open (Windows 10 has no tabs)'
         } else {
             $tab2 = @(Entries-On $dir2 | Where-Object { [int64]$_.HWND -eq $hwnd1 })[0]
-            Select-Exact (Entries-On $dir1)[0] @('photo.png')
+            Select-Exact @(Entries-On $dir1)[0] @('photo.png')
             Select-Exact $tab2 @('tab.txt')
             Bring-Front $hwnd1
             Expect-Files (Read-Selection $hwnd1 'second tab') @("$dir2\tab.txt") 'second tab showing'
-            $keys.SendKeys('^{TAB}'); Start-Sleep -Milliseconds 1000
+            Send-Keys '^{TAB}'; Start-Sleep -Milliseconds 1000
             Expect-Files (Read-Selection $hwnd1 'first tab') @("$dir1\photo.png") 'first tab showing'
         }
     }
@@ -165,18 +170,23 @@ try {
         $path = Join-Path $desktop $name
         Set-Content -NoNewline -Path $path -Value 'scratch'
         try {
-            $progman = [Ex]::FindWindow('Progman', $null)
+            # PowerShell passes $null to a string parameter as "", which matches no Progman.
+            $progman = [Ex]::FindWindow('Progman', [NullString]::Value)
             [void][Ex]::SetForegroundWindow($progman)
-            if (-not (Wait-Until { (Front) -eq $progman.ToInt64() } 3000)) { throw 'could not bring the desktop to the front' }
+            if (-not (Wait-Until { (Front) -eq $progman.ToInt64() } 1500)) {
+                # The foreground lock refuses a background process; Show desktop is allowed.
+                (New-Object -ComObject Shell.Application).ToggleDesktop(); $script:toggled = $true
+                if (-not (Wait-Until { (Front) -eq $progman.ToInt64() } 3000)) { throw 'could not bring the desktop to the front' }
+            }
             # The desktop's folder object has no SelectItem; its icon view's UIA list items do.
             Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-            $view = [Ex]::FindWindowEx($progman, [IntPtr]::Zero, 'SHELLDLL_DefView', $null)
+            $view = [Ex]::FindWindowEx($progman, [IntPtr]::Zero, 'SHELLDLL_DefView', [NullString]::Value)
             if ($view -eq [IntPtr]::Zero) {
                 $script:view = [IntPtr]::Zero
                 [void][Ex]::EnumWindows({ param($h, $l)
                     $class = New-Object Text.StringBuilder 64
                     [void][Ex]::GetClassName($h, $class, 64)
-                    $child = if ($class.ToString() -eq 'WorkerW') { [Ex]::FindWindowEx($h, [IntPtr]::Zero, 'SHELLDLL_DefView', $null) } else { [IntPtr]::Zero }
+                    $child = if ($class.ToString() -eq 'WorkerW') { [Ex]::FindWindowEx($h, [IntPtr]::Zero, 'SHELLDLL_DefView', [NullString]::Value) } else { [IntPtr]::Zero }
                     if ($child -ne [IntPtr]::Zero) { $script:view = $child; return $false }
                     $true
                 }, [IntPtr]::Zero)
@@ -192,6 +202,7 @@ try {
             Expect-Files (Read-Selection (Front) 'desktop') @($path) 'desktop'
         } finally {
             Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+            if ($script:toggled) { (New-Object -ComObject Shell.Application).ToggleDesktop() }
         }
     }
 } finally {

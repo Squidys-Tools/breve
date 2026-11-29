@@ -21,9 +21,9 @@ use windows::Win32::UI::Accessibility::{
     UIA_TabItemControlTypeId,
 };
 use windows::Win32::UI::Shell::{
-    Folder2, IFolderView, IShellBrowser, IShellFolderViewDual2, IShellItemArray, IShellView,
-    IShellWindows, IWebBrowser, IWebBrowserApp, SID_STopLevelBrowser, SIGDN_FILESYSPATH,
-    SVGIO_SELECTION, ShellWindows,
+    CSIDL_DESKTOP, Folder2, IFolderView, IShellBrowser, IShellFolderViewDual2, IShellItemArray,
+    IShellView, IShellWindows, IWebBrowser, IWebBrowserApp, SID_STopLevelBrowser,
+    SIGDN_FILESYSPATH, SVGIO_SELECTION, SWC_DESKTOP, SWFO_NEEDDISPATCH, ShellWindows,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, FindWindowExW, FindWindowW, GUITHREADINFO, GetClassNameW, GetForegroundWindow,
@@ -56,7 +56,7 @@ pub fn selection(trace: Trace) -> Result<Selected, Unread> {
         }
         if is_desktop(front) {
             trace("the desktop is in front");
-            return desktop_selection().map_err(Unread::Failed);
+            return desktop_selection(trace).map_err(Unread::Failed);
         }
         match focused_selection(front, trace) {
             Ok(selected) => {
@@ -73,9 +73,33 @@ fn why(what: &'static str) -> impl Fn(windows::core::Error) -> String {
     move |err| format!("{what}: {err}")
 }
 
-fn desktop_selection() -> Result<Selected, String> {
+/// The desktop's icon view's own object first; builds that refuse it still hand out the desktop's
+/// `ShellWindows` entry, whose browser has the same view.
+fn desktop_selection(trace: Trace) -> Result<Selected, String> {
     let view = desktop_view().ok_or("no desktop view under Progman or WorkerW")?;
-    shell_view_selection(&native::<IShellView>(view)?)
+    match native::<IShellView>(view) {
+        Ok(shell_view) => return shell_view_selection(&shell_view),
+        Err(err) => trace(&format!("no IShellView on the desktop: {err}")),
+    }
+    let entry = unsafe {
+        let windows: IShellWindows =
+            CoCreateInstance(&ShellWindows, None, CLSCTX_ALL).map_err(why("no ShellWindows"))?;
+        let mut hwnd = 0;
+        windows
+            .FindWindowSW(
+                &number(CSIDL_DESKTOP as i32),
+                &VARIANT::default(),
+                SWC_DESKTOP,
+                &mut hwnd,
+                SWFO_NEEDDISPATCH,
+            )
+            .map_err(why("no desktop entry"))?
+    };
+    let provider = entry
+        .cast::<IServiceProvider>()
+        .map_err(why("no service provider"))?;
+    trace("read from the desktop's ShellWindows entry");
+    browser_selection(&provider)
 }
 
 /// The selection of the view the keyboard is in, through that view's own object, which comes as
@@ -95,7 +119,10 @@ fn focused_selection(frame: HWND, trace: Trace) -> Result<Selected, String> {
         Ok(folder_view) => return automation_view_selection(&folder_view),
         Err(err) => trace(&format!("no automation view: {err}")),
     }
-    let provider = native::<IServiceProvider>(view)?;
+    browser_selection(&native::<IServiceProvider>(view)?)
+}
+
+fn browser_selection(provider: &IServiceProvider) -> Result<Selected, String> {
     unsafe {
         let browser: IShellBrowser = provider
             .QueryService(&SID_STopLevelBrowser)
