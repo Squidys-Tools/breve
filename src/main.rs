@@ -23,6 +23,7 @@ mod look;
 mod new_folder;
 mod now_playing;
 mod ring;
+mod screenshot;
 mod settings;
 mod state;
 mod transform;

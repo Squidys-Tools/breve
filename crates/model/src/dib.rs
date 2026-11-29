@@ -9,6 +9,7 @@ const BI_RGB: u32 = 0;
 const BI_BITFIELDS: u32 = 3;
 const BI_ALPHABITFIELDS: u32 = 6;
 
+#[derive(Clone)]
 pub struct Rgba {
     pub width: u32,
     pub height: u32,

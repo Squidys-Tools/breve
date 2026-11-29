@@ -17,6 +17,7 @@ mod view;
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -77,7 +78,7 @@ pub fn set_enabled(on: bool) -> windows::core::Result<()> {
     } else {
         ENABLED.set("off")?;
     }
-    watcher::WATCHING.store(on, std::sync::atomic::Ordering::Relaxed);
+    watcher::WATCHING.store(on, Ordering::Relaxed);
     Ok(())
 }
 
@@ -175,14 +176,18 @@ pub fn data(entry: &Entry) -> Option<Data> {
 }
 
 /// Start watching the clipboard and keeping its history in `dir` (`None`: history is off for
-/// this run, as in scripted runs). The palette listens on what comes back.
-pub fn start(dir: Option<PathBuf>) -> Option<async_channel::Receiver<Event>> {
+/// this run, as in scripted runs). The palette listens on what comes back; screenshots go to
+/// `shots`.
+pub fn start(
+    dir: Option<PathBuf>,
+    shots: async_channel::Sender<Rgba>,
+) -> Option<async_channel::Receiver<Event>> {
     let dir = dir?;
     if !watcher::claim(&dir) {
         eprintln!("topsy: another topsy keeps this clipboard history; this one keeps none");
         return None;
     }
-    watcher::WATCHING.store(is_enabled(), std::sync::atomic::Ordering::Relaxed);
+    watcher::WATCHING.store(is_enabled(), Ordering::Relaxed);
     let (tx, rx) = mpsc::channel();
     let (events, heard) = async_channel::unbounded();
     let changed = events.clone();
@@ -200,9 +205,23 @@ pub fn start(dir: Option<PathBuf>) -> Option<async_channel::Receiver<Event>> {
     if STORE.set(Store { dir, commands: tx }).is_err() {
         eprintln!("topsy: clipboard history started twice");
     }
+    watcher::SCREENSHOTS.store(crate::screenshot::is_enabled(), Ordering::Relaxed);
+    // Snipping Tool announces each capture twice.
+    let last_shot = Mutex::new(None);
     watcher::spawn(
         move |copy| {
-            copies.send(Command::Copied(copy)).log_err();
+            if copy.screenshot
+                && let Content::Image { hash, .. } = copy.content
+                && let Some(pixels) = &copy.pixels
+            {
+                let mut last = last_shot.lock().unwrap_or_else(|e| e.into_inner());
+                if last.replace(hash) != Some(hash) {
+                    shots.try_send(pixels.clone()).log_err();
+                }
+            }
+            if watcher::WATCHING.load(Ordering::Relaxed) {
+                copies.send(Command::Copied(copy)).log_err();
+            }
         },
         move |previous| {
             events.try_send(Event::Hotkey(previous)).log_err();

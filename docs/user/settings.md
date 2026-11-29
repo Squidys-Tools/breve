@@ -35,6 +35,8 @@ on the page, and the other way round.
   `%APPDATA%\Microsoft\Windows\SendTo`). Sending files to topsy parks them on the [shelf](shelf.md) and opens
   the tray, whether topsy is running or not. Off until you turn it on.
 - **Clipboard history** and how long it is kept; see [Clipboard history](clipboard-history.md).
+- **Screenshots to the shelf** parks each Win+Shift+S capture on the shelf; see [Screenshots](shelf.md#screenshots).
+  On until you turn it off. Saved in `HKCU\Software\topsy\Screenshots`.
 - **Volume HUD** lets topsy take the volume keys; see [HUDs](huds.md).
 - **Live Activities** shows downloads and Bluetooth audio in the notch; see [Live Activities](live-activities.md).
 - **Check for updates** keeps a nightly build up to date; see below. On until you turn it off. Saved in
