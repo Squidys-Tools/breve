@@ -1,5 +1,6 @@
-//! The HUDs that grow out of the notch when the volume, brightness or battery changes, or an
-//! update is ready: what each one shows, and which battery changes are worth showing.
+//! The HUDs that grow out of the notch when the volume, brightness or battery changes, an update
+//! is ready or topsy starts for the first time: what each one shows, and which battery changes
+//! are worth showing.
 
 use crate::update::Nightly;
 
@@ -20,6 +21,8 @@ pub enum Hud {
     Battery(Battery),
     /// A newer nightly is downloaded; clicking the HUD opens the settings to restart into it.
     Update(Nightly),
+    /// topsy's first launch says where the notch is; clicking it opens the tray.
+    Welcome,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

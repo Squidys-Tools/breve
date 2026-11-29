@@ -22,7 +22,8 @@ from the app you are working in.
 The notch folds away shortly after the cursor leaves it. **Escape** folds a tray you opened with a click, or with *Settings…*,
 at once.
 
-Volume, brightness and battery changes also drop the notch down for a moment; see [HUDs](huds.md).
+Volume, brightness and battery changes also drop the notch down for a moment; see [HUDs](huds.md). The
+first time topsy starts, the notch drops down once by itself to show where it lives; click it to open the tray.
 
 ## Things that may surprise you
 

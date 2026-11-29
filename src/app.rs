@@ -372,6 +372,7 @@ pub fn run() {
         forward(cx, &island, win32::hotkey::heard(), |island, heard, cx| {
             island.update_settings(cx, |state, _| state.heard(heard));
         });
+        crate::welcome::start(cx, &island);
         if let Some(files) = config.transform.clone() {
             crate::transform::open(cx, &island, files);
         }

@@ -30,6 +30,7 @@ mod state;
 mod transform;
 mod tray;
 mod update;
+mod welcome;
 mod win32;
 
 use crate::frame::Mode;
