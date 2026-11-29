@@ -161,11 +161,10 @@ pub fn run() {
     if let Some(pid) = config.replaces {
         win32::process::wait_for_exit(pid);
     }
-    if std::env::args_os()
-        .nth(1)
-        .is_some_and(|arg| arg == "--add-headset")
-    {
-        return headset::report::run();
+    match std::env::args_os().nth(1) {
+        Some(arg) if arg == "--add-headset" => return headset::report::run(),
+        Some(arg) if arg == "--check-selection" => return win32::explorer::check(),
+        Some(_) | None => {}
     }
     // Explorer's Send to starts topsy with the selected paths: a topsy already running takes
     // them, and this one is done.

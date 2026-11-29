@@ -37,6 +37,10 @@ release build (see [Building](building.md)). Each script states its usage in its
   top edge, then only the notch is hit-testable, and it folds once the cursor leaves; neither launching nor the
   reveal changes the foreground window. Last, it puts a borderless fullscreen window in front (`fullscreen.ps1`)
   and checks the edge no longer reveals. Run it on a release build.
+- `check-explorer.ps1`: opens Explorer windows on scratch folders, selects files in them through Shell
+  automation, and checks what `topsy --check-selection` reads back: one file, a zip, several, none, the showing one
+  of two tabs both ways, a second window in front, and a file on the desktop. Quick convert reads the selection
+  through Explorer's own objects, which Windows updates have changed before, so run it after a feature update.
 - `check-glass.ps1`: the blur proof described in [Glass](../internals/glass.md). Shows a stripe window
   (`stripes.ps1`) at the top of the screen for about 50 s.
 - `trace-width.ps1` / `shot.ps1`: sample or screenshot the notch (or, with `shot.ps1 -Rect`, any part of the
