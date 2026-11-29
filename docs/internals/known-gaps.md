@@ -53,6 +53,10 @@ Keep this honest: remove a gap you close, add one you find and leave.
   and not over its buttons. Dragged to a monitor of another DPI, it relies on GPUI's DPI-change handling as the
   basket does; untested. The tray's button shows whether it is out as of the tray's last redraw. Dragging it
   back onto the notch doesn't put it away; its cross does.
+- **Screenshots.** Only Snipping Tool's captures are told apart from other copied images, by the exe that owns
+  the clipboard: Win+PrtScn (saved, not copied), Xbox Game Bar and third-party tools (ShareX, Greenshot) don't
+  reach the shelf. With Snipping Tool's own autosave on, the capture is in Pictures\Screenshots as well. Topsy
+  sees nothing while another topsy keeps the clipboard history, as in a second worktree's run.
 - **Clipboard history.** If another app holds Ctrl+Alt+V the palette can't open (logged), and the hotkey can't be
   changed. Paste sends Ctrl+V, which a terminal that pastes on Ctrl+Shift+V ignores (the entry is still on the
   clipboard). Rich text and HTML are kept as plain text. The cap counts entries, not bytes, so a long history of

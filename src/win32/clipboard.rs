@@ -35,6 +35,7 @@ use super::process::window_exe;
 use crate::log::LogErr;
 use model::clipboard::{Content, fingerprint};
 use model::dib;
+use model::screenshot::is_capture_tool;
 
 const CF_DIB: u32 = 8;
 const CF_UNICODETEXT: u32 = 13;
@@ -46,6 +47,8 @@ pub struct Copy {
     pub content: Content,
     pub pixels: Option<dib::Rgba>,
     pub app: Option<PathBuf>,
+    /// An image copied by a screen capture tool, while screenshots go to the shelf.
+    pub screenshot: bool,
 }
 
 struct Handlers {
@@ -64,6 +67,8 @@ const HOTKEY: (HOT_KEY_MODIFIERS, u32) = (
 );
 /// Off while the user has clipboard history turned off: copies are not even read.
 pub static WATCHING: AtomicBool = AtomicBool::new(true);
+/// On while screenshots go to the shelf: a capture tool's copies are read even with history off.
+pub static SCREENSHOTS: AtomicBool = AtomicBool::new(false);
 
 /// Whether this process is the only one keeping history in `dir`: two would each number
 /// entries from their own count and overwrite and expire each other's files. Held until exit.
@@ -159,8 +164,7 @@ unsafe fn run() {
 
 unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if msg == WM_CLIPBOARDUPDATE {
-        if WATCHING.load(Ordering::Relaxed)
-            && let Some(copy) = unsafe { read(hwnd) }
+        if let Some(copy) = unsafe { read(hwnd) }
             && let Some(handlers) = HANDLERS.get()
         {
             (handlers.copy)(copy);
@@ -179,6 +183,13 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPA
 unsafe fn read(hwnd: HWND) -> Option<Copy> {
     unsafe {
         let app = owner_exe();
+        let capture = SCREENSHOTS.load(Ordering::Relaxed)
+            && (app.as_deref().and_then(Path::file_name))
+                .and_then(|name| name.to_str())
+                .is_some_and(is_capture_tool);
+        if !WATCHING.load(Ordering::Relaxed) && !capture {
+            return None;
+        }
         if !open(hwnd) {
             return None;
         }
@@ -202,6 +213,7 @@ unsafe fn read(hwnd: HWND) -> Option<Copy> {
         };
         CloseClipboard().log_err();
         content.map(|content| Copy {
+            screenshot: capture && pixels.is_some(),
             content,
             pixels,
             app,

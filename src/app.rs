@@ -1,6 +1,6 @@
 //! The app's wiring: opening the island, and connecting the threads and the tray icon to it.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use gpui::{App, Application, Bounds, Context, Entity, point, prelude::*, px, size};
@@ -14,7 +14,8 @@ use crate::tray::{self, TrayEvent};
 use crate::win32::inbox::Delivery;
 use crate::win32::sendto;
 use crate::{
-    Island, Mode, activity, autostart, config, headset, install, log, look, state, update, win32,
+    Island, Mode, activity, autostart, config, headset, install, log, look, screenshot, state,
+    update, win32,
 };
 use model::edge::EdgeZone;
 use model::jiggle::JiggleConfig;
@@ -98,9 +99,16 @@ impl Island {
             Setting::Autostart
             | Setting::SendTo
             | Setting::Clipboard
+            | Setting::Screenshots
             | Setting::VolumeHud
             | Setting::Updates => {}
         }
+    }
+
+    /// A screenshot was saved: park it and open the tray, as for Send to.
+    fn on_screenshot(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        log(&format!("screenshot {}", path.display()));
+        self.on_sent(vec![path], cx);
     }
 
     /// Paths sent from Explorer's Send to (or given on the command line): park them and open
@@ -185,6 +193,16 @@ pub fn run() {
         persistence.shelf.len(),
         saved_basket.shelf.len()
     ));
+    let parked = (persistence.writer.is_some()).then(|| {
+        (persistence.shelf.items().iter())
+            .chain(saved_basket.shelf.items())
+            .map(|item| item.path.clone())
+            .collect()
+    });
+    // Beside the clipboard's folder; no watcher, no screenshots.
+    let screenshots = (config.clipboard.as_deref())
+        .and_then(Path::parent)
+        .map(|dir| screenshot::start(dir.join("screenshots"), parked));
     let app = Application::new().with_assets(crate::icons::Assets);
     app.run(move |cx: &mut App| {
         let display = cx.primary_display();
@@ -353,8 +371,15 @@ pub fn run() {
         if let Some(files) = config.transform.clone() {
             crate::transform::open(cx, &island, files);
         }
-        if let Some(events) = crate::clipboard::start(config.clipboard.clone()) {
+        let (shots, saved) = match screenshots {
+            Some((shots, saved)) => (shots, Some(saved)),
+            None => (async_channel::bounded(1).0, None),
+        };
+        if let Some(events) = crate::clipboard::start(config.clipboard.clone(), shots) {
             crate::clipboard::palette::listen(cx, events);
+        }
+        if let Some(saved) = saved {
+            forward(cx, &island, saved, Island::on_screenshot);
         }
 
         // Real input: the global mouse hook reports jiggles, the top edge and button releases.

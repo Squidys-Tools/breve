@@ -9,7 +9,7 @@ mod page;
 pub(crate) use page::{Effect, Section, State, WIDTH};
 
 use crate::win32::sendto;
-use crate::{activity, autostart, clipboard, hud, look, update};
+use crate::{activity, autostart, clipboard, hud, look, screenshot, update};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Setting {
@@ -19,6 +19,8 @@ pub enum Setting {
     SendTo,
     /// Keep what is copied (`clipboard`).
     Clipboard,
+    /// Park each Win+Shift+S capture on the shelf (`screenshot`).
+    Screenshots,
     /// Take the volume keys and show topsy's HUD for them (`hud`).
     VolumeHud,
     /// Downloads and Bluetooth audio in the notch (`activity`).
@@ -31,12 +33,13 @@ pub enum Setting {
 
 impl Setting {
     /// In the order the menu and the page show them.
-    pub const ALL: [Setting; 8] = [
+    pub const ALL: [Setting; 9] = [
         Setting::Black,
         Setting::LiveGlass,
         Setting::Autostart,
         Setting::SendTo,
         Setting::Clipboard,
+        Setting::Screenshots,
         Setting::VolumeHud,
         Setting::LiveActivities,
         Setting::Updates,
@@ -50,6 +53,7 @@ impl Setting {
             Setting::Autostart => "Start with &Windows",
             Setting::SendTo => "Show in Sen&d to",
             Setting::Clipboard => "Clipboard &history",
+            Setting::Screenshots => "&Screenshots to the shelf",
             Setting::VolumeHud => "&Volume HUD",
             Setting::LiveActivities => "&Live Activities",
             Setting::Updates => "Check for &updates",
@@ -68,6 +72,7 @@ impl Setting {
             Setting::Autostart => autostart::is_enabled(),
             Setting::SendTo => sendto::is_enabled(),
             Setting::Clipboard => clipboard::is_enabled(),
+            Setting::Screenshots => screenshot::is_enabled(),
             Setting::VolumeHud => hud::takes_volume_keys(),
             Setting::LiveActivities => activity::is_enabled(),
             Setting::Updates => update::is_enabled(),
@@ -87,6 +92,7 @@ impl Setting {
                 .and_then(|exe| sendto::enable(&exe)),
             Setting::SendTo => sendto::disable(),
             Setting::Clipboard => clipboard::set_enabled(on),
+            Setting::Screenshots => screenshot::set_enabled(on),
             Setting::VolumeHud => hud::set_volume_keys(on),
             Setting::LiveActivities => activity::set_enabled(on),
             Setting::Updates => update::set_enabled(on),

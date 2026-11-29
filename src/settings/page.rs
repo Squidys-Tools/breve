@@ -306,7 +306,9 @@ impl Setting {
                 Section::Notch
             }
             Setting::Clipboard => Section::Clipboard,
-            Setting::Autostart | Setting::SendTo | Setting::Updates => Section::General,
+            Setting::Autostart | Setting::SendTo | Setting::Screenshots | Setting::Updates => {
+                Section::General
+            }
         }
     }
 
@@ -318,6 +320,7 @@ impl Setting {
             Setting::Autostart => "Start topsy when you sign in",
             Setting::SendTo => "In Explorer's right-click menu",
             Setting::Clipboard => "Keep what you copy, to paste it again later",
+            Setting::Screenshots => "Win+Shift+S captures wait on the shelf",
             Setting::VolumeHud => "The volume keys' level, in the notch",
             Setting::LiveActivities => "Downloads and Bluetooth audio",
             Setting::Updates => "Newer nightlies, installed on restart",
