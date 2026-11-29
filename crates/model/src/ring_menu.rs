@@ -1,0 +1,273 @@
+//! Quick convert's ring, after Zest's: what a selection is offered on the first ring and the
+//! second, and which sector a point is over. Files of one kind always get the same choices in
+//! the same order, so each sits at the same angle every time and a flick toward it becomes habit.
+
+use std::f32::consts::TAU;
+use std::path::{Path, PathBuf};
+
+use crate::image_ops::Format;
+use crate::pdf::PageFormat;
+use crate::transform::Kind;
+use crate::video::{AudioFormat, VideoFormat};
+
+/// A sector on either ring.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Choice {
+    /// Opens the second ring: the formats files of this kind convert to.
+    Convert(Kind),
+    /// Runs as soon as it's picked.
+    Pick(Pick),
+}
+
+/// What picking a sector does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pick {
+    /// Transform's Convert, `format` being the place in the panel's list for `kind`, which is
+    /// what the panel's `Options::convert` holds.
+    Convert { kind: Kind, format: usize },
+    /// Transform's Zip.
+    Zip,
+    /// Each zip extracts to a folder beside it.
+    Extract,
+    /// The Transform panel opens with the files, for anything that needs options.
+    More,
+}
+
+/// What a click on a sector did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Click {
+    /// Nothing is there.
+    Miss,
+    /// The second ring took the first's place.
+    Opened,
+    /// This is what to run.
+    Picked(Pick),
+}
+
+/// The ring on screen: the first, or the second once Convert is opened.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Ring {
+    choices: Vec<Choice>,
+}
+
+impl Ring {
+    pub fn new(files: &[PathBuf]) -> Ring {
+        Ring {
+            choices: first_ring(files),
+        }
+    }
+
+    /// The sectors, clockwise from the top.
+    pub fn choices(&self) -> &[Choice] {
+        &self.choices
+    }
+
+    pub fn click(&mut self, sector: usize) -> Click {
+        match self.choices.get(sector).copied() {
+            None => Click::Miss,
+            Some(Choice::Convert(kind)) => {
+                self.choices = second_ring(kind);
+                Click::Opened
+            }
+            Some(Choice::Pick(pick)) => Click::Picked(pick),
+        }
+    }
+}
+
+/// How many formats Convert offers files of `kind`, as the panel lists them: the video formats
+/// then a video's sound alone, for a video.
+pub fn formats(kind: Kind) -> usize {
+    match kind {
+        Kind::Image => Format::ALL.len(),
+        Kind::Video => VideoFormat::ALL.len() + AudioFormat::FROM_VIDEO.len(),
+        Kind::Audio => AudioFormat::ALL.len(),
+        Kind::Pdf => PageFormat::ALL.len(),
+        Kind::Other => 0,
+    }
+}
+
+fn is_zip(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("zip"))
+}
+
+/// The first ring for `files` (files, not folders): Extract when they're all zips, Convert when
+/// they're all one kind Convert takes, then Zip, which a lone zip doesn't get, and More last.
+/// Empty for no files.
+pub fn first_ring(files: &[PathBuf]) -> Vec<Choice> {
+    let Some(first) = files.first() else {
+        return Vec::new();
+    };
+    let zips = files.iter().all(|file| is_zip(file));
+    let kind = Kind::of(first);
+    let mut ring = Vec::new();
+    if zips {
+        ring.push(Choice::Pick(Pick::Extract));
+    }
+    if formats(kind) > 0 && files.iter().all(|file| Kind::of(file) == kind) {
+        ring.push(Choice::Convert(kind));
+    }
+    if !(zips && files.len() == 1) {
+        ring.push(Choice::Pick(Pick::Zip));
+    }
+    ring.push(Choice::Pick(Pick::More));
+    ring
+}
+
+/// The second ring: every format files of `kind` convert to, in the panel's order.
+pub fn second_ring(kind: Kind) -> Vec<Choice> {
+    (0..formats(kind))
+        .map(|format| Choice::Pick(Pick::Convert { kind, format }))
+        .collect()
+}
+
+/// The angle of the middle of sector `index` of `count`, in radians clockwise from the top.
+pub fn middle(index: usize, count: usize) -> f32 {
+    index as f32 / count as f32 * TAU
+}
+
+/// The sector of `count`, laid evenly round the ring from the top, that a point `offset` from
+/// the ring's centre (x right, y down) is over. `None` in the hole inside `inner` and past
+/// `outer`, so a press in the middle picks nothing.
+pub fn sector_at(offset: (f32, f32), count: usize, (inner, outer): (f32, f32)) -> Option<usize> {
+    let (x, y) = offset;
+    if count == 0 || !(inner..=outer).contains(&x.hypot(y)) {
+        return None;
+    }
+    let clockwise = x.atan2(-y).rem_euclid(TAU);
+    let width = TAU / count as f32;
+    Some(((clockwise + width / 2.0) / width) as usize % count)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const BAND: (f32, f32) = (52.0, 112.0);
+
+    fn files(names: &[&str]) -> Vec<PathBuf> {
+        names
+            .iter()
+            .map(|name| PathBuf::from(r"C:\in").join(name))
+            .collect()
+    }
+
+    #[test]
+    fn the_first_ring_follows_the_files() {
+        use Choice::Pick as P;
+        let (zip, extract, more) = (P(Pick::Zip), P(Pick::Extract), P(Pick::More));
+        let convert = |kind| Choice::Convert(kind);
+        assert_eq!(
+            first_ring(&files(&["photo.png"])),
+            [convert(Kind::Image), zip, more]
+        );
+        assert_eq!(
+            first_ring(&files(&["a.MOV", "b.mp4"])),
+            [convert(Kind::Video), zip, more]
+        );
+        assert_eq!(
+            first_ring(&files(&["song.flac"])),
+            [convert(Kind::Audio), zip, more]
+        );
+        assert_eq!(
+            first_ring(&files(&["doc.pdf"])),
+            [convert(Kind::Pdf), zip, more]
+        );
+        assert_eq!(
+            first_ring(&files(&["bundle.zip"])),
+            [extract, more],
+            "a lone zip only extracts"
+        );
+        assert_eq!(
+            first_ring(&files(&["a.zip", "b.ZIP"])),
+            [extract, zip, more]
+        );
+        assert_eq!(
+            first_ring(&files(&["a.png", "b.mp3"])),
+            [zip, more],
+            "converting needs one kind"
+        );
+        assert_eq!(first_ring(&files(&["notes.txt"])), [zip, more]);
+        assert!(first_ring(&[]).is_empty());
+        assert!(Ring::new(&[]).choices().is_empty());
+    }
+
+    #[test]
+    fn a_kind_gets_the_same_ring_however_many_files() {
+        assert_eq!(
+            first_ring(&files(&["a.png"])),
+            first_ring(&files(&["a.jpg", "b.webp", "c.heic"]))
+        );
+    }
+
+    #[test]
+    fn convert_opens_the_formats_and_a_format_is_picked() {
+        let mut ring = Ring::new(&files(&["clip.mp4"]));
+        assert_eq!(ring.click(0), Click::Opened);
+        assert_eq!(
+            ring.choices().len(),
+            9,
+            "five video formats, four for the sound alone"
+        );
+        assert_eq!(
+            ring.click(1),
+            Click::Picked(Pick::Convert {
+                kind: Kind::Video,
+                format: 1
+            })
+        );
+        assert_eq!(ring.click(9), Click::Miss);
+    }
+
+    #[test]
+    fn a_pick_on_the_first_ring_runs_at_once() {
+        let mut ring = Ring::new(&files(&["a.png", "b.mp3"]));
+        assert_eq!(ring.click(0), Click::Picked(Pick::Zip));
+        assert_eq!(ring.click(1), Click::Picked(Pick::More));
+        assert_eq!(ring.click(2), Click::Miss);
+        assert_eq!(ring.choices().len(), 2, "a miss changes nothing");
+    }
+
+    #[test]
+    fn the_first_sector_is_at_the_top_and_the_rest_go_clockwise() {
+        assert_eq!(sector_at((0.0, -80.0), 4, BAND), Some(0));
+        assert_eq!(sector_at((80.0, 0.0), 4, BAND), Some(1));
+        assert_eq!(sector_at((0.0, 80.0), 4, BAND), Some(2));
+        assert_eq!(sector_at((-80.0, 0.0), 4, BAND), Some(3));
+        assert_eq!(
+            sector_at((-10.0, -80.0), 4, BAND),
+            Some(0),
+            "left of the top"
+        );
+    }
+
+    #[test]
+    fn the_hole_and_beyond_the_ring_pick_nothing() {
+        assert_eq!(sector_at((0.0, 0.0), 3, BAND), None);
+        assert_eq!(sector_at((0.0, -40.0), 3, BAND), None);
+        assert_eq!(sector_at((0.0, -120.0), 3, BAND), None);
+        assert_eq!(sector_at((0.0, -80.0), 0, BAND), None);
+    }
+
+    #[test]
+    fn every_point_on_the_band_is_over_the_sector_drawn_there() {
+        for count in 1..=10 {
+            for index in 0..count {
+                let angle = middle(index, count);
+                let point = (80.0 * angle.sin(), -80.0 * angle.cos());
+                assert_eq!(
+                    sector_at(point, count, BAND),
+                    Some(index),
+                    "{index} of {count}"
+                );
+            }
+            let hits = (0..360)
+                .filter_map(|degree| {
+                    let angle = (degree as f32).to_radians();
+                    sector_at((80.0 * angle.sin(), -80.0 * angle.cos()), count, BAND)
+                })
+                .count();
+            assert_eq!(hits, 360, "no gaps with {count} sectors");
+        }
+    }
+}
