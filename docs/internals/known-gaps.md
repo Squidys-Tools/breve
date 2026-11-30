@@ -72,9 +72,12 @@ Keep this honest: remove a gap you close, add one you find and leave.
 - **HUDs.** Brightness shows only for displays whose driver reports to WMI (a laptop's own panel, not an external
   monitor), and next to Windows' own brightness flyout. Volume keys that a keyboard's own software handles
   without sending the standard key codes don't reach topsy, and with no output device a volume key does nothing.
-  The HUD shows over a fullscreen video or game, since the key was taken from Windows. The Energy Saver HUD is
-  untested before Windows 11 24H2 (where Battery Saver stands in), and a low battery and Energy Saver coming on
-  more than a second apart show as two HUDs. No Caps Lock, keyboard backlight or device HUDs yet.
+  The volume HUD shows over a fullscreen video or game, since the key was taken from Windows, and so does the lock
+  HUD. The Energy Saver HUD is untested before Windows 11 24H2 (where Battery Saver stands in), and a low battery
+  and Energy Saver coming on more than a second apart show as two HUDs. A remapper whose hook runs after topsy's
+  and swallows Caps Lock or Num Lock still gets a lock HUD for a toggle that never happened, and with Windows set
+  to turn Caps Lock off with Shift, Caps Lock pressed while on says Off and Shift turning it off shows nothing. No
+  Scroll Lock, keyboard backlight or device HUDs yet.
 - **Live Activities.** Only the Downloads folder is watched, so a download saved elsewhere doesn't show, and a
   file any app writes there as `.part` or `.crdownload` counts as a download. Earbuds' battery changes are
   followed with a `DeviceWatcher`, and models are recognised by product id; neither is checked with real

@@ -19,6 +19,7 @@ mod hook;
 pub mod hotkey;
 pub mod http;
 pub mod inbox;
+pub mod keys;
 pub mod location;
 mod menu;
 pub mod meter;

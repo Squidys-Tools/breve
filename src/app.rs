@@ -101,6 +101,7 @@ impl Island {
             | Setting::Clipboard
             | Setting::Screenshots
             | Setting::VolumeHud
+            | Setting::LockHud
             | Setting::Updates
             | Setting::QuickConvert => {}
         }
