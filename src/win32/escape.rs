@@ -2,8 +2,8 @@
 //! low-level keyboard hook, installed only while such a tray is open. It takes Escape from the
 //! app in front, unless a mouse button is down (Escape cancels a drag), a menu is up (Escape
 //! closes it) or a window of topsy's is in front (the Transform panel and the clipboard strip
-//! take Escape themselves); every other key passes straight through. A release goes where its
-//! press went ([`EscapeTake`]).
+//! take Escape themselves); every other key passes straight through. Its repeats and release go
+//! where the press went ([`EscapeTake`]).
 
 use std::sync::mpsc;
 use std::sync::{Mutex, OnceLock};

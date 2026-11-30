@@ -1,27 +1,27 @@
 //! Which Escape key events the island takes from the app in front while a tray opened to look is
-//! up. A press is taken unless something else is in the middle of using Escape; a release goes
-//! wherever its press went. Taking the release of a press that closed a menu would leave Escape
+//! up. A press is taken unless something else is in the middle of using Escape; its auto-repeats
+//! and its release go wherever it went. Taking the release of a press that closed a menu would leave Escape
 //! held down for the whole system, and the next drag anywhere would cancel itself.
 
-/// Remembers whether the last Escape press was taken, so its release goes the same way.
+/// While Escape is held, whether its press was taken, so its repeats and release go the same way.
 #[derive(Debug, Default)]
 pub struct EscapeTake {
-    press_taken: bool,
+    held: Option<bool>,
 }
 
 impl EscapeTake {
     pub const fn new() -> Self {
-        Self { press_taken: false }
+        Self { held: None }
     }
 
     /// Whether to take this Escape event. `busy`: a drag, a menu or a window of topsy's own wants
-    /// Escape, so a press goes to it. A release ignores `busy`: the menu it closed is gone by then.
+    /// Escape, so a new press goes to it. Repeats and the release ignore `busy`: the menu the
+    /// press closed is gone by then.
     pub fn take(&mut self, down: bool, busy: bool) -> bool {
         if down {
-            self.press_taken = !busy;
-            self.press_taken
+            *self.held.get_or_insert(!busy)
         } else {
-            std::mem::take(&mut self.press_taken)
+            self.held.take().unwrap_or(false)
         }
     }
 }
@@ -44,12 +44,15 @@ mod tests {
     }
 
     #[test]
-    fn auto_repeat_follows_the_latest_press() {
+    fn auto_repeat_follows_its_press() {
         let mut escape = EscapeTake::new();
-        assert!(escape.take(true, false));
-        assert!(escape.take(true, false));
-        // A menu came up while the key was held: from here the presses are the menu's.
+        // Held to close a menu: the repeats after the menu is gone, and the release, pass too.
         assert!(!escape.take(true, true));
+        assert!(!escape.take(true, false));
         assert!(!escape.take(false, false));
+        // Held to fold the tray: the repeats are taken with the press.
+        assert!(escape.take(true, false));
+        assert!(escape.take(true, true));
+        assert!(escape.take(false, false));
     }
 }
