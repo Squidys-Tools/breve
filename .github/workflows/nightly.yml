@@ -97,7 +97,7 @@ jobs:
           To install, download \`topsy-setup.exe\` and run it: it installs topsy for you and starts
           it, with nothing to answer and no admin rights. topsy is not code-signed, so Windows
           SmartScreen warns the first time: choose **More info**, then **Run anyway**. A nightly
-          updates itself; one from before the updater is updated by running this setup."
+          updates itself; one from before the updater is updated by quitting it and running this setup."
           start_tag=()
           if [[ -n $PREVIOUS_TAG ]]; then start_tag=(--notes-start-tag "$PREVIOUS_TAG"); fi
           gh release create "v$VERSION" topsy-setup.exe topsy.exe SHA256SUMS \
