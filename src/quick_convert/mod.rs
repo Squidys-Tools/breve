@@ -10,7 +10,7 @@ mod ring;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
-use gpui::{App, AppContext, Entity, WeakEntity};
+use gpui::{App, Entity, WeakEntity};
 
 use crate::autostart::RegString;
 use crate::log::LogErr;
@@ -18,6 +18,7 @@ use crate::transform::{self, Options};
 use crate::win32::explorer::{self, Unread};
 use crate::win32::{self, hotkey as keys};
 use crate::{Island, archive, config, log};
+use model::archive::Verb;
 use model::explorer::Selected;
 use model::hotkey::{DEFAULT, Hotkey};
 use model::ring_menu::Pick;
@@ -155,27 +156,22 @@ fn run(cx: &mut App, island: &Entity<Island>, files: Vec<PathBuf>, pick: Pick) {
             }
             transform::run(cx, island, files, Action::Zip, options);
         }
-        Pick::Extract => {
-            let island = island.downgrade();
-            let extracting = cx.background_spawn(async move {
-                (files.iter())
-                    .filter_map(|zip| {
-                        archive::extract(zip)
-                            .map_err(|err| {
-                                eprintln!("topsy: could not extract {}: {err}", zip.display())
-                            })
-                            .ok()
-                    })
-                    .collect::<Vec<_>>()
-            });
-            cx.spawn(async move |cx| {
-                let folders = extracting.await;
-                island
-                    .update(cx, |island, cx| island.add_paths(folders, cx))
-                    .log_err();
-            })
-            .detach();
-        }
+        Pick::Extract => island.update(cx, |_, cx| {
+            for zip in files {
+                let name = (zip.file_name())
+                    .map_or_else(String::new, |file| file.to_string_lossy().into());
+                let job = move |watch: &mut archive::Watch| archive::extract(&zip, watch);
+                archive::job::run(
+                    Verb::Extract,
+                    name,
+                    job,
+                    cx,
+                    |island: &mut Island, folder, cx| {
+                        island.add_paths(vec![folder], cx);
+                    },
+                );
+            }
+        }),
         Pick::More => transform::open(cx, island, files),
     }
 }
