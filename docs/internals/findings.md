@@ -18,8 +18,11 @@ take the foreground (AGENTS.md, rule 2 of what we never compromise on), and thes
   own, which is made foreground for the menu and hands foreground back to the window that had it after, or keys
   go nowhere until the next click.
 - **Menus open on the button's release.** Opened on the press, the release still goes to the window under it and
-  the menu never gets the keyboard: Esc and its access keys do nothing. The basket and the clipboard palette both
-  do this.
+  the menu never gets the keyboard: Esc and its access keys do nothing. The chips, the basket and the clipboard
+  palette all do this.
+- **A keyboard hook that takes a key takes its release only if it took the press.** Swallowing a release whose
+  press went elsewhere (Escape closing a menu) leaves the key held down for the whole system, and the next drag
+  anywhere cancels itself. The Escape hook follows `model::escape`.
 - **The share sheet only comes up over the foreground window.** Otherwise it reports success and never asks for
   the files, so *Share…* brings the basket (or the island) to the front first.
 - **`SetCursorPos` does not reliably reach `WH_MOUSE_LL`**; test input must be `mouse_event`/`SendInput`.

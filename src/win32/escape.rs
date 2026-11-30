@@ -2,7 +2,8 @@
 //! low-level keyboard hook, installed only while such a tray is open. It takes Escape from the
 //! app in front, unless a mouse button is down (Escape cancels a drag), a menu is up (Escape
 //! closes it) or a window of topsy's is in front (the Transform panel and the clipboard strip
-//! take Escape themselves); every other key passes straight through.
+//! take Escape themselves); every other key passes straight through. Its repeats and release go
+//! where the press went ([`EscapeTake`]).
 
 use std::sync::mpsc;
 use std::sync::{Mutex, OnceLock};
@@ -16,14 +17,17 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, DispatchMessageW, GUI_INMENUMODE, GUI_POPUPMENUMODE, GUITHREADINFO,
     GetForegroundWindow, GetGUIThreadInfo, GetMessageW, GetWindowThreadProcessId, HC_ACTION,
     KBDLLHOOKSTRUCT, MSG, PostThreadMessageW, SetWindowsHookExW, UnhookWindowsHookEx,
-    WH_KEYBOARD_LL, WM_KEYDOWN, WM_QUIT,
+    WH_KEYBOARD_LL, WM_KEYDOWN, WM_QUIT, WM_SYSKEYDOWN,
 };
 
 use crate::log::LogErr;
+use model::escape::EscapeTake;
 
 static PRESSED: OnceLock<async_channel::Sender<()>> = OnceLock::new();
 /// The hook thread's id while Escape is taken.
 static HOOK: Mutex<Option<u32>> = Mutex::new(None);
+/// Only the hook's thread uses it. Reset for each hook: a release can come after the last unhook.
+static TAKE: Mutex<EscapeTake> = Mutex::new(EscapeTake::new());
 
 /// Each Escape taken while [`take`] has it.
 pub fn presses() -> async_channel::Receiver<()> {
@@ -52,6 +56,7 @@ fn spawn_hook() -> Option<u32> {
     let spawned = std::thread::Builder::new()
         .name("topsy-escape".into())
         .spawn(move || unsafe {
+            *TAKE.lock().unwrap_or_else(|e| e.into_inner()) = EscapeTake::new();
             let hook = match SetWindowsHookExW(WH_KEYBOARD_LL, Some(key_proc), None, 0) {
                 Ok(hook) => hook,
                 Err(err) => {
@@ -97,11 +102,15 @@ unsafe extern "system" fn key_proc(code: i32, wparam: WPARAM, lparam: LPARAM) ->
     {
         // SAFETY: for HC_ACTION, `lparam` points at the key's KBDLLHOOKSTRUCT.
         let info = unsafe { &*(lparam.0 as *const KBDLLHOOKSTRUCT) };
-        if VIRTUAL_KEY(info.vkCode as u16) == VK_ESCAPE && !busy() {
-            if wparam.0 as u32 == WM_KEYDOWN {
-                pressed.try_send(()).log_err();
+        if VIRTUAL_KEY(info.vkCode as u16) == VK_ESCAPE {
+            let down = matches!(wparam.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
+            let mut take = TAKE.lock().unwrap_or_else(|e| e.into_inner());
+            if take.take(down, down && busy()) {
+                if wparam.0 as u32 == WM_KEYDOWN {
+                    pressed.try_send(()).log_err();
+                }
+                return LRESULT(1);
             }
-            return LRESULT(1);
         }
     }
     unsafe { CallNextHookEx(None, code, wparam, lparam) }

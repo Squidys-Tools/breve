@@ -206,10 +206,15 @@ impl Island {
                 cx.stop_propagation();
                 this.click_chip(index, cx);
             }))
+            // This chip's menu, not the island's. It opens on the release: opened on the press,
+            // the release goes to the island and the menu never gets the keyboard.
             .on_mouse_down(
                 MouseButton::Right,
-                cx.listener(move |this, _: &MouseDownEvent, _window, cx| {
-                    // This chip's menu, not the island's.
+                cx.listener(|_, _: &MouseDownEvent, _window, cx| cx.stop_propagation()),
+            )
+            .on_mouse_up(
+                MouseButton::Right,
+                cx.listener(move |this, _: &gpui::MouseUpEvent, _window, cx| {
                     cx.stop_propagation();
                     this.chip_menu(index, cx);
                 }),
