@@ -117,3 +117,6 @@ Keep this honest: remove a gap you close, add one you find and leave.
 - **Updates.** A nightly trusts what it downloads over HTTPS from the GitHub release, and the `SHA256SUMS` beside
   it comes from the same release: nothing is signed, so a tampered release would be installed. The check thread
   sleeps 4 hours at a time, so after the PC sleeps the next check can come late.
+- **The setup installs to one place**, `%LOCALAPPDATA%\Programs\topsy`, and only replaces a topsy there. One put
+  elsewhere by hand keeps running and keeps *Start with Windows* pointed at it, while Start and Installed apps
+  move to the new one.

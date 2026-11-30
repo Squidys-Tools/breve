@@ -1,7 +1,8 @@
 name: build
 
-# Builds topsy.exe with the GNU toolchain and runs the gates on every PR. The exe is uploaded,
-# so it can be tried on a machine with no Rust, MinGW or Windows SDK, only for main and for
+# Builds topsy.exe with the GNU toolchain and runs the gates on every PR, then topsy-setup.exe,
+# which carries that exe and installs it. Both are uploaded,
+# so they can be tried on a machine with no Rust, MinGW or Windows SDK, only for main and for
 # runs started by hand: `gh workflow run build.yml --ref <branch>` (or Run workflow on the
 # Actions tab). nightly.yml calls it with the version to stamp into the exe.
 
@@ -83,11 +84,17 @@ jobs:
       - run: cargo clippy --release --workspace --all-targets --locked -- -D warnings
       - run: cargo test --release --workspace --locked
       - run: cargo build --release --locked
+      # After topsy.exe, which it carries (crates/setup/build.rs).
+      - run: cargo build --release --locked -p topsy-setup
+        env:
+          TOPSY_SETUP_PAYLOAD: ${{ github.workspace }}/target/release/topsy.exe
 
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'pull_request'
         with:
           name: topsy-windows-gnu
-          path: target/release/topsy.exe
+          path: |
+            target/release/topsy.exe
+            target/release/topsy-setup.exe
           if-no-files-found: error
           retention-days: 30

@@ -2,19 +2,25 @@
 //! launchers such as Raycast find, and an entry in Settings' Installed apps, whose Uninstall runs
 //! `topsy.exe --uninstall`. Both are the user's own, so no admin rights. Only a nightly registers
 //! itself, at every launch, so the entries follow the exe if it moves and a development build
-//! never shows up in Start.
+//! never shows up in Start. topsy-setup.exe (`crates/setup`) installs one with `--install`.
 
+use std::fs;
+use std::io;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use model::update::EXE;
 use windows::Win32::UI::Shell::FOLDERID_Programs;
+use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW};
+use windows::core::{HSTRING, w};
 
 use crate::autostart::{self, RegString, command_for, exe_in};
 use crate::log::LogErr;
 use crate::update;
 use crate::win32::{inbox, same_path, sendto, shortcut};
 
+const INSTALL: &str = "--install";
 const UNINSTALL: &str = "--uninstall";
 const ENTRY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\topsy";
 const DESCRIPTION: &str = "A glass island at the top of the screen";
@@ -61,14 +67,41 @@ pub fn register(exe: &Path) {
     }
 }
 
+fn asked(flag: &str) -> bool {
+    std::env::args_os().nth(1).is_some_and(|arg| arg == flag)
+}
+
+/// `topsy.exe --install`, which topsy-setup.exe runs on the exe it unpacked: copy this exe to
+/// `%LOCALAPPDATA%\Programs\topsy`, over the topsy there (asked to quit first), and start it
+/// there, where it registers itself. A failure is shown here: the setup only waits for this to
+/// end. True if this launch asked for it.
+pub fn install_if_asked() -> bool {
+    if !asked(INSTALL) {
+        return false;
+    }
+    if let Err(err) = std::env::current_exe().and_then(|exe| install(&exe)) {
+        let text = HSTRING::from(format!("topsy couldn't be installed.\n\n{err}"));
+        unsafe { MessageBoxW(None, &text, w!("topsy setup"), MB_OK | MB_ICONERROR) };
+    }
+    true
+}
+
+fn install(from: &Path) -> io::Result<()> {
+    let base = std::env::var_os("LOCALAPPDATA")
+        .ok_or_else(|| io::Error::other("There's no local app data folder."))?;
+    let dir = PathBuf::from(base).join("Programs").join("topsy");
+    fs::create_dir_all(&dir)?;
+    let exe = dir.join(EXE);
+    inbox::quit(&exe);
+    fs::copy(from, &exe)?;
+    Command::new(&exe).current_dir(&dir).spawn().map(drop)
+}
+
 /// `topsy.exe --uninstall`: quit the topsy running this exe, take away each entry that starts
 /// this exe, and delete it once this process has gone. The shelf, the clipboard history and the
 /// settings stay, as most uninstallers leave a user's data. True if this launch asked for it.
 pub fn uninstall_if_asked() -> bool {
-    if std::env::args_os()
-        .nth(1)
-        .is_none_or(|arg| arg != UNINSTALL)
-    {
+    if !asked(UNINSTALL) {
         return false;
     }
     if let Ok(exe) = std::env::current_exe() {

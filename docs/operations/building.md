@@ -34,3 +34,10 @@ Or skip building altogether and download the exe CI builds; see [CI](ci.md).
 Use a release build (`cargo build --release`) to judge anything about focus or footprint. A debug build is a
 console app, and the console window it opens takes foreground focus at launch. Release builds use the GUI
 subsystem.
+
+To build the installer too, build topsy first, then `topsy-setup.exe` around it:
+
+```powershell
+cargo build --release
+$env:TOPSY_SETUP_PAYLOAD = "$PWD\target\release\topsy.exe"; cargo build --release -p topsy-setup
+```
