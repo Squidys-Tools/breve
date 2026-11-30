@@ -177,7 +177,7 @@ pub(crate) fn forward<V: 'static, E: 'static>(
 }
 
 pub fn run() {
-    if install::uninstall_if_asked() {
+    if install::uninstall_if_asked() || install::install_if_asked() {
         return;
     }
     let config = config::get();

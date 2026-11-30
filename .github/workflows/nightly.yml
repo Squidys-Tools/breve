@@ -1,7 +1,8 @@
 name: nightly
 
 # Publishes main as an unsigned nightly prerelease, v<next patch>-nightly.<UTC date>.<run>, with
-# topsy.exe and its SHA256SUMS. Scheduled runs publish only when main has moved since the last
+# topsy-setup.exe (what people download), topsy.exe (what a nightly updates itself to) and their
+# SHA256SUMS. Scheduled runs publish only when main has moved since the last
 # nightly. Run by hand (`gh workflow run nightly.yml`) to publish main now. Set the repository
 # variable PAUSE_NIGHTLY to true to stop scheduled runs.
 
@@ -90,15 +91,16 @@ jobs:
         run: |
           set -euo pipefail
           cd dist
-          sha256sum topsy.exe > SHA256SUMS
+          sha256sum topsy-setup.exe topsy.exe > SHA256SUMS
           notes="Nightly build of \`main\` at ${GITHUB_SHA::12}. It may be broken.
 
-          topsy is not code-signed, so Windows SmartScreen warns the first time it runs: choose
-          **More info**, then **Run anyway**. A nightly updates itself; one from before the updater
-          is updated by quitting topsy and replacing its \`topsy.exe\` with this one."
+          To install, download \`topsy-setup.exe\` and run it: it installs topsy for you and starts
+          it, with nothing to answer and no admin rights. topsy is not code-signed, so Windows
+          SmartScreen warns the first time: choose **More info**, then **Run anyway**. A nightly
+          updates itself; one from before the updater is updated by running this setup."
           start_tag=()
           if [[ -n $PREVIOUS_TAG ]]; then start_tag=(--notes-start-tag "$PREVIOUS_TAG"); fi
-          gh release create "v$VERSION" topsy.exe SHA256SUMS \
+          gh release create "v$VERSION" topsy-setup.exe topsy.exe SHA256SUMS \
             -R "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "topsy Nightly $VERSION (${GITHUB_SHA::12})" \

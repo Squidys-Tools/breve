@@ -34,14 +34,14 @@ that holds your files, shows what is playing and keeps your clipboard. Native Ru
 
 topsy has no stable release yet. A nightly build of `main` comes out every 8 hours when something has changed:
 
-1. Download `topsy.exe` from the newest **Nightly** on the
+1. Download `topsy-setup.exe` from the newest **Nightly** on the
    [releases page](https://github.com/Squidys-Tools/topsy/releases).
-2. Put it somewhere it can stay, such as `%LOCALAPPDATA%\Programs\topsy`, and run it. No installer and no admin
-   rights are needed.
+2. Run it. It installs topsy in `%LOCALAPPDATA%\Programs\topsy` and starts it, with nothing to answer and no
+   admin rights. Running it again reinstalls over the topsy already there.
 3. topsy is not code-signed, so Windows SmartScreen warns the first time: choose **More info**, then **Run
    anyway**.
 
-It adds itself to Start and to *Installed apps*, where *Uninstall* removes it. Turn on *Start with Windows*
+topsy adds itself to Start and to *Installed apps*, where *Uninstall* removes it. Turn on *Start with Windows*
 from the tray icon's menu to keep it running. topsy keeps itself up to date: when a
 newer nightly is downloaded, the notch says so and *Restart to update* installs it
 ([Updates](./docs/user/settings.md#updates)). The settings window shows which build you run.

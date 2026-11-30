@@ -11,7 +11,12 @@ The binary imports `msvcrt.dll`, with no VCRUNTIME or MSVCP to install. How to s
 - **The icon is drawn in code and linked as a `.res`.** `build.rs` draws the icon (`crates/model/src/app_icon.rs`),
   writes it as a binary `.res`, and the same MinGW's `windres` turns it into an object linked into the exe, so no
   `.rc` script and no preprocessor are involved. GPUI's windows and the tray icon load it as resource 1. It is
-  linked into every link, tests included, so a test can check the icon made it in.
+  linked into every link, tests included, so a test can check the icon made it in. `build/res.rs` does this for
+  `topsy.exe` and `topsy-setup.exe` both.
+- **`topsy-setup.exe` carries a manifest asking for `asInvoker`.** Without one, Windows takes an exe named like an
+  installer for one that needs an administrator, and asks for one. It embeds the `topsy.exe` named by
+  `TOPSY_SETUP_PAYLOAD` at build time, so it is built after topsy, as CI does; without the variable it carries
+  nothing and says so when run.
 - **`build.rs` stops an MSVC build.** A standalone Rust install (such as an MSVC one) ignores
   `rust-toolchain.toml`; `build.rs` fails it rather than let it through without the icon.
 - **GPUI needs `fxc.exe`** from the Windows SDK to compile its HLSL shaders. `GPUI_FXC_PATH` points it there.
