@@ -37,7 +37,7 @@ pub enum Setting {
 
 impl Setting {
     /// In the order the menu and the page show them.
-    pub const ALL: [Setting; 10] = [
+    pub const ALL: [Setting; 11] = [
         Setting::Black,
         Setting::LiveGlass,
         Setting::Autostart,
