@@ -11,6 +11,7 @@ mod dialog;
 mod dragdrop;
 pub mod earbuds;
 pub mod escape;
+pub mod explorer;
 pub mod folder;
 pub mod grab;
 mod hook;
