@@ -8,6 +8,7 @@ pub mod brightness;
 pub mod clipboard;
 pub mod clock;
 mod dialog;
+pub mod displays;
 mod dragdrop;
 pub mod earbuds;
 pub mod escape;
@@ -37,7 +38,7 @@ mod window;
 
 pub use dialog::bring_to_front;
 pub use dragdrop::{DragOutcome, DropEvent, drag_files_out, watch_drop_refusals};
-pub use hook::{HookEvent, spawn_mouse_hook};
+pub use hook::{HookEvent, set_edge, spawn_mouse_hook};
 pub use menu::{Entry as MenuEntry, popup as popup_menu};
 pub use picker::pick_files;
 pub use process::window_exe;

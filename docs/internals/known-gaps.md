@@ -9,8 +9,9 @@ Keep this honest: remove a gap you close, add one you find and leave.
 - **Displays.** Multi-monitor and non-100% DPI are handled in code (scale factor, the notch anchors to the monitor
   it opens on, the basket opens on the pointer's monitor at its scale) but only tested on one 100% display. A
   basket on a monitor of another DPI relies on GPUI's DPI-change handling, then is put back to its own size and
-  place; that hand-off is untested. The notch and its edge zone are placed at launch and don't follow a display
-  or DPI change until restart.
+  place; that hand-off is untested. The notch hangs from the primary monitor again when the displays change, but
+  only a resolution change was checked live: a monitor plugged in or out, a new primary monitor and a scale change
+  were not.
 - **Top edge.** Reaching the top edge above the notch reveals it over a maximized app's own controls at the top
   (tabs, a title bar). Fullscreen is only detected as a window covering the monitor, so exclusive-mode games are
   untested. A taskbar docked at the top is not handled.

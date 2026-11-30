@@ -58,6 +58,12 @@ impl EdgeWatch {
         }
     }
 
+    /// Watch `zone` from now on, as when the displays changed. A cursor that was at the old
+    /// edge is still reported leaving, so the island never waits on an edge it lost.
+    pub fn retarget(&mut self, zone: EdgeZone) {
+        self.zone = zone;
+    }
+
     /// Feed a pointer move. Returns the new state when the cursor arrives at or leaves the zone.
     pub fn moved(&mut self, x: i32, y: i32) -> Option<bool> {
         let at_edge = self.zone.contains(x, y);
@@ -115,6 +121,18 @@ mod tests {
             !fills_monitor(monitor, (2560, 0, 5120, 1440), false),
             "on another monitor"
         );
+    }
+
+    #[test]
+    fn a_moved_edge_reveals_where_the_notch_now_hangs() {
+        let mut w = watch();
+        assert_eq!(w.moved(1000, 0), Some(true));
+        // The screen grew: the notch now hangs from x = 1280.
+        w.retarget(EdgeZone::centered(1280, 0, 200));
+        assert_eq!(w.moved(1000, 0), Some(false), "the old edge is left");
+        assert_eq!(w.moved(1280, 0), Some(true));
+        w.retarget(EdgeZone::centered(1280, 0, 300));
+        assert_eq!(w.moved(1400, 0), None, "still inside the wider edge");
     }
 
     #[test]
