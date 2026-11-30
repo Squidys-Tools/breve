@@ -183,6 +183,8 @@ impl Recorder {
             return heard;
         }
         if self.done {
+            // A kept key held down repeats its press; those stay kept until its release.
+            heard.keep = self.kept.contains(&key);
             return heard;
         }
         heard.keep = true;
@@ -299,6 +301,14 @@ mod tests {
             Some(Recorded::Hotkey(Hotkey::parse("Ctrl+Shift+K").unwrap()))
         );
         assert!(!recorder.finished(), "keys are still down");
+        let repeat = recorder.key(u32::from(b'K'), true);
+        assert!(repeat.keep, "a held key's repeats stay kept");
+        assert_eq!(repeat.recorded, None);
+        assert!(
+            !recorder.key(u32::from(b'J'), true).keep,
+            "a new key is the app's again"
+        );
+        assert!(!recorder.key(u32::from(b'J'), false).keep);
         assert!(recorder.key(u32::from(b'K'), false).keep);
         assert!(recorder.key(SHIFT, false).keep);
         assert!(!recorder.finished());
