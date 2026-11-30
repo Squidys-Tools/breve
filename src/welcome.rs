@@ -25,8 +25,9 @@ fn due(welcome: Welcome, welcomed: &RegString) -> bool {
     }
 }
 
-/// Once the launch has settled, show the welcome if it is due. Over a fullscreen app, or with the
-/// tray already opened, it says nothing and records nothing, so the next launch tries again.
+/// Once the launch has settled, show the welcome if it is due. Over a fullscreen app, with the
+/// tray already opened or another HUD (an update's) up, it says nothing and records nothing, so
+/// the next launch tries again.
 pub(crate) fn start(cx: &mut App, island: &Entity<Island>) {
     let welcome = config::get().welcome;
     if !due(welcome, &WELCOMED) {
@@ -37,7 +38,10 @@ pub(crate) fn start(cx: &mut App, island: &Entity<Island>) {
         cx.background_executor().timer(SETTLE).await;
         island
             .update(cx, |island, cx| {
-                if island.mode == Mode::Tray || frame::fullscreen(island.hwnd) {
+                if island.mode == Mode::Tray
+                    || island.hud.is_shown()
+                    || frame::fullscreen(island.hwnd)
+                {
                     log("welcome: not now");
                     return;
                 }
