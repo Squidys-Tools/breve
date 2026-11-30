@@ -42,8 +42,8 @@ pub fn forget(exe: &Path) -> std::io::Result<()> {
 }
 
 /// If the shortcut is there but points at an exe that no longer exists (the app was moved or
-/// reinstalled), point it at this one. A different exe that still exists is left alone, so
-/// running a development build never takes over the installed app's entry.
+/// reinstalled), point it at this one. A different exe that still exists is left alone. Called
+/// only from a nightly, so a development build never takes it over.
 pub fn refresh(exe: &Path) {
     if let Some(link) = system()
         && let Some(target) = shortcut::target(&link)
