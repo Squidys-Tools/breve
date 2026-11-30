@@ -46,6 +46,7 @@ pub mod name_field;
 pub mod notch;
 pub mod orientation;
 pub mod pager;
+pub mod paste_keys;
 pub mod pdf;
 pub mod pdf_image;
 pub mod pdf_place;

@@ -10,14 +10,16 @@ use windows::Win32::Foundation::{GlobalFree, HANDLE, HWND};
 use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, SetClipboardData};
 use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP, SendInput,
-    VIRTUAL_KEY, VK_CONTROL,
+    INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY,
+    KEYEVENTF_KEYUP, SendInput, VIRTUAL_KEY, VK_CONTROL, VK_INSERT, VK_SHIFT,
 };
+use windows::Win32::UI::WindowsAndMessaging::GetClassNameW;
 
 use super::clipboard::{WINDOW, open};
 use super::{foreground_window, restore_foreground};
 
 use crate::log::LogErr;
+use model::paste_keys::{PasteKeys, paste_keys};
 
 const CF_DIB: u32 = 8;
 const CF_UNICODETEXT: u32 = 13;
@@ -115,9 +117,10 @@ fn drop_files(files: &[PathBuf]) -> Vec<u8> {
 /// How long the app gets to come back to the front before the paste is given up.
 const FRONT_TIMEOUT: Duration = Duration::from_millis(500);
 
-/// Bring `previous` back to the front and press Ctrl+V in it; whether the keys went. If it never
-/// comes to the front the keys would land somewhere else, so none are sent; the entry stays on
-/// the clipboard.
+/// Bring `previous` back to the front and press the keys that paste in it (Shift+Insert in a
+/// terminal that reads Ctrl+V as a control character, Ctrl+V elsewhere); whether the keys went.
+/// If it never comes to the front the keys would land somewhere else, so none are sent; the
+/// entry stays on the clipboard.
 pub fn paste_into(previous: HWND) -> bool {
     restore_foreground(previous);
     // Windows says nothing to a thread with no window when the foreground changes, so look,
@@ -129,26 +132,41 @@ pub fn paste_into(previous: HWND) -> bool {
         }
         std::thread::sleep(Duration::from_millis(10));
     }
-    let key = |vk: VIRTUAL_KEY, up: bool| INPUT {
-        r#type: INPUT_KEYBOARD,
-        Anonymous: INPUT_0 {
-            ki: KEYBDINPUT {
-                wVk: vk,
-                dwFlags: if up {
-                    KEYEVENTF_KEYUP
-                } else {
-                    KEYBD_EVENT_FLAGS(0)
+    let key = |vk: VIRTUAL_KEY, extended: bool, up: bool| {
+        let mut flags = KEYBD_EVENT_FLAGS(0);
+        if extended {
+            flags |= KEYEVENTF_EXTENDEDKEY;
+        }
+        if up {
+            flags |= KEYEVENTF_KEYUP;
+        }
+        INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 {
+                ki: KEYBDINPUT {
+                    wVk: vk,
+                    dwFlags: flags,
+                    ..Default::default()
                 },
-                ..Default::default()
             },
-        },
+        }
     };
-    let v = VIRTUAL_KEY(b'V' as u16);
+    // Without the extended flag, Insert is the keypad's 0 key.
+    let (modifier, vk, extended) = match paste_keys(&class_name(previous)) {
+        PasteKeys::CtrlV => (VK_CONTROL, VIRTUAL_KEY(b'V' as u16), false),
+        PasteKeys::ShiftInsert => (VK_SHIFT, VK_INSERT, true),
+    };
     let keys = [
-        key(VK_CONTROL, false),
-        key(v, false),
-        key(v, true),
-        key(VK_CONTROL, true),
+        key(modifier, false, false),
+        key(vk, extended, false),
+        key(vk, extended, true),
+        key(modifier, false, true),
     ];
     unsafe { SendInput(&keys, size_of::<INPUT>() as i32) == keys.len() as u32 }
+}
+
+fn class_name(window: HWND) -> String {
+    let mut class = [0u16; 256];
+    let len = unsafe { GetClassNameW(window, &mut class) } as usize;
+    String::from_utf16_lossy(&class[..len.min(class.len())])
 }

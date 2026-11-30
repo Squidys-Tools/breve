@@ -31,9 +31,9 @@ History is kept in `%LOCALAPPDATA%\topsy\clipboard`.
   The same thing copied again within 2 seconds counts once.
 - Unlike the notch, the palette takes the keyboard while it is open. It hands focus back to the window that was
   in front when you close it or paste.
-- A paste waits for that window to come back to the front before sending Ctrl+V. If it never does, no keys are
-  sent and the entry stays on the clipboard. A terminal that pastes on Ctrl+Shift+V ignores the Ctrl+V; paste
-  there yourself.
+- A paste waits for that window to come back to the front before pasting. If it never does, no keys are
+  sent and the entry stays on the clipboard. PuTTY gets Shift+Insert, everything else Ctrl+V; a
+  terminal that pastes only on Ctrl+Shift+V ignores it, so paste there yourself.
 - If another app holds Ctrl+Alt+V, the palette can't open, and the hotkey can't be changed.
 - Rich text and HTML are kept as plain text. The palette lists the newest 100 matches.
 - Links show their site's icon, and a selected link shows its page's preview: its picture, title and

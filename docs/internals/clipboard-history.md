@@ -4,8 +4,9 @@ Decisions behind [clipboard history](../user/clipboard-history.md).
 
 - **The palette takes focus**, unlike the island: it is typed into. It remembers the window that was in front when
   the hotkey fired and hands focus back to it on Esc and after a paste. Paste puts the entry on the clipboard,
-  waits up to 500 ms for that window to be in front again, and only then sends Ctrl+V: keys sent sooner land
-  wherever the focus is. Being a copy, a paste moves the entry to the front.
+  waits up to 500 ms for that window to be in front again, and only then sends the keys that paste there
+  (`model::paste_keys`, by window class): keys sent sooner land wherever the focus is. Being a copy, a paste
+  moves the entry to the front.
 - **Its actions are a panel drawn in the palette, not a Win32 menu.** A popup menu takes the foreground, which
   closes a palette that closes on losing it, and is drawn light on the dark glass.
 - **It is a notch of its own, not the island** (`frame::open_window` with `Shape::Hanging`): the same frame,
