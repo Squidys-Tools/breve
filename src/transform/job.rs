@@ -1,8 +1,7 @@
-//! Running the chosen action: a snapshot of the files and options goes to a worker thread,
-//! which leaves every result beside its original under a free name. The panel steps aside for
-//! result cards (`cards`) that show each file's progress and what it made. A failed or cancelled
-//! run deletes what it had made, so nothing half-done is left behind, and brings the panel
-//! back. Results go on the shelf; renamed chips follow their files.
+//! Running an action: a snapshot of the files and options goes to a worker thread, which leaves
+//! every result beside its original under a free name and reports each file's progress and what
+//! it made, for the result cards (`cards`). A failed or cancelled run deletes what it had made,
+//! so nothing half-done is left behind. Who started it (`launch`) decides what happens next.
 
 use std::fs::{self, OpenOptions};
 use std::io;
@@ -10,16 +9,16 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use gpui::{AsyncApp, Context};
-use windows::Win32::Foundation::HWND;
+use async_channel::Receiver;
+use gpui::{AsyncApp, Context, WindowHandle};
 use windows::Win32::System::Com::COINIT_MULTITHREADED;
 
-use super::cards::{self, Cards};
+use super::cards::Cards;
 use super::engines::{self, Work};
-use super::{Open, Panel, State, image, video};
+use super::{image, video};
 use crate::log::{LogErr, MissingOk};
-use crate::{Island, archive, log, win32};
-use model::transform::{Action, Kind, combined_paths, name_problem, rename_targets};
+use crate::{archive, log, win32};
+use model::transform::{Action, Kind, combined_paths};
 use model::transform_card::{Made, Sides};
 
 /// One file going in.
@@ -82,183 +81,70 @@ fn cancelled() -> io::Error {
     io::Error::new(io::ErrorKind::Interrupted, "Cancelled")
 }
 
-impl Panel {
-    /// The run button's label, and whether it can run with the options as they are.
-    pub fn button_label(&self, action: Action) -> (String, bool) {
-        let n = self.files.len();
-        let o = &self.options;
-        match action {
-            Action::Rename => {
-                let label = if n == 1 {
-                    "Rename".into()
-                } else {
-                    format!("Rename {n} files")
-                };
-                (label, name_problem(&o.rename).is_none())
-            }
-            Action::Zip => ("Zip".into(), name_problem(&o.zip_name).is_none()),
-            Action::CombinePdf => (format!("Combine {n} into PDF"), n > 0),
-            _ => engines::button_label(self, action),
-        }
-    }
+/// A run on its worker thread: the flag that stops it, and its reports to the UI thread.
+pub struct Running {
+    pub cancel: Arc<AtomicBool>,
+    reports: Receiver<Report>,
+}
 
-    /// Run the chosen action on every file.
-    pub fn start(&mut self, cx: &mut Context<Self>) {
-        let Some(action) = self.action else { return };
-        if self.running() || !self.button_label(action).1 || self.files.is_empty() {
-            return;
-        }
-        let inputs: Vec<Input> = (self.files.iter())
-            .map(|f| Input {
-                path: f.path.clone(),
-                kind: f.kind,
-            })
-            .collect();
-        let work = match action {
-            Action::Zip => Work::Zip(self.options.zip_name.trim().to_owned()),
-            Action::Rename => Work::Rename(rename_targets(&self.paths(), &self.options.rename, 1)),
-            _ => match engines::work(self, action) {
-                Ok(work) => work,
-                Err(message) => {
-                    self.state = State::Failed(message);
-                    return cx.notify();
-                }
-            },
-        };
-        log(&format!("transform {action:?} on {} files", inputs.len()));
-        let cancel = Arc::new(AtomicBool::new(false));
-        self.field = None;
-        self.state = State::Running {
-            cancel: cancel.clone(),
-        };
-        cx.notify();
-        let (tx, rx) = async_channel::unbounded();
-        let sources = self.paths();
-        let worker_cancel = cancel.clone();
-        let spawned = std::thread::Builder::new()
-            .name("topsy-transform".into())
-            .spawn(move || {
-                let tell = |report: Report| {
-                    tx.try_send(report).log_err();
-                };
-                let result = win32::with_com(COINIT_MULTITHREADED, || {
-                    run(action, &work, &inputs, &tell, &worker_cancel)
-                });
-                tx.send_blocking(Report::Done(result)).log_err();
+/// Start `work` on `inputs` on a worker thread of its own.
+pub fn spawn(action: Action, work: Work, inputs: Vec<Input>) -> io::Result<Running> {
+    log(&format!("transform {action:?} on {} files", inputs.len()));
+    let cancel = Arc::new(AtomicBool::new(false));
+    let (tx, reports) = async_channel::unbounded();
+    let worker_cancel = cancel.clone();
+    std::thread::Builder::new()
+        .name("topsy-transform".into())
+        .spawn(move || {
+            let tell = |report: Report| {
+                tx.try_send(report).log_err();
+            };
+            let result = win32::with_com(COINIT_MULTITHREADED, || {
+                run(action, &work, &inputs, &tell, &worker_cancel)
             });
-        if let Err(err) = spawned {
-            self.state = State::Failed(format!("Could not start: {err}"));
-            return cx.notify();
-        }
-        let hwnd = self.hwnd;
-        cx.spawn(async move |this, cx: &mut AsyncApp| {
-            // The panel steps aside for the cards, where it stood.
-            // Hidden first, so the focus goes back to what was under it before the cards
-            // note who has it; shown again if they can't open.
-            let anchor = win32::window_rect(HWND(hwnd as *mut _));
-            win32::set_visible(HWND(hwnd as *mut _), false);
-            let opened = anchor.and_then(|anchor| {
-                cx.update(|cx| cards::open(cx, anchor, action, sources, cancel))
-                    .ok()
-                    .flatten()
-            });
-            if opened.is_none() {
-                win32::set_visible(HWND(hwnd as *mut _), true);
-            }
-            if this.update(cx, |panel, _| panel.cards = opened).is_err() {
-                return;
-            }
-            while let Ok(report) = rx.recv().await {
-                let live = this.update(cx, |panel, cx| panel.reported(report, cx));
-                if live.is_err() {
-                    break;
-                }
-            }
-        })
-        .detach();
-    }
+            tx.send_blocking(Report::Done(result)).log_err();
+        })?;
+    Ok(Running { cancel, reports })
+}
 
-    fn reported(&mut self, report: Report, cx: &mut Context<Self>) {
-        let cards = self.cards;
-        let with_cards = |cx: &mut Context<Self>, f: &dyn Fn(&mut Cards, &mut Context<Cards>)| {
-            if let Some(cards) = cards {
-                cards.update(cx, |cards, _, cx| f(cards, cx)).ok();
-            }
-        };
-        match report {
-            Report::Step {
-                index,
-                label,
-                progress,
-            } => return with_cards(cx, &|c, cx| c.step(index, label.clone(), progress, cx)),
-            Report::Made {
-                index,
-                made,
-                output,
-            } => return with_cards(cx, &|c, cx| c.made(index, made.clone(), output.clone(), cx)),
-            Report::Done(Ok(outcome)) => {
-                log(&format!(
-                    "transform done: {} made, {} renamed",
-                    outcome.outputs.len(),
-                    outcome.renamed.len()
-                ));
-                if !outcome.renamed.is_empty() {
-                    self.follow_renames(&outcome.renamed, cx);
+impl Running {
+    /// The next report: a step or a result goes to `cards`; the run's end is returned.
+    pub async fn next(
+        &self,
+        cards: Option<WindowHandle<Cards>>,
+        cx: &mut AsyncApp,
+    ) -> Option<io::Result<Outcome>> {
+        while let Ok(report) = self.reports.recv().await {
+            let mut shown = |f: &dyn Fn(&mut Cards, &mut Context<Cards>)| {
+                if let Some(cards) = cards {
+                    cards.update(cx, |cards, _, cx| f(cards, cx)).ok();
                 }
-                self.shelve(outcome.outputs, cx);
-                with_cards(cx, &|c, cx| c.finish(cx));
-                self.state = State::Ready;
-                // Done: the cards have it from here.
-                if let Some(open) = cx.try_global::<Open>() {
-                    let handle: gpui::AnyWindowHandle = open.0.into();
-                    cx.defer(move |cx| {
-                        handle
-                            .update(cx, |_, window, _| window.remove_window())
-                            .ok();
-                    });
-                }
-            }
-            Report::Done(Err(err)) => {
-                log(&format!("transform failed: {err}"));
-                with_cards(cx, &|c, cx| c.close(cx));
-                self.cards = None;
-                // A stop was just clicked, so the panel may take the focus back; a failure
-                // can land while the user is elsewhere, so it only shows.
-                let stopped = err.kind() == io::ErrorKind::Interrupted;
-                self.state = if stopped {
-                    State::Ready
-                } else {
-                    State::Failed(err.to_string())
-                };
-                let hwnd = self.hwnd;
-                cx.spawn(async move |_, _: &mut AsyncApp| {
-                    win32::set_visible(HWND(hwnd as *mut _), true);
-                    if stopped {
-                        win32::bring_to_front(HWND(hwnd as *mut _));
+            };
+            match report {
+                Report::Step {
+                    index,
+                    label,
+                    progress,
+                } => shown(&|c, cx| c.step(index, label.clone(), progress, cx)),
+                Report::Made {
+                    index,
+                    made,
+                    output,
+                } => shown(&|c, cx| c.made(index, made.clone(), output.clone(), cx)),
+                Report::Done(result) => {
+                    match &result {
+                        Ok(outcome) => log(&format!(
+                            "transform done: {} made, {} renamed",
+                            outcome.outputs.len(),
+                            outcome.renamed.len()
+                        )),
+                        Err(err) => log(&format!("transform failed: {err}")),
                     }
-                })
-                .detach();
+                    return Some(result);
+                }
             }
         }
-        cx.notify();
-    }
-
-    /// Renamed files: the panel, the shelf and the basket follow them.
-    fn follow_renames(&mut self, renamed: &[(PathBuf, PathBuf)], cx: &mut Context<Self>) {
-        for (from, to) in renamed {
-            if let Some(file) = self.files.iter_mut().find(|f| &f.path == from) {
-                file.path = to.clone();
-            }
-        }
-        if let Some(island) = self.island.upgrade() {
-            let basket = island.update(cx, |island: &mut Island, cx| {
-                island.follow_renames(renamed, cx);
-                island.basket.clone()
-            });
-            if let Some(basket) = basket {
-                basket.update(cx, |basket, cx| basket.follow_renames(renamed, cx));
-            }
-        }
+        None
     }
 }
 

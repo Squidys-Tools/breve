@@ -1,5 +1,5 @@
-//! The bridge from the panel's options to the engines that do the work: a snapshot of the
-//! options taken on the UI thread, and each file sent to the engine for its kind.
+//! The bridge from the options to the engines that do the work: a snapshot of the options
+//! taken on the UI thread, and each file sent to the engine for its kind.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -14,7 +14,7 @@ use super::options::{BITRATES, Options, VIDEO_TARGETS};
 use super::pictures::{self, Pictures};
 use super::video;
 use super::widgets::note;
-use model::transform::{Action, Kind, result_paths};
+use model::transform::{Action, Kind, name_problem, rename_targets, result_paths};
 use model::video::{
     AudioFormat, CompressBy, CompressVideo, ConvertTarget, GifFps, GifOptions, GifWidth,
     MaxResolution, Quality, Rotate, TrimMode, TrimRange, VideoFormat, edited_extension,
@@ -28,7 +28,7 @@ pub enum Work {
     Each(Each),
 }
 
-/// The options for a per-file action, read once from the panel.
+/// The options for a per-file action, read once on the UI thread.
 pub struct Each {
     action: Action,
     media: Media,
@@ -47,18 +47,20 @@ struct Media {
     rotate: Rotate,
 }
 
-pub fn button_label(panel: &Panel, action: Action) -> (String, bool) {
-    let ready = match action {
-        Action::Trim => panel.trim_range().is_some(),
-        Action::MakeGif => panel.trim_range().is_some_and(|r| r.for_gif().is_ok()),
-        Action::Resize => pictures::resize(&panel.options).is_some(),
+/// Whether `action` can run on files of `kinds` with these options. Trim and Make GIF need the
+/// clip's `range`, which only the panel loads.
+pub fn ready(action: Action, o: &Options, kinds: &[Kind], range: Option<TrimRange>) -> bool {
+    match action {
+        Action::Rename => name_problem(&o.rename).is_none(),
+        Action::Zip => name_problem(&o.zip_name).is_none(),
+        Action::CombinePdf => !kinds.is_empty(),
+        Action::Trim => range.is_some(),
+        Action::MakeGif => range.is_some_and(|r| r.for_gif().is_ok()),
+        Action::Resize => pictures::resize(o).is_some(),
         // PDF pages turn but don't mirror.
-        Action::Rotate if panel.files.iter().any(|f| f.kind == Kind::Pdf) => {
-            panel.options.rotation < 3
-        }
+        Action::Rotate if kinds.contains(&Kind::Pdf) => o.rotation < 3,
         _ => true,
-    };
-    (action.label().into(), ready)
+    }
 }
 
 /// "8 MB" or "500 KB" in bytes, in the decimal units the panel shows sizes in.
@@ -127,15 +129,17 @@ fn media(o: &Options, range: Option<TrimRange>) -> Media {
     }
 }
 
-pub fn work(panel: &Panel, action: Action) -> Result<Work, String> {
-    Ok(match action {
+pub fn work(action: Action, o: &Options, paths: &[PathBuf], range: Option<TrimRange>) -> Work {
+    match action {
+        Action::Zip => Work::Zip(o.zip_name.trim().to_owned()),
+        Action::Rename => Work::Rename(rename_targets(paths, &o.rename, 1)),
         Action::RemoveBackground => Work::Background,
         _ => Work::Each(Each {
             action,
-            media: media(&panel.options, panel.trim_range()),
-            pictures: pictures::pictures(&panel.options),
+            media: media(o, range),
+            pictures: pictures::pictures(o),
         }),
-    })
+    }
 }
 
 /// What has to happen once before the files: fetching the background model, FFmpeg or the
@@ -289,5 +293,27 @@ impl Panel {
             ModelStatus::Ready => "Runs on this PC; the picture never leaves it.",
             _ => "The first run downloads the 178 MB model, once. After that it runs on this PC.",
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn without_the_panel_only_trim_and_gif_wait_for_a_clip() {
+        let o = Options::default();
+        let video = [Kind::Video];
+        for action in [
+            Action::Compress,
+            Action::Convert,
+            Action::Resize,
+            Action::Rotate,
+            Action::RemoveMetadata,
+        ] {
+            assert!(ready(action, &o, &video, None), "{action:?}");
+        }
+        assert!(!ready(Action::Trim, &o, &video, None));
+        assert!(!ready(Action::MakeGif, &o, &video, None));
     }
 }

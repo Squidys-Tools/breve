@@ -1,10 +1,12 @@
 //! The options under the action grid: what each action asks before it runs, as Droppy lays
 //! them out (a label on the left, a control on the right), and the choices each one offers.
 
+use std::path::PathBuf;
+
 use gpui::{Context, Div, div, prelude::*, px, rgba};
 
 use super::widgets::{field, note, picker, row, segmented, slider};
-use super::{Field, File, Panel};
+use super::{Field, Panel};
 use model::transform::{Action, Kind, rename_targets};
 
 /// In `CompressFormat::ALL` order.
@@ -133,13 +135,13 @@ impl Options {
     }
 
     /// Defaults that depend on the files: the rename starts from the first file's name.
-    pub fn fit_to(&mut self, files: &[File]) {
+    pub fn fit_to(&mut self, paths: &[PathBuf], kinds: &[Kind]) {
         if self.rename.is_empty()
-            && let Some(stem) = files.first().and_then(|f| f.path.file_stem())
+            && let Some(stem) = paths.first().and_then(|p| p.file_stem())
         {
             self.rename = stem.to_string_lossy().into_owned();
         }
-        let videos = files.iter().any(|f| f.kind == Kind::Video);
+        let videos = kinds.contains(&Kind::Video);
         if videos && self.target == 3 {
             self.target = 2;
         }

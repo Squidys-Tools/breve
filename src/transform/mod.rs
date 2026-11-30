@@ -2,8 +2,8 @@
 //! (compressed, converted, resized, trimmed, a GIF, a PDF, a zip, renamed). It opens from a
 //! chip's menu or the shelf's header, takes the focus like the clipboard palette (the island
 //! never does), steps aside for result cards while it works, and parks what it makes on the
-//! shelf. The rules are in `model::transform`;
-//! the work itself is in the engines beside this file, run on a worker thread by `job`.
+//! shelf. The rules are in `model::transform`; the work itself is in the engines beside this
+//! file, run on a worker thread by `job`. `launch` starts a run, from the panel or without it.
 
 pub mod background;
 mod cards;
@@ -12,6 +12,7 @@ mod engines;
 pub mod fetch;
 pub mod image;
 mod job;
+mod launch;
 mod options;
 pub mod pdf;
 mod pictures;
@@ -287,7 +288,7 @@ impl Panel {
         if self.action.is_none_or(|a| !available.contains(&a)) {
             self.action = available.first().copied();
         }
-        self.options.fit_to(&self.files);
+        self.options.fit_to(&self.paths(), &self.kinds());
         if !self.running() {
             self.state = State::Ready;
         }
@@ -434,15 +435,6 @@ impl Panel {
             }
         })
         .detach();
-    }
-
-    /// Park results on the shelf, as a zip of a chip is.
-    fn shelve(&self, outputs: Vec<PathBuf>, cx: &mut Context<Self>) {
-        if let Some(island) = self.island.upgrade() {
-            island.update(cx, |island, cx| {
-                island.add_paths(outputs, cx);
-            });
-        }
     }
 
     /// Keep the window as tall as its content, measured after layout (see `view`), from a
