@@ -6,7 +6,9 @@ away 1.5 seconds after the last change, later if the cursor is on it. Over an op
 across the top instead.
 
 The battery shows when it is plugged in, when it falls below 20% and 10% (or is unplugged below 20%), and when it
-is full on the charger.
+is full on the charger. It also shows when Energy Saver turns on or off, by hand or on its own at the battery
+threshold you set in Windows' *Power & battery* settings; when it comes on with a low battery, the one HUD says
+both. On Windows older than 11 24H2, Battery Saver stands in for Energy Saver.
 
 ## Volume
 

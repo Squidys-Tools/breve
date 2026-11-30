@@ -10,4 +10,7 @@ Decisions behind [the HUDs](../user/huds.md). None of them polls.
 - **Brightness** comes from WMI's `WmiMonitorBrightnessEvent`, which the display driver raises on each change;
   a thread blocks on it. Windows' own brightness flyout still shows: the keys are the laptop's firmware's.
 - **Battery** changes arrive as power-setting callbacks (`PowerSettingRegisterNotification`). A machine without
-  a battery registers nothing.
+  a battery registers nothing. Energy Saver (`GUID_ENERGY_SAVER_STATUS`, 24H2 on, not in the `windows` crate) and
+  the older Battery Saver (`GUID_POWER_SAVING_STATUS`) are both registered, so Battery Saver stands in wherever
+  Energy Saver fails to register or never reports; once Energy Saver has reported, Battery Saver is ignored.
+  Each registration reports once at once, which is only a baseline.
