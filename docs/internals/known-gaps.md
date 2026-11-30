@@ -58,7 +58,7 @@ Keep this honest: remove a gap you close, add one you find and leave.
   reach the shelf. With Snipping Tool's own autosave on, the capture is in Pictures\Screenshots as well. Topsy
   sees nothing while another topsy keeps the clipboard history, as in a second worktree's run.
 - **Clipboard history.** If another app holds Ctrl+Alt+V the palette can't open (logged), and the hotkey can't be
-  changed. Paste sends Shift+Insert to mintty and PuTTY and Ctrl+V to everything else, so a terminal that
+  changed. Paste sends Shift+Insert to PuTTY and KiTTY and Ctrl+V to everything else, so a terminal that
   pastes only on Ctrl+Shift+V gets nothing (the entry is still on the clipboard). Rich text and HTML are kept as
   plain text. The cap counts entries, not bytes, so a long history of big images kept forever can grow large. The
   palette lists the newest 100 matches. The day sections ignore a clock change to or from daylight saving within
