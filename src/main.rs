@@ -22,6 +22,7 @@ mod log;
 mod look;
 mod new_folder;
 mod now_playing;
+mod quick_convert;
 mod ring;
 mod screenshot;
 mod settings;

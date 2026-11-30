@@ -14,6 +14,7 @@ row here.
 | `TOPSY_PLAYER=mini\|player\|expanded` | Open the floating player at launch at this size, in the middle of the screen. Its saved place is neither read nor written. |
 | `TOPSY_NO_WIDGETS=1` | No shelf widgets in the tray, whatever the settings say (the live checks click the shelf). |
 | `TOPSY_NO_KEYS=1` | Leave the volume keys to Windows, whatever the *Volume HUD* setting says. |
+| `TOPSY_NO_QUICK_CONVERT=1` | Never register Quick convert's shortcut, whatever the setting says. |
 | `TOPSY_IDLE=peek\|tray` | What the notch rests as, instead of hidden. The live checks use it. |
 | `TOPSY_SEED=<path;path>` | Start with these files on the shelf. |
 | `TOPSY_TRANSFORM=<path;path>` | Open the Transform panel on these files at launch. |

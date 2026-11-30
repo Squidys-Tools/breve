@@ -26,6 +26,8 @@ pub(crate) enum Shape {
     Floating,
     /// Hanging from the top edge of the monitor it opens on, a notch of its own.
     Hanging,
+    /// A round disc centred where it opens: Quick convert's ring.
+    Disc,
 }
 
 /// What [`open_window`] makes.
@@ -106,12 +108,20 @@ pub(crate) fn open_window<V: 'static + Render>(
             }
         }
         let frame = Frame::new(hwnd, scale, glass, black, backdrop);
+        let to_px = |v: f32| (v * scale).round() as i32;
+        let center = (
+            origin.0 + to_px(size_px.0) / 2,
+            origin.1 + to_px(size_px.1) / 2,
+        );
         let frame = match shape {
             Shape::Floating => {
                 let mut frame = frame.menu();
-                let to_px = |v: f32| (v * scale).round() as i32;
-                let (w, h) = (to_px(size_px.0), to_px(size_px.1));
-                frame.float_at((origin.0 + w / 2, origin.1 + h / 2), scale);
+                frame.float_at(center, scale);
+                frame
+            }
+            Shape::Disc => {
+                let mut frame = frame.disc();
+                frame.float_at(center, scale);
                 frame
             }
             Shape::Hanging => frame.hanging(),

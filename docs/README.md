@@ -11,6 +11,7 @@
 - [Live Activities](./user/live-activities.md): downloads and Bluetooth audio
 - [Shelf widgets](./user/widgets.md): calendar, Pomodoro, system stats, weather, audio and Stay Awake
 - [Transform](./user/transform.md): compress, convert, resize, trim
+- [Quick convert](./user/quick-convert.md): a shortcut opens a ring of conversions for Explorer's selection
 - [Tray icon and settings](./user/settings.md): the menu, start with Windows, Send to, updates
 
 ---

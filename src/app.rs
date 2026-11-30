@@ -101,7 +101,8 @@ impl Island {
             | Setting::Clipboard
             | Setting::Screenshots
             | Setting::VolumeHud
-            | Setting::Updates => {}
+            | Setting::Updates
+            | Setting::QuickConvert => {}
         }
     }
 
@@ -367,6 +368,10 @@ pub fn run() {
         crate::hud::start(cx, &island);
         activity::start(cx, &island);
         update::start(cx, &island);
+        crate::quick_convert::start(cx, &island);
+        forward(cx, &island, win32::hotkey::heard(), |island, heard, cx| {
+            island.update_settings(cx, |state, _| state.heard(heard));
+        });
         if let Some(files) = config.transform.clone() {
             crate::transform::open(cx, &island, files);
         }

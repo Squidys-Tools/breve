@@ -15,6 +15,7 @@ pub mod explorer;
 pub mod folder;
 pub mod grab;
 mod hook;
+pub mod hotkey;
 pub mod http;
 pub mod inbox;
 pub mod location;

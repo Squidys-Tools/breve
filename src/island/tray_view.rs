@@ -275,6 +275,9 @@ impl Island {
         self.width.set_target(w);
         self.height.set_target(h);
         self.pager.show_capsule(self.mode == Mode::Tray);
+        if self.mode != Mode::Tray || self.pager.page() != Page::Settings {
+            self.settings.stop_recording();
+        }
     }
 
     /// The tray has just opened: on the page its cause wants, the droplets told, nothing picked

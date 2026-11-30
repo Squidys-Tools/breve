@@ -26,6 +26,7 @@ pub mod float;
 pub mod headset;
 pub mod heif;
 pub mod highlight;
+pub mod hotkey;
 pub mod hud;
 pub mod image_geometry;
 pub mod image_ops;
