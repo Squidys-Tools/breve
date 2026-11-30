@@ -1,12 +1,14 @@
 //! Live Activities: what is going on right now, held in a small notch while it lasts. A download
 //! stays while it grows, or [`STALL`] after it stops (paused or failed); a finished one, or earbuds
 //! coming and going, or a Pomodoro phase running out, passes after [`LINGER`]. Earbuds connecting
-//! first show as a card for [`CARD`], then shrink to the row.
+//! first show as a card for [`CARD`], then shrink to the row. A zip or an extraction shows while it
+//! runs, and a failed one for [`FAILED`].
 //! The notch shows the [`SHOWN`] at the front, newest first.
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use crate::archive::Verb;
 use crate::headset::{Form, Power};
 use crate::hud::fell_low;
 use crate::pomodoro::Phase;
@@ -20,10 +22,16 @@ pub const CARD: Duration = Duration::from_millis(3000);
 /// How long a download that stopped growing stays: the browser keeps the partial file when it
 /// pauses or fails, so it never says the download ended.
 pub const STALL: Duration = Duration::from_secs(60);
+/// A running zip or extraction ends with its result; this only drops one that stopped reporting.
+pub const JOB: Duration = Duration::from_secs(600);
+/// How long a failed zip or extraction says so.
+pub const FAILED: Duration = Duration::from_secs(6);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Key {
     Download(u64),
+    /// A zip or an extraction of topsy's own.
+    Archive(u64),
     /// An audio device, by its container id, so its several endpoints count once.
     Device(String),
     Timer,
@@ -51,6 +59,15 @@ pub enum Activity {
     PhaseOver {
         ended: Phase,
     },
+    Archiving {
+        verb: Verb,
+        name: String,
+        percent: u8,
+    },
+    ArchiveFailed {
+        verb: Verb,
+        name: String,
+    },
 }
 
 impl Activity {
@@ -58,6 +75,8 @@ impl Activity {
     fn lasts(&self) -> Duration {
         match self {
             Activity::Downloading { .. } => STALL,
+            Activity::Archiving { .. } => JOB,
+            Activity::ArchiveFailed { .. } => FAILED,
             Activity::Downloaded { .. }
             | Activity::Connected { .. }
             | Activity::Disconnected { .. }
@@ -72,7 +91,9 @@ impl Activity {
             Activity::Downloading { .. }
             | Activity::Downloaded { .. }
             | Activity::Disconnected { .. }
-            | Activity::PhaseOver { .. } => false,
+            | Activity::PhaseOver { .. }
+            | Activity::Archiving { .. }
+            | Activity::ArchiveFailed { .. } => false,
         }
     }
 }
@@ -220,7 +241,9 @@ mod tests {
                 Activity::Downloading { name, .. }
                 | Activity::Downloaded { name, .. }
                 | Activity::Connected { name, .. }
-                | Activity::Disconnected { name, .. } => name.clone(),
+                | Activity::Disconnected { name, .. }
+                | Activity::Archiving { name, .. }
+                | Activity::ArchiveFailed { name, .. } => name.clone(),
                 Activity::PhaseOver { ended } => format!("{ended:?}"),
             })
             .collect()
@@ -351,5 +374,36 @@ mod tests {
         assert_eq!(names(&a), ["Break"]);
         assert!(!a.expire(t + LINGER));
         assert!(a.expire(t + LINGER / 2 + LINGER));
+    }
+
+    #[test]
+    fn an_archive_job_keeps_its_place_as_it_runs_and_a_failure_comes_to_the_front() {
+        let t = Instant::now();
+        let mut a = Activities::default();
+        let running = |percent| Activity::Archiving {
+            verb: Verb::Zip,
+            name: "photos".into(),
+            percent,
+        };
+        a.set(Key::Archive(1), running(1), t);
+        a.set(Key::Download(1), downloading("a.zip", 0), t);
+        let later = t + STALL * 2;
+        a.set(Key::Archive(1), running(40), later);
+        assert_eq!(names(&a), ["a.zip", "photos"], "progress keeps its place");
+        assert!(a.expire(later), "the stalled download went");
+        assert!(!a.expire(later + JOB - Duration::from_millis(1)));
+
+        a.set(Key::Archive(2), running(3), later);
+        let failed = Activity::ArchiveFailed {
+            verb: Verb::Extract,
+            name: "photos".into(),
+        };
+        a.set(Key::Archive(1), failed, later);
+        assert_eq!(names(&a), ["photos", "photos"]);
+        assert_eq!(a.shown().next().map(|(k, _)| k), Some(&Key::Archive(1)));
+        a.remove(&Key::Archive(2));
+        assert_eq!(a.next_expiry(), Some(later + FAILED));
+        assert!(a.expire(later + FAILED));
+        assert!(a.is_empty());
     }
 }

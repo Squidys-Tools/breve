@@ -5,6 +5,8 @@ a little wider and shows it: an icon and a bar lit up to the level, for the batt
 battery cell, and for Caps Lock or Num Lock whether it is now on. It folds away 1.5 seconds after the last change,
 later if the cursor is on it. Over an open tray it shows as a pill across the top instead.
 
+With [Live Activities](live-activities.md) off, a zip or an extraction that fails says so here, for 6 s.
+
 The battery shows when it is plugged in, when it falls below 20% and 10% (or is unplugged below 20%), and when it
 is full on the charger. It also shows when Energy Saver turns on or off, by hand or on its own at the battery
 threshold you set in Windows' *Power & battery* settings; when it comes on with a low battery, the one HUD says

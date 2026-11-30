@@ -1,13 +1,16 @@
 //! Compress to .zip and extract a .zip: shelf files zipped beside the originals, a zip unpacked
 //! into a folder beside it.
 //!
-//! Reads and writes every byte of it, so run it on a worker thread, never the UI thread.
+//! Reads and writes every byte of it, so run it on a worker thread, never the UI thread: [`job`]
+//! runs one, with its progress on screen. A [`Watch`] counts the bytes and stops a cancelled one.
+
+pub(crate) mod job;
+mod watch;
 
 use std::fs::{self, File, Metadata, OpenOptions};
 use std::io::{self, BufReader, BufWriter, Write};
 use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
 use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
@@ -16,18 +19,22 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 use crate::log::{LogErr, MissingOk};
 use model::archive::{entry_name, entry_path, extract_paths, zip_paths};
+pub(crate) use watch::Watch;
+use watch::copy;
 
 /// Zip `source` into a new file beside it (`report.zip`, or `report (2).zip` if that is taken)
 /// and return its path. A folder is zipped whole, under its own name, as Explorer does. On any
 /// failure the new file is deleted again, so nothing half-written is left behind.
-pub fn compress(source: &Path) -> io::Result<PathBuf> {
+pub fn compress(source: &Path, watch: &mut Watch) -> io::Result<PathBuf> {
     let is_dir = fs::metadata(source)?.is_dir();
+    let total = measure(&[source.to_path_buf()], watch)?;
+    watch.start(total);
     let (base, candidates) = source
         .parent()
         .zip(zip_paths(source, is_dir))
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no folder to zip it into"))?;
     let (path, file) = reserve(candidates)?;
-    let written = write(base, source, is_dir, file);
+    let written = write(base, source, is_dir, file, watch);
     if written.is_err() {
         fs::remove_file(&path).missing_ok().log_err();
     }
@@ -36,7 +43,7 @@ pub fn compress(source: &Path) -> io::Result<PathBuf> {
 
 /// Zip `sources` into one new file beside the first, named after it as [`compress`] names a
 /// zip of it alone. One source is [`compress`].
-pub fn compress_all(sources: &[PathBuf]) -> io::Result<PathBuf> {
+pub fn compress_all(sources: &[PathBuf], watch: &mut Watch) -> io::Result<PathBuf> {
     let [first, rest @ ..] = sources else {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
@@ -44,13 +51,13 @@ pub fn compress_all(sources: &[PathBuf]) -> io::Result<PathBuf> {
         ));
     };
     if rest.is_empty() {
-        return compress(first);
+        return compress(first, watch);
     }
     let candidates = zip_paths(first, fs::metadata(first)?.is_dir())
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no folder to zip it into"))?;
     let (path, file) = reserve(candidates)?;
     drop(file);
-    let written = compress_files(sources, &path, &AtomicBool::new(false));
+    let written = compress_files(sources, &path, watch);
     if written.is_err() {
         fs::remove_file(&path).missing_ok().log_err();
     }
@@ -61,20 +68,30 @@ pub fn compress_all(sources: &[PathBuf]) -> io::Result<PathBuf> {
 /// `photos (2)` if that is taken), and return the folder. Nothing is overwritten, and an entry
 /// that would land outside the folder fails the whole extraction; on any failure the folder is
 /// deleted again. Links inside the zip are left out, as [`compress`] leaves them out.
-pub fn extract(zip: &Path) -> io::Result<PathBuf> {
+pub fn extract(zip: &Path, watch: &mut Watch) -> io::Result<PathBuf> {
     let mut archive = ZipArchive::new(BufReader::new(File::open(zip)?))?;
+    let mut total = 0u64;
+    for index in 0..archive.len() {
+        total = total.saturating_add(archive.by_index_raw(index)?.size());
+    }
+    watch.start(total);
     let candidates = extract_paths(zip)
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no folder to extract into"))?;
     let dir = reserve_dir(candidates)?;
-    let unpacked = unpack(&mut archive, &dir);
+    let unpacked = unpack(&mut archive, &dir, watch);
     if unpacked.is_err() {
         fs::remove_dir_all(&dir).missing_ok().log_err();
     }
     unpacked.map(|()| dir)
 }
 
-fn unpack(archive: &mut ZipArchive<BufReader<File>>, dir: &Path) -> io::Result<()> {
+fn unpack(
+    archive: &mut ZipArchive<BufReader<File>>,
+    dir: &Path,
+    watch: &mut Watch,
+) -> io::Result<()> {
     for index in 0..archive.len() {
+        watch.count(0)?;
         let mut entry = archive.by_index(index)?;
         if entry.is_symlink() {
             continue;
@@ -96,7 +113,7 @@ fn unpack(archive: &mut ZipArchive<BufReader<File>>, dir: &Path) -> io::Result<(
             .write(true)
             .create_new(true)
             .open(&target)?;
-        io::copy(&mut entry, &mut out)?;
+        copy(&mut entry, &mut out, watch)?;
     }
     Ok(())
 }
@@ -118,14 +135,14 @@ pub(crate) fn reserve_dir(candidates: impl Iterator<Item = PathBuf>) -> io::Resu
 
 /// Zip several files or folders into `out` (already created), each under its own name at the
 /// top of the zip. Two sources with the same name keep both: the later is numbered, `a (2).jpg`.
-pub fn compress_files(sources: &[PathBuf], out: &Path, cancel: &AtomicBool) -> io::Result<()> {
+pub fn compress_files(sources: &[PathBuf], out: &Path, watch: &mut Watch) -> io::Result<()> {
+    let total = measure(sources, watch)?;
+    watch.start(total);
     let file = OpenOptions::new().write(true).truncate(true).open(out)?;
     let mut zip = ZipWriter::new(BufWriter::new(file));
     let mut taken: Vec<String> = Vec::new();
     for source in sources {
-        if cancel.load(Ordering::Relaxed) {
-            return Err(io::Error::new(io::ErrorKind::Interrupted, "Cancelled"));
-        }
+        watch.count(0)?;
         let base = source
             .parent()
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no folder"))?;
@@ -136,13 +153,13 @@ pub fn compress_files(sources: &[PathBuf], out: &Path, cancel: &AtomicBool) -> i
             if renamed != own {
                 return Err(io::Error::other(format!("Two folders are called {own}")));
             }
-            add_dir(&mut zip, base, source)?;
+            add_dir(&mut zip, base, source, watch)?;
         } else {
             let mut reader = File::open(source)?;
             let meta = reader.metadata()?;
             let options = options(&meta).large_file(meta.len() >= u64::from(u32::MAX));
             zip.start_file(renamed, options)?;
-            io::copy(&mut reader, &mut zip)?;
+            copy(&mut reader, &mut zip, watch)?;
         }
     }
     zip.finish()?.flush()
@@ -180,19 +197,50 @@ fn reserve(candidates: impl Iterator<Item = PathBuf>) -> io::Result<(PathBuf, Fi
     ))
 }
 
-fn write(base: &Path, source: &Path, is_dir: bool, file: File) -> io::Result<()> {
+fn write(
+    base: &Path,
+    source: &Path,
+    is_dir: bool,
+    file: File,
+    watch: &mut Watch,
+) -> io::Result<()> {
     let mut zip = ZipWriter::new(BufWriter::new(file));
     if is_dir {
-        add_dir(&mut zip, base, source)?;
+        add_dir(&mut zip, base, source, watch)?;
     } else {
-        add_file(&mut zip, base, source)?;
+        add_file(&mut zip, base, source, watch)?;
     }
     zip.finish()?.flush()
 }
 
 type Zip = ZipWriter<BufWriter<File>>;
 
-fn add_dir(zip: &mut Zip, base: &Path, dir: &Path) -> io::Result<()> {
+/// The bytes of every file `sources` hold, leaving out links as [`add_dir`] does.
+fn measure(sources: &[PathBuf], watch: &mut Watch) -> io::Result<u64> {
+    let mut total = 0u64;
+    for source in sources {
+        watch.count(0)?;
+        let meta = fs::metadata(source)?;
+        if !meta.is_dir() {
+            total = total.saturating_add(meta.len());
+            continue;
+        }
+        let mut inside = Vec::new();
+        for entry in fs::read_dir(source)? {
+            let entry = entry?;
+            let kind = entry.file_type()?;
+            if kind.is_dir() {
+                inside.push(entry.path());
+            } else if !kind.is_symlink() {
+                total = total.saturating_add(entry.metadata()?.len());
+            }
+        }
+        total = total.saturating_add(measure(&inside, watch)?);
+    }
+    Ok(total)
+}
+
+fn add_dir(zip: &mut Zip, base: &Path, dir: &Path, watch: &mut Watch) -> io::Result<()> {
     zip.add_directory(name(base, dir)?, options(&fs::metadata(dir)?))?;
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
@@ -202,21 +250,21 @@ fn add_dir(zip: &mut Zip, base: &Path, dir: &Path) -> io::Result<()> {
             continue;
         }
         if kind.is_dir() {
-            add_dir(zip, base, &entry.path())?;
+            add_dir(zip, base, &entry.path(), watch)?;
         } else {
-            add_file(zip, base, &entry.path())?;
+            add_file(zip, base, &entry.path(), watch)?;
         }
     }
     Ok(())
 }
 
-fn add_file(zip: &mut Zip, base: &Path, path: &Path) -> io::Result<()> {
+fn add_file(zip: &mut Zip, base: &Path, path: &Path, watch: &mut Watch) -> io::Result<()> {
+    watch.count(0)?;
     let mut source = File::open(path)?;
     let meta = source.metadata()?;
     let options = options(&meta).large_file(meta.len() >= u64::from(u32::MAX));
     zip.start_file(name(base, path)?, options)?;
-    io::copy(&mut source, zip)?;
-    Ok(())
+    copy(&mut source, zip, watch)
 }
 
 fn name(base: &Path, path: &Path) -> io::Result<String> {
@@ -260,182 +308,4 @@ fn modified(meta: &Metadata) -> Option<zip::DateTime> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::io::Read;
-
-    /// A scratch folder of its own under the temp dir, removed when the test ends.
-    struct Scratch(PathBuf);
-
-    impl Scratch {
-        fn new(tag: &str) -> Self {
-            let dir = std::env::temp_dir().join(format!("topsy-zip-{}-{tag}", std::process::id()));
-            fs::remove_dir_all(&dir).missing_ok().log_err();
-            fs::create_dir_all(&dir).unwrap();
-            Self(dir)
-        }
-    }
-
-    impl Drop for Scratch {
-        fn drop(&mut self) {
-            fs::remove_dir_all(&self.0).missing_ok().log_err();
-        }
-    }
-
-    fn entries(zip: &Path) -> Vec<(String, Vec<u8>)> {
-        let mut archive = zip::ZipArchive::new(File::open(zip).unwrap()).unwrap();
-        let mut out = Vec::new();
-        for i in 0..archive.len() {
-            let mut entry = archive.by_index(i).unwrap();
-            let mut data = Vec::new();
-            entry.read_to_end(&mut data).unwrap();
-            out.push((entry.name().unwrap().into_owned(), data));
-        }
-        out.sort();
-        out
-    }
-
-    #[test]
-    fn a_file_is_zipped_beside_itself_and_never_over_another() {
-        let scratch = Scratch::new("file");
-        let source = scratch.0.join("report.txt");
-        fs::write(&source, b"hello").unwrap();
-        fs::write(scratch.0.join("report.zip"), b"not ours").unwrap();
-
-        let zip = compress(&source).unwrap();
-        assert_eq!(zip, scratch.0.join("report (2).zip"));
-        assert_eq!(entries(&zip), [("report.txt".into(), b"hello".to_vec())]);
-        assert_eq!(fs::read(scratch.0.join("report.zip")).unwrap(), b"not ours");
-    }
-
-    #[test]
-    fn a_folder_is_zipped_whole_under_its_own_name() {
-        let scratch = Scratch::new("dir");
-        let source = scratch.0.join("photos");
-        fs::create_dir_all(source.join("2024")).unwrap();
-        fs::write(source.join("a.jpg"), b"a").unwrap();
-        fs::write(source.join("2024").join("b.jpg"), b"b").unwrap();
-
-        let zip = compress(&source).unwrap();
-        assert_eq!(zip, scratch.0.join("photos.zip"));
-        assert_eq!(
-            entries(&zip),
-            [
-                ("photos/".into(), Vec::new()),
-                ("photos/2024/".into(), Vec::new()),
-                ("photos/2024/b.jpg".into(), b"b".to_vec()),
-                ("photos/a.jpg".into(), b"a".to_vec()),
-            ]
-        );
-    }
-
-    #[test]
-    fn files_with_the_same_name_are_zipped_side_by_side() {
-        let scratch = Scratch::new("many");
-        for dir in ["x", "y"] {
-            fs::create_dir_all(scratch.0.join(dir)).unwrap();
-            fs::write(scratch.0.join(dir).join("a.jpg"), dir).unwrap();
-        }
-        let out = scratch.0.join("Archive.zip");
-        File::create(&out).unwrap();
-        let sources = [
-            scratch.0.join("x").join("a.jpg"),
-            scratch.0.join("y").join("a.jpg"),
-        ];
-        compress_files(&sources, &out, &AtomicBool::new(false)).unwrap();
-        assert_eq!(
-            entries(&out),
-            [
-                ("a (2).jpg".into(), b"y".to_vec()),
-                ("a.jpg".into(), b"x".to_vec())
-            ]
-        );
-    }
-
-    #[test]
-    fn several_files_are_zipped_into_one_named_after_the_first() {
-        let scratch = Scratch::new("all");
-        let (a, b) = (scratch.0.join("a.txt"), scratch.0.join("b"));
-        fs::write(&a, b"a").unwrap();
-        fs::create_dir_all(&b).unwrap();
-        fs::write(b.join("c.txt"), b"c").unwrap();
-        fs::write(scratch.0.join("a.zip"), b"not ours").unwrap();
-
-        let zip = compress_all(&[a, b]).unwrap();
-        assert_eq!(zip, scratch.0.join("a (2).zip"));
-        assert_eq!(
-            entries(&zip),
-            [
-                ("a.txt".into(), b"a".to_vec()),
-                ("b/".into(), Vec::new()),
-                ("b/c.txt".into(), b"c".to_vec()),
-            ]
-        );
-        assert_eq!(fs::read(scratch.0.join("a.zip")).unwrap(), b"not ours");
-    }
-
-    /// A zip at `path` holding `files` (name and bytes), written as they are named.
-    fn make_zip(path: &Path, files: &[(&str, &[u8])]) {
-        let mut zip = ZipWriter::new(File::create(path).unwrap());
-        for (name, data) in files {
-            zip.start_file(*name, SimpleFileOptions::default()).unwrap();
-            zip.write_all(data).unwrap();
-        }
-        zip.finish().unwrap();
-    }
-
-    #[test]
-    fn a_zip_is_extracted_beside_itself_and_never_over_anything() {
-        let scratch = Scratch::new("extract");
-        let zip = scratch.0.join("photos.zip");
-        make_zip(&zip, &[("a.jpg", b"a"), ("2024/b.jpg", b"b")]);
-        fs::create_dir_all(scratch.0.join("photos")).unwrap();
-
-        let dir = extract(&zip).unwrap();
-        assert_eq!(dir, scratch.0.join("photos (2)"));
-        assert_eq!(fs::read(dir.join("a.jpg")).unwrap(), b"a");
-        assert_eq!(fs::read(dir.join("2024").join("b.jpg")).unwrap(), b"b");
-        assert_eq!(fs::read_dir(scratch.0.join("photos")).unwrap().count(), 0);
-    }
-
-    #[test]
-    fn a_zip_that_climbs_out_extracts_nothing() {
-        let scratch = Scratch::new("slip");
-        let zip = scratch.0.join("evil.zip");
-        make_zip(&zip, &[("fine.txt", b"x"), ("../escaped.txt", b"x")]);
-
-        assert!(extract(&zip).is_err());
-        let left: Vec<_> = fs::read_dir(&scratch.0)
-            .unwrap()
-            .map(|e| e.unwrap().file_name())
-            .collect();
-        assert_eq!(left, ["evil.zip"]);
-    }
-
-    #[test]
-    fn a_failed_zip_leaves_nothing_behind() {
-        let scratch = Scratch::new("fail");
-        let source = scratch.0.join("gone.txt");
-        assert!(compress(&source).is_err());
-
-        // A file another process holds open without sharing reads fails mid-zip.
-        let locked = scratch.0.join("photos");
-        fs::create_dir_all(&locked).unwrap();
-        let held = locked.join("held.bin");
-        fs::write(&held, b"x").unwrap();
-        let _hold = {
-            use std::os::windows::fs::OpenOptionsExt;
-            OpenOptions::new()
-                .read(true)
-                .share_mode(0)
-                .open(&held)
-                .unwrap()
-        };
-        assert!(compress(&locked).is_err());
-        let left: Vec<_> = fs::read_dir(&scratch.0)
-            .unwrap()
-            .map(|e| e.unwrap().file_name())
-            .collect();
-        assert_eq!(left, ["photos"]);
-    }
-}
+mod tests;

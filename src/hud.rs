@@ -1,6 +1,6 @@
-//! The HUDs, after Droppy's: when the volume, the brightness or the battery changes, or Caps Lock
-//! or Num Lock is pressed, the notch drops down a little wider and shows it (an icon and a bar of
-//! segments, or a label), then folds away.
+//! The HUDs, after Droppy's: when the volume, the brightness or the battery changes, Caps Lock or
+//! Num Lock is pressed, or a zip fails with the Live Activities off, the notch drops down a little
+//! wider and shows it (an icon and a bar of segments, or a label), then folds away.
 //! Over an open tray the HUD sits on top of it instead. The rules are in `model::hud`.
 
 use std::time::{Duration, Instant};
@@ -13,6 +13,7 @@ use crate::icons::{self, Icon};
 use crate::log::LogErr;
 use crate::win32::{battery, brightness, keys, volume};
 use crate::{Island, config, log};
+use model::archive::Verb;
 use model::hud::{Battery, BatteryWatch, Hud, Lock, LockKey, Power, SEGMENTS, Saver, lit};
 use model::update::Nightly;
 
@@ -20,7 +21,7 @@ const VOLUME_KEYS: RegString<'static> = RegString::new(r"Software\topsy", "Volum
 const LOCK_KEYS: RegString<'static> = RegString::new(r"Software\topsy", "LockKeys");
 /// How long a HUD stays after the last change.
 const LINGER: Duration = Duration::from_millis(1500);
-/// An update or the welcome says so once, so it stays long enough to read and click.
+/// An update, the welcome or a failure says so once: it stays long enough to read and click.
 const ONCE_LINGER: Duration = Duration::from_secs(6);
 /// The notch's body while it shows a HUD: the peek's height, wider for the bar.
 pub const SIZE: (f32, f32) = (280.0, PEEK.1);
@@ -52,7 +53,8 @@ impl State {
                 | Hud::Brightness(_)
                 | Hud::Battery(_)
                 | Hud::Welcome
-                | Hud::Lock(_),
+                | Hud::Lock(_)
+                | Hud::ArchiveFailed(_),
             )
             | None => false,
         }
@@ -75,6 +77,7 @@ pub enum Event {
     Update(Nightly),
     Welcome,
     Lock(Lock),
+    ArchiveFailed(Verb),
 }
 
 /// topsy has the volume keys unless switched off (`VolumeKeys` = `off`).
@@ -153,9 +156,10 @@ impl State {
             Event::Update(version) => Hud::Update(version),
             Event::Welcome => Hud::Welcome,
             Event::Lock(lock) => Hud::Lock(lock),
+            Event::ArchiveFailed(verb) => Hud::ArchiveFailed(verb),
         };
         let linger = match hud {
-            Hud::Update(_) | Hud::Welcome => ONCE_LINGER,
+            Hud::Update(_) | Hud::Welcome | Hud::ArchiveFailed(_) => ONCE_LINGER,
             Hud::Volume { .. } | Hud::Brightness(_) | Hud::Battery(_) | Hud::Lock(_) => LINGER,
         };
         log(&format!("hud {hud:?} (mode {mode:?})"));
@@ -314,6 +318,15 @@ fn row(hud: Hud) -> Div {
                 div()
                     .text_color(rgba(0xffffffb3))
                     .child(if on { "On" } else { "Off" }),
+            ),
+        Hud::ArchiveFailed(verb) => base
+            .text_xs()
+            .child(icons::icon(Icon::Zip, 16.0, rgb(RED)))
+            .child(
+                div()
+                    .flex_1()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(verb.failure()),
             ),
     }
 }

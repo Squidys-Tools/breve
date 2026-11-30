@@ -59,5 +59,6 @@ you want to keep somewhere of your own. Turn it off with *Screenshots to the she
 - The shelf takes files only. Dragged text or a link isn't parked.
 - A chip's picture is taken when the file is parked; a file edited while on the shelf keeps its old picture.
   A PDF shows its first page once the PDF viewer Transform uses has been downloaded.
-- *Compress to ZIP file* and *Extract here* show no progress, and a big folder or zip can take a while before
-  its chip appears.
+- A zip or an extraction that takes more than a moment shows its progress in the notch as a
+  [Live Activity](live-activities.md); click it to cancel, which leaves nothing behind. A failed one says so in
+  the notch, even with Live Activities off. Quitting topsy cancels one that is running.

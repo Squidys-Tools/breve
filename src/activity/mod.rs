@@ -1,6 +1,7 @@
-//! Live Activities, after Droppy's: while a browser download runs, or for a moment when
-//! Bluetooth audio connects or leaves, the notch stays down a little wider and shows it. The rules
-//! are in `model::activity`; this hears the watchers and keeps the notch down while any last.
+//! Live Activities, after Droppy's: while a browser download or a zip of topsy's runs, or for a
+//! moment when Bluetooth audio connects or leaves, the notch stays down a little wider and shows
+//! it. The rules are in `model::activity`; this hears the watchers and keeps the notch down while
+//! any last. With them off, a failed zip still says so, in a HUD.
 
 mod card;
 mod downloads;
@@ -8,6 +9,7 @@ mod view;
 
 use std::cell::Cell;
 use std::path::PathBuf;
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
@@ -18,12 +20,13 @@ use crate::booking::Booking;
 use crate::headset::art::Art;
 use crate::log::LogErr;
 use crate::win32::earbuds::{self, Change};
-use crate::{Island, headset, log};
+use crate::{Island, headset, hud, log};
 use model::activity::{Activities, Activity, Key};
 use model::headset::{Form, Power};
 
 const SETTING: RegString<'static> = RegString::new(r"Software\topsy", "LiveActivities");
 static ENABLED: AtomicBool = AtomicBool::new(true);
+static EVENTS: OnceLock<async_channel::Sender<Event>> = OnceLock::new();
 
 pub enum Event {
     Set(Key, Activity),
@@ -72,10 +75,20 @@ pub fn set_enabled(on: bool) -> windows::core::Result<()> {
     Ok(())
 }
 
+/// Tell the activities `event` from any thread, once they have started.
+pub(crate) fn tell(event: Event) {
+    if let Some(events) = EVENTS.get() {
+        events.try_send(event).log_err();
+    }
+}
+
 /// Start watching the Downloads folder and Bluetooth audio.
 pub fn start(cx: &mut App, island: &Entity<Island>) {
     ENABLED.store(is_enabled(), Ordering::Relaxed);
     let (events, heard) = async_channel::unbounded();
+    if EVENTS.set(events.clone()).is_err() {
+        log("activities started twice");
+    }
     downloads::watch(events.clone());
     if let Some(fake) = headset::fake() {
         let (name, form, power) = (fake.name, fake.form, fake.power);
@@ -101,6 +114,12 @@ pub fn start(cx: &mut App, island: &Entity<Island>) {
         events.try_send(event).log_err();
     });
     crate::app::forward(cx, island, heard, |island, event, cx| {
+        if let Event::Set(_, Activity::ArchiveFailed { verb, .. }) = event
+            && !ENABLED.load(Ordering::Relaxed)
+        {
+            let failed = hud::Event::ArchiveFailed(verb);
+            return island.update_hud(cx, |hud, mode, cx| hud.show(failed, mode, cx));
+        }
         island.update_activities(cx, |activity| activity.hear(event, Instant::now()));
     });
 }

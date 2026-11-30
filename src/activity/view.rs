@@ -1,6 +1,6 @@
 //! How an activity looks in the notch: an icon, its name, and on the right what it's at. Two
 //! share the notch side by side, unless a headset's card has it to itself. A finished download
-//! shows itself in Explorer when clicked.
+//! shows itself in Explorer when clicked, and a running zip is cancelled.
 
 use std::time::{Duration, Instant};
 
@@ -12,6 +12,7 @@ use crate::frame::PEEK;
 use crate::hud::{GREEN, RED, cell};
 use crate::icons::{self, Icon};
 use model::activity::{Activity, Key};
+use model::archive::Verb;
 use model::headset::spin;
 use model::headset::{Form, Power};
 use model::pomodoro::Phase;
@@ -74,18 +75,35 @@ impl State {
 }
 
 fn clickable(row: Div, key: &Key, activity: &Activity, cx: &mut Context<Island>) -> AnyElement {
-    let (Key::Download(id), Activity::Downloaded { path, .. }) = (key, activity) else {
-        return row.into_any_element();
+    let id = match key {
+        Key::Download(id) | Key::Archive(id) => *id,
+        Key::Device(_) | Key::Timer => return row.into_any_element(),
     };
-    let (key, path) = (key.clone(), path.clone());
-    row.id(("download", *id as usize))
-        .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-            cx.stop_propagation();
-            this.update_activities(cx, |activity| {
-                Some(activity.show_download(&key, path.clone()))
-            });
-        }))
-        .into_any_element()
+    match activity {
+        Activity::Downloaded { path, .. } => {
+            let (key, path) = (key.clone(), path.clone());
+            row.id(("download", id as usize))
+                .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                    cx.stop_propagation();
+                    this.update_activities(cx, |activity| {
+                        Some(activity.show_download(&key, path.clone()))
+                    });
+                }))
+                .into_any_element()
+        }
+        Activity::Archiving { .. } => row
+            .id(("archive", id as usize))
+            .on_click(move |_: &ClickEvent, _window, cx| {
+                cx.stop_propagation();
+                crate::archive::job::cancel(id);
+            })
+            .into_any_element(),
+        Activity::Downloading { .. }
+        | Activity::Connected { .. }
+        | Activity::Disconnected { .. }
+        | Activity::PhaseOver { .. }
+        | Activity::ArchiveFailed { .. } => row.into_any_element(),
+    }
 }
 
 fn row(activity: &Activity) -> Div {
@@ -123,6 +141,22 @@ fn row(activity: &Activity) -> Div {
             name.as_str(),
             div().text_color(rgba(DIM)).child("Disconnected"),
         ),
+        Activity::Archiving {
+            verb,
+            name,
+            percent,
+        } => (
+            archive_glyph(*verb),
+            rgb(0xffffff),
+            name.as_str(),
+            div().text_color(rgba(DIM)).child(format!("{percent}%")),
+        ),
+        Activity::ArchiveFailed { verb, name } => (
+            archive_glyph(*verb),
+            rgb(RED),
+            name.as_str(),
+            div().text_color(rgb(RED)).child(verb.failure()),
+        ),
         Activity::PhaseOver { ended } => {
             let (name, next) = match ended {
                 Phase::Focus => ("Focus done", "Take a break"),
@@ -152,6 +186,13 @@ fn row(activity: &Activity) -> Div {
                 .child(name.to_owned()),
         )
         .child(trailing.flex_shrink_0())
+}
+
+fn archive_glyph(verb: Verb) -> Icon {
+    match verb {
+        Verb::Zip => Icon::Zip,
+        Verb::Extract => Icon::Archive,
+    }
 }
 
 pub(super) fn glyph(form: Form) -> Icon {
