@@ -19,6 +19,7 @@ pub mod dib;
 pub mod download;
 pub mod droplets;
 pub mod edge;
+pub mod escape;
 pub mod exif;
 pub mod explorer;
 pub mod favicon;

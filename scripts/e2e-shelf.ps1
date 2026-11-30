@@ -1,8 +1,9 @@
 # End-to-end check of the shelf on a live desktop, driving the real input chain:
 #   click the pill to open the tray -> drag a chip out onto a separate app (it must receive the
 #   file and the chip must leave the shelf) -> Escape mid-drag (the chip must stay) -> remove a
-#   chip with its cross -> click a chip to open it -> the bin -> drop a file from another app onto
-#   the island (it must still be a drop target after being dragged out of).
+#   chip with its cross -> a chip's right-click menu takes the keyboard -> click a chip to open it
+#   -> the bin -> drop a file from another app onto the island (it must still be a drop target
+#   after being dragged out of).
 # Moves the real cursor for ~30s. Opens (and closes) one Explorer window for the open check.
 # usage: e2e-shelf.ps1 [-Exe target\release\topsy.exe]
 param([string]$Exe = "$PSScriptRoot\..\target\release\topsy.exe")
@@ -24,6 +25,7 @@ public static class Native {
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, int dx, int dy, uint d, UIntPtr e);
   [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr e);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   public static IntPtr VisibleWindowOf(uint pid) {
     IntPtr found = IntPtr.Zero;
     EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); if (p == pid && IsWindowVisible(h)) { found = h; return false; } return true; }, IntPtr.Zero);
@@ -36,7 +38,7 @@ public static class Native {
   }
 }
 "@
-$LEFTDOWN = 0x2; $LEFTUP = 0x4
+$LEFTDOWN = 0x2; $LEFTUP = 0x4; $RIGHTDOWN = 0x8; $RIGHTUP = 0x10
 
 $work = Join-Path $env:TEMP 'topsy-e2e-shelf'
 Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
@@ -53,6 +55,27 @@ function Click($x, $y) {
     Move-Cursor $x $y; Start-Sleep -Milliseconds 120
     [Native]::mouse_event($LEFTDOWN, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 50
     [Native]::mouse_event($LEFTUP, 0, 0, 0, [UIntPtr]::Zero)
+}
+function Tap($vk) { [Native]::keybd_event($vk, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40; [Native]::keybd_event($vk, 0, 2, [UIntPtr]::Zero); Start-Sleep -Milliseconds 150 }
+function Menu-Up { @([Native]::VisibleWindowsOfClass('#32768') | Where-Object { $p = 0; [void][Native]::GetWindowThreadProcessId($_, [ref]$p); $p -eq $app.Id }).Count -gt 0 }
+# Right-click chip $i (a full press and release, as a hand does) and press $keys in its menu, then
+# check the menu closed and logged exactly $expect ('' for nothing picked).
+function Use-ChipMenu($i, $keys, $expect, $what) {
+    Ensure-Open
+    $c = Chip-Center $i; Assert-Ours $c[0] $c[1] "chip $i"
+    $before = Log-Count $appLog 'topsy: chip '
+    Move-Cursor $c[0] $c[1]; Start-Sleep -Milliseconds 120
+    [Native]::mouse_event($RIGHTDOWN, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 50
+    [Native]::mouse_event($RIGHTUP, 0, 0, 0, [UIntPtr]::Zero)
+    if (-not (Wait-Until { Menu-Up } 2500)) { throw "the chip menu did not open ($what)" }
+    Start-Sleep -Milliseconds 300
+    if ((Log-Count $appLog 'topsy: chip ') -ne $before) { throw "releasing the right button picked an item ($what)" }
+    foreach ($k in $keys) { if ($k -is [string]) { & "$PSScriptRoot\shot.ps1" -Out (Join-Path $shots $k) } else { Tap $k } }
+    if (-not (Wait-Until { -not (Menu-Up) } 2000)) { throw "the keys did not reach the chip menu ($what)" }
+    Start-Sleep -Milliseconds 300
+    $picked = @(Select-String -Path $appLog -Pattern 'topsy: chip ' | Select-Object -Skip $before | ForEach-Object { $_.Line -replace '.*topsy: chip ', '' })
+    if ($expect -eq '' -and $picked.Count -ne 0) { throw "$what picked [$($picked -join ', ')], not nothing" }
+    if ($expect -ne '' -and ($picked.Count -ne 1 -or $picked[0] -notmatch $expect)) { throw "$what picked [$($picked -join ', ')], not $expect" }
 }
 function Pill-Rect {
     $h = [Native]::VisibleWindowOf($app.Id)
@@ -149,26 +172,35 @@ try {
     if (Select-String -Path $appLog -Pattern 'open shelf-b' -Quiet) { throw 'clicking the cross also opened the file' }
     if (-not (Test-Path $files[1])) { throw 'removing a chip must not delete the file' }
 
-    # 5. Clicking a chip opens it: chip 1 is the folder, which opens in Explorer.
+    # 5. A chip's right-click menu takes the keyboard, and hands the foreground back when it closes:
+    #    Escape picks nothing, an arrow highlights a row, and R (Remove from shelf) removes shelf-c.
+    $fg = [Native]::GetForegroundWindow()
+    Use-ChipMenu 0 @(0x1B) '' 'Escape'
+    Use-ChipMenu 0 @(0x26, 'shelf-3-menu-key.png', 0x1B) '' 'Up, then Escape'
+    Use-ChipMenu 0 @(0x52) '^Remove shelf-c\.txt$' 'R'
+    if (-not (Wait-Log $appLog 'shelf now 1' 1000)) { throw 'R did not remove the chip' }
+    if ([Native]::GetForegroundWindow() -ne $fg) { throw 'the chip menu did not hand the foreground back' }
+
+    # 6. Clicking a chip opens it: chip 0 is now the folder, which opens in Explorer.
     Ensure-Open
     $before = @([Native]::VisibleWindowsOfClass('CabinetWClass'))
-    $c = Chip-Center 1; Assert-Ours $c[0] $c[1] 'the folder chip'
+    $c = Chip-Center 0; Assert-Ours $c[0] $c[1] 'the folder chip'
     Click $c[0] $c[1]
     if (-not (Wait-Log $appLog 'open shelf-dir \(ok\)' 3000)) { throw 'clicking the folder chip did not open it' }
     Start-Sleep -Milliseconds 1500
     # Close only a window that is new (a folder opened as a tab of an existing window is left alone).
     foreach ($h in [Native]::VisibleWindowsOfClass('CabinetWClass')) { if ($before -notcontains $h) { [void][Native]::SendMessage($h, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) } }
 
-    # 6. The bin, with nothing picked, empties the shelf.
+    # 7. The bin, with nothing picked, empties the shelf.
     Ensure-Open
     $r = Pill-Rect; $cx = $r.Left + ($ear + 436) * $scale; $cy = $r.Top + 24 * $scale
     Assert-Ours $cx $cy 'the bin button'
     Click $cx $cy
     if (-not (Wait-Log $appLog 'shelf now 0' 2000)) { throw 'the bin did not empty the shelf' }
     Start-Sleep -Milliseconds 300
-    & "$PSScriptRoot\shot.ps1" -Out (Join-Path $shots 'shelf-3-empty.png')
+    & "$PSScriptRoot\shot.ps1" -Out (Join-Path $shots 'shelf-4-empty.png')
 
-    # 7. The island must still take drops from other apps after its own chips were dragged out
+    # 8. The island must still take drops from other apps after its own chips were dragged out
     #    (a drag out pauses its drop target and has to put it back).
     $srcLog = Join-Path $work 'source.log'
     $payload = Join-Path $work 'shelf-in.txt'; Set-Content $payload 'topsy shelf-in'
@@ -191,9 +223,9 @@ try {
     Start-Sleep -Milliseconds 300
     [Native]::mouse_event($LEFTUP, 0, 0, 0, [UIntPtr]::Zero)
     if (-not (Wait-Log $appLog 'drop \[.*shelf-in\.txt' 3000)) { throw 'the island stopped accepting drops after a drag out' }
-    if (-not (Wait-Log $appLog 'shelf now 1' 1000)) { throw 'the dropped file did not land on the shelf' }
+    if (-not (Wait-Until { (Log-Count $appLog 'shelf now 1$') -eq 2 } 1000)) { throw 'the dropped file did not land on the shelf' }
     Start-Sleep -Milliseconds 500
-    & "$PSScriptRoot\shot.ps1" -Out (Join-Path $shots 'shelf-4-external-drop.png')
+    & "$PSScriptRoot\shot.ps1" -Out (Join-Path $shots 'shelf-5-external-drop.png')
 } catch {
     $failed = $_
     [Native]::keybd_event(0x1B, 0, 0, [UIntPtr]::Zero); [Native]::keybd_event(0x1B, 0, 2, [UIntPtr]::Zero)
