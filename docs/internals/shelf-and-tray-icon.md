@@ -37,7 +37,8 @@ Decisions behind [the shelf](../user/shelf.md) and [the tray icon and settings](
   toggle is a variant there, an arm in each of its matches, and what the island does about it
   (`Island::on_setting`).
 - **Start with Windows and Send to are never created by themselves.** Each is off until turned on. At launch the
-  Run value is repaired if the exe has moved, and the Send to shortcut only if the exe it points at is gone.
+  Run value and the Send to shortcut are repaired if the exe they point at is gone, and only by a nightly: a
+  development or scratch build (often run from `%TEMP%`) adopting them would make Windows start a throwaway exe.
 - **A second launch hands over to the running topsy.** Explorer's Send to starts `topsy.exe` with the chosen
   paths; Start starts it with none; *Uninstall* passes `--uninstall`. Each new process sends its launch
   (`WM_COPYDATA` to a message-only window, `topsy.inbox`) and exits: the running one parks the paths, opens the

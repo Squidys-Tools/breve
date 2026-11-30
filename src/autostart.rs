@@ -190,7 +190,7 @@ pub fn remove_key(path: &str) -> Result<()> {
 
 /// If start-with-Windows is on but points at an exe that no longer exists (the app was
 /// moved or reinstalled), point it at this one. A different exe that still exists is left
-/// alone, so running a development build never takes over the installed app's autostart.
+/// alone. Called only from a nightly, so a development build never takes it over.
 pub fn refresh(exe: &Path) {
     if let Some(stored) = SYSTEM.value()
         && !exe_in(&stored).exists()

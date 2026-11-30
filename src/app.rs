@@ -383,9 +383,13 @@ pub fn run() {
 
         if !config.no_tray {
             if let Ok(exe) = std::env::current_exe() {
-                autostart::refresh(&exe);
+                // Only a nightly adopts a stale entry, so a scratch build (often in %TEMP%)
+                // never becomes what Windows starts at sign-in.
+                if update::STAMP.is_some() {
+                    autostart::refresh(&exe);
+                    sendto::refresh(&exe);
+                }
                 install::register(&exe);
-                sendto::refresh(&exe);
             }
             forward(cx, &island, tray::spawn(), Island::on_tray);
             // However the app ends, don't leave a dead icon in the notification area.
