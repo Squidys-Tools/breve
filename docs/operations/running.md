@@ -15,7 +15,7 @@ row here.
 | `TOPSY_NO_WIDGETS=1` | No shelf widgets in the tray, whatever the settings say (the live checks click the shelf). |
 | `TOPSY_NO_KEYS=1` | Leave the volume keys to Windows, whatever the *Volume HUD* setting says. |
 | `TOPSY_NO_QUICK_CONVERT=1` | Never register Quick convert's shortcut, whatever the setting says. |
-| `TOPSY_NO_LOCK_HUD=1` | No Caps Lock or Num Lock HUD, whatever the *Caps Lock HUD* setting says. With `TOPSY_NO_KEYS` too, topsy installs no keyboard hook. |
+| `TOPSY_NO_LOCK_HUD=1` | No Caps Lock or Num Lock HUD, whatever the *Caps Lock HUD* setting says. With `TOPSY_NO_KEYS` too, the HUDs install no keyboard hook. |
 | `TOPSY_IDLE=peek\|tray` | What the notch rests as, instead of hidden. The live checks use it. |
 | `TOPSY_SEED=<path;path>` | Start with these files on the shelf. |
 | `TOPSY_TRANSFORM=<path;path>` | Open the Transform panel on these files at launch. |

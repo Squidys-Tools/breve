@@ -1,4 +1,4 @@
-//! The low-level keyboard hook, on a thread of its own, installed only while a HUD needs it: the
+//! The HUDs' low-level keyboard hook, on a thread of its own, installed only while a HUD needs it: the
 //! volume keys it swallows for `volume`, and Caps Lock and Num Lock it watches (never swallows)
 //! for the lock HUD. Every other key passes straight through.
 
