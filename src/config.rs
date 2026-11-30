@@ -19,6 +19,16 @@ pub enum Lens {
     Live,
 }
 
+/// Whether the notch says where it is at launch, as `TOPSY_WELCOME` asks.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Welcome {
+    /// Only on a first launch, until it has been said once.
+    FirstRun,
+    /// Every launch, recording nothing.
+    Forced,
+    Never,
+}
+
 pub struct Config {
     /// `TOPSY_LOG`: trace events to stderr, for the live checks.
     pub log: bool,
@@ -68,6 +78,10 @@ pub struct Config {
     /// `TOPSY_REPLACES=<pid>`: set by an update's restart. This topsy waits for that one to exit
     /// before it starts.
     pub replaces: Option<u32>,
+    /// `TOPSY_WELCOME=1|0`: say where the notch is at launch, every time, or never. Unset, only
+    /// a first launch says it, and never an update's restart or a run with `TOPSY_STATE` set,
+    /// so a live check never meets it.
+    pub welcome: Welcome,
 }
 
 pub const REPLACES: &str = "TOPSY_REPLACES";
@@ -119,6 +133,12 @@ impl Config {
             state: var("TOPSY_STATE"),
             fake_device: text("TOPSY_FAKE_DEVICE").filter(|v| !v.is_empty()),
             replaces: text(REPLACES).and_then(|v| v.parse().ok()),
+            welcome: match text("TOPSY_WELCOME").as_deref() {
+                Some("1") => Welcome::Forced,
+                Some("0") => Welcome::Never,
+                _ if var("TOPSY_STATE").is_some() || var(REPLACES).is_some() => Welcome::Never,
+                _ => Welcome::FirstRun,
+            },
         }
     }
 }
@@ -176,6 +196,19 @@ mod tests {
             config(&[home, ("TOPSY_STATE", "x"), ("TOPSY_CLIPBOARD", r"C:\t")]).clipboard,
             Some(PathBuf::from(r"C:\t"))
         );
+    }
+
+    #[test]
+    fn only_a_real_first_launch_says_where_the_notch_is() {
+        assert_eq!(config(&[]).welcome, Welcome::FirstRun);
+        assert_eq!(
+            config(&[("TOPSY_REPLACES", "4242")]).welcome,
+            Welcome::Never
+        );
+        assert_eq!(config(&[("TOPSY_STATE", "")]).welcome, Welcome::Never);
+        assert_eq!(config(&[("TOPSY_WELCOME", "0")]).welcome, Welcome::Never);
+        let forced = config(&[("TOPSY_STATE", "x"), ("TOPSY_WELCOME", "1")]);
+        assert_eq!(forced.welcome, Welcome::Forced);
     }
 
     #[test]

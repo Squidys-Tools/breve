@@ -18,8 +18,8 @@ use model::update::Nightly;
 const VOLUME_KEYS: RegString<'static> = RegString::new(r"Software\topsy", "VolumeKeys");
 /// How long a HUD stays after the last change.
 const LINGER: Duration = Duration::from_millis(1500);
-/// An update says so once, so it stays long enough to read and click.
-const UPDATE_LINGER: Duration = Duration::from_secs(6);
+/// An update or the welcome says so once, so it stays long enough to read and click.
+const ONCE_LINGER: Duration = Duration::from_secs(6);
 /// The notch's body while it shows a HUD: the peek's height, wider for the bar.
 pub const SIZE: (f32, f32) = (280.0, PEEK.1);
 const UNLIT: u32 = 0xffffff33;
@@ -45,7 +45,8 @@ impl State {
     pub fn shows_update(&self) -> bool {
         match self.shown {
             Some(Hud::Update(_)) => true,
-            Some(Hud::Volume { .. } | Hud::Brightness(_) | Hud::Battery(_)) | None => false,
+            Some(Hud::Volume { .. } | Hud::Brightness(_) | Hud::Battery(_) | Hud::Welcome)
+            | None => false,
         }
     }
 }
@@ -64,6 +65,7 @@ pub enum Event {
     Power(Power),
     Saver(Saver),
     Update(Nightly),
+    Welcome,
 }
 
 /// topsy has the volume keys unless switched off (`VolumeKeys` = `off`).
@@ -119,9 +121,10 @@ impl State {
             Event::Power(power) => Hud::Battery(self.battery.read(power, Instant::now())?),
             Event::Saver(saver) => Hud::Battery(self.battery.saver(saver, Instant::now())?),
             Event::Update(version) => Hud::Update(version),
+            Event::Welcome => Hud::Welcome,
         };
         let linger = match hud {
-            Hud::Update(_) => UPDATE_LINGER,
+            Hud::Update(_) | Hud::Welcome => ONCE_LINGER,
             Hud::Volume { .. } | Hud::Brightness(_) | Hud::Battery(_) => LINGER,
         };
         log(&format!("hud {hud:?} (mode {mode:?})"));
@@ -254,6 +257,16 @@ fn row(hud: Hud) -> Div {
                     .text_color(rgba(0xffffffb3))
                     .child(format!("topsy {}", version.short())),
             ),
+        Hud::Welcome => base
+            .text_xs()
+            .child(icon(Icon::Tray))
+            .child(
+                div()
+                    .flex_1()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child("Rest the cursor up here"),
+            )
+            .child(div().text_color(rgba(0xffffffb3)).child("topsy")),
     }
 }
 
