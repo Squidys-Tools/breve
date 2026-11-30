@@ -135,9 +135,18 @@ fn browser_selection(provider: &IServiceProvider) -> Result<Selected, String> {
 }
 
 fn shell_view_selection(view: &IShellView) -> Result<Selected, String> {
-    view.cast::<IFolderView>()
+    let folder = view
+        .cast::<IFolderView>()
         .map_err(why("not a folder view"))?;
     unsafe {
+        // `GetItemObject` fails with "element not found" on an empty selection.
+        if folder
+            .ItemCount(SVGIO_SELECTION)
+            .map_err(why("no selection count"))?
+            == 0
+        {
+            return Ok(Selected::Nothing);
+        }
         let items: IShellItemArray = view
             .GetItemObject(SVGIO_SELECTION)
             .map_err(why("no selection"))?;
