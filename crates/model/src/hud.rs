@@ -1,12 +1,16 @@
 //! The HUDs that grow out of the notch when the volume, brightness or battery changes, or an
 //! update is ready: what each one shows, and which battery changes are worth showing.
 
+use std::time::{Duration, Instant};
+
 use crate::update::Nightly;
 
 /// Segments in a HUD's bar, as in Droppy's.
 pub const SEGMENTS: usize = 16;
 /// A battery running down is low below each of these.
 const LOW: [u8; 2] = [20, 10];
+/// A battery HUD and a saver change this close together are one event, shown as one HUD.
+const MERGE: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Hud {
@@ -26,10 +30,20 @@ pub enum Hud {
 pub enum Battery {
     /// Just plugged in, at this percent.
     Charging(u8),
-    /// Running down, at this percent.
-    Low(u8),
+    /// Running down, at this percent; `saver` when Energy Saver came on with it.
+    Low { percent: u8, saver: bool },
     /// Charged to 100% on the charger.
     Full,
+    /// Energy Saver turned on or off, at this percent if known.
+    Saver { on: bool, percent: Option<u8> },
+}
+
+/// One reading of the saver: Energy Saver's (Windows 11 24H2 on), or the older Battery Saver's
+/// where Energy Saver is missing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Saver {
+    EnergySaver(bool),
+    BatterySaver(bool),
 }
 
 /// How many of the bar's segments a level lights. Any sound or light at all lights one.
@@ -46,16 +60,70 @@ pub struct Power {
     pub plugged: bool,
 }
 
-/// Follows the battery's readings and says when one is worth a HUD: plugging in, falling
-/// below a low mark (or unplugging below it), and reaching full on the charger. The first
-/// reading only sets the baseline, so starting topsy shows nothing.
+/// Follows the battery's and the saver's readings and says when one is worth a HUD: plugging
+/// in, falling below a low mark (or unplugging below it), reaching full on the charger, and the
+/// saver turning on or off. The first reading of each only sets the baseline, so starting topsy
+/// shows nothing. A saver change that comes with a battery HUD joins it instead of following it.
 #[derive(Default)]
 pub struct BatteryWatch {
     last: Option<Power>,
+    energy_saver: Option<bool>,
+    battery_saver: Option<bool>,
+    /// The last HUD this said to show, and when, for a saver change to join.
+    said: Option<(Battery, Instant)>,
 }
 
 impl BatteryWatch {
-    pub fn read(&mut self, now: Power) -> Option<Battery> {
+    pub fn read(&mut self, power: Power, now: Instant) -> Option<Battery> {
+        let saver_came_on = match self.recent(now) {
+            Some(Battery::Saver { on, .. }) => on,
+            Some(Battery::Low { .. } | Battery::Charging(_) | Battery::Full) | None => false,
+        };
+        let battery = match self.change(power)? {
+            Battery::Low { percent, .. } => Battery::Low {
+                percent,
+                saver: saver_came_on,
+            },
+            battery @ (Battery::Charging(_) | Battery::Full | Battery::Saver { .. }) => battery,
+        };
+        self.said = Some((battery, now));
+        Some(battery)
+    }
+
+    pub fn saver(&mut self, saver: Saver, now: Instant) -> Option<Battery> {
+        let (seen, on) = match saver {
+            Saver::EnergySaver(on) => (&mut self.energy_saver, on),
+            Saver::BatterySaver(_) if self.energy_saver.is_some() => return None,
+            Saver::BatterySaver(on) => (&mut self.battery_saver, on),
+        };
+        if seen.replace(on)? == on {
+            return None;
+        }
+        let battery = match self.recent(now) {
+            Some(Battery::Low { percent, .. }) if on => Battery::Low {
+                percent,
+                saver: true,
+            },
+            Some(Battery::Charging(_) | Battery::Full) if !on => return None,
+            Some(
+                Battery::Low { .. } | Battery::Charging(_) | Battery::Full | Battery::Saver { .. },
+            )
+            | None => Battery::Saver {
+                on,
+                percent: self.last.map(|power| power.percent.min(100)),
+            },
+        };
+        self.said = Some((battery, now));
+        Some(battery)
+    }
+
+    fn recent(&self, now: Instant) -> Option<Battery> {
+        self.said
+            .filter(|&(_, at)| now.saturating_duration_since(at) < MERGE)
+            .map(|(battery, _)| battery)
+    }
+
+    fn change(&mut self, now: Power) -> Option<Battery> {
         let last = self.last.replace(now)?;
         let percent = now.percent.min(100);
         if now.plugged {
@@ -69,7 +137,10 @@ impl BatteryWatch {
             return (percent == 100 && last.percent < 100).then_some(Battery::Full);
         }
         let crossed = last.plugged && LOW.iter().any(|&mark| percent < mark);
-        (crossed || fell_low(last.percent, percent)).then_some(Battery::Low(percent))
+        (crossed || fell_low(last.percent, percent)).then_some(Battery::Low {
+            percent,
+            saver: false,
+        })
     }
 }
 
@@ -96,25 +167,26 @@ mod tests {
     fn plugging_in_low_and_full_show_and_nothing_else_does() {
         let at = |percent, plugged| Power { percent, plugged };
         let mut watch = BatteryWatch::default();
+        let mut read = |power| watch.read(power, Instant::now());
         assert_eq!(
-            watch.read(at(50, false)),
+            read(at(50, false)),
             None,
             "the first reading is the baseline"
         );
-        assert_eq!(watch.read(at(49, false)), None);
-        assert_eq!(watch.read(at(49, true)), Some(Battery::Charging(49)));
-        assert_eq!(watch.read(at(99, true)), None);
-        assert_eq!(watch.read(at(100, true)), Some(Battery::Full));
-        assert_eq!(watch.read(at(100, true)), None);
-        assert_eq!(watch.read(at(100, false)), None, "unplugging is not news");
-        assert_eq!(watch.read(at(20, false)), None);
-        assert_eq!(watch.read(at(19, false)), Some(Battery::Low(19)));
-        assert_eq!(watch.read(at(15, false)), None);
-        assert_eq!(watch.read(at(9, false)), Some(Battery::Low(9)));
-        assert_eq!(watch.read(at(9, true)), Some(Battery::Charging(9)));
+        assert_eq!(read(at(49, false)), None);
+        assert_eq!(read(at(49, true)), Some(Battery::Charging(49)));
+        assert_eq!(read(at(99, true)), None);
+        assert_eq!(read(at(100, true)), Some(Battery::Full));
+        assert_eq!(read(at(100, true)), None);
+        assert_eq!(read(at(100, false)), None, "unplugging is not news");
+        assert_eq!(read(at(20, false)), None);
+        assert_eq!(read(at(19, false)), Some(low(19, false)));
+        assert_eq!(read(at(15, false)), None);
+        assert_eq!(read(at(9, false)), Some(low(9, false)));
+        assert_eq!(read(at(9, true)), Some(Battery::Charging(9)));
         assert_eq!(
-            watch.read(at(12, false)),
-            Some(Battery::Low(12)),
+            read(at(12, false)),
+            Some(low(12, false)),
             "unplugged while low"
         );
     }
@@ -122,16 +194,154 @@ mod tests {
     #[test]
     fn plugging_in_a_full_battery_says_full() {
         let mut watch = BatteryWatch::default();
-        watch.read(Power {
-            percent: 100,
-            plugged: false,
-        });
-        assert_eq!(
-            watch.read(Power {
+        let now = Instant::now();
+        watch.read(
+            Power {
                 percent: 100,
-                plugged: true
-            }),
+                plugged: false,
+            },
+            now,
+        );
+        assert_eq!(
+            watch.read(
+                Power {
+                    percent: 100,
+                    plugged: true
+                },
+                now
+            ),
             Some(Battery::Full)
         );
+    }
+
+    fn low(percent: u8, saver: bool) -> Battery {
+        Battery::Low { percent, saver }
+    }
+
+    fn on_battery(percent: u8) -> Power {
+        Power {
+            percent,
+            plugged: false,
+        }
+    }
+
+    #[test]
+    fn the_saver_shows_when_it_turns_on_or_off_but_not_at_startup_or_between_levels() {
+        let now = Instant::now();
+        let mut watch = BatteryWatch::default();
+        watch.read(on_battery(60), now);
+        assert_eq!(
+            watch.saver(Saver::EnergySaver(false), now),
+            None,
+            "baseline"
+        );
+        assert_eq!(watch.saver(Saver::EnergySaver(false), now), None);
+        let on = Battery::Saver {
+            on: true,
+            percent: Some(60),
+        };
+        assert_eq!(watch.saver(Saver::EnergySaver(true), now), Some(on));
+        assert_eq!(
+            watch.saver(Saver::EnergySaver(true), now),
+            None,
+            "standard to high savings"
+        );
+        assert_eq!(
+            watch.saver(Saver::EnergySaver(false), now + MERGE),
+            Some(Battery::Saver {
+                on: false,
+                percent: Some(60)
+            })
+        );
+    }
+
+    #[test]
+    fn energy_saver_outranks_battery_saver_once_heard() {
+        let now = Instant::now();
+        let mut watch = BatteryWatch::default();
+        assert_eq!(watch.saver(Saver::BatterySaver(false), now), None);
+        assert_eq!(
+            watch.saver(Saver::EnergySaver(true), now),
+            None,
+            "Energy Saver's first reading is a baseline too"
+        );
+        assert_eq!(watch.saver(Saver::BatterySaver(true), now), None);
+        assert_eq!(
+            watch.saver(Saver::EnergySaver(false), now),
+            Some(Battery::Saver {
+                on: false,
+                percent: None
+            })
+        );
+
+        let mut older = BatteryWatch::default();
+        older.saver(Saver::BatterySaver(false), now);
+        assert_eq!(
+            older.saver(Saver::BatterySaver(true), now),
+            Some(Battery::Saver {
+                on: true,
+                percent: None
+            }),
+            "without Energy Saver, Battery Saver speaks"
+        );
+    }
+
+    #[test]
+    fn saver_coming_on_with_a_low_battery_is_one_hud_in_either_order() {
+        let now = Instant::now();
+        let soon = now + Duration::from_millis(200);
+
+        let mut low_first = BatteryWatch::default();
+        low_first.read(on_battery(20), now);
+        low_first.saver(Saver::EnergySaver(false), now);
+        assert_eq!(low_first.read(on_battery(19), now), Some(low(19, false)));
+        assert_eq!(
+            low_first.saver(Saver::EnergySaver(true), soon),
+            Some(low(19, true))
+        );
+
+        let mut saver_first = BatteryWatch::default();
+        saver_first.read(on_battery(20), now);
+        saver_first.saver(Saver::EnergySaver(false), now);
+        assert_eq!(
+            saver_first.saver(Saver::EnergySaver(true), now),
+            Some(Battery::Saver {
+                on: true,
+                percent: Some(20)
+            })
+        );
+        assert_eq!(saver_first.read(on_battery(19), soon), Some(low(19, true)));
+
+        let mut apart = BatteryWatch::default();
+        apart.read(on_battery(20), now);
+        apart.saver(Saver::EnergySaver(false), now);
+        apart.read(on_battery(19), now);
+        assert_eq!(
+            apart.saver(Saver::EnergySaver(true), now + MERGE),
+            Some(Battery::Saver {
+                on: true,
+                percent: Some(19)
+            }),
+            "a second apart, they are two"
+        );
+    }
+
+    #[test]
+    fn saver_turning_off_as_the_charger_goes_in_leaves_the_charging_hud() {
+        let now = Instant::now();
+        let mut watch = BatteryWatch::default();
+        watch.read(on_battery(15), now);
+        watch.saver(Saver::EnergySaver(true), now);
+        assert_eq!(
+            watch.read(
+                Power {
+                    percent: 15,
+                    plugged: true
+                },
+                now
+            ),
+            Some(Battery::Charging(15))
+        );
+        assert_eq!(watch.saver(Saver::EnergySaver(false), now), None);
     }
 }

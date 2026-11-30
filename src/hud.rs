@@ -2,7 +2,7 @@
 //! drops down a little wider and shows it (an icon and a bar of segments), then folds away.
 //! Over an open tray the HUD sits on top of it instead. The rules are in `model::hud`.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gpui::{App, Context, Div, Entity, FontWeight, div, prelude::*, px, rgb, rgba};
 
@@ -12,7 +12,7 @@ use crate::icons::{self, Icon};
 use crate::log::LogErr;
 use crate::win32::{battery, brightness, volume};
 use crate::{Island, config, log};
-use model::hud::{Battery, BatteryWatch, Hud, Power, SEGMENTS, lit};
+use model::hud::{Battery, BatteryWatch, Hud, Power, SEGMENTS, Saver, lit};
 use model::update::Nightly;
 
 const VOLUME_KEYS: RegString<'static> = RegString::new(r"Software\topsy", "VolumeKeys");
@@ -25,6 +25,8 @@ pub const SIZE: (f32, f32) = (280.0, PEEK.1);
 const UNLIT: u32 = 0xffffff33;
 pub(crate) const GREEN: u32 = 0x34c759;
 pub(crate) const RED: u32 = 0xff453a;
+/// The battery cell's amber while Energy Saver is on, as Windows draws its own.
+const SAVER: u32 = 0xffd60a;
 
 #[derive(Default)]
 pub struct State {
@@ -60,6 +62,7 @@ pub enum Event {
     Volume { level: f32, muted: bool },
     Brightness(u8),
     Power(Power),
+    Saver(Saver),
     Update(Nightly),
 }
 
@@ -90,8 +93,12 @@ pub fn start(cx: &mut App, island: &Entity<Island>) {
     brightness::watch(move |percent| {
         light.try_send(Event::Brightness(percent)).log_err();
     });
-    battery::watch(move |power| {
-        events.try_send(Event::Power(power)).log_err();
+    battery::watch(move |reading| {
+        let event = match reading {
+            battery::Reading::Power(power) => Event::Power(power),
+            battery::Reading::Saver(saver) => Event::Saver(saver),
+        };
+        events.try_send(event).log_err();
     });
     crate::app::forward(cx, island, heard, |island, event, cx| {
         island.update_hud(cx, |hud, mode, cx| hud.show(event, mode, cx));
@@ -109,7 +116,8 @@ impl State {
         let hud = match event {
             Event::Volume { level, muted } => Hud::Volume { level, muted },
             Event::Brightness(percent) => Hud::Brightness(f32::from(percent) / 100.0),
-            Event::Power(power) => Hud::Battery(self.battery.read(power)?),
+            Event::Power(power) => Hud::Battery(self.battery.read(power, Instant::now())?),
+            Event::Saver(saver) => Hud::Battery(self.battery.saver(saver, Instant::now())?),
             Event::Update(version) => Hud::Update(version),
         };
         let linger = match hud {
@@ -199,9 +207,24 @@ fn row(hud: Hud) -> Div {
         Hud::Brightness(level) => base.child(icon(Icon::Brightness)).child(bar(level)),
         Hud::Battery(battery) => {
             let (label, percent, fill) = match battery {
-                Battery::Charging(p) => ("Charging", p, GREEN),
-                Battery::Low(p) => ("Low battery", p, RED),
-                Battery::Full => ("Fully charged", 100, GREEN),
+                Battery::Charging(p) => ("Charging", Some(p), GREEN),
+                Battery::Low { percent, saver } => {
+                    let label = if saver {
+                        "Low, Energy Saver on"
+                    } else {
+                        "Low battery"
+                    };
+                    (label, Some(percent), RED)
+                }
+                Battery::Full => ("Fully charged", Some(100), GREEN),
+                Battery::Saver { on, percent } => {
+                    let label = if on {
+                        "Energy Saver on"
+                    } else {
+                        "Energy Saver off"
+                    };
+                    (label, percent, if on { SAVER } else { GREEN })
+                }
             };
             base.text_xs()
                 .child(
@@ -210,12 +233,12 @@ fn row(hud: Hud) -> Div {
                         .font_weight(FontWeight::SEMIBOLD)
                         .child(label),
                 )
-                .child(
+                .children(percent.map(|percent| {
                     div()
                         .text_color(rgba(0xffffffb3))
-                        .child(format!("{percent}%")),
-                )
-                .child(cell(percent, fill))
+                        .child(format!("{percent}%"))
+                }))
+                .children(percent.map(|percent| cell(percent, fill)))
         }
         Hud::Update(version) => base
             .text_xs()
