@@ -19,7 +19,7 @@ use gpui::{
 use windows::Win32::Foundation::HWND;
 
 use super::hub::{Hub, Preview, glyph, load, words};
-use super::petal::{INNER, OUTER, PUSH, Petal, ink};
+use super::petal::{HUB, INNER, OUTER, PUSH, Petal, ink};
 use crate::frame::{Frame, Popup, Shape, open_window};
 use crate::icons::icon;
 use crate::log::LogErr;
@@ -89,9 +89,7 @@ pub struct RingView {
 /// Open the ring at the pointer for `files`, in place of one already up.
 pub(super) fn open(cx: &mut App, island: WeakEntity<Island>, files: Vec<PathBuf>, previous: usize) {
     if let Some(handle) = cx.try_global::<Open>().map(|open| open.0) {
-        handle
-            .update(cx, |ring, window, cx| ring.close(false, window, cx))
-            .ok();
+        handle.update(cx, |ring, _, cx| ring.close(false, cx)).ok();
     }
     let Some((cursor, work, scale)) = win32::cursor_monitor() else {
         return;
@@ -118,7 +116,7 @@ pub(super) fn open(cx: &mut App, island: WeakEntity<Island>, files: Vec<PathBuf>
             let activation =
                 cx.observe_window_activation(window, |ring: &mut RingView, window, cx| {
                     if !window.is_window_active() {
-                        ring.close(false, window, cx);
+                        ring.close(false, cx);
                     }
                 });
             let previews = load(files.clone(), (96.0 * scale).round() as i32);
@@ -171,7 +169,7 @@ fn lights(ring: &Ring) -> Vec<Spring> {
 impl RingView {
     /// Fold the disc away; the window goes once it has. With `give_back`, the window that was
     /// in front gets the foreground back at once.
-    fn close(&mut self, give_back: bool, window: &mut Window, cx: &mut Context<Self>) {
+    fn close(&mut self, give_back: bool, cx: &mut Context<Self>) {
         if self.closing {
             return;
         }
@@ -183,7 +181,6 @@ impl RingView {
         self.disc = Spring::new(self.disc.value, FOLD);
         self.disc.set_target(SIZE * TO);
         self.last_frame = None;
-        window.refresh();
         cx.notify();
     }
 
@@ -196,30 +193,31 @@ impl RingView {
         self.lights = lights(&ring);
         self.ring = ring;
         self.lit = None;
+        self.over_hub = false;
         self.shown_at = Instant::now();
         self.turn = turn;
         cx.notify();
     }
 
-    fn back_or_close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn back_or_close(&mut self, cx: &mut Context<Self>) {
         if self.is_first() {
-            return self.close(true, window, cx);
+            return self.close(true, cx);
         }
         self.show(Ring::new(&self.files), TURN, cx);
     }
 
-    fn choose(&mut self, sector: usize, window: &mut Window, cx: &mut Context<Self>) {
+    fn choose(&mut self, sector: usize, cx: &mut Context<Self>) {
         let mut ring = self.ring.clone();
         match ring.click(sector) {
             Click::Miss => {}
             Click::Opened => self.show(ring, -TURN, cx),
-            Click::Picked(pick) => self.pick(pick, window, cx),
+            Click::Picked(pick) => self.pick(pick, cx),
         }
     }
 
-    fn pick(&mut self, pick: Pick, window: &mut Window, cx: &mut Context<Self>) {
+    fn pick(&mut self, pick: Pick, cx: &mut Context<Self>) {
         let (island, files) = (self.island.clone(), self.files.clone());
-        self.close(true, window, cx);
+        self.close(true, cx);
         // Out of this window's update: a run opens windows of its own.
         cx.defer(move |cx| {
             if let Some(island) = island.upgrade() {
@@ -242,7 +240,7 @@ impl RingView {
         );
         let count = self.ring.choices().len();
         let petal = sector_at(offset, count, (INNER, OUTER + PUSH));
-        (petal, offset.0.hypot(offset.1) < INNER)
+        (petal, offset.0.hypot(offset.1) < HUB)
     }
 
     fn light(&mut self, lit: Option<usize>, cx: &mut Context<Self>) {
@@ -273,12 +271,12 @@ impl RingView {
             return;
         }
         match self.hit(event.position, window.viewport_size()).0 {
-            Some(sector) => self.choose(sector, window, cx),
-            None => self.back_or_close(window, cx),
+            Some(sector) => self.choose(sector, cx),
+            None => self.back_or_close(cx),
         }
     }
 
-    fn on_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    fn on_key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
         let count = self.ring.choices().len();
         if count == 0 || self.closing {
             return;
@@ -289,10 +287,10 @@ impl RingView {
             None => count - 1,
         };
         let lit = match event.keystroke.key.as_str() {
-            "escape" | "backspace" => return self.back_or_close(window, cx),
+            "escape" | "backspace" => return self.back_or_close(cx),
             "enter" | "space" => {
                 if let Some(at) = self.lit {
-                    self.choose(at, window, cx);
+                    self.choose(at, cx);
                 }
                 return;
             }
