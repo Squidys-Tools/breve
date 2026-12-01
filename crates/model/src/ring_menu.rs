@@ -139,11 +139,46 @@ pub fn sector_at(offset: (f32, f32), count: usize, (inner, outer): (f32, f32)) -
     Some(((clockwise + width / 2.0) / width) as usize % count)
 }
 
+/// Seconds a ring's sectors take to come in, all of them.
+pub const REVEAL: f32 = 0.3;
+/// Seconds one sector takes, once its turn comes.
+const SECTOR_IN: f32 = 0.2;
+
+/// How far sector `index` of `count` has come in, 0 to 1, `elapsed` seconds after its ring
+/// appeared: clockwise from the top, each a beat after the one before, eased out.
+pub fn reveal(elapsed: f32, index: usize, count: usize) -> f32 {
+    let beat = match count {
+        0 | 1 => 0.0,
+        _ => ((REVEAL - SECTOR_IN) / (count - 1) as f32).min(0.03),
+    };
+    let t = ((elapsed - index as f32 * beat) / SECTOR_IN).clamp(0.0, 1.0);
+    1.0 - (1.0 - t).powi(3)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     const BAND: (f32, f32) = (52.0, 112.0);
+
+    #[test]
+    fn sectors_come_in_clockwise_and_all_are_in_on_time() {
+        for count in 1..=12 {
+            assert_eq!(reveal(0.0, 0, count), 0.0);
+            for index in 0..count {
+                assert_eq!(reveal(REVEAL, index, count), 1.0, "{index} of {count}");
+            }
+        }
+        let early = 0.05;
+        assert!(reveal(early, 0, 10) > reveal(early, 1, 10));
+        assert!(reveal(early, 1, 10) > reveal(early, 9, 10));
+        let mut last = 0.0;
+        for step in 0..=30 {
+            let now = reveal(step as f32 / 100.0, 3, 6);
+            assert!(now >= last, "never goes back");
+            last = now;
+        }
+    }
 
     fn files(names: &[&str]) -> Vec<PathBuf> {
         names

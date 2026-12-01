@@ -1,34 +1,61 @@
-//! The ring: a disc of glass at the pointer, its sectors laid clockwise from the top as
-//! `model::ring_menu` orders them. It takes the focus so the arrows, Enter and Escape work, and
-//! closes when it loses it. Pointing lights a sector and a click picks it; Convert turns the ring
-//! into the formats, and the middle or Escape goes back. There is at most one.
+//! The ring, after Tangerine's wheel: a disc of glass at the pointer, its petals laid clockwise
+//! from the top as `model::ring_menu` orders them, around a hub showing what it acts on. It takes
+//! the focus so the arrows, Enter and Escape work, and closes when it loses it. Pointing lights a
+//! petal and a click picks it; Convert turns the ring to the formats, and the hub or Escape turns
+//! it back. There is at most one.
+//!
+//! It springs open from the pointer, its petals coming in clockwise; the formats turn in like a
+//! dial; a lit petal springs out; a pick or a dismissal folds the disc away. Nothing repaints once
+//! it all settles.
 
-use std::f32::consts::{PI, TAU};
 use std::path::PathBuf;
+use std::time::Instant;
 
 use gpui::{
-    App, Context, FocusHandle, Global, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
-    Pixels, Point, Subscription, WeakEntity, Window, WindowHandle, canvas, div, point, prelude::*,
-    px, rgb, rgba,
+    App, Context, FocusHandle, FontWeight, Global, KeyDownEvent, MouseButton, MouseDownEvent,
+    MouseMoveEvent, Pixels, Point, Size, Subscription, WeakEntity, Window, WindowHandle, canvas,
+    div, point, prelude::*, px,
 };
 use windows::Win32::Foundation::HWND;
 
+use super::hub::{Hub, Preview, glyph, load, words};
+use super::petal::{INNER, OUTER, PUSH, Petal, ink};
 use crate::frame::{Frame, Popup, Shape, open_window};
-use crate::icons::{Icon, icon};
-use crate::transform::Options;
+use crate::icons::icon;
+use crate::log::LogErr;
 use crate::{Island, win32};
 use model::float::center_under;
-use model::ring_menu::{Choice, Click, Pick, Ring, middle, sector_at};
-use model::transform::Kind;
+use model::ring_menu::{Choice, Click, Pick, REVEAL, Ring, middle, reveal, sector_at};
+use model::spring::{Spring, SpringConfig};
 
-/// The disc's diameter, and the band of sectors inside it, in logical pixels.
-const SIZE: f32 = 256.0;
-const BAND: (f32, f32) = (46.0, 120.0);
+/// The disc's diameter, logical pixels: the petals and the room a lit one moves out into.
+const SIZE: f32 = 2.0 * (OUTER + PUSH + 8.0);
 /// Kept between the disc and the work area's edge.
 const MARGIN: f32 = 8.0;
-const LIT: u32 = 0xffffff2e;
-const LINE: u32 = 0xffffff1a;
-const DIM: u32 = 0xffffff8c;
+/// The disc opens from this share of its size, and folds toward `TO`; it goes once its contents
+/// have faded, before the spring's slow tail.
+const FROM: f32 = 0.72;
+const TO: f32 = 0.5;
+/// A little overshoot opening; none folding, which is quick.
+const OPEN: SpringConfig = SpringConfig {
+    stiffness: 380.0,
+    damping: 24.0,
+    mass: 1.0,
+};
+const FOLD: SpringConfig = SpringConfig {
+    stiffness: 1400.0,
+    damping: 75.0,
+    mass: 1.0,
+};
+/// A petal lighting: fast, barely bouncing. Its spring runs 0 to 100.
+const LIGHT: SpringConfig = SpringConfig {
+    stiffness: 700.0,
+    damping: 42.0,
+    mass: 1.0,
+};
+/// How far a ring turns as it comes in, radians: the formats from the left, the first ring back
+/// from the right.
+const TURN: f32 = 0.35;
 
 struct Open(WindowHandle<RingView>);
 
@@ -38,13 +65,24 @@ pub struct RingView {
     island: WeakEntity<Island>,
     files: Vec<PathBuf>,
     ring: Ring,
-    /// The sector under the pointer or the arrows.
+    preview: Preview,
+    /// The petal under the pointer or the arrows, and whether the pointer is over the hub.
     lit: Option<usize>,
+    over_hub: bool,
+    /// The disc's diameter, and how lit each petal is.
+    disc: Spring,
+    lights: Vec<Spring>,
+    /// When the petals on show began coming in, and which way they turn as they do.
+    shown_at: Instant,
+    turn: f32,
+    last_frame: Option<Instant>,
     frame: Frame,
     focus: FocusHandle,
     /// The window in front when the shortcut was pressed, which gets the foreground back.
     previous: usize,
-    closed: bool,
+    /// Folding away, and then gone.
+    closing: bool,
+    removing: bool,
     _activation: Option<Subscription>,
 }
 
@@ -52,7 +90,7 @@ pub struct RingView {
 pub(super) fn open(cx: &mut App, island: WeakEntity<Island>, files: Vec<PathBuf>, previous: usize) {
     if let Some(handle) = cx.try_global::<Open>().map(|open| open.0) {
         handle
-            .update(cx, |ring, window, _| ring.close(false, window))
+            .update(cx, |ring, window, cx| ring.close(false, window, cx))
             .ok();
     }
     let Some((cursor, work, scale)) = win32::cursor_monitor() else {
@@ -78,20 +116,42 @@ pub(super) fn open(cx: &mut App, island: WeakEntity<Island>, files: Vec<PathBuf>
             let focus = cx.focus_handle();
             window.focus(&focus);
             let activation =
-                cx.observe_window_activation(window, |ring: &mut RingView, window, _| {
+                cx.observe_window_activation(window, |ring: &mut RingView, window, cx| {
                     if !window.is_window_active() {
-                        ring.close(false, window);
+                        ring.close(false, window, cx);
                     }
                 });
+            let previews = load(files.clone(), (96.0 * scale).round() as i32);
+            cx.spawn(async move |ring, cx| {
+                if let Ok(preview) = previews.recv().await {
+                    ring.update(cx, |ring, cx| {
+                        ring.preview = preview;
+                        cx.notify();
+                    })
+                    .ok();
+                }
+            })
+            .detach();
+            let ring = Ring::new(&files);
+            let mut disc = Spring::new(SIZE * FROM, OPEN);
+            disc.set_target(SIZE);
             RingView {
                 island,
-                ring: Ring::new(&files),
+                lights: lights(&ring),
+                ring,
                 files,
+                preview: Preview::default(),
                 lit: None,
+                over_hub: false,
+                disc,
+                shown_at: Instant::now(),
+                turn: 0.0,
+                last_frame: None,
                 frame,
                 focus,
                 previous,
-                closed: false,
+                closing: false,
+                removing: false,
                 _activation: Some(activation),
             }
         },
@@ -102,142 +162,117 @@ pub(super) fn open(cx: &mut App, island: WeakEntity<Island>, files: Vec<PathBuf>
     }
 }
 
-/// A sector's words: its name, and a second line where the panel's label has one in brackets.
-fn words(choice: Choice) -> (String, Option<String>) {
-    match choice {
-        Choice::Convert(_) => ("Convert".into(), None),
-        Choice::Pick(Pick::Zip) => ("Zip".into(), None),
-        Choice::Pick(Pick::Extract) => ("Extract".into(), None),
-        Choice::Pick(Pick::More) => ("More…".into(), None),
-        Choice::Pick(Pick::Convert { kind, format }) => {
-            let label = Options::conversions(kind)
-                .get(format)
-                .copied()
-                .unwrap_or_default();
-            match label.split_once(" (") {
-                Some((name, rest)) => (name.into(), Some(rest.trim_end_matches(')').into())),
-                None => match label.split_once(' ') {
-                    Some((name, _)) if kind == Kind::Pdf => (name.into(), Some("pages".into())),
-                    Some(_) | None => (label.into(), None),
-                },
-            }
-        }
-    }
-}
-
-fn glyph(choice: Choice) -> Option<Icon> {
-    match choice {
-        Choice::Convert(_) => Some(Icon::Convert),
-        Choice::Pick(Pick::Zip) => Some(Icon::Zip),
-        Choice::Pick(Pick::Extract) => Some(Icon::FolderExport),
-        Choice::Pick(Pick::More) => Some(Icon::Settings),
-        Choice::Pick(Pick::Convert { .. }) => None,
-    }
-}
-
-/// The band between `from` and `to` (radians clockwise from the top), about `centre`. Arcs are
-/// drawn at most half a turn at a time, so a single sector can go all the way round.
-fn sector(
-    centre: Point<Pixels>,
-    (inner, outer): (f32, f32),
-    from: f32,
-    to: f32,
-) -> gpui::PathBuilder {
-    let at = |radius: f32, angle: f32| {
-        point(
-            centre.x + px(radius * angle.sin()),
-            centre.y - px(radius * angle.cos()),
-        )
-    };
-    let halves = if to - from > PI { 2 } else { 1 };
-    let step = (to - from) / halves as f32;
-    let mut path = gpui::PathBuilder::fill();
-    path.move_to(at(outer, from));
-    for half in 1..=halves {
-        let angle = from + step * half as f32;
-        path.arc_to(
-            point(px(outer), px(outer)),
-            px(0.0),
-            false,
-            true,
-            at(outer, angle),
-        );
-    }
-    path.line_to(at(inner, to));
-    for half in (0..halves).rev() {
-        let angle = from + step * half as f32;
-        path.arc_to(
-            point(px(inner), px(inner)),
-            px(0.0),
-            false,
-            false,
-            at(inner, angle),
-        );
-    }
-    path.close();
-    path
+fn lights(ring: &Ring) -> Vec<Spring> {
+    (ring.choices().iter())
+        .map(|_| Spring::new(0.0, LIGHT))
+        .collect()
 }
 
 impl RingView {
-    fn close(&mut self, give_back: bool, window: &mut Window) {
-        if self.closed {
+    /// Fold the disc away; the window goes once it has. With `give_back`, the window that was
+    /// in front gets the foreground back at once.
+    fn close(&mut self, give_back: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if self.closing {
             return;
         }
-        self.closed = true;
+        self.closing = true;
         self._activation = None;
         if give_back {
             win32::restore_foreground(HWND(self.previous as *mut _));
         }
-        window.remove_window();
-    }
-
-    fn back_or_close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let first = Ring::new(&self.files);
-        if self.ring == first {
-            return self.close(true, window);
-        }
-        self.ring = first;
-        self.lit = None;
+        self.disc = Spring::new(self.disc.value, FOLD);
+        self.disc.set_target(SIZE * TO);
+        self.last_frame = None;
+        window.refresh();
         cx.notify();
     }
 
+    fn is_first(&self) -> bool {
+        self.ring == Ring::new(&self.files)
+    }
+
+    /// Put `ring` on show, its petals turning in from `turn`.
+    fn show(&mut self, ring: Ring, turn: f32, cx: &mut Context<Self>) {
+        self.lights = lights(&ring);
+        self.ring = ring;
+        self.lit = None;
+        self.shown_at = Instant::now();
+        self.turn = turn;
+        cx.notify();
+    }
+
+    fn back_or_close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.is_first() {
+            return self.close(true, window, cx);
+        }
+        self.show(Ring::new(&self.files), TURN, cx);
+    }
+
     fn choose(&mut self, sector: usize, window: &mut Window, cx: &mut Context<Self>) {
-        match self.ring.click(sector) {
+        let mut ring = self.ring.clone();
+        match ring.click(sector) {
             Click::Miss => {}
-            Click::Opened => {
-                self.lit = None;
-                cx.notify();
-            }
-            Click::Picked(pick) => {
-                let (island, files) = (self.island.clone(), self.files.clone());
-                self.close(true, window);
-                // Out of this window's update: a run opens windows of its own.
-                cx.defer(move |cx| {
-                    if let Some(island) = island.upgrade() {
-                        super::run(cx, &island, files, pick);
-                    }
-                });
-            }
+            Click::Opened => self.show(ring, -TURN, cx),
+            Click::Picked(pick) => self.pick(pick, window, cx),
         }
     }
 
-    /// The sector a point in the window is over.
-    fn sector_at(&self, position: Point<Pixels>) -> Option<usize> {
-        let half = SIZE / 2.0;
-        let offset = (f32::from(position.x) - half, f32::from(position.y) - half);
-        sector_at(offset, self.ring.choices().len(), BAND)
+    fn pick(&mut self, pick: Pick, window: &mut Window, cx: &mut Context<Self>) {
+        let (island, files) = (self.island.clone(), self.files.clone());
+        self.close(true, window, cx);
+        // Out of this window's update: a run opens windows of its own.
+        cx.defer(move |cx| {
+            if let Some(island) = island.upgrade() {
+                super::run(cx, &island, files, pick);
+            }
+        });
     }
 
-    fn on_move(&mut self, event: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let lit = self.sector_at(event.position);
-        if lit != self.lit {
-            self.lit = lit;
+    /// The disc's scale this frame: its diameter over its full size.
+    fn scale(&self) -> f32 {
+        (self.disc.value / SIZE).max(0.0)
+    }
+
+    /// The petal a point in the window is over, and whether it is over the hub.
+    fn hit(&self, position: Point<Pixels>, viewport: Size<Pixels>) -> (Option<usize>, bool) {
+        let scale = self.scale().max(0.1);
+        let offset = (
+            (f32::from(position.x) - f32::from(viewport.width) / 2.0) / scale,
+            (f32::from(position.y) - f32::from(viewport.height) / 2.0) / scale,
+        );
+        let count = self.ring.choices().len();
+        let petal = sector_at(offset, count, (INNER, OUTER + PUSH));
+        (petal, offset.0.hypot(offset.1) < INNER)
+    }
+
+    fn light(&mut self, lit: Option<usize>, cx: &mut Context<Self>) {
+        if lit == self.lit {
+            return;
+        }
+        self.lit = lit;
+        for (at, light) in self.lights.iter_mut().enumerate() {
+            light.set_target(if Some(at) == lit { 100.0 } else { 0.0 });
+        }
+        cx.notify();
+    }
+
+    fn on_move(&mut self, event: &MouseMoveEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if self.closing {
+            return;
+        }
+        let (lit, over_hub) = self.hit(event.position, window.viewport_size());
+        if over_hub != self.over_hub {
+            self.over_hub = over_hub;
             cx.notify();
         }
+        self.light(lit, cx);
     }
 
     fn on_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        match self.sector_at(event.position) {
+        if self.closing {
+            return;
+        }
+        match self.hit(event.position, window.viewport_size()).0 {
             Some(sector) => self.choose(sector, window, cx),
             None => self.back_or_close(window, cx),
         }
@@ -245,7 +280,7 @@ impl RingView {
 
     fn on_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let count = self.ring.choices().len();
-        if count == 0 || self.closed {
+        if count == 0 || self.closing {
             return;
         }
         let step = |by: usize| match self.lit {
@@ -253,7 +288,7 @@ impl RingView {
             None if by == 1 => 0,
             None => count - 1,
         };
-        match event.keystroke.key.as_str() {
+        let lit = match event.keystroke.key.as_str() {
             "escape" | "backspace" => return self.back_or_close(window, cx),
             "enter" | "space" => {
                 if let Some(at) = self.lit {
@@ -261,126 +296,146 @@ impl RingView {
                 }
                 return;
             }
-            "right" | "down" | "tab" => self.lit = Some(step(1)),
-            "left" | "up" => self.lit = Some(step(count - 1)),
+            "right" | "down" | "tab" => step(1),
+            "left" | "up" => step(count - 1),
             _ => return,
-        }
+        };
         cx.stop_propagation();
-        cx.notify();
+        self.light(Some(lit), cx);
     }
 
-    fn label(&self, at: usize, choice: Choice) -> impl IntoElement {
+    /// Step the springs, asking for another frame while anything moves. Once the disc has
+    /// folded, the window goes, from outside this draw.
+    fn step(&mut self, now: Instant, window: &mut Window, cx: &mut Context<Self>) {
+        let dt = (self.last_frame).map_or(1.0 / 120.0, |t| now.duration_since(t).as_secs_f32());
+        let folded = self.closing && fade(self.scale()) <= 0.0;
+        let mut moving = !folded && self.disc.step(dt);
+        for light in &mut self.lights {
+            moving |= light.step(dt);
+        }
+        moving |= !self.closing && now.duration_since(self.shown_at).as_secs_f32() < REVEAL;
+        self.last_frame = moving.then_some(now);
+        if moving {
+            window.request_animation_frame();
+        } else if self.closing && !self.removing {
+            self.removing = true;
+            cx.spawn_in(window, async move |_, cx| {
+                cx.update(|window, _| window.remove_window()).log_err();
+            })
+            .detach();
+        }
+    }
+
+    /// Each petal as drawn this frame.
+    fn petals(&self, now: Instant) -> Vec<(Choice, Petal)> {
         let count = self.ring.choices().len();
-        let angle = middle(at, count);
-        let radius = (BAND.0 + BAND.1) / 2.0;
-        let (x, y) = (
-            SIZE / 2.0 + radius * angle.sin(),
-            SIZE / 2.0 - radius * angle.cos(),
+        let elapsed = now.duration_since(self.shown_at).as_secs_f32();
+        let width = std::f32::consts::TAU / count.max(1) as f32;
+        let disc = self.scale();
+        (self.ring.choices().iter().copied().enumerate())
+            .map(|(at, choice)| {
+                let shown = reveal(elapsed, at, count);
+                let lit = self.lights.get(at).map_or(0.0, |light| light.value / 100.0);
+                let petal = Petal {
+                    middle: middle(at, count) + self.turn * (1.0 - shown),
+                    width,
+                    scale: disc * (0.86 + 0.14 * shown),
+                    lit,
+                    shown: shown * fade(disc),
+                };
+                (choice, petal)
+            })
+            .collect()
+    }
+
+    fn label(choice: Choice, petal: &Petal, centre: Point<Pixels>) -> impl IntoElement + use<> {
+        let at = super::petal::along(
+            petal.centre(centre),
+            (INNER + OUTER) / 2.0 * petal.scale,
+            petal.middle,
         );
         let (name, second) = words(choice);
-        let width = 64.0;
+        let colour = ink(petal.lit, petal.shown);
+        let (width, height) = (76.0, 46.0);
         div()
             .absolute()
-            .left(px(x - width / 2.0))
-            .top(px(y - 20.0))
+            .left(at.x - px(width / 2.0))
+            .top(at.y - px(height / 2.0))
             .w(px(width))
-            .h(px(40.0))
+            .h(px(height))
             .flex()
             .flex_col()
             .items_center()
             .justify_center()
             .gap(px(3.0))
-            .text_size(px(11.5))
-            .line_height(px(13.0))
-            .children(glyph(choice).map(|glyph| icon(glyph, 18.0, rgb(0xffffff))))
-            .child(div().whitespace_nowrap().child(name))
+            .text_color(colour)
+            .children(glyph(choice).map(|glyph| icon(glyph, 18.0, colour)))
+            .child(
+                div()
+                    .text_size(px(12.0))
+                    .line_height(px(14.0))
+                    .font_weight(FontWeight::BOLD)
+                    .whitespace_nowrap()
+                    .child(name.to_uppercase()),
+            )
             .children(second.map(|second| {
                 div()
-                    .text_size(px(9.5))
-                    .text_color(rgba(DIM))
+                    .text_size(px(9.0))
+                    .line_height(px(10.0))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(ink(petal.lit, petal.shown * 0.62))
                     .whitespace_nowrap()
                     .child(second)
             }))
     }
+}
 
-    /// The middle: what the ring acts on, or the way back from the formats.
-    fn hub(&self) -> impl IntoElement {
-        let first = self.ring == Ring::new(&self.files);
-        let words = match (first, self.files.as_slice()) {
-            (false, _) => "Back".to_owned(),
-            (true, [one]) => (one.file_name())
-                .map_or_else(String::new, |name| name.to_string_lossy().into_owned()),
-            (true, files) => format!("{} files", files.len()),
-        };
-        let side = BAND.0 * 2.0 - 12.0;
-        div()
-            .absolute()
-            .left(px((SIZE - side) / 2.0))
-            .top(px((SIZE - side) / 2.0))
-            .size(px(side))
-            .flex()
-            .items_center()
-            .justify_center()
-            .text_size(px(10.0))
-            .text_color(rgba(DIM))
-            .when(!first, |hub| {
-                hub.child(icon(Icon::ChevronLeft, 16.0, rgba(DIM)))
-            })
-            .when(first, |hub| {
-                hub.child(div().max_w(px(side)).truncate().child(words))
-            })
-    }
+/// How visible the disc's contents are at `scale`: whole when open, gone as it folds.
+fn fade(scale: f32) -> f32 {
+    ((scale - TO - 0.1) / 0.3).clamp(0.0, 1.0)
 }
 
 impl Render for RingView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let now = Instant::now();
+        self.step(now, window, cx);
+        let side = self.disc.value.max(1.0);
         self.frame
-            .sync(SIZE, SIZE, 0.0, window.scale_factor(), false, cx);
+            .sync(side, side, 0.0, window.scale_factor(), false, cx);
         let viewport = window.viewport_size();
-        let count = self.ring.choices().len();
-        let lit = self.lit;
+        let centre = point(viewport.width / 2.0, viewport.height / 2.0);
+        let petals = self.petals(now);
+        let labels: Vec<_> = (petals.iter())
+            .map(|(choice, petal)| Self::label(*choice, petal, centre).into_any_element())
+            .collect();
+        let lit = self.lit.and_then(|at| self.ring.choices().get(at).copied());
+        let hub = Hub {
+            count: self.files.len(),
+            preview: &self.preview,
+            lit,
+            formats: !self.is_first(),
+            hovered: self.over_hub,
+            scale: self.scale(),
+            shown: fade(self.scale()),
+        }
+        .render((f32::from(centre.x), f32::from(centre.y)));
+        let shapes: Vec<Petal> = petals.into_iter().map(|(_, petal)| petal).collect();
         let bands = canvas(
             |_, _, _| {},
             move |bounds, (), window, _| {
-                let centre = bounds.center();
-                let width = TAU / count.max(1) as f32;
-                if let Some(at) = lit {
-                    let from = middle(at, count) - width / 2.0;
-                    if let Ok(path) = sector(centre, BAND, from, from + width).build() {
-                        window.paint_path(path, rgba(LIT));
-                    }
-                }
-                if count > 1 {
-                    for at in 0..count {
-                        let angle = middle(at, count) - width / 2.0;
-                        let mut line = gpui::PathBuilder::stroke(px(1.0));
-                        let point_at = |radius: f32| {
-                            point(
-                                centre.x + px(radius * angle.sin()),
-                                centre.y - px(radius * angle.cos()),
-                            )
-                        };
-                        line.move_to(point_at(BAND.0));
-                        line.line_to(point_at(BAND.1));
-                        if let Ok(path) = line.build() {
-                            window.paint_path(path, rgba(LINE));
-                        }
-                    }
+                for petal in &shapes {
+                    petal.paint(bounds.center(), window);
                 }
             },
         )
         .absolute()
         .size_full();
-        let labels: Vec<_> = (self.ring.choices().iter().copied().enumerate())
-            .map(|(at, choice)| self.label(at, choice).into_any_element())
-            .collect();
         let content = div()
             .relative()
             .size_full()
-            .text_color(rgb(0xffffff))
             .child(bands)
             .children(labels)
-            .child(self.hub())
+            .child(hub)
             .into_any_element();
         div()
             .id("quick-convert")
@@ -391,6 +446,6 @@ impl Render for RingView {
             .on_key_down(cx.listener(Self::on_key))
             .on_mouse_move(cx.listener(Self::on_move))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::on_down))
-            .children(self.frame.draw(viewport, SIZE, content, None))
+            .children(self.frame.draw(viewport, side, content, None))
     }
 }

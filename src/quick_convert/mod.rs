@@ -1,10 +1,12 @@
-//! Quick convert, after Zest: a shortcut (Alt+F unless changed) reads the files selected in the
-//! Explorer window in front, or on the desktop, and opens a ring of what they can become at the
-//! pointer. A pick runs as a Transform job, whose result cards show it and whose results land
-//! beside the originals and on the shelf. Off until turned on. With no Explorer in front, the
-//! shelf's selected chips are used. The ring's rules are in `model::ring_menu`, the shortcut's
-//! in `model::hotkey`, the selection is read by `win32::explorer`.
+//! Quick convert, after Zest and Tangerine: a shortcut (Alt+F unless changed) reads the files
+//! selected in the Explorer window in front, or on the desktop, and opens a ring of what they can
+//! become at the pointer. A pick runs as a Transform job, whose result cards show it and whose
+//! results land beside the originals and on the shelf. Off until turned on. With no Explorer in
+//! front, the shelf's selected chips are used. The ring's rules are in `model::ring_menu`, the
+//! shortcut's in `model::hotkey`, the selection is read by `win32::explorer`.
 
+mod hub;
+mod petal;
 mod ring;
 
 use std::path::PathBuf;
