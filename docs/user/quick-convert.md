@@ -10,16 +10,16 @@ Quick convert is off until you turn it on: the *Quick convert* switch under **Ge
 
 ## The ring
 
-- **Convert** opens a second ring with every format files of that kind convert to, the same list as
-  [Transform](transform.md)'s Convert. It shows when all the files are of one kind.
+- **Convert** opens a second ring with the formats files of that kind convert to, the same list as
+  [Transform](transform.md)'s Convert, less the one they all already are. It shows when all the files are of
+  one kind.
 - **Zip** puts the files in one zip beside them.
 - **Extract** unpacks each zip into a folder beside it. It shows when every file is a zip.
 - **More** opens the Transform panel with the files, for anything that needs options.
 
-The middle of the ring shows the file, or a stack for several, with their size; while you point at a choice it says
-what that choice will do. Click a choice, or point at it and press Enter. The arrow keys and Tab move around the
-ring. On the second ring, the middle, Escape or Backspace goes back; on the first, they close it, as a click
-outside it does. A file's choices are always in the same places, so a flick toward one soon becomes habit. Unlike
+The middle of the ring shows the file, or a stack for several, with how many there are and their size. Click a
+choice, or point at it and press Enter. The arrow keys and Tab move around the ring. On the second ring, Escape,
+Backspace or a click off the choices goes back; on the first, they close it. A file's choices are always in the same places, so a flick toward one soon becomes habit. Unlike
 the notch, the ring takes the keyboard while it is open, and hands it back to the window you were in when it
 closes.
 

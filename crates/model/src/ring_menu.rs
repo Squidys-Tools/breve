@@ -1,5 +1,5 @@
 //! Quick convert's ring, after Zest's: what a selection is offered on the first ring and the
-//! second, and which sector a point is over. Files of one kind always get the same choices in
+//! second, which leaves out the format the files already are, and which sector a point is over. Files of one kind always get the same choices in
 //! the same order, so each sits at the same angle every time and a flick toward it becomes habit.
 
 use std::f32::consts::TAU;
@@ -48,12 +48,15 @@ pub enum Click {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Ring {
     choices: Vec<Choice>,
+    /// The extension every file shares, if they do.
+    own: Option<String>,
 }
 
 impl Ring {
     pub fn new(files: &[PathBuf]) -> Ring {
         Ring {
             choices: first_ring(files),
+            own: shared_extension(files),
         }
     }
 
@@ -66,7 +69,7 @@ impl Ring {
         match self.choices.get(sector).copied() {
             None => Click::Miss,
             Some(Choice::Convert(kind)) => {
-                self.choices = second_ring(kind);
+                self.choices = second_ring(kind, self.own.as_deref());
                 Click::Opened
             }
             Some(Choice::Pick(pick)) => Click::Picked(pick),
@@ -114,9 +117,55 @@ pub fn first_ring(files: &[PathBuf]) -> Vec<Choice> {
     ring
 }
 
-/// The second ring: every format files of `kind` convert to, in the panel's order.
-pub fn second_ring(kind: Kind) -> Vec<Choice> {
-    (0..formats(kind))
+/// The extension of format `format` in the panel's list for `kind`.
+fn extension(kind: Kind, format: usize) -> Option<&'static str> {
+    match kind {
+        Kind::Image => Format::ALL.get(format).map(|format| format.extension()),
+        Kind::Video => (VideoFormat::ALL.iter().map(|format| format.extension()))
+            .chain(
+                AudioFormat::FROM_VIDEO
+                    .iter()
+                    .map(|format| format.extension()),
+            )
+            .nth(format),
+        Kind::Audio => AudioFormat::ALL
+            .get(format)
+            .map(|format| format.extension()),
+        Kind::Pdf => PageFormat::ALL.get(format).map(|format| format.extension()),
+        Kind::Other => None,
+    }
+}
+
+/// The extension all `files` have, spelled as the formats spell it, when they share one.
+fn shared_extension(files: &[PathBuf]) -> Option<String> {
+    let mut extensions = files.iter().map(|file| {
+        let ext = (file.extension()?.to_str()?).to_ascii_lowercase();
+        Some(match ext.as_str() {
+            "jpeg" | "jfif" => "jpg".into(),
+            "tif" => "tiff".into(),
+            "heif" => "heic".into(),
+            _ => ext,
+        })
+    });
+    let first = extensions.next()??;
+    extensions
+        .all(|ext| ext.as_deref() == Some(&first))
+        .then_some(first)
+}
+
+/// The second ring: every format files of `kind` convert to, in the panel's order, but the one
+/// they all are already, `own`. A format sharing its extension with another (MP4 in H.264 or
+/// HEVC) stays, since converting to it changes the codec.
+pub fn second_ring(kind: Kind, own: Option<&str>) -> Vec<Choice> {
+    let count = formats(kind);
+    let is_own = |format: usize| {
+        let ext = extension(kind, format);
+        own.is_some()
+            && ext == own
+            && (0..count).filter(|f| extension(kind, *f) == ext).count() == 1
+    };
+    (0..count)
+        .filter(|format| !is_own(*format))
         .map(|format| Choice::Pick(Pick::Convert { kind, format }))
         .collect()
 }
@@ -252,6 +301,38 @@ mod tests {
             })
         );
         assert_eq!(ring.click(9), Click::Miss);
+    }
+
+    #[test]
+    fn the_formats_leave_out_the_one_the_files_already_are() {
+        let second = |names: &[&str]| {
+            let mut ring = Ring::new(&files(names));
+            assert_eq!(ring.click(0), Click::Opened);
+            (ring.choices().iter())
+                .filter_map(|choice| match choice {
+                    Choice::Pick(Pick::Convert { format, .. }) => Some(*format),
+                    Choice::Convert(_) | Choice::Pick(_) => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        let png = Format::ALL.iter().position(|f| *f == Format::Png);
+        let jpeg = Format::ALL.iter().position(|f| *f == Format::Jpeg);
+        assert!(!second(&["a.png"]).contains(&png.unwrap_or(99)));
+        assert_eq!(second(&["a.png", "b.PNG"]).len(), Format::ALL.len() - 1);
+        assert!(!second(&["a.JPEG", "b.jfif"]).contains(&jpeg.unwrap_or(99)));
+        assert_eq!(
+            second(&["a.png", "b.jpg"]).len(),
+            Format::ALL.len(),
+            "two formats, none hidden"
+        );
+        assert_eq!(second(&["clip.mov"]).len(), 8, "MOV hidden");
+        assert_eq!(
+            second(&["clip.mp4"]).len(),
+            9,
+            "an MP4 can still change codec"
+        );
+        assert_eq!(second(&["song.flac"]).len(), 5);
+        assert_eq!(second(&["doc.pdf"]).len(), 2);
     }
 
     #[test]

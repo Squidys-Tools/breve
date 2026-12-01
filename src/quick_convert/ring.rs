@@ -19,7 +19,7 @@ use gpui::{
 use windows::Win32::Foundation::HWND;
 
 use super::hub::{Hub, Preview, glyph, load, words};
-use super::petal::{HUB, INNER, OUTER, PUSH, Petal, ink};
+use super::petal::{INNER, OUTER, PUSH, Petal, ink};
 use crate::frame::{Frame, Popup, Shape, open_window};
 use crate::icons::icon;
 use crate::log::LogErr;
@@ -66,9 +66,8 @@ pub struct RingView {
     files: Vec<PathBuf>,
     ring: Ring,
     preview: Preview,
-    /// The petal under the pointer or the arrows, and whether the pointer is over the hub.
+    /// The petal under the pointer or the arrows.
     lit: Option<usize>,
-    over_hub: bool,
     /// The disc's diameter, and how lit each petal is.
     disc: Spring,
     lights: Vec<Spring>,
@@ -140,7 +139,6 @@ pub(super) fn open(cx: &mut App, island: WeakEntity<Island>, files: Vec<PathBuf>
                 files,
                 preview: Preview::default(),
                 lit: None,
-                over_hub: false,
                 disc,
                 shown_at: Instant::now(),
                 turn: 0.0,
@@ -193,7 +191,6 @@ impl RingView {
         self.lights = lights(&ring);
         self.ring = ring;
         self.lit = None;
-        self.over_hub = false;
         self.shown_at = Instant::now();
         self.turn = turn;
         cx.notify();
@@ -231,16 +228,15 @@ impl RingView {
         (self.disc.value / SIZE).max(0.0)
     }
 
-    /// The petal a point in the window is over, and whether it is over the hub.
-    fn hit(&self, position: Point<Pixels>, viewport: Size<Pixels>) -> (Option<usize>, bool) {
+    /// The petal a point in the window is over.
+    fn hit(&self, position: Point<Pixels>, viewport: Size<Pixels>) -> Option<usize> {
         let scale = self.scale().max(0.1);
         let offset = (
             (f32::from(position.x) - f32::from(viewport.width) / 2.0) / scale,
             (f32::from(position.y) - f32::from(viewport.height) / 2.0) / scale,
         );
         let count = self.ring.choices().len();
-        let petal = sector_at(offset, count, (INNER, OUTER + PUSH));
-        (petal, offset.0.hypot(offset.1) < HUB)
+        sector_at(offset, count, (INNER, OUTER + PUSH))
     }
 
     fn light(&mut self, lit: Option<usize>, cx: &mut Context<Self>) {
@@ -258,11 +254,7 @@ impl RingView {
         if self.closing {
             return;
         }
-        let (lit, over_hub) = self.hit(event.position, window.viewport_size());
-        if over_hub != self.over_hub {
-            self.over_hub = over_hub;
-            cx.notify();
-        }
+        let lit = self.hit(event.position, window.viewport_size());
         self.light(lit, cx);
     }
 
@@ -270,7 +262,7 @@ impl RingView {
         if self.closing {
             return;
         }
-        match self.hit(event.position, window.viewport_size()).0 {
+        match self.hit(event.position, window.viewport_size()) {
             Some(sector) => self.choose(sector, cx),
             None => self.back_or_close(cx),
         }
@@ -406,13 +398,9 @@ impl Render for RingView {
         let labels: Vec<_> = (petals.iter())
             .map(|(choice, petal)| Self::label(*choice, petal, centre).into_any_element())
             .collect();
-        let lit = self.lit.and_then(|at| self.ring.choices().get(at).copied());
         let hub = Hub {
             count: self.files.len(),
             preview: &self.preview,
-            lit,
-            formats: !self.is_first(),
-            hovered: self.over_hub,
             scale: self.scale(),
             shown: fade(self.scale()),
         }

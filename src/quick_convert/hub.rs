@@ -1,6 +1,5 @@
 //! The ring's middle, after Tangerine's: the files' picture (a card behind it for several) over a
-//! pill saying how big they are, or what the lit petal will do; on the formats, the way back.
-//! Also each petal's words.
+//! pill saying how many there are and how big. Also each petal's words.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -84,27 +83,10 @@ pub(super) fn glyph(choice: Choice) -> Option<Icon> {
     }
 }
 
-/// What picking `choice` does to `count` files, in a few words.
-fn phrase(choice: Choice, count: usize) -> String {
-    match choice {
-        Choice::Convert(_) => "Convert to…".into(),
-        Choice::Pick(Pick::Zip) if count == 1 => "Zip it".into(),
-        Choice::Pick(Pick::Zip) => format!("Zip {count} files"),
-        Choice::Pick(Pick::Extract) => "Extract here".into(),
-        Choice::Pick(Pick::More) => "More options".into(),
-        Choice::Pick(Pick::Convert { .. }) => format!("Convert to {}", words(choice).0),
-    }
-}
-
 /// What the hub shows this frame.
 pub(super) struct Hub<'a> {
     pub count: usize,
     pub preview: &'a Preview,
-    /// The petal under the pointer or the arrows.
-    pub lit: Option<Choice>,
-    /// On the formats, where the middle goes back; and whether the pointer is over it.
-    pub formats: bool,
-    pub hovered: bool,
     /// The disc's scale, and how far its contents are in.
     pub scale: f32,
     pub shown: f32,
@@ -113,23 +95,13 @@ pub(super) struct Hub<'a> {
 impl Hub<'_> {
     pub fn render(self, centre: (f32, f32)) -> AnyElement {
         let side = HUB * 2.0 * self.scale;
-        let back = self.formats && self.lit.is_none();
-        let words = match self.lit {
-            Some(choice) => phrase(choice, self.count),
-            None if self.formats => "Back".into(),
-            None => match (self.count, self.preview.bytes) {
-                (1, Some(bytes)) => size(bytes),
-                (count, Some(bytes)) => format!("{count} files · {}", size(bytes)),
-                (1, None) => String::new(),
-                (count, None) => format!("{count} files"),
-            },
+        let files = match self.count {
+            1 => "1 file".to_string(),
+            count => format!("{count} files"),
         };
-        let lit_back = back && self.hovered;
-        let has_words = !words.is_empty();
-        let (fill, colour) = if lit_back {
-            (white(0.92), rgba(0x111111ff))
-        } else {
-            (rgba(0x000000a8), rgba(0xffffffee))
+        let words = match self.preview.bytes {
+            Some(bytes) => format!("{files} · {}", size(bytes)),
+            None => files,
         };
         let pill = div()
             .mt(px(-10.0))
@@ -140,15 +112,12 @@ impl Hub<'_> {
             .items_center()
             .gap(px(3.0))
             .rounded_full()
-            .bg(fill)
+            .bg(rgba(0x000000a8))
             .border_1()
             .border_color(white(0.14))
             .text_size(px(10.5))
             .font_weight(FontWeight::MEDIUM)
-            .text_color(colour)
-            .when(back, |pill| {
-                pill.child(glyph_of(Icon::ChevronLeft, 11.0, colour))
-            })
+            .text_color(rgba(0xffffffee))
             .child(div().whitespace_nowrap().truncate().child(words));
         div()
             .absolute()
@@ -156,7 +125,7 @@ impl Hub<'_> {
             .top(px(centre.1 - side / 2.0))
             .size(px(side))
             .rounded_full()
-            .bg(white(if lit_back { 0.1 } else { 0.05 }))
+            .bg(white(0.05))
             .border_1()
             .border_color(white(0.08))
             .flex()
@@ -165,7 +134,7 @@ impl Hub<'_> {
             .justify_center()
             .opacity(self.shown)
             .child(self.picture())
-            .when(has_words, |hub| hub.child(pill))
+            .child(pill)
             .into_any_element()
     }
 
