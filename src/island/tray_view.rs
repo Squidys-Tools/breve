@@ -273,7 +273,7 @@ impl Island {
     /// Advance every spring of the island's; true while any still moves.
     pub(crate) fn step_springs(&mut self, dt: f32) -> bool {
         let size = self.width.step(dt) | self.height.step(dt);
-        size | self.pager.step(dt) | self.droplets.step(dt)
+        size | self.pager.step(dt) | self.droplets.step(dt) | self.settings.step(dt)
     }
 
     /// Spring to the size the mode and its page want, and the page capsule out or away.
@@ -301,7 +301,7 @@ impl Island {
     /// `page` has come on screen: what it shows is brought up to date.
     pub(crate) fn page_shown(&mut self, page: Page, cx: &mut Context<Self>) {
         match page {
-            Page::Settings => self.settings.reload(),
+            Page::Settings => self.settings.shown(),
             Page::Widgets => self.droplets.shown(cx),
             Page::Home | Page::Shelf => {}
         }

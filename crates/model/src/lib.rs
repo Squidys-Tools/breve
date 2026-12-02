@@ -61,6 +61,7 @@ pub mod selection;
 pub mod sessions;
 pub mod shelf;
 pub mod size_search;
+pub mod smooth_scroll;
 pub mod spring;
 pub mod stats;
 pub mod stay_awake;

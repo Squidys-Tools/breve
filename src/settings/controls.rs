@@ -1,8 +1,8 @@
 //! The settings page's controls, drawn as the island draws: white on the dark glass.
 
 use gpui::{
-    ClickEvent, Context, Div, FontWeight, MouseDownEvent, SharedString, Stateful, Window, div,
-    prelude::*, px, rgb, rgba,
+    ClickEvent, Context, Div, FontWeight, MouseDownEvent, Rgba, SharedString, Stateful, Window,
+    div, prelude::*, px, rgb, rgba,
 };
 
 use super::page::{Effect, State};
@@ -12,6 +12,8 @@ pub(super) const DIM: u32 = 0xffffff80;
 pub(super) const HAIRLINE: u32 = 0xffffff12;
 pub(super) const FILL: u32 = 0xffffff1a;
 pub(super) const FILL_HOVER: u32 = 0xffffff2e;
+/// Above and below the page's contents.
+pub(super) const PAD_Y: f32 = 12.0;
 
 /// A press on the page stays on it: the island under it neither starts a drag nor opens.
 pub(super) fn keep_press(
@@ -83,21 +85,41 @@ pub(super) fn grid(rows: Vec<Div>) -> Div {
 }
 
 pub(super) fn switch(on: bool) -> Div {
-    let (track, knob) = match on {
-        true => (rgba(0xffffffff), rgba(0x000000ff)),
-        false => (rgba(0xffffff33), rgba(0xffffffd9)),
+    switch_at(f32::from(u8::from(on)))
+}
+
+/// A switch with its knob `at` of the way from off (0) to on (1): the track whitens and the knob
+/// darkens as it goes. A spring's overshoot carries the knob a little past either end.
+pub(super) fn switch_at(at: f32) -> Div {
+    let shade = at.clamp(0.0, 1.0);
+    let track = Rgba {
+        r: 1.0,
+        g: 1.0,
+        b: 1.0,
+        a: 0.2 + 0.8 * shade,
+    };
+    let knob = Rgba {
+        r: 1.0 - shade,
+        g: 1.0 - shade,
+        b: 1.0 - shade,
+        a: 0.85 + 0.15 * shade,
     };
     div()
         .w(px(28.0))
         .h(px(16.0))
         .flex_none()
-        .flex()
-        .items_center()
-        .px(px(2.0))
+        .relative()
         .rounded_full()
         .bg(track)
-        .when(on, |track| track.justify_end())
-        .child(div().size(px(12.0)).rounded_full().bg(knob))
+        .child(
+            div()
+                .absolute()
+                .top(px(2.0))
+                .left(px(2.0 + 12.0 * at.clamp(-0.15, 1.15)))
+                .size(px(12.0))
+                .rounded_full()
+                .bg(knob),
+        )
 }
 
 pub(super) fn button(

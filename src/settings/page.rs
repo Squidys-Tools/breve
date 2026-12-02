@@ -2,12 +2,10 @@
 //! right. The Droplet Store is one of them (`store`). It reads what it shows when it is turned to, and changes things through
 //! `Island::update_settings`.
 
-use gpui::{
-    Context, Div, FontWeight, MouseButton, Pixels, Point, Stateful, div, prelude::*, px, rgb, rgba,
-};
+use gpui::{Context, Div, FontWeight, MouseButton, Stateful, div, prelude::*, px, rgb, rgba};
 
 use super::about::about;
-use super::controls::{button, dot, grid, keep_press, pressable, row, switch};
+use super::controls::{PAD_Y, button, dot, grid, keep_press, pressable, row, switch};
 use super::store::{self, Store};
 use crate::settings::Setting;
 use crate::{Island, clipboard, config, droplets, quick_convert, update, win32};
@@ -97,8 +95,19 @@ impl State {
         self.taken = quick_convert::taken();
     }
 
+    /// The page was turned to: what it shows is read again, and the Store's rows come in.
+    pub fn shown(&mut self) {
+        self.reload();
+        if self.section == Section::Store {
+            self.store.shown();
+        }
+    }
+
     pub fn show(&mut self, section: Section) -> Option<Effect> {
         let refit = (self.section == Section::Store) != (section == Section::Store);
+        if section == Section::Store && self.section != section {
+            self.store.shown();
+        }
         self.section = section;
         Some(if refit { Effect::Refit } else { Effect::Redraw })
     }
@@ -106,7 +115,7 @@ impl State {
     /// Turn to the Store's list of droplets.
     pub fn open_store(&mut self) {
         self.section = Section::Store;
-        self.store.close();
+        self.store.shown();
     }
 
     /// The page's height, over a tray `tray` tall: the Store's is taller, for its list.
@@ -117,9 +126,9 @@ impl State {
         }
     }
 
-    /// A wheel turn at `position` belongs to the page's own scrolling, not to turning pages.
-    pub fn takes_scroll(&self, position: Point<Pixels>, dx: f32, dy: f32) -> bool {
-        self.section == Section::Store && self.store.takes_scroll(position, dx, dy)
+    /// Advance the page's motion; true while any of it still moves.
+    pub fn step(&mut self, dt: f32) -> bool {
+        self.store.step(dt)
     }
 
     fn is_on(&self, setting: Setting) -> bool {
@@ -207,7 +216,7 @@ impl State {
             .h(px(height))
             .flex()
             .gap(px(16.0))
-            .py(px(12.0))
+            .py(px(PAD_Y))
             .pl(px(14.0))
             .pr(px(22.0))
             .text_size(px(12.0))

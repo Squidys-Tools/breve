@@ -5,7 +5,7 @@
 //! settings page's Droplet Store.
 
 use gpui::{
-    AnyElement, ClickEvent, Context, Div, FontWeight, MouseButton, Stateful, Window, div,
+    AnyElement, ClickEvent, Context, Div, FontWeight, MouseButton, Rgba, Stateful, Window, div,
     prelude::*, px, rgb, rgba,
 };
 
@@ -28,9 +28,10 @@ const RADIUS: f32 = 18.0;
 const EMPTY: f32 = crate::frame::TRAY.1;
 /// How far a tile rises as it comes in.
 const RISE: f32 = 18.0;
+/// A tile's fill and edge while editing, and a dashed one's fill under the pointer.
 const TILE: u32 = 0xffffff0d;
-const EDGE: u32 = 0xffffff14;
-const EDGE_HOVER: u32 = 0xffffff33;
+const TILE_ALPHA: f32 = 0.05;
+const EDGE_ALPHA: f32 = 0.08;
 const DIM: u32 = 0xffffff80;
 /// The badge that takes a tile off, at its fullest.
 const BADGE: f32 = 20.0;
@@ -162,10 +163,11 @@ impl State {
 
     fn header(&self, cx: &mut Context<Island>) -> Div {
         let editing = self.editing;
+        // Only editing says what it is for; at rest the cards speak for themselves.
         let label = match (editing, self.lineup.ids().is_empty()) {
-            (false, _) => "Widgets",
-            (true, true) => "Pick widgets",
-            (true, false) => "Drag to reorder",
+            (false, _) => None,
+            (true, true) => Some("Pick widgets"),
+            (true, false) => Some("Drag to reorder"),
         };
         div()
             .h(px(HEADER))
@@ -179,7 +181,7 @@ impl State {
                     .text_size(px(12.0))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(rgba(DIM))
-                    .child(label),
+                    .children(label),
             )
             .children((!config::get().no_widgets).then(|| {
                 let label = if editing { "Done" } else { "Edit" };
@@ -213,16 +215,16 @@ impl State {
             .h(px(CARD))
             .opacity(1.0 - 0.45 * edit)
             .child(tile.card.render(visible, cx));
+        // The cards sit on the glass itself; their frames show only while editing, to be dragged.
         let frame = div()
             .w(px(width))
             .h(px(TILE_HEIGHT))
             .flex_shrink_0()
             .p(px(TILE_PAD))
             .rounded(px(RADIUS))
-            .bg(rgba(TILE))
+            .bg(white(TILE_ALPHA * edit))
             .border_1()
-            .border_color(rgba(EDGE))
-            .hover(|tile| tile.border_color(rgba(EDGE_HOVER)))
+            .border_color(white(EDGE_ALPHA * edit))
             .child(card);
         if !self.editing {
             return frame;
@@ -344,6 +346,15 @@ fn store(cx: &mut Context<Island>) -> Stateful<Div> {
         cx.stop_propagation();
         island.update_droplets(cx, |_, _, _| Some(Effect::OpenStore));
     }))
+}
+
+fn white(alpha: f32) -> Rgba {
+    Rgba {
+        r: 1.0,
+        g: 1.0,
+        b: 1.0,
+        a: alpha,
+    }
 }
 
 fn pill(id: &'static str, label: &'static str, primary: bool) -> Stateful<Div> {

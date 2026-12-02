@@ -1,20 +1,42 @@
 //! The Droplet Store, a section of the settings page, after Droppy's: every droplet topsy has,
 //! on shelves, each with a line about it and a switch; a click on one opens its page. Switched on,
-//! it joins the end of the Widgets page's lineup.
+//! it joins the end of the Widgets page's lineup. The list glides under the wheel, its rows come
+//! in one after another, a droplet's page slides in, and a switch's knob springs across; each
+//! motion books frames only until it settles.
 
 use gpui::{
-    Context, Div, ElementId, FontWeight, Pixels, Point, ScrollHandle, Stateful, div, point,
-    prelude::*, px, rgb, rgba,
+    Context, Div, ElementId, FontWeight, ScrollWheelEvent, Stateful, div, prelude::*, px, rgb, rgba,
 };
 
-use super::controls::{DIM, FILL, HAIRLINE, pressable, switch};
+use super::controls::{DIM, FILL, HAIRLINE, PAD_Y, pressable, switch_at};
 use super::page::{Effect, State};
 use crate::Island;
 use crate::droplets::{CATALOG, Category, Entry, entry};
 use crate::icons::{Icon, icon};
+use model::smooth_scroll::SmoothScroll;
+use model::spring::{Spring, SpringConfig};
+use model::widget_grid::entrance;
 
 /// The settings page's height while the Store shows: room for a shelf of droplets.
 pub(super) const HEIGHT: f32 = 320.0;
+/// The filters, or the way back, above the list.
+const HEADER: f32 = 24.0;
+const GAP: f32 = 8.0;
+/// Every droplet's row in the list.
+const ROW: f32 = 44.0;
+/// The list's window onto its rows.
+const VIEWPORT: f32 = HEIGHT - 2.0 * PAD_Y - HEADER - GAP;
+/// How far a row rises, and a droplet's page slides, as it comes in.
+const RISE: f32 = 10.0;
+const SLIDE: f32 = 24.0;
+/// Where the springs below rest when all the way in.
+const FULL: f32 = 100.0;
+/// Softer than the island's, so the rows' stagger reads.
+const REVEAL: SpringConfig = SpringConfig {
+    stiffness: 220.0,
+    damping: 24.0,
+    mass: 1.0,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Filter {
@@ -45,7 +67,13 @@ pub(crate) struct Store {
     filter: Filter,
     /// The droplet whose page is open, by id; none for the list.
     open: Option<&'static str>,
-    scroll: ScrollHandle,
+    scroll: SmoothScroll,
+    /// 0 to 100 as the list's rows come in, one after another.
+    reveal: Spring,
+    /// 0 to 100 as a droplet's page slides in.
+    turn: Spring,
+    /// The switch flipped last, its knob from 0 (off) to 100 (on).
+    flip: Option<(&'static str, Spring)>,
 }
 
 impl Default for Store {
@@ -53,39 +81,76 @@ impl Default for Store {
         Self {
             filter: Filter::All,
             open: None,
-            scroll: ScrollHandle::new(),
+            scroll: SmoothScroll::default(),
+            reveal: Spring::new(FULL, REVEAL),
+            turn: Spring::new(FULL, SpringConfig::ISLAND),
+            flip: None,
         }
     }
 }
 
 impl Store {
-    /// A vertical wheel turn over the list scrolls it, and never turns the tray's page.
-    pub(super) fn takes_scroll(&self, position: Point<Pixels>, dx: f32, dy: f32) -> bool {
-        dy.abs() > dx.abs() && self.scroll.bounds().contains(&position)
-    }
-
-    pub(super) fn close(&mut self) {
+    /// The list comes on screen, or changes under the filter: from the top, its rows coming in.
+    pub(super) fn shown(&mut self) {
         self.open = None;
-        self.to_top();
+        self.scroll.reset();
+        self.reveal = Spring::new(0.0, REVEAL);
+        self.reveal.set_target(FULL);
     }
 
-    fn to_top(&self) {
-        self.scroll.set_offset(point(px(0.0), px(0.0)));
+    /// Advance its motion; true while any of it still moves.
+    pub(super) fn step(&mut self, dt: f32) -> bool {
+        let flip = self.flip.as_mut().is_some_and(|(_, knob)| knob.step(dt));
+        self.scroll.step(dt) | self.reveal.step(dt) | self.turn.step(dt) | flip
     }
 }
 
 impl State {
     fn filter(&mut self, filter: Filter) -> Option<Effect> {
         self.store.filter = filter;
-        self.store.open = None;
-        self.store.to_top();
+        self.store.shown();
         Some(Effect::Redraw)
     }
 
     fn open(&mut self, id: Option<&'static str>) -> Option<Effect> {
-        self.store.open = id;
-        self.store.to_top();
+        match id {
+            Some(_) => {
+                self.store.open = id;
+                self.store.scroll.reset();
+                self.store.turn = Spring::new(0.0, SpringConfig::ISLAND);
+                self.store.turn.set_target(FULL);
+            }
+            None => self.store.shown(),
+        }
         Some(Effect::Redraw)
+    }
+
+    /// The droplets the list shows, with their places in the catalog.
+    fn listed(&self) -> impl Iterator<Item = (usize, &'static Entry)> + '_ {
+        (CATALOG.iter().enumerate())
+            .filter(|(_, entry)| (self.store.filter).lists(entry, self.lineup.contains(entry.id)))
+    }
+
+    fn wheel(&mut self, delta: f32) -> Option<Effect> {
+        let content = match self.store.open {
+            Some(_) => 0.0,
+            None => self.listed().count() as f32 * ROW,
+        };
+        self.store.scroll.fit(content, VIEWPORT);
+        self.store.scroll.wheel(delta);
+        Some(Effect::Redraw)
+    }
+
+    /// Switch droplet `id` on or off, its knob springing across.
+    fn flip(&mut self, id: &'static str, on: bool) -> Option<Effect> {
+        let (from, to) = if on { (0.0, FULL) } else { (FULL, 0.0) };
+        let mut knob = Spring::new(from, SpringConfig::ISLAND);
+        knob.set_target(to);
+        self.store.flip = Some((id, knob));
+        let effect = self.change_lineup(|lineup| lineup.set(id, on));
+        let content = self.listed().count() as f32 * ROW;
+        self.store.scroll.fit(content, VIEWPORT);
+        effect.or(Some(Effect::Redraw))
     }
 
     /// The Store: a droplet's page, or the shelves.
@@ -98,21 +163,40 @@ impl State {
             Some(_) => self.back(cx),
             None => self.filters(cx),
         };
+        let viewport = div()
+            .id("store")
+            .flex_1()
+            .min_h_0()
+            .overflow_hidden()
+            .on_scroll_wheel(cx.listener(|island, event: &ScrollWheelEvent, window, cx| {
+                let delta = event.delta.pixel_delta(window.line_height());
+                let (dx, dy) = (f32::from(delta.x), f32::from(delta.y));
+                // Up and down is the list's; sideways still turns the tray's page.
+                if dy.abs() > dx.abs() {
+                    cx.stop_propagation();
+                    island.update_settings(cx, |state, _| state.wheel(dy));
+                }
+            }))
+            .child(
+                div()
+                    .relative()
+                    .top(px(-self.store.scroll.offset()))
+                    .child(body),
+            );
         div()
             .h_full()
             .flex()
             .flex_col()
-            .gap(px(8.0))
-            .child(header)
+            .gap(px(GAP))
             .child(
                 div()
-                    .id("store")
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scroll()
-                    .track_scroll(&self.store.scroll)
-                    .child(body),
+                    .h(px(HEADER))
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .child(header),
             )
+            .child(viewport)
     }
 
     fn filters(&self, cx: &mut Context<Island>) -> Div {
@@ -147,9 +231,15 @@ impl State {
     }
 
     fn list(&self, cx: &mut Context<Island>) -> Div {
-        let rows: Vec<_> = (CATALOG.iter().enumerate())
-            .filter(|(_, entry)| (self.store.filter).lists(entry, self.lineup.contains(entry.id)))
-            .map(|(at, entry)| self.row(at, entry, cx))
+        let listed: Vec<_> = self.listed().collect();
+        let (count, reveal) = (listed.len(), self.store.reveal.value / FULL);
+        let rows: Vec<_> = (listed.into_iter().enumerate())
+            .map(|(index, (at, entry))| {
+                let come = entrance(reveal, index, count);
+                (self.row(at, entry, cx).relative())
+                    .top(px((1.0 - come) * RISE))
+                    .opacity(come.min(1.0))
+            })
             .collect();
         let empty = rows.is_empty().then(|| {
             div()
@@ -168,11 +258,12 @@ impl State {
         pressable(div().id(("store-row", at)), cx, move |state| {
             state.open(Some(id))
         })
+        .h(px(ROW))
+        .flex_none()
         .flex()
         .items_center()
         .gap(px(10.0))
         .px(px(6.0))
-        .py(px(5.0))
         .rounded(px(10.0))
         .hover(|row| row.bg(rgba(0xffffff0d)))
         .child(badge(entry.icon, 30.0))
@@ -264,7 +355,11 @@ impl State {
                 )
                 .child(div().flex_1().min_w_0().child(value))
         };
+        let turn = self.store.turn.value / FULL;
         div()
+            .relative()
+            .left(px((1.0 - turn) * SLIDE))
+            .opacity(turn.clamp(0.0, 1.0))
             .flex()
             .flex_col()
             .px(px(6.0))
@@ -288,11 +383,15 @@ impl State {
         cx: &mut Context<Island>,
     ) -> Stateful<Div> {
         let on = self.lineup.contains(id);
-        pressable(div().id(element), cx, move |state| {
-            state.change_lineup(|lineup| lineup.set(id, !on))
-        })
-        .p(px(4.0))
-        .child(switch(on))
+        let knob = match self.store.flip {
+            Some((flipped, knob)) if flipped == id && (knob.target == FULL) == on => {
+                knob.value / FULL
+            }
+            Some(_) | None => f32::from(u8::from(on)),
+        };
+        pressable(div().id(element), cx, move |state| state.flip(id, !on))
+            .p(px(4.0))
+            .child(switch_at(knob))
     }
 }
 
