@@ -236,7 +236,7 @@ impl Render for Island {
             .last_frame
             .map(|t| now.duration_since(t).as_secs_f32())
             .unwrap_or(1.0 / 120.0);
-        let moving = self.width.step(dt) | self.height.step(dt) | self.pager.step(dt);
+        let moving = self.step_springs(dt);
         self.last_frame = moving.then_some(now);
         if moving {
             window.request_animation_frame();

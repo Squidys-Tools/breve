@@ -1,51 +1,41 @@
-//! What the island shows: the peek's line, and the tray's layout (Home's player and droplets, the
-//! shelf's header and its chips, or the settings, as the page and `tray_cause::sections` say).
+//! What the island shows: the peek's line, and the tray's page (Home's player, the shelf's header
+//! and its chips, the widgets, or the settings).
 
 mod shelf_view;
 
 use std::time::Instant;
 
-use gpui::{Context, Div, ScrollWheelEvent, div, prelude::*, px, rgba};
+use gpui::{Context, Div, ScrollWheelEvent, div, prelude::*, px};
 
 use crate::droplets::{self, Droplet, Effect};
 use crate::island::PEEK_LINGER;
 use crate::{Island, Mode, activity, frame, hud, now_playing, settings, win32};
 use model::pager::Page;
-use model::tray_cause::{self, Sections, TrayCause};
+use model::tray_cause::TrayCause;
 
 impl Island {
-    pub(crate) fn sections(&self) -> Sections {
-        let playing = self.media.now.card().is_some();
-        tray_cause::sections(self.pager.page(), playing, self.droplets.has_row())
-    }
-
-    /// Home has something to show: a player or droplets' cards.
-    fn home_has_content(&self) -> bool {
-        self.media.now.card().is_some() || self.droplets.has_row()
-    }
-
     /// Open the tray for `cause`, or, already open, turn to the page a drag or a drop is about.
     pub(crate) fn show_tray_for(&mut self, cause: TrayCause, cx: &mut Context<Self>) {
         self.tray_cause = cause;
         if self.mode == Mode::Tray && cause != TrayCause::Opened {
-            self.turn_to(cause.page(self.home_has_content()), cx);
+            self.turn_to(cause.page(), cx);
         }
         self.set_mode(Mode::Tray, cx);
     }
 
-    /// The droplets' row is on screen: a card's redraws are worth booking.
-    fn row_visible(&self) -> bool {
-        self.mode == Mode::Tray && self.sections().widgets
+    /// The Widgets page is on screen: a card's redraws are worth booking.
+    fn widgets_visible(&self) -> bool {
+        self.mode == Mode::Tray && self.pager.page() == Page::Widgets
     }
 
     /// The one way into the droplets from their listeners and tasks: `update` changes their state,
-    /// told whether the row is on screen, and the island does what it asks in turn.
+    /// told whether the Widgets page is on screen, and the island does what it asks in turn.
     pub(crate) fn update_droplets(
         &mut self,
         cx: &mut Context<Self>,
         update: impl FnOnce(&mut droplets::State, bool, &mut Context<Self>) -> Option<Effect>,
     ) {
-        let visible = self.row_visible();
+        let visible = self.widgets_visible();
         match update(&mut self.droplets, visible, cx) {
             Some(Effect::Pressed) => self.press = None,
             Some(Effect::Activity(key, activity)) => {
@@ -74,7 +64,7 @@ impl Island {
         now_playing::Shown {
             open: self.mode != Mode::Hidden,
             tray,
-            player: tray && self.sections().media,
+            player: tray && self.pager.page() == Page::Home,
             peek: self.mode == Mode::Peek,
         }
     }
@@ -109,8 +99,9 @@ impl Island {
         match update(&mut self.settings, cx) {
             Some(settings::Effect::Setting(setting, on)) => self.on_setting(setting, on, cx),
             Some(settings::Effect::Lineup(lineup)) => {
-                let open = self.mode == Mode::Tray;
-                self.update_droplets(cx, |droplets, _, cx| droplets.set_lineup(lineup, open, cx));
+                self.update_droplets(cx, |droplets, visible, cx| {
+                    droplets.set_lineup(lineup, visible, cx)
+                });
             }
             Some(settings::Effect::Redraw) | None => {}
         }
@@ -235,8 +226,8 @@ impl Island {
         self.set_mode(self.resting(), cx);
     }
 
-    /// The notch body's size for `mode`; the tray's height is its sections', and it widens to fit
-    /// the droplets' row.
+    /// The notch body's size for `mode`; the tray's is its page's, never narrower than the plain
+    /// tray.
     pub(crate) fn size_for(&self, mode: Mode) -> (f32, f32) {
         let (w, h) = mode.size();
         if mode == Mode::Peek && self.hud.is_shown() {
@@ -250,26 +241,22 @@ impl Island {
         if mode != Mode::Tray {
             return (w, h);
         }
-        let sections = self.sections();
-        let player = if sections.media {
-            now_playing::HEIGHT
-        } else {
-            0.0
+        let (page_w, page_h) = match self.pager.page() {
+            Page::Home => (w, now_playing::HEIGHT),
+            Page::Shelf => (frame::SHELF_WIDTH, h),
+            Page::Widgets => self.droplets.size(),
+            Page::Settings => (settings::WIDTH, h),
         };
-        let (row, w) = match sections.widgets {
-            true => (droplets::HEIGHT, w.max(self.droplets.width())),
-            false => (0.0, w),
-        };
-        let (shelf, w) = match (sections.shelf, sections.settings) {
-            (true, _) => (h, w.max(frame::SHELF_WIDTH)),
-            (false, true) => (h, w.max(settings::WIDTH)),
-            (false, false) => (0.0, w),
-        };
-        let empty = if sections.is_empty() { EMPTY_HOME } else { 0.0 };
-        (w, player + row + shelf + empty)
+        (w.max(page_w), page_h)
     }
 
-    /// Spring to the size the mode and its sections want, and the page capsule out or away.
+    /// Advance every spring of the island's; true while any still moves.
+    pub(crate) fn step_springs(&mut self, dt: f32) -> bool {
+        let size = self.width.step(dt) | self.height.step(dt);
+        size | self.pager.step(dt) | self.droplets.step(dt)
+    }
+
+    /// Spring to the size the mode and its page want, and the page capsule out or away.
     pub(crate) fn retarget(&mut self) {
         let (w, h) = self.size_for(self.mode);
         self.width.set_target(w);
@@ -278,36 +265,49 @@ impl Island {
         if self.mode != Mode::Tray || self.pager.page() != Page::Settings {
             self.settings.stop_recording();
         }
+        if !self.widgets_visible() {
+            self.droplets.hidden();
+        }
     }
 
-    /// The tray has just opened: on the page its cause wants, the droplets told, nothing picked
-    /// on the shelf.
+    /// The tray has just opened: on the page its cause wants, nothing picked on the shelf.
     pub(crate) fn opened(&mut self, cx: &mut Context<Self>) {
         self.shelf.deselect();
-        let page = self.tray_cause.page(self.home_has_content());
-        if page == Page::Settings {
-            self.settings.reload();
-        }
+        let page = self.tray_cause.page();
         self.pager.opened(page);
-        self.droplets.opened(cx);
+        self.page_shown(page, cx);
     }
 
-    /// The open tray springs to its sections' size when they change under it: the track stops,
-    /// the first file lands.
+    /// `page` has come on screen: what it shows is brought up to date.
+    pub(crate) fn page_shown(&mut self, page: Page, cx: &mut Context<Self>) {
+        match page {
+            Page::Settings => self.settings.reload(),
+            Page::Widgets => self.droplets.shown(cx),
+            Page::Home | Page::Shelf => {}
+        }
+    }
+
+    /// The open tray springs to its page's size when it changes under it: the first file lands,
+    /// a widget goes on.
     pub(crate) fn fit_tray(&mut self) {
         if self.mode == Mode::Tray {
             self.retarget();
         }
     }
 
-    /// The expanded tray: the player and the droplets, or the shelf, as its sections say. After a
-    /// page turn it slides in from the page's side.
+    /// The expanded tray: the page that is up. After a page turn it slides in from the page's
+    /// side.
     pub(crate) fn tray_content(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let sections = self.sections();
         // Fixed size and centred in the window, so it is revealed (not squashed) while the
         // pill springs open.
         let (w, h) = self.size_for(Mode::Tray);
         let slide = self.pager.slide();
+        let page = match self.pager.page() {
+            Page::Home => self.media.player(self.media_shown(), cx).into_any_element(),
+            Page::Shelf => self.shelf_section(cx).into_any_element(),
+            Page::Widgets => self.droplets.page(self.widgets_visible(), cx),
+            Page::Settings => self.settings.view(h, cx).into_any_element(),
+        };
         div()
             .id("tray")
             .w(px(w))
@@ -321,31 +321,7 @@ impl Island {
             .on_scroll_wheel(cx.listener(|this, event: &ScrollWheelEvent, window, cx| {
                 this.on_scroll(event, window, cx);
             }))
-            .children(
-                (sections.media)
-                    .then(|| self.media.player(self.media_shown(), cx))
-                    .flatten(),
-            )
-            .children((sections.widgets).then(|| self.droplets.row(self.row_visible(), cx)))
-            .children(sections.shelf.then(|| self.shelf_section(cx)))
-            .children(sections.settings.then(|| self.settings.view(h, cx)))
-            .children(sections.is_empty().then(empty_home))
+            .child(page)
             .children(self.hud.over_tray())
     }
-}
-
-/// Home's height with nothing on it.
-const EMPTY_HOME: f32 = 80.0;
-
-/// Home turned to with nothing playing and no droplet's card on.
-fn empty_home() -> Div {
-    div()
-        .w_full()
-        .h(px(EMPTY_HOME))
-        .flex()
-        .items_center()
-        .justify_center()
-        .text_sm()
-        .text_color(rgba(0xffffff8c))
-        .child("Nothing playing")
 }

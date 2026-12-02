@@ -1,8 +1,8 @@
 # Shelf widgets
 
-When you open the tray to look (click the notch or the tray icon), a row of small widgets sits on its Home page,
-under [Now Playing](now-playing.md), after Droppy's. The [shelf](shelf.md) is the next page: switch with the
-capsule under the notch or a sideways swipe (see [The notch](notch.md)).
+The tray's third page, after Droppy's, is a grid of small widgets: click the grid icon in the capsule under the
+open tray, or swipe sideways past the [shelf](shelf.md) (see [The notch](notch.md)). The widgets come in one
+after another as the page turns.
 
 - **Calendar**: today, its week number and the month. The arrows look at other months; click the date to come
   back to this one.
@@ -20,18 +20,18 @@ capsule under the notch or a sideways swipe (see [The notch](notch.md)).
   hours. Then click the mug to start. The ring around it counts the time down. Pause lets the computer sleep
   again but keeps the time left for when you resume; Stop ends it.
 
-A drag or a drop opens the tray on the shelf; the capsule turns back to the widgets.
-
 ## Choosing them
 
-Under Widgets on the settings page (see [Tray icon and settings](settings.md)), click a widget's dashed **+** pill
-to add it, click one that shows to take it out, and drag them into the order you want, left to right. The tray widens to fit them. Calendar, Pomodoro and System stats are on
-to begin with; turn every one off (with nothing playing) to get the plain tray back, with no pages. Saved in `HKCU\Software\topsy\Widgets`.
+Click **Edit** at the top of the Widgets page. The widgets dim and stop taking clicks: drag one onto another to
+move it there, click the **−** in its corner to take it out, and click a dashed tile at the end to add that
+widget. **Done**, or turning the page, ends editing. With every widget off the page says so and offers **Add
+widgets**. The same choices are under Widgets on the settings page (see [Tray icon and settings](settings.md)).
+Calendar, Pomodoro and System stats are on to begin with. Saved in `HKCU\Software\topsy\Widgets`.
 
 ## Good to know
 
 - Widgets only do anything while you are looking at them: the stats are sampled once a second and the weather is
-  fetched while the tray is open, never in the background. The graphs start where you last left them.
+  fetched while the Widgets page is up, never in the background. The graphs start where you last left them.
 - **Audio** lists the apps with sound open on your default output device, one row per app however many windows
   or tabs it plays from; Windows' own system sounds are left out. It is off until you turn it on.
 - **Weather** asks Windows where you are, so it is off until you turn it on. Windows needs *Location services*

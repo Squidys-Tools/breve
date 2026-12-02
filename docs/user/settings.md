@@ -14,7 +14,7 @@ visible.
 
 ## Settings page
 
-The settings live in the notch, on the tray's third page: click the gear in the capsule under the open tray, or
+The settings live in the notch, on the tray's last page: click the gear in the capsule under the open tray, or
 choose *Settings…* in the menu. Its sections run down the left: **Notch** and **General** hold the switches below,
 **Widgets** which [shelf widgets](widgets.md) show and in what order, **Clipboard** how long
 [clipboard history](clipboard-history.md) is kept, and **About** the version, an update waiting (a dot marks the

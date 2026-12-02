@@ -1,7 +1,7 @@
-//! Now Playing on the island: the player at the top of a tray opened to look (art, title and
-//! artist, the progress bar, the buttons), laid out after Droppy's, and, while something plays,
-//! the peek's hint (art and title). Pulled out of the tray, the player floats in a window of
-//! its own ([`floating`]). The rules are in `model::media`, the system session in `session`.
+//! Now Playing on the island: the player on Home, the page a tray opened to look shows first (art,
+//! title and artist, the progress bar, the buttons), laid out after Droppy's, and, while something
+//! plays, the peek's hint (art and title). With nothing playing it keeps its place, empty. Pulled
+//! out of the tray, the player floats in a window of its own ([`floating`]). The rules are in `model::media`, the system session in `session`.
 
 mod art;
 mod bars;
@@ -25,11 +25,11 @@ use crate::frame::Glass;
 use crate::icons::{self, Icon};
 use crate::now_playing::art::ArtSizes;
 use crate::now_playing::bars::Bars;
-use crate::now_playing::parts::{DIM, GLYPH, art, control, play_pause_glyph, timeline};
+use crate::now_playing::parts::{DIM, GLYPH, art, control, picture, play_pause_glyph, timeline};
 use crate::now_playing::session::{self as media, Button};
 use crate::{Island, icon, log};
 use model::marquee;
-use model::media::{Card, Event, NowPlaying, Progress};
+use model::media::{Card, Controls, Event, NowPlaying, Progress};
 
 /// The art's side in the player; the peek shows it smaller.
 const ART: f32 = 48.0;
@@ -82,7 +82,7 @@ pub(crate) struct Shown {
 pub(crate) enum Effect {
     /// A button took the left button: no chip is being pressed.
     Pressed,
-    /// The session changed: an open tray springs to its sections' size.
+    /// The session changed: an open tray springs to its page's size.
     Refit,
     /// The player left the tray to float: the tray folds.
     PulledOut,
@@ -158,21 +158,28 @@ impl Media {
         }
     }
 
-    /// The player: art, title and artist; the progress bar; the buttons. A press on it that
-    /// moves pulls it out of the notch.
+    /// The player: art, title and artist; the progress bar; the buttons. With nothing playing,
+    /// the same, empty and greyed. A press on it that moves pulls it out of the notch.
     pub(crate) fn player(
         &self,
         shown: Shown,
         cx: &mut Context<Island>,
-    ) -> Option<impl IntoElement + use<>> {
-        let card = self.now.card()?;
+    ) -> impl IntoElement + use<> {
+        let idle = Card {
+            title: "Nothing playing",
+            artist: Some("Play something and it shows here"),
+            playing: false,
+            controls: Controls::default(),
+            source: None,
+        };
+        let card = self.now.card();
         let Card {
             title,
             artist,
             playing,
             controls,
             source,
-        } = card;
+        } = card.unwrap_or(idle);
         let buttons = [
             (Button::Previous, Icon::Previous, controls.previous),
             (
@@ -190,7 +197,7 @@ impl Media {
             };
             pressing(control(button, glyph, enabled, BUTTON, side), enabled, cx)
         });
-        let progress = self.now.progress(Instant::now());
+        let progress = card.and(self.now.progress(Instant::now()));
         if playing && let Some(p) = progress.filter(|p| p.elapsed < p.length) {
             self.tick(p, cx);
         }
@@ -201,7 +208,11 @@ impl Media {
             .flex_row()
             .items_center()
             .gap(px(12.0))
-            .children(art(self.art.as_ref(), ART, 10.0))
+            .child(picture(
+                self.art.as_ref().filter(|_| card.is_some()),
+                ART,
+                10.0,
+            ))
             .child(
                 div()
                     .flex_1()
@@ -211,6 +222,7 @@ impl Media {
                     .child(
                         div()
                             .id("title")
+                            .when(card.is_none(), |title| title.text_color(rgba(DIM)))
                             .text_size(px(15.0))
                             .font_weight(FontWeight::SEMIBOLD)
                             .whitespace_nowrap()
@@ -233,55 +245,53 @@ impl Media {
         // Not read from the player's entity: reading it here would redraw the island whenever
         // the player draws.
         let floating = self.floating.as_ref().map(floating::Handle::is_out);
-        Some(
-            div()
-                .id("media-player")
-                .w_full()
-                .h(px(HEIGHT))
-                .flex_shrink_0()
-                .flex()
-                .flex_col()
-                .px(px(PAD))
-                .pt(px(14.0))
-                .child(header)
-                .child(timeline(progress).mt(px(12.0)))
-                .child(
-                    div()
-                        .relative()
-                        .mt(px(10.0))
-                        .flex()
-                        .flex_row()
-                        .justify_center()
-                        .gap(px(14.0))
-                        .children(buttons)
-                        .children(source.map(|app| switch(app, cx)))
-                        .children(floating.map(|out| pop_out(out, cx))),
-                )
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(|island, event: &MouseDownEvent, _window, cx| {
-                        island.update_media(cx, |media, _, _| {
-                            media.pull = Some(event.position);
-                            None
-                        });
-                    }),
-                )
-                .on_mouse_move(cx.listener(|island, event: &MouseMoveEvent, _window, cx| {
-                    island.update_media(cx, |media, _, cx| media.pulled(event, cx));
-                }))
-                .on_mouse_up(
-                    MouseButton::Left,
-                    cx.listener(|island, _: &MouseUpEvent, _window, _cx| {
-                        island.media.pull = None;
-                    }),
-                )
-                .on_mouse_up_out(
-                    MouseButton::Left,
-                    cx.listener(|island, _: &MouseUpEvent, _window, _cx| {
-                        island.media.pull = None;
-                    }),
-                ),
-        )
+        div()
+            .id("media-player")
+            .w_full()
+            .h(px(HEIGHT))
+            .flex_shrink_0()
+            .flex()
+            .flex_col()
+            .px(px(PAD))
+            .pt(px(14.0))
+            .child(header)
+            .child(timeline(progress).mt(px(12.0)))
+            .child(
+                div()
+                    .relative()
+                    .mt(px(10.0))
+                    .flex()
+                    .flex_row()
+                    .justify_center()
+                    .gap(px(14.0))
+                    .children(buttons)
+                    .children(source.map(|app| switch(app, cx)))
+                    .children(floating.map(|out| pop_out(out, cx))),
+            )
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|island, event: &MouseDownEvent, _window, cx| {
+                    island.update_media(cx, |media, _, _| {
+                        media.pull = Some(event.position);
+                        None
+                    });
+                }),
+            )
+            .on_mouse_move(cx.listener(|island, event: &MouseMoveEvent, _window, cx| {
+                island.update_media(cx, |media, _, cx| media.pulled(event, cx));
+            }))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|island, _: &MouseUpEvent, _window, _cx| {
+                    island.media.pull = None;
+                }),
+            )
+            .on_mouse_up_out(
+                MouseButton::Left,
+                cx.listener(|island, _: &MouseUpEvent, _window, _cx| {
+                    island.media.pull = None;
+                }),
+            )
     }
 
     /// The left button is held on the player and has moved: far enough, the player comes out

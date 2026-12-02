@@ -1,12 +1,14 @@
 //! Droplets, after Droppy's: small self-contained features that can be switched on and off one by
 //! one. Each is a type of its own implementing [`Droplet`] and a line in [`CATALOG`]; the island
 //! owns one of each and hands them the moments they need. Which are on, and in what order, is the
-//! lineup in `model::droplets`, set on the tray's settings page. A droplet that is on and has a
-//! [`Card`] shows it in the row across the top of Home; nothing runs while the row is off screen,
-//! since each card books its own redraws only while it is drawn.
+//! lineup in `model::droplets`, set on the Widgets page's edit mode or the settings page. A
+//! droplet that is on and has a [`Card`] shows it as a tile on the Widgets page ([`page`]);
+//! nothing runs while that page is off screen, since each card books its own redraws only while
+//! it is drawn.
 
 mod audio;
 mod calendar;
+mod page;
 mod pomodoro;
 mod stats;
 mod stay_awake;
@@ -14,16 +16,17 @@ mod weather;
 
 use std::any::Any;
 
-use gpui::{AnyElement, Context, MouseDownEvent, Window, div, prelude::*, px, rgba};
+use gpui::{AnyElement, Context, MouseDownEvent, Window};
 
 use crate::autostart::RegString;
-use crate::{Island, config};
+use crate::{Island, config, log};
 use model::activity::{Activity, Key};
 use model::droplets::Lineup;
+use model::spring::{Spring, SpringConfig};
 
 /// Every droplet topsy has, in the order a new lineup offers them. Weather is off at first, since
-/// finding where you are asks Windows for your location; Audio and Stay Awake too, the row is wide
-/// enough already.
+/// finding where you are asks Windows for your location; Audio and Stay Awake too, three tiles
+/// fill a row.
 pub(crate) const CATALOG: [Entry; 6] = [
     Entry::new::<calendar::State>("calendar", "Calendar", true),
     Entry::new::<pomodoro::State>("pomodoro", "Pomodoro", true),
@@ -37,26 +40,26 @@ pub(crate) const CATALOG: [Entry; 6] = [
 /// surfaces it uses. It is made once, when the island starts, whether it is on or off, and lives
 /// as long as the island: switching it off must leave nothing of it running.
 pub(crate) trait Droplet: Any {
-    /// The tray opened with it on, or it was switched on while the tray is open.
-    fn opened(&mut self, _cx: &mut Context<Island>) {}
+    /// The Widgets page came on screen with it on, or it was switched on while the page shows.
+    fn shown(&mut self, _cx: &mut Context<Island>) {}
 
-    /// Switched on in the settings. One that is on at launch isn't told; it waits for `opened`.
+    /// Switched on. One that is on at launch isn't told; it waits for `shown`.
     fn switched_on(&mut self, _cx: &mut Context<Island>) {}
 
     /// Switched off: stop its threads, timers and listeners, and forget what they found.
     fn switched_off(&mut self, _cx: &mut Context<Island>) {}
 
-    /// Its card in Home's row, if it has one.
+    /// Its card on the Widgets page, if it has one.
     fn card(&self) -> Option<&dyn Card> {
         None
     }
 }
 
-/// A droplet's card in Home's row: as tall as every card, as wide as it says.
+/// A droplet's card on the Widgets page: as tall as every card, as wide as it says.
 pub(crate) trait Card {
     fn width(&self) -> f32;
 
-    /// `visible`: the row is on screen, so its redraws are worth booking.
+    /// `visible`: the Widgets page is on screen, so its redraws are worth booking.
     fn render(&self, visible: bool, cx: &mut Context<Island>) -> AnyElement;
 }
 
@@ -91,26 +94,25 @@ pub(crate) enum Effect {
     Pressed,
     /// Show a passing Live Activity.
     Activity(Key, Activity),
-    /// The lineup changed: an open tray springs to its new size.
+    /// The lineup changed, or the page went into or out of editing: an open tray springs to its
+    /// new size.
     Refit,
 }
 
 const SETTING: RegString<'static> = RegString::new(r"Software\topsy", "Widgets");
-/// The row's height, padding included: what the tray grows by while it shows.
-pub const HEIGHT: f32 = PAD_TOP + CARD + PAD_BOTTOM;
 /// Every card's height; each has a width of its own.
 pub const CARD: f32 = 104.0;
-const PAD_TOP: f32 = 12.0;
-const PAD_BOTTOM: f32 = 6.0;
-const PAD_X: f32 = 14.0;
-/// Between cards, with a hairline in the middle.
-const GAP: f32 = 21.0;
-const DIVIDER: u32 = 0xffffff1f;
 
-/// Every droplet, in the catalog's order, and which are on.
+/// Every droplet, in the catalog's order, which are on, and the Widgets page's motion.
 pub struct State {
     lineup: Lineup,
     droplets: Vec<Box<dyn Droplet>>,
+    /// The page is being edited: tiles move, come off, and those that are off wait to go on.
+    editing: bool,
+    /// 0 to 100 as the page goes into editing, back as it leaves.
+    edit: Spring,
+    /// 0 to 100 as the page comes on screen, the tiles following it in one after another.
+    reveal: Spring,
 }
 
 impl Default for State {
@@ -121,9 +123,21 @@ impl Default for State {
                 false => saved(),
             },
             droplets: CATALOG.iter().map(|entry| (entry.make)()).collect(),
+            editing: false,
+            edit: Spring::new(0.0, SpringConfig::ISLAND),
+            reveal: Spring::new(FULL, REVEAL),
         }
     }
 }
+
+/// Where the page's springs rest when it is all the way in.
+const FULL: f32 = 100.0;
+/// Softer than the island's, so the tiles' stagger reads.
+const REVEAL: SpringConfig = SpringConfig {
+    stiffness: 200.0,
+    damping: 23.0,
+    mass: 1.0,
+};
 
 impl State {
     /// The droplet of type `D`, on or off: its own tasks reach it through here.
@@ -132,43 +146,63 @@ impl State {
             .find_map(|droplet| (droplet.as_mut() as &mut dyn Any).downcast_mut::<D>())
     }
 
-    /// The droplets that are on, left to right.
-    fn on(&self) -> impl Iterator<Item = &dyn Droplet> {
-        self.lineup
-            .ids()
-            .iter()
-            .filter_map(|id| CATALOG.iter().position(|entry| entry.id == *id))
-            .map(|at| self.droplets[at].as_ref())
-    }
-
-    /// The tray opened.
-    pub(crate) fn opened(&mut self, cx: &mut Context<Island>) {
+    /// The Widgets page came on screen: the tiles come in one after another, and the droplets
+    /// that are on hear it.
+    pub(crate) fn shown(&mut self, cx: &mut Context<Island>) {
+        self.reveal = Spring::new(0.0, REVEAL);
+        self.reveal.set_target(FULL);
         for (entry, droplet) in CATALOG.iter().zip(&mut self.droplets) {
             if self.lineup.contains(entry.id) {
-                droplet.opened(cx);
+                droplet.shown(cx);
             }
         }
     }
 
-    /// The row has a card to show.
-    pub(crate) fn has_row(&self) -> bool {
-        self.on().any(|droplet| droplet.card().is_some())
+    /// The Widgets page went off screen, or the tray folded: editing ends with it.
+    pub(crate) fn hidden(&mut self) {
+        self.editing = false;
+        self.edit = Spring::new(0.0, SpringConfig::ISLAND);
     }
 
-    /// The row's width, padding included.
-    pub(crate) fn width(&self) -> f32 {
-        let cards: Vec<_> = self.on().filter_map(|droplet| droplet.card()).collect();
-        let widths: f32 = cards.iter().map(|card| card.width()).sum();
-        let gaps = cards.len().saturating_sub(1) as f32 * GAP;
-        widths + gaps + 2.0 * PAD_X
+    /// Advance the page's springs; true while either still moves.
+    pub(crate) fn step(&mut self, dt: f32) -> bool {
+        self.edit.step(dt) | self.reveal.step(dt)
     }
 
-    /// The settings page changed the lineup (it is saved already). `open`: the tray is open, so
-    /// a droplet switched on is opened at once.
+    fn set_editing(&mut self, editing: bool) -> Option<Effect> {
+        log(&format!("widgets editing {editing}"));
+        self.editing = editing;
+        self.edit.set_target(if editing { FULL } else { 0.0 });
+        Some(Effect::Refit)
+    }
+
+    /// Change the lineup from the page and save it. `TOPSY_NO_WIDGETS` keeps it empty and unsaved.
+    fn change_lineup(
+        &mut self,
+        change: impl FnOnce(&mut Lineup),
+        cx: &mut Context<Island>,
+    ) -> Option<Effect> {
+        if config::get().no_widgets {
+            return None;
+        }
+        let mut lineup = self.lineup.clone();
+        change(&mut lineup);
+        if lineup == self.lineup {
+            return None;
+        }
+        if let Err(err) = save(&lineup) {
+            eprintln!("topsy: could not change the shelf widgets: {err}");
+            return None;
+        }
+        self.set_lineup(lineup, true, cx)
+    }
+
+    /// The lineup changed (it is saved already). `visible`: the Widgets page shows, so a droplet
+    /// switched on is shown at once.
     pub(crate) fn set_lineup(
         &mut self,
         lineup: Lineup,
-        open: bool,
+        visible: bool,
         cx: &mut Context<Island>,
     ) -> Option<Effect> {
         if config::get().no_widgets {
@@ -179,8 +213,8 @@ impl State {
                 (true, false) => droplet.switched_off(cx),
                 (false, true) => {
                     droplet.switched_on(cx);
-                    if open {
-                        droplet.opened(cx);
+                    if visible {
+                        droplet.shown(cx);
                     }
                 }
                 (true, true) | (false, false) => {}
@@ -188,41 +222,6 @@ impl State {
         }
         self.lineup = lineup;
         Some(Effect::Refit)
-    }
-
-    /// The cards, side by side with a hairline between each. `visible`: the row is on screen, so
-    /// a card's redraws are worth booking.
-    pub(crate) fn row(&self, visible: bool, cx: &mut Context<Island>) -> impl IntoElement + use<> {
-        let cards: Vec<_> = self.on().filter_map(|droplet| droplet.card()).collect();
-        let cards = cards.into_iter().enumerate().flat_map(|(i, card)| {
-            let divider = (i > 0).then(|| {
-                div()
-                    .w(px(1.0))
-                    .h(px(CARD * 0.7))
-                    .mx(px((GAP - 1.0) / 2.0))
-                    .flex_shrink_0()
-                    .bg(rgba(DIVIDER))
-                    .into_any_element()
-            });
-            divider.into_iter().chain([div()
-                .w(px(card.width()))
-                .h(px(CARD))
-                .flex_shrink_0()
-                .child(card.render(visible, cx))
-                .into_any_element()])
-        });
-        div()
-            .w_full()
-            .h(px(HEIGHT))
-            .flex_shrink_0()
-            .flex()
-            .flex_row()
-            .items_center()
-            .justify_center()
-            .px(px(PAD_X))
-            .pt(px(PAD_TOP))
-            .pb(px(PAD_BOTTOM))
-            .children(cards.collect::<Vec<_>>())
     }
 }
 
@@ -267,7 +266,7 @@ mod tests {
     fn each_droplet_is_found_by_its_type() {
         let mut state = State {
             lineup: Lineup::new([]),
-            droplets: CATALOG.iter().map(|entry| (entry.make)()).collect(),
+            ..State::default()
         };
         assert!(state.get_mut::<calendar::State>().is_some());
         assert!(state.get_mut::<pomodoro::State>().is_some());

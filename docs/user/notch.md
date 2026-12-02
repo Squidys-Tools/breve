@@ -9,9 +9,9 @@ from the app you are working in.
 - **Rest the cursor on the top edge** of the screen, above where the notch lives, for a moment. It comes down
   as a small **peek** showing what is on the shelf (or what is playing). A quick sweep across the top doesn't
   bring it down.
-- **Click the peek** to open the **tray**. It has three pages: **Home**, with the [Now Playing](now-playing.md)
-  player and the [widgets](widgets.md), the [shelf](shelf.md), and the [settings](settings.md#settings-page). It opens on Home, or on the shelf while
-  nothing is playing and every widget is off. The small capsule under the notch is always there: it shows
+- **Click the peek** to open the **tray**. It has four pages: **Home**, the [Now Playing](now-playing.md)
+  player, the [shelf](shelf.md), the [widgets](widgets.md), and the [settings](settings.md#settings-page). It
+  opens on Home. The small capsule under the notch is always there: it shows
   which page is up and how many files the shelf holds; click its icons, or swipe sideways on a touchpad
   (Shift and the wheel, or a tilt wheel, do the same), to switch. A swipe over the shelf's files scrolls them
   first, then turns the page.

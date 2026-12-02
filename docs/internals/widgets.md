@@ -4,10 +4,15 @@ Decisions behind [Shelf widgets](../user/widgets.md). Each widget is a [droplet]
 `src/droplets/`, its rules in `crates/model` (`droplets`, `calendar`, `pomodoro`, `stats`, `stay_awake`,
 `weather`).
 
-- **They live on Home, a page of their own.** Every open tray has three pages, Home, the shelf and the settings, as Droppy's has
-  (`src/island/pager.rs`, rules in `model::pager`; `tray_cause::sections` says what each page shows), and the
-  capsule always hangs under it, so there is always a way to the other page. `TrayCause::page` picks the first:
-  a drag or a drop is about the shelf, a look opens on Home unless it has nothing to show. Each page has its own
+- **They live on a page of their own.** Every open tray has four pages, as Droppy's has: Home (the player
+  only), the shelf, the widgets and the settings (`src/island/pager.rs`, rules in `model::pager`), and the
+  capsule always hangs under it, so there is always a way to another page. `TrayCause::page` picks the first:
+  a drag, a drop or *Show shelf* is about the shelf, a look opens on Home, which is never empty.
+- **The Widgets page is a wrapped grid** (`src/droplets/page.rs`, rules in `model::widget_grid`): tiles in rows
+  no wider than 700 px, evened out, so the tray never grows past a monitor the way one row of six did. Turning
+  to it springs a reveal from 0 that staggers the tiles in; edit mode is a second spring that dims the cards and
+  grows the badges. Editing covers each card so a press drags it (GPUI's `on_drag`) instead of using it, and it
+  ends whenever the page is turned away from. Each page has its own
   size, so the tray's width comes from `size_for` as its height does, and `retarget` springs both.
 - **The page capsule hangs below the notch, outside it.** The window grows by a strip under the notch for it,
   sprung out from under the notch and back, and its region and compositor glass take a second rounded pane
@@ -18,8 +23,8 @@ Decisions behind [Shelf widgets](../user/widgets.md). Each widget is a [droplet]
   `Swipe` turns once a sideways scroll travels 30 px and ignores the rest until the scrolling pauses for 250 ms.
   The chips take the swipe while they can still scroll that way. The vertical wheel never turns the page.
 - **Nothing runs off screen.** A card books its next redraw (the stats' next sample, the countdown's next
-  second) from its own render as a `Booking`, and the callback redraws only while the island says the row shows.
-  The weather fetches from its render when one is due, so a retry waits for the next look. Folded, the row
+  second) from its own render as a `Booking`, and the callback redraws only while the island says the Widgets page shows.
+  The weather fetches from its render when one is due, so a retry waits for the next look. Off screen, the page
   costs nothing; opened again, its render books the next round. The exceptions are the Pomodoro's and Stay
   Awake's ends: a single timer for the moment each is due, cancelled by a generation counter, so they end even
   with the tray folded. Switching either off stops it.

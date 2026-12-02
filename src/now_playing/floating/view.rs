@@ -13,7 +13,7 @@ use super::Player;
 use crate::icons::{self, Icon};
 use crate::log;
 use crate::now_playing::bars;
-use crate::now_playing::parts::{DIM, art, control, play_pause_glyph, timeline};
+use crate::now_playing::parts::{DIM, control, picture, play_pause_glyph, timeline};
 use crate::now_playing::session::{self as media, Button};
 use crate::win32;
 use model::media::{Card, Controls};
@@ -31,8 +31,6 @@ const SMALL_BUTTON: f32 = 28.0;
 /// Below the art: the title, the progress line and the buttons, with the gaps between.
 const BELOW: f32 = 12.0 + 12.0 + 10.0 + BUTTON.1 + 14.0;
 const TITLES: f32 = 40.0;
-/// An empty art's fill.
-const WELL: u32 = 0xffffff14;
 
 /// The player's size at `size`, in logical pixels.
 pub(super) fn dims(size: Size) -> (f32, f32) {
@@ -263,19 +261,7 @@ impl Player {
     /// The art, or the cover when `cover`; an empty well with nothing playing or no art.
     fn picture(&self, side: f32, radius: f32, cover: bool) -> AnyElement {
         let image = if cover { &self.cover } else { &self.art };
-        match art(image.as_ref(), side, radius) {
-            Some(art) => art.into_any_element(),
-            None => div()
-                .size(px(side))
-                .flex_shrink_0()
-                .rounded(px(radius))
-                .bg(rgba(WELL))
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(icons::icon(Icon::Headphones, side * 0.42, rgba(DIM)))
-                .into_any_element(),
-        }
+        picture(image.as_ref(), side, radius)
     }
 }
 

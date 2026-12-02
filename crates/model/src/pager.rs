@@ -1,4 +1,4 @@
-//! The open tray's pages, after Droppy's: Home (Now Playing and the widgets), the shelf and the
+//! The open tray's pages, after Droppy's: Home (Now Playing), the shelf, the widgets and the
 //! settings, one at a time, switched by the capsule under the notch or by a sideways swipe.
 
 use std::time::{Duration, Instant};
@@ -8,17 +8,19 @@ use std::time::{Duration, Instant};
 pub enum Page {
     Home,
     Shelf,
+    Widgets,
     Settings,
 }
 
 impl Page {
-    pub const ALL: [Page; 3] = [Page::Home, Page::Shelf, Page::Settings];
+    pub const ALL: [Page; 4] = [Page::Home, Page::Shelf, Page::Widgets, Page::Settings];
 
     pub fn index(self) -> usize {
         match self {
             Page::Home => 0,
             Page::Shelf => 1,
-            Page::Settings => 2,
+            Page::Widgets => 2,
+            Page::Settings => 3,
         }
     }
 
@@ -91,7 +93,9 @@ mod tests {
     fn pages_step_within_the_ends() {
         assert_eq!(Page::Home.step(Step::On), Some(Page::Shelf));
         assert_eq!(Page::Shelf.step(Step::Back), Some(Page::Home));
-        assert_eq!(Page::Shelf.step(Step::On), Some(Page::Settings));
+        assert_eq!(Page::Shelf.step(Step::On), Some(Page::Widgets));
+        assert_eq!(Page::Widgets.step(Step::On), Some(Page::Settings));
+        assert_eq!(Page::Settings.step(Step::Back), Some(Page::Widgets));
         assert_eq!(Page::Home.step(Step::Back), None);
         assert_eq!(Page::Settings.step(Step::On), None);
     }

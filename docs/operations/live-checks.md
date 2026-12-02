@@ -3,8 +3,8 @@
 These drive the real desktop, so they move your cursor and/or show a window for a few seconds. Run one at a time,
 from one worktree at a time, and keep your hands off the mouse while one runs: a real click lands among the
 injected ones and fails it (the `e2e-shelf` "flake" was exactly that). The checks that click inside the tray or
-measure it run with `TOPSY_NO_MEDIA`, since whatever is playing adds a row there. Judge focus and footprint on a
-release build (see [Building](building.md)). Each script states its usage in its header. They share their helpers
+measure it run with `TOPSY_NO_MEDIA`, since whatever is playing changes the peek they click. Judge focus and
+footprint on a release build (see [Building](building.md)). Each script states its usage in its header. They share their helpers
 (waiting on the log, injected input, starting topsy and stopping it by its own PID) in `scripts/lib/Topsy.psm1`.
 
 - `e2e-drag.ps1`: starts a genuine OLE file drag from a fixture window, jiggles it with injected input,
@@ -21,8 +21,8 @@ release build (see [Building](building.md)). Each script states its usage in its
   renames a tile with real keystrokes (the field gets the keyboard, the file is renamed on disk, the focus goes
   back, the new name is saved), opens the share sheet for it and checks it asked for the file, then restarts
   the app and checks the renamed file came back.
-- `e2e-shelf.ps1`: seeds a shelf, clicks the peeking notch open, drags a chip onto a separate app (a fixture
-  window, `drop-target.ps1`) and checks it received the file and the chip left, cancels a drag with Escape (the
+- `e2e-shelf.ps1`: seeds a shelf, clicks the peeking notch open and turns to the shelf, drags a chip onto a
+  separate app (a fixture window, `drop-target.ps1`) and checks it received the file and the chip left, cancels a drag with Escape (the
   chip stays), removes a chip with its cross without opening it, drives a chip's right-click menu with keys
   (Escape picks nothing, R removes the chip, the foreground comes back), opens a folder chip in Explorer, clears the
   shelf, and finally drops a file from another app onto the island to prove it is still a drop target after

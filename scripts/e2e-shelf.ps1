@@ -83,13 +83,19 @@ function Pill-Rect {
     $r = New-Object Native+RECT; [void][Native]::GetWindowRect($h, [ref]$r); $r
 }
 function Is-Open { (Pill-Rect).Bottom - (Pill-Rect).Top -ge 100 * $scale }
-# Click the idle pill to open the tray, and wait for the spring to settle.
+# Click the idle pill to open the tray, which opens on Home, then the shelf's button in the page
+# capsule under it (the second of four, 42px apart), and wait for the springs to settle.
 function Ensure-Open {
     if (-not (Is-Open)) {
         $r = Pill-Rect
         Click (($r.Left + $r.Right) / 2) (($r.Top + $r.Bottom) / 2)
         $sw = [Diagnostics.Stopwatch]::StartNew()
         while (-not (Is-Open)) { if ($sw.ElapsedMilliseconds -gt 3000) { throw 'clicking the pill did not open the tray' }; Start-Sleep -Milliseconds 30 }
+        Start-Sleep -Milliseconds 500
+        $turns = Log-Count $appLog 'topsy: page Shelf'
+        $r = Pill-Rect
+        Click ((($r.Left + $r.Right) / 2) - 21 * $scale) ($r.Bottom - 16 * $scale)
+        if (-not (Wait-Until { (Log-Count $appLog 'topsy: page Shelf') -gt $turns } 2000)) { throw 'the capsule did not turn to the shelf' }
         Start-Sleep -Milliseconds 500
     }
 }
@@ -129,7 +135,7 @@ $app = Start-Topsy -Exe $Exe -Log $appLog -Env @{
     TOPSY_IDLE = 'peek'
     TOPSY_SEED = ($files + $dir) -join ';'
     TOPSY_STATE = Join-Path $work 'shelf.state'
-    # A playing song adds a row to the tray and moves the chips this clicks.
+    # A playing song changes the peek this clicks.
     TOPSY_NO_MEDIA = '1'
     TOPSY_NO_WIDGETS = '1'
 }

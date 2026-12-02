@@ -67,3 +67,4 @@ pub mod tray_cause;
 pub mod update;
 pub mod video;
 pub mod weather;
+pub mod widget_grid;
