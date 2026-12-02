@@ -41,6 +41,7 @@ impl Island {
                 cx.notify();
             }
             TrayEvent::OpenSettings => self.open_tray(TrayCause::Settings, cx),
+            TrayEvent::OpenStore => self.open_store(cx),
             TrayEvent::ClearShelf => self.clear_shelf(cx),
             TrayEvent::ShowBasket => {
                 if let Some(basket) = self.basket.clone() {

@@ -23,6 +23,7 @@ pub(super) enum Item {
     Clipboard,
     Options,
     Settings,
+    Store,
     AddHeadset,
     Update(Nightly),
     Quit,
@@ -39,6 +40,7 @@ impl Item {
             Item::Clipboard => "Clipboard &history",
             Item::Options => "&Options",
             Item::Settings => "Se&ttings…",
+            Item::Store => "&Droplet Store…",
             Item::AddHeadset => "&Add my headset…",
             Item::Update(_) => "&Restart to update",
             Item::Quit => "&Quit topsy",
@@ -82,6 +84,7 @@ pub(super) fn lines(player: Option<bool>) -> Vec<Line> {
         Line::Gap,
         Line::Item(Item::Options),
         Line::Item(Item::Settings),
+        Line::Item(Item::Store),
         Line::Item(Item::AddHeadset),
         Line::Gap,
     ]);

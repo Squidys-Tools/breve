@@ -1,7 +1,7 @@
 //! Droplets, after Droppy's: small self-contained features that can be switched on and off one by
 //! one. Each is a type of its own implementing [`Droplet`] and a line in [`CATALOG`]; the island
 //! owns one of each and hands them the moments they need. Which are on, and in what order, is the
-//! lineup in `model::droplets`, set on the Widgets page's edit mode or the settings page. A
+//! lineup in `model::droplets`, set on the Widgets page's edit mode or the settings page's Store. A
 //! droplet that is on and has a [`Card`] shows it as a tile on the Widgets page ([`page`]);
 //! nothing runs while that page is off screen, since each card books its own redraws only while
 //! it is drawn.
@@ -22,25 +22,91 @@ use std::any::Any;
 use gpui::{AnyElement, Context, MouseDownEvent, Window};
 
 use crate::autostart::RegString;
+use crate::icons::Icon;
 use crate::{Island, config, log};
 use model::activity::{Activity, Key};
 use model::droplets::Lineup;
 use model::media;
 use model::spring::{Spring, SpringConfig};
 
-/// Every droplet topsy has, in the order a new lineup offers them. Weather is off at first, since
-/// finding where you are asks Windows for your location; Audio and Stay Awake too, three tiles
-/// fill a row; and Lyrics, Notifications and AI stats wait to be asked for.
+/// Every droplet topsy has, in the order a new lineup offers them and the Store lists them.
+/// Weather is off at first, since finding where you are asks Windows for your location; Audio and
+/// Stay Awake too, three tiles fill a row; and Lyrics, Notifications and AI stats wait to be asked
+/// for.
 pub(crate) const CATALOG: [Entry; 9] = [
-    Entry::new::<calendar::State>("calendar", "Calendar", true),
-    Entry::new::<pomodoro::State>("pomodoro", "Pomodoro", true),
-    Entry::new::<stats::State>("stats", "System stats", true),
-    Entry::new::<weather::State>("weather", "Weather", false),
-    Entry::new::<audio::State>("audio", "Audio", false),
-    Entry::new::<stay_awake::State>("awake", "Stay Awake", false),
-    Entry::new::<lyrics::State>("lyrics", "Lyrics", false),
-    Entry::new::<notifications::State>("notifications", "Notifications", false),
-    Entry::new::<ai_stats::State>("aistats", "AI stats", false),
+    Entry::new::<calendar::State>("calendar", "Calendar", true).about(
+        Category::Focus,
+        Icon::Calendar,
+        "Today and the month at a glance",
+        "Today's date and its week number over a grid of the month, with today circled. The \
+         arrows browse other months; click today to come back.",
+        None,
+    ),
+    Entry::new::<pomodoro::State>("pomodoro", "Pomodoro", true).about(
+        Category::Focus,
+        Icon::Timer,
+        "Focus and break timer",
+        "Switch between Focus and Break, set the minutes, and start. The end of a phase chimes \
+         and passes through the notch, even with the tray folded away.",
+        None,
+    ),
+    Entry::new::<stats::State>("stats", "System stats", true).about(
+        Category::System,
+        Icon::Cpu,
+        "CPU and memory, live",
+        "CPU and memory as ring gauges, each with a rolling graph. Sampled once a second, only \
+         while you are looking at it.",
+        None,
+    ),
+    Entry::new::<weather::State>("weather", "Weather", false).about(
+        Category::Glance,
+        Icon::SunCloud,
+        "The forecast where you are",
+        "The temperature now, today's high and low, and the next hours, from Open-Meteo. It asks \
+         only while the Widgets page is up and a new forecast is due.",
+        Some("Your location, from Windows"),
+    ),
+    Entry::new::<audio::State>("audio", "Audio", false).about(
+        Category::Media,
+        Icon::VolumeHigh,
+        "A volume slider for every app",
+        "Every app playing sound, with its own level and a mute button, after Windows' volume \
+         mixer.",
+        None,
+    ),
+    Entry::new::<stay_awake::State>("awake", "Stay Awake", false).about(
+        Category::System,
+        Icon::Coffee,
+        "Keep the PC from sleeping",
+        "Keeps the PC and its screen awake, for as long as you choose or until you stop it. \
+         Quitting topsy lets it sleep again.",
+        None,
+    ),
+    Entry::new::<lyrics::State>("lyrics", "Lyrics", false).about(
+        Category::Media,
+        Icon::Music,
+        "Sing along to what is playing",
+        "The line being sung, with the one before and the one after, in time with the song. \
+         Lyrics come from LRCLIB.",
+        Some("Sends the song's title and artist to LRCLIB"),
+    ),
+    Entry::new::<notifications::State>("notifications", "Notifications", false).about(
+        Category::Glance,
+        Icon::Bell,
+        "Your notifications, in the notch",
+        "What is in the notification center, newest first: click one to open its app, or clear \
+         them. A new one passes through the notch, unless Windows would hold its banner back.",
+        Some("Access to your notifications, which Windows asks for once"),
+    ),
+    Entry::new::<ai_stats::State>("aistats", "AI stats", false).about(
+        Category::Focus,
+        Icon::Sparkles,
+        "A receipt of your coding agents",
+        "Your time with Claude Code and Codex, the tokens they used, what Claude's would have \
+         cost at API prices, and your streak. Click it for the last 7 days, the last 30, then \
+         Codex's plan limits.",
+        Some("Reads Claude Code's and Codex's transcripts on this PC"),
+    ),
 ];
 
 /// One droplet. Every method has a default, so a droplet implements only the moments and the
@@ -77,11 +143,19 @@ pub(crate) trait Card {
     fn render(&self, visible: bool, cx: &mut Context<Island>) -> AnyElement;
 }
 
-/// A droplet as the catalog lists it.
+/// A droplet as the catalog lists it, and as the Store shows it.
 pub(crate) struct Entry {
     /// Its name in the saved lineup: a lowercase word, never changed once shipped.
     pub(crate) id: &'static str,
     pub(crate) name: &'static str,
+    pub(crate) category: Category,
+    pub(crate) icon: Icon,
+    /// One line under its name in the Store's list.
+    pub(crate) tagline: &'static str,
+    /// What it does, on its page in the Store.
+    pub(crate) description: &'static str,
+    /// What it reaches beyond topsy for, if anything: said before it is switched on.
+    pub(crate) needs: Option<&'static str>,
     on_at_first: bool,
     make: fn() -> Box<dyn Droplet>,
 }
@@ -91,8 +165,58 @@ impl Entry {
         Entry {
             id,
             name,
+            category: Category::Glance,
+            icon: Icon::Widgets,
+            tagline: "",
+            description: "",
+            needs: None,
             on_at_first: on,
             make: make::<D>,
+        }
+    }
+
+    const fn about(
+        self,
+        category: Category,
+        icon: Icon,
+        tagline: &'static str,
+        description: &'static str,
+        needs: Option<&'static str>,
+    ) -> Self {
+        Entry {
+            category,
+            icon,
+            tagline,
+            description,
+            needs,
+            ..self
+        }
+    }
+}
+
+/// The Store's shelves.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Category {
+    Focus,
+    Glance,
+    Media,
+    System,
+}
+
+impl Category {
+    pub(crate) const ALL: [Category; 4] = [
+        Category::Focus,
+        Category::Glance,
+        Category::Media,
+        Category::System,
+    ];
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Category::Focus => "Focus",
+            Category::Glance => "At a glance",
+            Category::Media => "Media",
+            Category::System => "System",
         }
     }
 }
@@ -108,6 +232,8 @@ pub(crate) enum Effect {
     Pressed,
     /// Show a passing Live Activity.
     Activity(Key, Activity),
+    /// Turn to the Droplet Store on the settings page.
+    OpenStore,
     /// The lineup changed, or the page went into or out of editing: an open tray springs to its
     /// new size.
     Refit,
@@ -318,6 +444,11 @@ mod tests {
             assert!(
                 CATALOG[..at].iter().all(|before| before.id != entry.id),
                 "{} is listed twice",
+                entry.id
+            );
+            assert!(
+                !entry.tagline.is_empty() && !entry.description.is_empty(),
+                "{} needs `about` for its place in the Store",
                 entry.id
             );
         }

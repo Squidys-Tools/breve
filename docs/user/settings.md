@@ -5,7 +5,7 @@
 topsy's icon in the notification area is a small topsy-turvy notch. **Left-click** it to open or close the
 shelf. **Right-click** it, or right-click the notch itself, for the menu: *Show shelf*, *Clear shelf*, *Show
 basket*, *Show floating player* (or *Hide* while it is out), *Clipboard history*, *Options* (a submenu with each
-setting below, ticked when on), *Settings…*, *Add my headset…* (see
+setting below, ticked when on), *Settings…*, *Droplet Store…*, *Add my headset…* (see
 [Live Activities](live-activities.md#your-headset)), *Restart to update* when an update is ready, and *Quit
 topsy*. The arrow keys and Enter work in it too, and Escape closes it.
 
@@ -16,7 +16,7 @@ visible.
 
 The settings live in the notch, on the tray's last page: click the gear in the capsule under the open tray, or
 choose *Settings…* in the menu. Its sections run down the left: **Notch** and **General** hold the switches below,
-**Widgets** which [shelf widgets](widgets.md) show and in what order, **Clipboard** how long
+**Store** the [Droplet Store](widgets.md#the-droplet-store), **Clipboard** how long
 [clipboard history](clipboard-history.md) is kept, and **About** the version, an update waiting (a dot marks the
 section) and links to the source and this help. *Quit topsy* is under General. A switch changed in the menu shows
 on the page, and the other way round.

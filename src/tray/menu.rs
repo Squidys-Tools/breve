@@ -164,6 +164,7 @@ impl Menu {
             | Item::Player(_)
             | Item::Options
             | Item::Settings
+            | Item::Store
             | Item::AddHeadset
             | Item::Update(_)
             | Item::Quit => true,
@@ -350,6 +351,7 @@ impl Menu {
                 return;
             }
             Item::Settings => (Hand::Back, TrayEvent::OpenSettings),
+            Item::Store => (Hand::Back, TrayEvent::OpenStore),
             Item::AddHeadset => (Hand::Leave, TrayEvent::AddHeadset),
             Item::Update(_) => (Hand::Back, TrayEvent::Update),
             Item::Quit => (Hand::Back, TrayEvent::Quit),

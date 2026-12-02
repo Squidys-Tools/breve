@@ -33,6 +33,7 @@ icons! {
     Bell => "bell",
     Brightness => "brightness",
     Buds => "buds",
+    Calendar => "calendar",
     CheckCircle => "check-circle",
     ChevronDown => "chevron-down",
     ChevronLeft => "chevron-left",

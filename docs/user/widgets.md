@@ -32,8 +32,15 @@ after another as the page turns.
 Click **Edit** at the top of the Widgets page. The widgets dim and stop taking clicks: drag one onto another to
 move it there, click the **−** in its corner to take it out, and click a dashed tile at the end to add that
 widget. **Done**, or turning the page, ends editing. With every widget off the page says so and offers **Add
-widgets**. The same choices are under Widgets on the settings page (see [Tray icon and settings](settings.md)).
-Calendar, Pomodoro and System stats are on to begin with. Saved in `HKCU\Software\topsy\Widgets`.
+widgets**. Calendar, Pomodoro and System stats are on to begin with. Saved in `HKCU\Software\topsy\Widgets`.
+
+## The Droplet Store
+
+Every widget is a droplet, and the Droplet Store lists them all: under **Store** on the settings page, from
+**Store** beside **Done** while editing the Widgets page, or *Droplet Store…* in the tray icon's menu. Filter by
+shelf, or **Added** for the ones that are on. Click a droplet for what it does and anything it reaches beyond
+topsy for, such as your location. Its switch puts it on at the end of the Widgets page, or takes it out.
+Every droplet is built into topsy, so nothing is downloaded.
 
 ## Good to know
 

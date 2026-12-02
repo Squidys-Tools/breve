@@ -117,6 +117,9 @@ impl Island {
                 return;
             }
         }
+        if self.pager.page == Page::Settings && self.settings.takes_scroll(event.position, dx, dy) {
+            return;
+        }
         let turn = self.pager.swipe.scroll(dx, dy, Instant::now());
         if let Some(step) = turn
             && let Some(page) = self.pager.page.step(step)

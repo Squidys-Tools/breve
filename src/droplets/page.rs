@@ -1,14 +1,15 @@
 //! The Widgets page, the tray's third, after Droppy's: every droplet that is on, as a tile in a
 //! grid whose rows wrap at the page's widest. Turned to, the tiles come in one after another.
 //! Edit lifts the cards' own controls off: a tile is then dragged to reorder, its badge takes it
-//! off, and the droplets that are off wait as dashed tiles to be clicked on.
+//! off, the droplets that are off wait as dashed tiles to be clicked on, and Store opens the
+//! settings page's Droplet Store.
 
 use gpui::{
     AnyElement, ClickEvent, Context, Div, FontWeight, MouseButton, Stateful, Window, div,
     prelude::*, px, rgb, rgba,
 };
 
-use super::{CARD, CATALOG, Card, FULL, State, keep_press};
+use super::{CARD, CATALOG, Card, Effect, FULL, State, keep_press};
 use crate::icons::{Icon, icon};
 use crate::{Island, config};
 use model::widget_grid::{self, entrance};
@@ -182,12 +183,17 @@ impl State {
             )
             .children((!config::get().no_widgets).then(|| {
                 let label = if editing { "Done" } else { "Edit" };
-                pill("widgets-edit", label, editing).on_click(cx.listener(
+                let done = pill("widgets-edit", label, editing).on_click(cx.listener(
                     move |island, _: &ClickEvent, _, cx| {
                         cx.stop_propagation();
                         island.update_droplets(cx, |droplets, _, _| droplets.set_editing(!editing));
                     },
-                ))
+                ));
+                div()
+                    .flex()
+                    .gap(px(6.0))
+                    .when(editing, |pills| pills.child(store(cx)))
+                    .child(done)
             }))
     }
 
@@ -330,6 +336,14 @@ fn empty(cx: &mut Context<Island>) -> Div {
         .child(icon(Icon::Widgets, 24.0, rgba(DIM)))
         .child("No widgets yet")
         .children(add)
+}
+
+/// "Store", while editing: every droplet, with what each does, on the settings page.
+fn store(cx: &mut Context<Island>) -> Stateful<Div> {
+    pill("widgets-store", "Store", false).on_click(cx.listener(|island, _: &ClickEvent, _, cx| {
+        cx.stop_propagation();
+        island.update_droplets(cx, |_, _, _| Some(Effect::OpenStore));
+    }))
 }
 
 fn pill(id: &'static str, label: &'static str, primary: bool) -> Stateful<Div> {

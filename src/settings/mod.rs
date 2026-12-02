@@ -5,6 +5,7 @@
 mod about;
 mod controls;
 mod page;
+mod store;
 
 pub(crate) use page::{Effect, Section, State, WIDTH};
 

@@ -44,6 +44,7 @@ impl Island {
                     activities.show(key, activity, Instant::now())
                 });
             }
+            Some(Effect::OpenStore) => self.open_store(cx),
             Some(Effect::Refit) if self.mode == Mode::Tray => self.set_mode(Mode::Tray, cx),
             Some(Effect::Refit) | None => {}
         }
@@ -112,9 +113,19 @@ impl Island {
                     droplets.set_lineup(lineup, visible, cx)
                 });
             }
+            Some(settings::Effect::Refit) if self.mode == Mode::Tray => {
+                self.set_mode(Mode::Tray, cx)
+            }
+            Some(settings::Effect::Refit) => {}
             Some(settings::Effect::Redraw) | None => {}
         }
         cx.notify();
+    }
+
+    /// Open the tray on the settings page's Droplet Store, or turn to it there.
+    pub(crate) fn open_store(&mut self, cx: &mut Context<Self>) {
+        self.settings.open_store();
+        self.open_tray(TrayCause::Settings, cx);
     }
 
     /// A click on the notch opens the tray, or the settings' About while the update HUD offers
@@ -254,7 +265,7 @@ impl Island {
             Page::Home => (w, now_playing::HEIGHT),
             Page::Shelf => (frame::SHELF_WIDTH, h),
             Page::Widgets => self.droplets.size(),
-            Page::Settings => (settings::WIDTH, h),
+            Page::Settings => (settings::WIDTH, self.settings.height(h)),
         };
         (w.max(page_w), page_h)
     }

@@ -34,6 +34,7 @@ widgets are the first droplets; their own decisions are in [Shelf widgets](widge
 1. **Rules** in `crates/model`, with their tests, as for any feature.
 2. **A type** in `src/droplets/` implementing `Droplet` and `Default`, and `Card` if it shows on the Widgets page. Its
    listeners and tasks go through `update_droplet`; its redraws are booked as in [Features](features.md).
-3. **A line in `CATALOG`**: its id, its name, and whether a new lineup has it on. Its pill on the settings page,
-   its tile, the drag that orders it and `TOPSY_NO_WIDGETS` come with it.
+3. **A line in `CATALOG`**: its id, its name, whether a new lineup has it on, and its `about` for the Store
+   (shelf, icon, a line, what it does, and what it reaches beyond topsy for). Its row in the Store, its tile, the
+   drag that orders it and `TOPSY_NO_WIDGETS` come with it.
 4. **Docs**: a section in `docs/user/`, as for any feature.
