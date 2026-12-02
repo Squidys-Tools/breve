@@ -90,14 +90,15 @@ Keep this honest: remove a gap you close, add one you find and leave.
   name alone. No timers, calls or coding agents yet.
 - **Shelf widgets.** Weather is untested with Windows' location on (only the *location is off* card was seen
   live) and shows no town name. The calendar has no events and its month and day names are English. The stats'
-  graphs hold only what was sampled while the tray was open. The Pomodoro's end shows as a Live Activity, so with
-  *Live Activities* off only the chime says so; quitting topsy forgets a running timer. The row is reordered
-  on the settings page, not by dragging its cards. With all six on the tray is about
-  1300 px wide and isn't narrowed for a smaller monitor. Audio is untested on the live desktop; it shows the
-  default output device only, follows a change of it only when the tray next opens, leaves out system sounds,
+  graphs hold only what was sampled while the Widgets page was up. The Pomodoro's end shows as a Live Activity,
+  so with *Live Activities* off only the chime says so; quitting topsy forgets a running timer. The Widgets
+  page's grid wraps at 700 px whatever the monitor, so all six on make a tray about 720 px wide. Audio is untested
+  on the live desktop; it shows the default output device only, follows a change of it only when the Widgets page
+  next shows, leaves out system sounds,
   and its slider stops following a drag that leaves the slider's row. Stay Awake forgets a running stay when
   topsy quits, and a stay running out, or the droplet switched off while on, wasn't checked live.
-- **Tray pages.** Droppy's third page, a grid of every widget, isn't there. With the acrylic fallback (before
+- **Tray pages.** Home is only the player: widgets can't be pinned beside it as Droppy allows. With the
+  acrylic fallback (before
   Windows 11) the gap between the notch and its page capsule is glass too and takes clicks, since that glass
   fills the whole window. A swipe turns the page once it has travelled, rather than following the fingers.
 - **Transform.** ImageMagick's and oxipng's builds link the Visual C++ runtime (`vcruntime140.dll`,
@@ -112,7 +113,7 @@ Keep this honest: remove a gap you close, add one you find and leave.
   PDFs of up to a few hundred pages; a PDF of thousands of pictures runs one ImageMagick per picture.
 - **Idle CPU** is ~1–2% of a core on a busy machine, not close to 0%, and the cause was never found; see
   [Measurements](../operations/measurements.md).
-- **Droplets** are compiled into topsy: there is no way to load one someone else built. A card in Home's row is
+- **Droplets** are compiled into topsy: there is no way to load one someone else built. A tile on the Widgets page is
   the only surface a droplet has, and none has a settings pane of its own.
 - **Updates.** A nightly trusts what it downloads over HTTPS from the GitHub release, and the `SHA256SUMS` beside
   it comes from the same release: nothing is signed, so a tampered release would be installed. The check thread

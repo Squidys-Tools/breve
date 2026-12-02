@@ -1,7 +1,7 @@
 # Now Playing
 
-Decisions behind [Now Playing](../user/now-playing.md). A tray opened for a drag or by a drop leaves the player
-out (`TrayCause::sections`).
+Decisions behind [Now Playing](../user/now-playing.md). The player is the tray's Home page, never empty: with no
+session it shows an idle card of the same size, so the tray doesn't jump when something starts.
 
 - **Event-driven only.** `src/now_playing/session.rs` subscribes to `SessionsChanged`, `CurrentSessionChanged` and
   every session's `PlaybackInfoChanged` (`model::sessions` picks the one shown from them), and the shown session's

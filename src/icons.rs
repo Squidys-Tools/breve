@@ -92,6 +92,7 @@ icons! {
     VolumeLow => "volume-low",
     VolumeMute => "volume-mute",
     VolumeOff => "volume-off",
+    Widgets => "widgets",
     Zip => "zip",
 }
 

@@ -21,14 +21,14 @@ island, and every place a new one touches.
 
 ## Adding a feature
 
-A small feature that is switched on and off by itself and shows as a card on Home is a
+A small feature that is switched on and off by itself and shows as a tile on the Widgets page is a
 [droplet](droplets.md), which has a shorter list. Otherwise, walk every entry; say in the PR which applied.
 
 1. **Rules** in `crates/model`, with their tests (`cargo test -p topsy-model`). No clock reads: take `now`.
 2. **Glue** for the Win32 or WinRT source on a thread of its own, sending plain events over an `async_channel`
    (`app::forward`), in `src/win32/` or the feature's folder.
 3. **State and view** in the feature's own module, with its entry point and `Effect` in `tray_view.rs`.
-4. **Room on screen.** A section of the tray is a field of `TrayCause::sections` and a term in `size_for`; a
+4. **Room on screen.** A page of the tray is a `model::pager::Page` and an arm of `size_for` and `tray_content`; a
    peek is a branch of `peek_content`.
 5. **Redraws.** A clock or a moving bar books its next redraw from its render with a `Booking`
    (`src/booking.rs`), which keeps one timer however often the render runs, and redraws only while the

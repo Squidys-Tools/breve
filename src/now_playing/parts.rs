@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use gpui::{
-    ClickEvent, Div, FontWeight, ObjectFit, RenderImage, Stateful, div, img, prelude::*, px,
-    relative, rgb, rgba,
+    AnyElement, ClickEvent, Div, FontWeight, ObjectFit, RenderImage, Stateful, div, img,
+    prelude::*, px, relative, rgb, rgba,
 };
 
 use crate::icons::{self, Icon};
@@ -18,6 +18,8 @@ pub(super) const GLYPH: u32 = 0xebebeb;
 const TIMES: f32 = 12.0;
 const TIME_WIDTH: f32 = 48.0;
 const BAR: f32 = 8.0;
+/// An empty art's fill.
+const WELL: u32 = 0xffffff14;
 
 /// Elapsed, the bar, and what is left, `TIMES` tall. Without a length (a live stream) the bar
 /// stays empty and the times blank, so the buttons don't jump.
@@ -74,6 +76,23 @@ pub(super) fn art(
             .rounded(px(radius))
             .object_fit(ObjectFit::Fill)
     })
+}
+
+/// The art, or an empty well with nothing playing or no art.
+pub(super) fn picture(image: Option<&Arc<RenderImage>>, side: f32, radius: f32) -> AnyElement {
+    match art(image, side, radius) {
+        Some(art) => art.into_any_element(),
+        None => div()
+            .size(px(side))
+            .flex_shrink_0()
+            .rounded(px(radius))
+            .bg(rgba(WELL))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(icons::icon(Icon::Headphones, side * 0.42, rgba(DIM)))
+            .into_any_element(),
+    }
 }
 
 /// A media button `size` big, its glyph `glyph_side` square. Pressing it asks the session's app

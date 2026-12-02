@@ -327,7 +327,7 @@ impl State {
             .flex()
             .flex_col()
             .child(hint(
-                "Across the top of Home, left to right. Drag to reorder; click to take one out.",
+                "On the Widgets page, in this order. Drag to reorder; click to take one out.",
             ))
             .child(pills().children(on))
             .when(!off.is_empty(), |page| {

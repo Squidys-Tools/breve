@@ -32,7 +32,7 @@ pub struct State {
 
 impl Droplet for State {
     /// Show this month again.
-    fn opened(&mut self, _cx: &mut Context<Island>) {
+    fn shown(&mut self, _cx: &mut Context<Island>) {
         self.browse = Browse::default();
     }
 

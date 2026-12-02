@@ -130,7 +130,7 @@ impl State {
 
 impl Droplet for State {
     /// Listen, or catch up with a change of output device.
-    fn opened(&mut self, cx: &mut Context<Island>) {
+    fn shown(&mut self, cx: &mut Context<Island>) {
         match &self.listening {
             Some(listening) => listening.watch.refresh(),
             None => self.listen(cx),

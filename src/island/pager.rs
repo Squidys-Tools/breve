@@ -1,7 +1,7 @@
-//! The open tray's pages, after Droppy's: Home (Now Playing and the widgets), the shelf and the
-//! settings, one at a time. A capsule hanging under every open tray shows which is up and switches them, and a
-//! sideways swipe (a touchpad, a tilt wheel, Shift and the wheel) turns them. The rules are in
-//! `model::pager`; which page shows what is `tray_cause::sections`.
+//! The open tray's pages, after Droppy's: Home (Now Playing), the shelf, the widgets and the
+//! settings, one at a time. A capsule hanging under every open tray shows which is up and switches
+//! them, and a sideways swipe (a touchpad, a tilt wheel, Shift and the wheel) turns them. The
+//! rules are in `model::pager`.
 
 use std::time::Instant;
 
@@ -87,9 +87,7 @@ impl Island {
         }
         log(&format!("page {page:?}"));
         self.pager.page = page;
-        if page == Page::Settings {
-            self.settings.reload();
-        }
+        self.page_shown(page, cx);
         // The new page comes in from the side it lies on.
         self.pager.slide.value = (page.index() as f32 - from.index() as f32) * SEGMENT;
         self.pager.slide.velocity = 0.0;
@@ -152,6 +150,7 @@ impl Island {
             let (glyph, badge) = match page {
                 Page::Home => (Icon::Home, None),
                 Page::Shelf => (Icon::Tray, (count > 0).then(|| count.to_string())),
+                Page::Widgets => (Icon::Widgets, None),
                 Page::Settings => (Icon::Settings, None),
             };
             div()
