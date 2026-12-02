@@ -12,13 +12,20 @@ after another as the page turns.
 - **System stats**: how busy the processor is and how much memory is in use, each with a graph of the last
   minute or so.
 - **Weather**: the temperature and conditions where you are, today's high and low, and the next few hours.
-- **Audio**: a volume slider for every app playing sound, after Droppy's Audio Control. Drag an app's slider to
-  set its volume, or click the speaker beside it to mute it; moving a muted app's slider unmutes it. It is the
+- **Audio**: a volume bar for every app playing sound, after Droppy's Audio Control. Drag along an app's bar to
+  set its volume, or click the speaker beside it to mute it; moving a muted app's bar unmutes it. It is the
   same volume as in Windows' volume mixer, so a change in either shows in both.
 - **Stay Awake**: keeps the computer and its screen from going to sleep, after Droppy's. Scroll the wheel beside
   the mug, or click a length on it, to pick how long: ∞ until you stop it, or ten minutes at a time up to five
   hours. Then click the mug to start. The ring around it counts the time down. Pause lets the computer sleep
   again but keeps the time left for when you resume; Stop ends it.
+- **Lyrics**: the words of the song playing, line by line as it is sung, with the line before and the next one.
+- **Notifications**: what is in Windows' notification center, newest first. Click one to open its app, hover
+  and click × to dismiss it, or *Clear* to dismiss them all. While it is on, a new notification also shows in
+  the notch for a moment; click it there to open its app.
+- **AI stats**: a receipt of your time with Claude Code and Codex, after Droppy's: time spent, tokens used, what
+  Claude's tokens would have cost at API prices, and how many days in a row you've used them. Click it to see
+  the last 7 days, the last 30, then Codex's plan limits when Codex reports them.
 
 ## Choosing them
 
@@ -43,5 +50,18 @@ Calendar, Pomodoro and System stats are on to begin with. Saved in `HKCU\Softwar
 - **Stay Awake** is off until you turn it on in the settings. It asks Windows to stay awake the way a video
   player does, and lets go when its time is up, when you switch the widget off, or when topsy quits. Closing a
   laptop's lid or choosing *Sleep* still puts it to sleep.
+- **Lyrics** come from [LRCLIB](https://lrclib.net), a free, open lyrics database: topsy sends it the song's
+  title and artist, and nothing else, the first time you look at the widget during a song. Most songs have words
+  timed to the music; for one with words but no times, the card spreads them over the song, so it is only
+  roughly in step. A video's title is tidied up (*Official Video*, *VEVO*) before it's looked up.
+- **Notifications** reads the notification center the way Windows' own widgets can. Windows may ask once whether
+  topsy may read your notifications; if you refuse, the widget says so, and clicking it opens Settings › Privacy &
+  security › Notifications. Nothing shows in the notch while Do not disturb is on, while an app is full screen,
+  or for an app whose banners you turned off. Windows still shows its own banner too.
+- **AI stats** reads the transcripts Claude Code (`~/.claude/projects`) and Codex (`~/.codex/sessions`) keep on
+  your PC, from the last 30 days; nothing is sent anywhere. Time counts the stretches you were working with an
+  agent, leaving out pauses over five minutes. The API value is an estimate at Anthropic's list prices, for
+  Claude's tokens only: Codex's are counted but not priced. It reads again when you turn to the widgets, at most
+  every 30 seconds, and only what was added since.
 - The Pomodoro's chime and message come from a timer set for the end of the session, so nothing ticks while the
   tray is folded. Quitting topsy stops the timer.

@@ -3,6 +3,7 @@
 //! `gpui` nor `windows`; `scripts/check-structure.ps1` keeps the clock and the environment out.
 
 pub mod activity;
+pub mod ai_stats;
 // Drawn by build.rs into the exe's icon; here only for its tests.
 #[cfg(test)]
 pub mod app_icon;
@@ -36,6 +37,7 @@ pub mod jpeg;
 pub mod lens;
 pub mod levels;
 pub mod link_preview;
+pub mod lyrics;
 pub mod magick;
 pub mod marquee;
 pub mod matte;
@@ -44,6 +46,7 @@ pub mod menu;
 pub mod mixer;
 pub mod name_field;
 pub mod notch;
+pub mod notifications;
 pub mod orientation;
 pub mod pager;
 pub mod paste_keys;

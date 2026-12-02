@@ -407,6 +407,12 @@ pub fn run() {
         crate::now_playing::start(cx, &island, glass, black, previous_foreground);
         crate::hud::start(cx, &island);
         activity::start(cx, &island);
+        island.update(cx, |island, cx| {
+            island.update_droplets(cx, |droplets, _, cx| {
+                droplets.launched(cx);
+                None
+            });
+        });
         update::start(cx, &island);
         crate::quick_convert::start(cx, &island);
         forward(cx, &island, win32::hotkey::heard(), |island, heard, cx| {

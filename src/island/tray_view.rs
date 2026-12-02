@@ -10,6 +10,7 @@ use gpui::{Context, Div, ScrollWheelEvent, div, prelude::*, px};
 use crate::droplets::{self, Droplet, Effect};
 use crate::island::PEEK_LINGER;
 use crate::{Island, Mode, activity, frame, hud, now_playing, settings, win32};
+use model::media;
 use model::pager::Page;
 use model::tray_cause::TrayCause;
 
@@ -46,6 +47,14 @@ impl Island {
             Some(Effect::Refit) if self.mode == Mode::Tray => self.set_mode(Mode::Tray, cx),
             Some(Effect::Refit) | None => {}
         }
+    }
+
+    /// The media session changed: every droplet hears it, on or off.
+    pub(crate) fn media_to_droplets(&mut self, event: &media::Event, cx: &mut Context<Self>) {
+        self.update_droplets(cx, |droplets, visible, cx| {
+            droplets.media(event, visible, cx);
+            None
+        });
     }
 
     /// [`Self::update_droplets`] for one droplet, the one of type `D`.

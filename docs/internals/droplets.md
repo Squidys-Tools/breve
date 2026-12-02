@@ -12,10 +12,13 @@ widgets are the first droplets; their own decisions are in [Shelf widgets](widge
   entity of its own, for the reasons in [Features](features.md). All are made when the island starts, on or
   off, and live as long as it does; what the lineup decides is which ones hear `opened` and show their card.
   Switching one on in the settings calls `switched_on`, and off `switched_off`, which must stop whatever it
-  started. Nothing is told at launch: a droplet on then starts its work when the Widgets page first shows (`shown`). Its own tasks can still reach it
-  afterwards, so each guards them as it would anyway (the Pomodoro's generation counter).
+  started. A droplet on at launch hears only `launched`, which most ignore: they start their work when the
+  Widgets page first shows (`shown`). One that must listen before that (notifications) starts there. Its own
+  tasks can still reach it afterwards, so each guards them as it would anyway (the Pomodoro's generation
+  counter).
 - **Surfaces are optional methods.** The trait's methods all have defaults; a droplet answers only the moments
-  and surfaces it uses. The only surface so far is a tile on the Widgets page (`Droplet::card`). A new kind (a peek
+  and surfaces it uses. The only surface so far is a tile on the Widgets page (`Droplet::card`); the media
+  session reaches every droplet through `Droplet::media`. A new kind (a peek
   line, a settings pane of its own) is a new method with a default of nothing, added with the first droplet
   that needs it, and the island's code for that surface asks every droplet that is on.
 - **One way in, effects back.** A droplet's listeners and tasks reach it with `update_droplet::<D>`, which finds

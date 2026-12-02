@@ -102,6 +102,7 @@ pub fn start(cx: &mut App, island: &Entity<Island>, glass: Glass, black: bool, p
     let player = floating::open(cx, glass, black, previous);
     island.update(cx, |island, _| island.media.floating = player);
     crate::app::forward(cx, island, media::spawn(sizes), |island, update, cx| {
+        island.media_to_droplets(&update.event, cx);
         island.update_media(cx, |media, shown, cx| media.apply(update, shown, cx));
     });
 }

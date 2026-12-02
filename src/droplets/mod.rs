@@ -6,8 +6,11 @@
 //! nothing runs while that page is off screen, since each card books its own redraws only while
 //! it is drawn.
 
+mod ai_stats;
 mod audio;
 mod calendar;
+mod lyrics;
+mod notifications;
 mod page;
 mod pomodoro;
 mod stats;
@@ -22,18 +25,22 @@ use crate::autostart::RegString;
 use crate::{Island, config, log};
 use model::activity::{Activity, Key};
 use model::droplets::Lineup;
+use model::media;
 use model::spring::{Spring, SpringConfig};
 
 /// Every droplet topsy has, in the order a new lineup offers them. Weather is off at first, since
 /// finding where you are asks Windows for your location; Audio and Stay Awake too, three tiles
-/// fill a row.
-pub(crate) const CATALOG: [Entry; 6] = [
+/// fill a row; and Lyrics, Notifications and AI stats wait to be asked for.
+pub(crate) const CATALOG: [Entry; 9] = [
     Entry::new::<calendar::State>("calendar", "Calendar", true),
     Entry::new::<pomodoro::State>("pomodoro", "Pomodoro", true),
     Entry::new::<stats::State>("stats", "System stats", true),
     Entry::new::<weather::State>("weather", "Weather", false),
     Entry::new::<audio::State>("audio", "Audio", false),
     Entry::new::<stay_awake::State>("awake", "Stay Awake", false),
+    Entry::new::<lyrics::State>("lyrics", "Lyrics", false),
+    Entry::new::<notifications::State>("notifications", "Notifications", false),
+    Entry::new::<ai_stats::State>("aistats", "AI stats", false),
 ];
 
 /// One droplet. Every method has a default, so a droplet implements only the moments and the
@@ -46,8 +53,15 @@ pub(crate) trait Droplet: Any {
     /// Switched on. One that is on at launch isn't told; it waits for `shown`.
     fn switched_on(&mut self, _cx: &mut Context<Island>) {}
 
+    /// Topsy started with it on: for one that must listen before the tray first opens.
+    fn launched(&mut self, _cx: &mut Context<Island>) {}
+
     /// Switched off: stop its threads, timers and listeners, and forget what they found.
     fn switched_off(&mut self, _cx: &mut Context<Island>) {}
+
+    /// The media session changed, whether the droplet is on or off. `visible`: the Widgets page
+    /// is on screen.
+    fn media(&mut self, _event: &media::Event, _visible: bool, _cx: &mut Context<Island>) {}
 
     /// Its card on the Widgets page, if it has one.
     fn card(&self) -> Option<&dyn Card> {
@@ -144,6 +158,22 @@ impl State {
     pub(crate) fn get_mut<D: Droplet>(&mut self) -> Option<&mut D> {
         (self.droplets.iter_mut())
             .find_map(|droplet| (droplet.as_mut() as &mut dyn Any).downcast_mut::<D>())
+    }
+
+    /// Topsy started.
+    pub(crate) fn launched(&mut self, cx: &mut Context<Island>) {
+        for (entry, droplet) in CATALOG.iter().zip(&mut self.droplets) {
+            if self.lineup.contains(entry.id) {
+                droplet.launched(cx);
+            }
+        }
+    }
+
+    /// The media session changed: every droplet hears it.
+    pub(crate) fn media(&mut self, event: &media::Event, visible: bool, cx: &mut Context<Island>) {
+        for droplet in &mut self.droplets {
+            droplet.media(event, visible, cx);
+        }
     }
 
     /// The Widgets page came on screen: the tiles come in one after another, and the droplets
@@ -272,6 +302,9 @@ mod tests {
         assert!(state.get_mut::<pomodoro::State>().is_some());
         assert!(state.get_mut::<audio::State>().is_some());
         assert!(state.get_mut::<stay_awake::State>().is_some());
+        assert!(state.get_mut::<lyrics::State>().is_some());
+        assert!(state.get_mut::<notifications::State>().is_some());
+        assert!(state.get_mut::<ai_stats::State>().is_some());
     }
 
     #[test]
