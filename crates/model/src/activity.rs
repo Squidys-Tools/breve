@@ -26,6 +26,8 @@ pub const STALL: Duration = Duration::from_secs(60);
 pub const JOB: Duration = Duration::from_secs(600);
 /// How long a failed zip or extraction says so.
 pub const FAILED: Duration = Duration::from_secs(6);
+/// How long a notification shows: long enough to read its title.
+pub const NOTICE: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Key {
@@ -35,6 +37,8 @@ pub enum Key {
     /// An audio device, by its container id, so its several endpoints count once.
     Device(String),
     Timer,
+    /// The latest notification: a new one takes the last one's place.
+    Notification,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -68,6 +72,12 @@ pub enum Activity {
         verb: Verb,
         name: String,
     },
+    /// A notification arrived; clicking it opens `app_id`.
+    Notified {
+        app_id: String,
+        app: String,
+        title: String,
+    },
 }
 
 impl Activity {
@@ -77,6 +87,7 @@ impl Activity {
             Activity::Downloading { .. } => STALL,
             Activity::Archiving { .. } => JOB,
             Activity::ArchiveFailed { .. } => FAILED,
+            Activity::Notified { .. } => NOTICE,
             Activity::Downloaded { .. }
             | Activity::Connected { .. }
             | Activity::Disconnected { .. }
@@ -90,6 +101,21 @@ impl Activity {
             Activity::Connected { .. } => true,
             Activity::Downloading { .. }
             | Activity::Downloaded { .. }
+            | Activity::Disconnected { .. }
+            | Activity::PhaseOver { .. }
+            | Activity::Archiving { .. }
+            | Activity::ArchiveFailed { .. }
+            | Activity::Notified { .. } => false,
+        }
+    }
+
+    /// Each one is new rather than an update of the last: it comes to the front, not in place.
+    fn is_news(&self) -> bool {
+        match self {
+            Activity::Notified { .. } => true,
+            Activity::Downloading { .. }
+            | Activity::Downloaded { .. }
+            | Activity::Connected { .. }
             | Activity::Disconnected { .. }
             | Activity::PhaseOver { .. }
             | Activity::Archiving { .. }
@@ -132,7 +158,9 @@ impl Activities {
         let at = self.entries.iter().position(|e| e.key == key);
         if let Some(at) = at {
             let entry = &mut self.entries[at];
-            if std::mem::discriminant(&entry.activity) == std::mem::discriminant(&activity) {
+            if std::mem::discriminant(&entry.activity) == std::mem::discriminant(&activity)
+                && !activity.is_news()
+            {
                 entry.until = entry.linger_from(now) + activity.lasts();
                 entry.activity = activity;
                 return;
@@ -245,6 +273,7 @@ mod tests {
                 | Activity::Archiving { name, .. }
                 | Activity::ArchiveFailed { name, .. } => name.clone(),
                 Activity::PhaseOver { ended } => format!("{ended:?}"),
+                Activity::Notified { title, .. } => title.clone(),
             })
             .collect()
     }
@@ -365,7 +394,7 @@ mod tests {
     }
 
     #[test]
-    fn a_phase_over_passes_and_the_next_replaces_it() {
+    fn a_passing_activity_is_replaced_by_the_next() {
         let t = Instant::now();
         let mut a = Activities::default();
         let over = |ended| Activity::PhaseOver { ended };
@@ -374,6 +403,24 @@ mod tests {
         assert_eq!(names(&a), ["Break"]);
         assert!(!a.expire(t + LINGER));
         assert!(a.expire(t + LINGER / 2 + LINGER));
+
+        let notified = |title: &str| Activity::Notified {
+            app_id: "app".into(),
+            app: "App".into(),
+            title: title.into(),
+        };
+        a.set(Key::Notification, notified("one"), t);
+        a.set(Key::Notification, notified("two"), t + NOTICE / 2);
+        assert_eq!(names(&a), ["two"], "one notification shows at a time");
+        assert!(!a.expire(t + NOTICE));
+        assert!(a.expire(t + NOTICE / 2 + NOTICE));
+
+        // Pushed out of sight by downloads, the next notification still comes to the front.
+        a.set(Key::Notification, notified("three"), t);
+        a.set(Key::Download(1), downloading("a.zip", 0), t);
+        a.set(Key::Download(2), downloading("b.zip", 0), t);
+        a.set(Key::Notification, notified("four"), t + NOTICE / 2);
+        assert_eq!(names(&a)[0], "four");
     }
 
     #[test]

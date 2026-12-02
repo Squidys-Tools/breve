@@ -287,7 +287,7 @@ pub fn issue_url(repo: &str, dump: &Dump) -> String {
     full
 }
 
-fn percent_encode(text: &str) -> String {
+pub(crate) fn percent_encode(text: &str) -> String {
     let mut out = String::with_capacity(text.len() * 3);
     for byte in text.bytes() {
         match byte {

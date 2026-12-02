@@ -104,6 +104,31 @@ pub fn slider(
     width: f32,
     set: impl Fn(f32, &mut Window, &mut App) + 'static,
 ) -> Stateful<Div> {
+    let look = Look {
+        bar: 4.0,
+        fill: (BLUE << 8) | 0xff,
+        knob: true,
+    };
+    slider_with(id, value, width, look, set)
+}
+
+/// How a slider is drawn.
+pub struct Look {
+    /// The track's thickness.
+    pub bar: f32,
+    /// The filled part's colour, as `rgba`.
+    pub fill: u32,
+    pub knob: bool,
+}
+
+/// [`slider`] drawn its own way.
+pub fn slider_with(
+    id: impl Into<ElementId>,
+    value: f32,
+    width: f32,
+    look: Look,
+    set: impl Fn(f32, &mut Window, &mut App) + 'static,
+) -> Stateful<Div> {
     let value = value.clamp(0.0, 1.0);
     let track: Rc<Cell<Bounds<Pixels>>> = Rc::default();
     let set = Rc::new(set);
@@ -135,7 +160,7 @@ pub fn slider(
         .child(
             div()
                 .w_full()
-                .h(px(4.0))
+                .h(px(look.bar))
                 .rounded_full()
                 .bg(rgba(0xffffff26))
                 .child(
@@ -143,18 +168,20 @@ pub fn slider(
                         .w(px(width * value))
                         .h_full()
                         .rounded_full()
-                        .bg(rgb(BLUE)),
+                        .bg(rgba(look.fill)),
                 ),
         )
-        .child(
-            div()
-                .absolute()
-                .left(px((width - knob) * value))
-                .size(px(knob))
-                .rounded_full()
-                .bg(rgb(0xffffff))
-                .shadow_sm(),
-        )
+        .when(look.knob, |slider| {
+            slider.child(
+                div()
+                    .absolute()
+                    .left(px((width - knob) * value))
+                    .size(px(knob))
+                    .rounded_full()
+                    .bg(rgb(0xffffff))
+                    .shadow_sm(),
+            )
+        })
         .on_mouse_down(MouseButton::Left, move |e: &MouseDownEvent, window, cx| {
             if let Some(v) = down_at(e.position.x) {
                 down_set(v, window, cx);

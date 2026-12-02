@@ -24,6 +24,7 @@ pub mod location;
 mod menu;
 pub mod meter;
 pub mod mixer;
+pub mod notifications;
 pub mod paste;
 mod picker;
 pub mod power;

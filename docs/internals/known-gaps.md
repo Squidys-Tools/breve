@@ -50,8 +50,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   track. Two sessions of one app (two browser tabs) are told apart by their order, so a tab closing can move a
   switch to its neighbour. Not checked on the desktop yet: apps that report art late or not at all, and an app that
   never answers a button.
-- **Floating player.** No lyrics, *Playing Next* queue or motion art, as Droppy's has: the media session
-  Windows shares tells none of them. It stays up over a fullscreen app, and a swipe skips only from a touchpad
+- **Floating player.** No lyrics (they are a widget only), *Playing Next* queue or motion art, as Droppy's has:
+  the media session Windows shares tells neither of the last two. It stays up over a fullscreen app, and a swipe skips only from a touchpad
   and not over its buttons. Dragged to a monitor of another DPI, it relies on GPUI's DPI-change handling as the
   basket does; untested. The tray's button shows whether it is out as of the tray's last redraw. Dragging it
   back onto the notch doesn't put it away; its cross does.
@@ -92,11 +92,20 @@ Keep this honest: remove a gap you close, add one you find and leave.
   live) and shows no town name. The calendar has no events and its month and day names are English. The stats'
   graphs hold only what was sampled while the Widgets page was up. The Pomodoro's end shows as a Live Activity,
   so with *Live Activities* off only the chime says so; quitting topsy forgets a running timer. The Widgets
-  page's grid wraps at 700 px whatever the monitor, so all six on make a tray about 720 px wide. Audio is untested
-  on the live desktop; it shows the default output device only, follows a change of it only when the Widgets page
-  next shows, leaves out system sounds,
-  and its slider stops following a drag that leaves the slider's row. Stay Awake forgets a running stay when
-  topsy quits, and a stay running out, or the droplet switched off while on, wasn't checked live.
+  page's grid wraps at 700 px whatever the monitor, so all nine on make a tray about 720 px wide. Audio is
+  untested on the live desktop; it shows the default output device only, follows a change of it only when the
+  Widgets page next shows, leaves out system sounds, and its slider stops following a drag that leaves the
+  slider's row. Stay Awake forgets a running stay when topsy quits, and a stay running out, or the droplet
+  switched off while on, wasn't checked live. Lyrics come from LRCLIB only and follow the position the app
+  reports, and a song looked up while LRCLIB was unreachable is asked again only when the Widgets page next
+  shows. Notifications show toasts' text and their app's icon, not their pictures or buttons; when several
+  arrive at once the notch shows the newest, and while Do not disturb or a Focus session is on it shows
+  nothing, even from the apps they allow through. Windows writes its notification database about two seconds
+  after a notification arrives, so the notch shows it that much after Windows' own banner. Asking for access
+  the first time (on a PC that never answered) wasn't checked live. AI stats know Claude Code and Codex only,
+  price Claude's tokens only, and count days by the PC's current UTC offset; a forked Codex session was never
+  seen, so history it copies from its parent may count twice. The first read after topsy starts parses the
+  whole month (2 GB took 2 s warm, 19 s from a cold disk).
 - **Tray pages.** Home is only the player: widgets can't be pinned beside it as Droppy allows. With the
   acrylic fallback (before
   Windows 11) the gap between the notch and its page capsule is glass too and takes clicks, since that glass

@@ -1,5 +1,5 @@
 //! The Audio card, after Droppy's Audio Control: a row per app playing through the output
-//! device, with its icon, its name, a volume slider and a mute button. The list is
+//! device, with its icon, its name and level over a thin volume bar, and a mute button. The list is
 //! `model::mixer`; the sessions come from `win32::mixer`'s thread, which starts when the droplet is
 //! switched on or the tray first opens with it on, stops when it is switched off, and costs nothing
 //! between events.
@@ -14,19 +14,21 @@ use gpui::{
 use super::{Card, Droplet, keep_press};
 use crate::icons::{self, Icon};
 use crate::log::LogErr;
-use crate::transform::widgets::slider;
+use crate::transform::widgets::{Look, slider_with};
 use crate::win32::mixer::{Event, Watch};
 use crate::{Island, icon};
 use model::mixer::{App, Mixer};
 
 const WIDTH: f32 = 240.0;
-const ROW: f32 = 34.0;
-const ICON: f32 = 20.0;
-const NAME: f32 = 62.0;
-const BUTTON: f32 = 22.0;
-const GAP: f32 = 8.0;
-const SLIDER: f32 = WIDTH - ICON - NAME - BUTTON - 3.0 * GAP;
+const ROW: f32 = 42.0;
+const ICON: f32 = 24.0;
+const BUTTON: f32 = 24.0;
+const GAP: f32 = 10.0;
+/// The name and the bar under it take what the icon and the button leave.
+const MIDDLE: f32 = WIDTH - ICON - BUTTON - 2.0 * GAP;
 const DIM: u32 = 0xffffff80;
+const FILL: u32 = 0xffffffeb;
+const MUTED_FILL: u32 = 0xffffff4d;
 
 #[derive(Default)]
 pub struct State {
@@ -163,7 +165,7 @@ impl Card for State {
     }
 }
 
-/// One app: its icon, its name, the slider and the mute button.
+/// One app: its icon, its name and level over its bar, and the mute button.
 fn row(
     i: usize,
     app: &App<Arc<RenderImage>>,
@@ -171,22 +173,34 @@ fn row(
 ) -> impl IntoElement + use<> {
     let picture = match &app.picture {
         Some(picture) => img(picture.clone()).size(px(ICON)).into_any_element(),
-        None => icons::icon(Icon::VolumeHigh, ICON - 4.0, rgba(DIM)).into_any_element(),
+        None => icons::icon(Icon::VolumeHigh, ICON - 6.0, rgba(DIM)).into_any_element(),
     };
     let level = if app.muted { 0.0 } else { app.volume };
     let island = cx.weak_entity();
     let key = app.key.clone();
-    let slide = slider(("audio-volume", i), level, SLIDER, move |volume, _, cx| {
-        island
-            .update(cx, |island, cx| {
-                island.update_droplet(cx, |audio: &mut State, _, cx| {
-                    let set = audio.mixer.slide(&key, volume);
-                    audio.apply(&key, set, cx);
-                    None
-                });
-            })
-            .log_err();
-    });
+    let look = Look {
+        bar: 5.0,
+        fill: if app.muted { MUTED_FILL } else { FILL },
+        knob: false,
+    };
+    let shown = if app.muted { app.volume } else { level };
+    let slide = slider_with(
+        ("audio-volume", i),
+        shown,
+        MIDDLE,
+        look,
+        move |volume, _, cx| {
+            island
+                .update(cx, |island, cx| {
+                    island.update_droplet(cx, |audio: &mut State, _, cx| {
+                        let set = audio.mixer.slide(&key, volume);
+                        audio.apply(&key, set, cx);
+                        None
+                    });
+                })
+                .log_err();
+        },
+    );
     let glyph = match level {
         _ if app.muted => Icon::VolumeMute,
         0.0 => Icon::VolumeOff,
@@ -203,8 +217,13 @@ fn row(
         .items_center()
         .justify_center()
         .cursor_pointer()
-        .hover(|style| style.bg(rgba(0xffffff14)))
-        .child(icons::icon(glyph, 14.0, rgb(0xffffff)))
+        .when(app.muted, |button| button.bg(rgba(0xffffff1f)))
+        .hover(|style| style.bg(rgba(0xffffff29)))
+        .child(icons::icon(
+            glyph,
+            13.0,
+            if app.muted { rgba(DIM) } else { rgb(0xffffff) },
+        ))
         .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
             cx.stop_propagation();
             this.update_droplet(cx, |audio: &mut State, _, cx| {
@@ -213,6 +232,36 @@ fn row(
                 None
             });
         }));
+    let percent = match app.muted {
+        true => "Muted".to_string(),
+        false => format!("{}%", (level * 100.0).round() as u32),
+    };
+    let label = div()
+        .w(px(MIDDLE))
+        .flex()
+        .flex_row()
+        .items_baseline()
+        .justify_between()
+        .gap(px(6.0))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .text_size(px(11.0))
+                .font_weight(FontWeight::MEDIUM)
+                // Not `truncate`: GPUI keeps a no-wrap text's first measure, so it would never cut.
+                .line_clamp(1)
+                .text_ellipsis()
+                .child(app.name.clone()),
+        )
+        .child(
+            div()
+                .flex_shrink_0()
+                .text_size(px(10.0))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(rgba(DIM))
+                .child(percent),
+        );
     div()
         .h(px(ROW))
         .flex_shrink_0()
@@ -223,15 +272,13 @@ fn row(
         .child(div().size(px(ICON)).flex_shrink_0().child(picture))
         .child(
             div()
-                .w(px(NAME))
+                .w(px(MIDDLE))
                 .flex_shrink_0()
-                .text_size(px(11.0))
-                .font_weight(FontWeight::MEDIUM)
-                // Not `truncate`: GPUI keeps a no-wrap text's first measure, so it would never cut.
-                .line_clamp(1)
-                .text_ellipsis()
-                .child(app.name.clone()),
+                .flex()
+                .flex_col()
+                .gap(px(1.0))
+                .child(label)
+                .child(slide),
         )
-        .child(slide)
         .child(mute)
 }

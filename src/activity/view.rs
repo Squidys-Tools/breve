@@ -1,6 +1,7 @@
 //! How an activity looks in the notch: an icon, its name, and on the right what it's at. Two
 //! share the notch side by side, unless a headset's card has it to itself. A finished download
-//! shows itself in Explorer when clicked, and a running zip is cancelled.
+//! shows itself in Explorer when clicked, a running zip is cancelled, and a notification opens its
+//! app.
 
 use std::time::{Duration, Instant};
 
@@ -11,6 +12,7 @@ use crate::Island;
 use crate::frame::PEEK;
 use crate::hud::{GREEN, RED, cell};
 use crate::icons::{self, Icon};
+use crate::win32::notifications;
 use model::activity::{Activity, Key};
 use model::archive::Verb;
 use model::headset::spin;
@@ -24,6 +26,7 @@ pub(super) const DIM: u32 = 0xffffff99;
 /// The spin's redraws, about 60 a second, for its moment only.
 const FRAME_TIME: Duration = Duration::from_millis(16);
 const ORANGE: u32 = 0xff9f0a;
+const BLUE: u32 = 0x0a84ff;
 
 impl State {
     /// The peek's size while it shows activities.
@@ -77,6 +80,7 @@ impl State {
 fn clickable(row: Div, key: &Key, activity: &Activity, cx: &mut Context<Island>) -> AnyElement {
     let id = match key {
         Key::Download(id) | Key::Archive(id) => *id,
+        Key::Notification => return notification(row, activity),
         Key::Device(_) | Key::Timer => return row.into_any_element(),
     };
     match activity {
@@ -102,8 +106,23 @@ fn clickable(row: Div, key: &Key, activity: &Activity, cx: &mut Context<Island>)
         | Activity::Connected { .. }
         | Activity::Disconnected { .. }
         | Activity::PhaseOver { .. }
-        | Activity::ArchiveFailed { .. } => row.into_any_element(),
+        | Activity::ArchiveFailed { .. }
+        | Activity::Notified { .. } => row.into_any_element(),
     }
+}
+
+fn notification(row: Div, activity: &Activity) -> AnyElement {
+    let Activity::Notified { app_id, .. } = activity else {
+        return row.into_any_element();
+    };
+    let app_id = app_id.clone();
+    row.id("notification")
+        .cursor_pointer()
+        .on_click(move |_: &ClickEvent, _window, cx| {
+            cx.stop_propagation();
+            notifications::open_app(app_id.clone());
+        })
+        .into_any_element()
 }
 
 fn row(activity: &Activity) -> Div {
@@ -156,6 +175,12 @@ fn row(activity: &Activity) -> Div {
             rgb(RED),
             name.as_str(),
             div().text_color(rgb(RED)).child(verb.failure()),
+        ),
+        Activity::Notified { app, title, .. } => (
+            Icon::Bell,
+            rgb(BLUE),
+            title.as_str(),
+            div().text_color(rgba(DIM)).child(app.clone()),
         ),
         Activity::PhaseOver { ended } => {
             let (name, next) = match ended {
