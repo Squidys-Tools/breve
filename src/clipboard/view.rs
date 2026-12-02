@@ -4,6 +4,7 @@
 //! naming what Enter does.
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use gpui::{
     AnyElement, ClickEvent, Context, Div, FontWeight, MouseButton, MouseUpEvent, ObjectFit,
@@ -11,6 +12,7 @@ use gpui::{
 };
 
 use super::detail;
+use super::motion::{enter, fade_in};
 use super::palette::Palette;
 use super::pictures::Want;
 use crate::icons::{Icon, icon};
@@ -26,9 +28,9 @@ const SEARCH: f32 = 60.0;
 pub const FOOTER: f32 = 46.0;
 pub const PAD: f32 = 10.0;
 const LIST: f32 = 286.0;
-const ROW: f32 = 38.0;
+pub const ROW: f32 = 38.0;
 const ROW_PAD: f32 = 12.0;
-const HEADER: f32 = 30.0;
+pub const HEADER: f32 = 30.0;
 /// A row's picture: the app's icon, a site's, a file's, an image's.
 const ROW_ICON: f32 = 20.0;
 const GAP: f32 = 10.0;
@@ -47,6 +49,12 @@ pub const FROST: u32 = 0xffffff1f;
 pub const PILL: u32 = 0xf2f2f2;
 pub const ON_PILL: u32 = 0x1c1c1e;
 const KEY: u32 = 0xffffff24;
+/// Each filter option, as wide as the white pill that slides between them.
+const OPTION: f32 = 60.0;
+/// Rows arrive one after another, the first while the notch is still opening; past the tenth
+/// they arrive together, out of sight anyway.
+const ROW_DELAY: Duration = Duration::from_millis(60);
+const ROW_STAGGER: Duration = Duration::from_millis(18);
 
 /// What a row wants looked up: its app's icon, and an image's, a file's or a site's picture.
 pub fn wants(entry: &Entry, kind: Kind) -> Vec<Want> {
@@ -119,15 +127,17 @@ impl Palette {
             div().child(format!("{}\u{258f}", self.query))
         };
         let option = |label: &'static str, pinned: bool| {
-            let on = self.pinned_only == pinned;
+            // Lit once the sliding pill is more under it than not.
+            let on = (self.filter.value - f32::from(u8::from(pinned))).abs() < 0.5;
             div()
                 .id(label)
-                .px(px(12.0))
-                .py(px(4.0))
-                .rounded_full()
+                .w(px(OPTION))
+                .h(px(24.0))
+                .flex()
+                .items_center()
+                .justify_center()
                 .when(on, |option| {
                     option
-                        .bg(rgb(PILL))
                         .text_color(rgb(ON_PILL))
                         .font_weight(FontWeight::SEMIBOLD)
                 })
@@ -139,13 +149,22 @@ impl Palette {
                 .child(label)
                 .on_click(cx.listener(move |this, _, _, cx| this.set_pinned_only(pinned, cx)))
         };
+        let pill = div()
+            .absolute()
+            .top(px(3.0))
+            .left(px(3.0 + self.filter.value * OPTION))
+            .w(px(OPTION))
+            .h(px(24.0))
+            .rounded_full()
+            .bg(rgb(PILL));
         let filter = div()
+            .relative()
             .flex()
-            .gap(px(2.0))
             .p(px(3.0))
             .rounded_full()
             .bg(rgba(0xffffff14))
             .text_size(px(12.0))
+            .child(pill)
             .child(option("All", false))
             .child(option("Pinned", true));
         let close = div()
@@ -158,6 +177,7 @@ impl Palette {
             .rounded_full()
             .bg(rgba(FROST))
             .hover(|close| close.bg(rgba(SELECT)))
+            .active(|close| close.opacity(0.7))
             .child(icon(Icon::Close, 12.0, rgb(0xffffff)))
             .on_click(cx.listener(|this, _, _, cx| {
                 this.fold(cx);
@@ -217,29 +237,38 @@ impl Palette {
     }
 
     fn rows(&self, now: u64, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let mut children = Vec::new();
+        // The highlight slides under the rows, so it is drawn first.
+        let highlight = div()
+            .absolute()
+            .top(px(self.cursor.value))
+            .left_0()
+            .w(px(LIST))
+            .h(px(ROW))
+            .rounded_full()
+            .bg(rgba(SELECT));
+        let arrives = ROW_DELAY + ROW_STAGGER * self.selected.min(10) as u32;
+        let mut children = vec![fade_in(highlight, "highlight", arrives).into_any_element()];
         let mut last = None;
         for (at, &i) in self.shown.iter().enumerate() {
+            let delay = ROW_DELAY + ROW_STAGGER * at.min(10) as u32;
             let entry = &self.entries[i];
             let kind = self.kinds[i];
             let section = self.section_of(at);
             if section != last
                 && let Some(section) = section
             {
-                children.push(
-                    div()
-                        .h(px(HEADER))
-                        .flex_none()
-                        .flex()
-                        .items_end()
-                        .pb(px(6.0))
-                        .px(px(ROW_PAD))
-                        .text_size(px(11.0))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(rgba(FAINT))
-                        .child(section.label().to_uppercase())
-                        .into_any_element(),
-                );
+                let header = div()
+                    .h(px(HEADER))
+                    .flex_none()
+                    .flex()
+                    .items_end()
+                    .pb(px(6.0))
+                    .px(px(ROW_PAD))
+                    .text_size(px(11.0))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(rgba(FAINT))
+                    .child(section.label().to_uppercase());
+                children.push(enter(header, section.label(), delay, 6.0).into_any_element());
             }
             last = section;
             let selected = at == self.selected;
@@ -252,7 +281,6 @@ impl Palette {
                 .gap(px(GAP))
                 .px(px(ROW_PAD))
                 .rounded_full()
-                .when(selected, |row| row.bg(rgba(SELECT)))
                 .when(!selected, |row| row.hover(|row| row.bg(rgba(HOVER))))
                 .child(
                     div()
@@ -288,6 +316,7 @@ impl Palette {
                     MouseButton::Right,
                     cx.listener(move |this, _: &MouseUpEvent, _, cx| this.open_panel(at, cx)),
                 );
+            let row = enter(row, ("enter", entry.id as usize), delay, 6.0);
             children.push(row.into_any_element());
         }
         children
@@ -302,13 +331,13 @@ impl Palette {
             } else {
                 "Nothing matches"
             };
+            let empty_note = div().text_color(rgba(DIM)).child(empty);
             return div()
                 .flex_1()
                 .flex()
                 .items_center()
                 .justify_center()
-                .text_color(rgba(DIM))
-                .child(empty)
+                .child(enter(empty_note, empty, Duration::ZERO, 4.0))
                 .into_any_element();
         };
         let kind = self.kinds[self.shown[self.selected]];
@@ -331,7 +360,7 @@ impl Palette {
             .gap(px(PAD))
             .px(px(PAD))
             .child(list)
-            .child(detail::pane(entry, kind, now, &self.pictures, window))
+            .child(detail::pane(entry, kind, &self.pictures, window))
             .into_any_element()
     }
 
@@ -359,6 +388,9 @@ impl Palette {
             .bg(rgb(PILL))
             .text_color(rgb(ON_PILL))
             .font_weight(FontWeight::SEMIBOLD)
+            .when(has_entry, |button| {
+                button.active(|button| button.opacity(0.8))
+            })
             .children(target_icon.map(|image| img(image).size(px(SMALL_ICON)).flex_none()))
             .child(label)
             .child(
@@ -372,6 +404,9 @@ impl Palette {
             .bg(rgba(if open { SELECT } else { FROST }))
             .when(!open, |button| {
                 button.hover(|button| button.bg(rgba(SELECT)))
+            })
+            .when(has_entry, |button| {
+                button.active(|button| button.opacity(0.7))
             })
             .child("Actions")
             .child(div().flex().gap(px(3.0)).child(key("Ctrl")).child(key("K")))

@@ -3,11 +3,14 @@
 //! same dark glass and never takes the focus away. It has a search of its own; arrows choose,
 //! Enter runs, Esc or a click outside closes it.
 
+use std::time::Duration;
+
 use gpui::{
-    AnyElement, Context, FontWeight, KeyDownEvent, MouseButton, MouseDownEvent, SharedString,
-    Window, div, prelude::*, px, rgba,
+    Animation, AnimationExt, AnyElement, Context, FontWeight, KeyDownEvent, MouseButton,
+    MouseDownEvent, SharedString, Window, div, prelude::*, px, rgba,
 };
 
+use super::motion::ease_out;
 use super::palette::Palette;
 use super::view::{DIM, FAINT, FOOTER, SELECT, TEXT, key};
 use model::clip_actions::{Action, actions};
@@ -21,6 +24,9 @@ const PAD: f32 = 6.0;
 const RED: u32 = 0xff6961ff;
 /// Darker than the palette's glass, so the panel lifts off what it covers.
 const FILL: u32 = 0x161618f7;
+/// The panel rises out of the footer's Actions as it opens.
+const OPEN: Duration = Duration::from_millis(160);
+const RISE: f32 = 8.0;
 
 /// The open panel: whose actions, what its search says, and which row is highlighted.
 pub struct Panel {
@@ -239,7 +245,13 @@ impl Palette {
                 .size_full()
                 .on_mouse_down(MouseButton::Left, cx.listener(close))
                 .on_mouse_down(MouseButton::Right, cx.listener(close))
-                .child(card)
+                .child(
+                    card.with_animation("open", Animation::new(OPEN), |card, t| {
+                        let shown = ease_out(t);
+                        card.bottom(px(FOOTER - RISE * (1.0 - shown)))
+                            .opacity(shown)
+                    }),
+                )
                 .into_any_element(),
         )
     }

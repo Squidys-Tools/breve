@@ -10,6 +10,7 @@ mod actions;
 mod detail;
 mod favicon;
 mod link;
+mod motion;
 pub mod palette;
 mod pictures;
 mod preview;

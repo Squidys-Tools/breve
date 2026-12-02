@@ -1,21 +1,22 @@
 //! The palette's right-hand pane: the selected copy as one of Droppy's cards, grown to fill it
-//! (a white tag naming the app, the kind and how long ago, over a large preview: its text, code
-//! coloured, a link's site, a colour's swatch, the image, the files), and its facts as pills.
+//! with a large preview (its text, code coloured, a link's site, a colour's swatch, the image, the
+//! files), and its facts as pills. Its app and age are on its row, so the card doesn't repeat them.
 
 use std::path::Path;
+use std::time::Duration;
 
 use gpui::{
-    AnyElement, Div, FontStyle, FontWeight, HighlightStyle, ObjectFit, SharedString, StyledText,
-    Window, div, img, prelude::*, px, rgb, rgba,
+    Div, FontStyle, FontWeight, HighlightStyle, ObjectFit, SharedString, StyledText, Window, div,
+    img, prelude::*, px, rgb, rgba,
 };
 
 use super::link::{ASPECT, LinkPreview};
+use super::motion::enter;
 use super::pictures::{Pictures, Want};
 use super::preview::Face;
-use super::view::{self, DIM, ON_PILL, PAD, PILL, SMALL_ICON, TEXT};
-use crate::icons::{Icon, icon};
+use super::view::{self, DIM, PAD, TEXT};
 use model::clip_kind::{self, Kind};
-use model::clip_list::{ago, details, kind_label};
+use model::clip_list::details;
 use model::clipboard::{Content, Entry};
 use model::favicon::icon_host;
 use model::highlight::{Token, highlight};
@@ -68,64 +69,20 @@ const DESCRIPTION_FACE: Face = Face {
     ..LINK_FACE
 };
 
-/// What the pane wants looked up for `entry`: its picture, and the icon and name of the app it
-/// came from.
-pub fn wants(entry: &Entry, kind: Kind) -> Vec<Want> {
-    let mut wants: Vec<Want> = (entry.app.iter())
-        .flat_map(|a| [Want::Name(a.clone()), Want::Shell(a.clone(), SMALL_ICON)])
-        .collect();
+/// What the pane wants looked up for `entry`: its picture.
+pub fn wants(entry: &Entry, kind: Kind) -> Option<Want> {
     match &entry.content {
-        Content::Image { .. } => {
-            wants.extend(super::image_path(entry.id).map(|p| Want::Shell(p, IMAGE)));
-        }
-        Content::Files(files) => {
-            wants.extend(files.first().map(|f| Want::Shell(f.clone(), FILE_ICON)));
-        }
+        Content::Image { .. } => super::image_path(entry.id).map(|p| Want::Shell(p, IMAGE)),
+        Content::Files(files) => files.first().map(|f| Want::Shell(f.clone(), FILE_ICON)),
         // Only once it is selected: reading a page is more than asking a site for its icon.
         Content::Text(text) => match kind {
-            Kind::Link => {
-                let page = super::preview_path(text).map(|path| Want::Link(path, text.clone()));
-                wants.extend(page);
-            }
-            Kind::Text | Kind::Color | Kind::Code | Kind::Image | Kind::Files => {}
+            Kind::Link => super::preview_path(text).map(|path| Want::Link(path, text.clone())),
+            Kind::Text | Kind::Color | Kind::Code | Kind::Image | Kind::Files => None,
         },
     }
-    wants
 }
 
-/// Droppy's white tag: the app's icon and name, the kind, how long ago, and a star if pinned.
-fn tag(entry: &Entry, kind: Kind, now: u64, pictures: &Pictures) -> Div {
-    let app = entry.app.as_deref();
-    let app_icon = app.and_then(|exe| pictures.get(exe, SMALL_ICON));
-    let name = app.map(|exe| pictures.name(exe)).filter(|n| !n.is_empty());
-    let mut said = kind_label(&entry.content, kind).to_string();
-    if let Some(name) = name {
-        said = format!("{name} \u{b7} {said}");
-    }
-    div()
-        .flex()
-        .items_center()
-        .gap(px(6.0))
-        .pl(px(if app_icon.is_some() { 5.0 } else { 10.0 }))
-        .pr(px(10.0))
-        .py(px(4.0))
-        .rounded_full()
-        .bg(rgb(PILL))
-        .text_color(rgb(ON_PILL))
-        .text_size(px(11.5))
-        .children(app_icon.map(|image| img(image).size(px(SMALL_ICON)).flex_none()))
-        .child(div().font_weight(FontWeight::SEMIBOLD).child(said))
-        .child(
-            div()
-                .text_color(rgba(0x1c1c1e99))
-                .child(format!("\u{b7} {}", ago(now.saturating_sub(entry.copied)))),
-        )
-        .when(entry.pinned, |tag| {
-            tag.child(icon(Icon::Star, 11.0, rgb(0xe0453a)))
-        })
-}
-
-fn fact(label: &'static str, value: String) -> AnyElement {
+fn fact(label: &'static str, value: String) -> Div {
     div()
         .flex()
         .gap(px(5.0))
@@ -138,10 +95,13 @@ fn fact(label: &'static str, value: String) -> AnyElement {
         .bg(rgba(FACT))
         .child(div().text_color(rgba(DIM)).child(label))
         .child(value)
-        .into_any_element()
 }
 
-pub fn pane(entry: &Entry, kind: Kind, now: u64, pictures: &Pictures, window: &Window) -> Div {
+pub fn pane(entry: &Entry, kind: Kind, pictures: &Pictures, window: &Window) -> Div {
+    let id = entry.id as usize;
+    let shown = div()
+        .size_full()
+        .child(preview(entry, kind, pictures, window));
     let card = div()
         .flex_1()
         .min_h_0()
@@ -154,24 +114,17 @@ pub fn pane(entry: &Entry, kind: Kind, now: u64, pictures: &Pictures, window: &W
         .border_color(rgba(0xffffff0f))
         .child(
             div()
-                .flex_none()
-                .flex()
-                .p(px(10.0))
-                .child(tag(entry, kind, now, pictures)),
-        )
-        .child(
-            div()
                 .flex_1()
                 .min_h_0()
                 .overflow_hidden()
-                .px(px(INSET))
-                .pt(px(4.0))
-                .pb(px(INSET))
-                .child(preview(entry, kind, pictures, window)),
+                .p(px(INSET))
+                .child(enter(shown, ("preview", id), Duration::ZERO, 6.0)),
         );
-    let facts = details(&entry.content, kind)
-        .into_iter()
-        .map(|(label, value)| fact(label, value));
+    let facts =
+        (details(&entry.content, kind).into_iter().enumerate()).map(|(at, (label, value))| {
+            let delay = Duration::from_millis(40 + 30 * at as u64);
+            enter(fact(label, value), ("fact", at), delay, 4.0)
+        });
     div()
         .w(px(WIDTH))
         .h_full()
@@ -182,7 +135,15 @@ pub fn pane(entry: &Entry, kind: Kind, now: u64, pictures: &Pictures, window: &W
         .pb(px(PAD))
         .text_size(px(12.0))
         .child(card)
-        .child(div().flex().flex_wrap().gap(px(6.0)).children(facts))
+        .child(
+            // Its id per entry, so each selection plays the facts' entrance again.
+            div()
+                .id(("facts", id))
+                .flex()
+                .flex_wrap()
+                .gap(px(6.0))
+                .children(facts),
+        )
 }
 
 fn centred() -> Div {
