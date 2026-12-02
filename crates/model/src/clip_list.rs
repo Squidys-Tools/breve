@@ -4,17 +4,6 @@
 use super::clip_kind::{Kind, color, host};
 use super::clipboard::{Content, Entry};
 
-/// How long ago: "now", "4 min. ago", "2 hr. ago", "3 days ago".
-pub fn ago(secs: u64) -> String {
-    match secs {
-        0..60 => "now".into(),
-        60..3_600 => format!("{} min. ago", secs / 60),
-        3_600..86_400 => format!("{} hr. ago", secs / 3_600),
-        86_400..172_800 => "1 day ago".into(),
-        _ => format!("{} days ago", secs / 86_400),
-    }
-}
-
 /// The most of a text's first line a row keeps; the row cuts it to its width anyway.
 const TITLE: usize = 200;
 const DAY: u64 = 86_400;
@@ -57,16 +46,8 @@ pub fn short_ago(secs: u64) -> String {
     }
 }
 
-/// What the preview's tag calls a copy: its kind, and one file as a file.
-pub fn kind_label(content: &Content, kind: Kind) -> &'static str {
-    match content {
-        Content::Files(files) if files.len() == 1 => "File",
-        Content::Files(_) | Content::Text(_) | Content::Image { .. } => kind.label(),
-    }
-}
-
 /// The facts under the preview, label and value: how big a copy is and what it is made of.
-/// The app and how long ago are in the preview's tag.
+/// The app and how long ago are on the copy's row.
 pub fn details(content: &Content, kind: Kind) -> Vec<(&'static str, String)> {
     let mut facts = Vec::new();
     match content {
@@ -197,11 +178,6 @@ mod tests {
 
     #[test]
     fn ages_read_like_droppy() {
-        assert_eq!(ago(5), "now");
-        assert_eq!(ago(14 * 60 + 30), "14 min. ago");
-        assert_eq!(ago(3 * 3_600), "3 hr. ago");
-        assert_eq!(ago(86_400 + 5), "1 day ago");
-        assert_eq!(ago(9 * 86_400), "9 days ago");
         assert_eq!(short_ago(5), "now");
         assert_eq!(short_ago(14 * 60 + 30), "14m");
         assert_eq!(short_ago(3 * 3_600), "3h");
@@ -275,10 +251,8 @@ mod tests {
         };
         assert_eq!(details(image), [("Dimensions", "1400 \u{d7} 1050".into())]);
         let one = Content::Files(vec![r"C:\a\notes.txt".into()]);
-        assert_eq!(kind_label(&one, one.kind()), "File");
         assert_eq!(details(one), [("Folder", r"C:\a".into())]);
         let two = Content::Files(vec![r"C:\a\b".into(), r"C:\a\c".into()]);
-        assert_eq!(kind_label(&two, two.kind()), "Files");
         assert_eq!(details(two)[0], ("Items", "2".into()));
     }
 

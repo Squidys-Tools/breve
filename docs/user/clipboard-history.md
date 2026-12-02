@@ -15,7 +15,8 @@ it.
 - **Esc** or the ✕ clears the search, then folds the palette away.
 
 The preview shows the whole start of a text, code coloured, a link's site, a colour's swatch, the image or the
-files, with the app and when it was copied in its tag and the size below it.
+files, with its size below it. Its row in the list shows when it was copied and, unless it has a picture of its
+own, the app's icon.
 
 ## Settings
 

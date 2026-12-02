@@ -47,6 +47,10 @@ pub struct Palette {
     pub(super) scroll: ScrollHandle,
     pub(super) frame: Frame,
     pub(super) height: Spring,
+    /// The selected row's highlight, sliding to its top in the list.
+    pub(super) cursor: Spring,
+    /// The filter's white pill, sliding between All (0) and Pinned (1).
+    pub(super) filter: Spring,
     last_frame: Option<Instant>,
     /// Folding back into the top edge, to close once it is in.
     folding: bool,
@@ -140,6 +144,8 @@ fn toggle(cx: &mut App, previous: usize) {
                 scroll: ScrollHandle::new(),
                 frame,
                 height: opening(),
+                cursor: Spring::new(0.0, SpringConfig::ISLAND),
+                filter: Spring::new(0.0, SpringConfig::ISLAND),
                 last_frame: None,
                 folding: false,
                 entries: Arc::new([]),
@@ -187,6 +193,8 @@ impl Palette {
         if let Some(at) = held.and_then(|id| self.position(id)) {
             self.select(at, cx);
         }
+        // The rows moved under it: the highlight moves with them rather than chasing them.
+        self.snap_cursor();
         // Its entry deleted or expired, the actions panel has nothing to act on.
         if let Some(panel) = &self.panel
             && self.position(panel.id).is_none()
@@ -204,6 +212,9 @@ impl Palette {
             MAX_SHOWN,
         );
         self.select(self.selected, cx);
+        self.snap_cursor();
+        self.filter
+            .set_target(if self.pinned_only { 1.0 } else { 0.0 });
         let wants = (self.shown.iter()).flat_map(|&i| view::wants(&self.entries[i], self.kinds[i]));
         let target = (self.target.iter()).flat_map(|exe| view::target_wants(exe));
         let wants: Vec<_> = wants.chain(target).collect();
@@ -221,10 +232,16 @@ impl Palette {
     /// Select row `at` (the last, past the end), bring it into view and ask for its preview.
     pub(super) fn select(&mut self, at: usize, cx: &mut Context<Self>) {
         self.selected = at.min(self.shown.len().saturating_sub(1));
-        self.scroll.scroll_to_item(self.child_of(self.selected));
+        // The list's first child is the highlight.
+        self.scroll.scroll_to_item(1 + self.child_of(self.selected));
+        self.cursor.set_target(self.row_top(self.selected));
+        // Home, End or a page away, the list jumps; a highlight flying in from off screen won't.
+        if (self.cursor.target - self.cursor.value).abs() > 6.0 * view::ROW {
+            self.snap_cursor();
+        }
         if let Some(entry) = self.entry(self.selected) {
             let wants = detail::wants(entry, self.kinds[self.shown[self.selected]]);
-            self.fetch(wants, cx);
+            self.fetch(wants.into_iter().collect(), cx);
         }
         cx.notify();
     }
@@ -239,6 +256,25 @@ impl Palette {
 
     pub(super) fn section_of(&self, at: usize) -> Option<Section> {
         self.entry(at).map(|entry| section(entry, self.midnight))
+    }
+
+    /// Where row `at` starts in the list, below its rows and section headers.
+    fn row_top(&self, at: usize) -> f32 {
+        let mut headers = 0;
+        let mut last = None;
+        for row in 0..=at.min(self.shown.len().saturating_sub(1)) {
+            let section = self.section_of(row);
+            if section != last {
+                headers += 1;
+                last = section;
+            }
+        }
+        headers as f32 * view::HEADER + at as f32 * view::ROW
+    }
+
+    fn snap_cursor(&mut self) {
+        self.cursor.value = self.cursor.target;
+        self.cursor.velocity = 0.0;
     }
 
     /// Which child of the list row `at` is, counting the section headers above it; the first
@@ -288,7 +324,10 @@ impl Palette {
     pub(super) fn step(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let now = Instant::now();
         let dt = (self.last_frame).map_or(1.0 / 120.0, |t| now.duration_since(t).as_secs_f32());
-        let moving = self.height.step(dt);
+        // Every spring steps: `||` would skip the rest while one moves.
+        let moving = [&mut self.height, &mut self.cursor, &mut self.filter]
+            .map(|spring| spring.step(dt))
+            .contains(&true);
         self.last_frame = moving.then_some(now);
         if moving {
             window.request_animation_frame();
