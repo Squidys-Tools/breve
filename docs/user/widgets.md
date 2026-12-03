@@ -40,7 +40,17 @@ Every widget is a droplet, and the Droplet Store lists them all: under **Store**
 **Store** beside **Done** while editing the Widgets page, or *Droplet Store…* in the tray icon's menu. Filter by
 shelf, or **Added** for the ones that are on. Each says in a line what it does and anything it reaches beyond
 topsy for, such as your location. Click one to put it on at the end of the Widgets page, or to take it out.
-Every droplet is built into topsy, so nothing is downloaded.
+Every droplet is built into topsy, so nothing is downloaded. A droplet with settings of its own has a gear in
+its row: Calendar's first day of the week, Weather's units, the Pomodoro's chime and *Keep going* (each phase
+starts the next by itself), and whether Stay Awake keeps the screen on too.
+
+Some droplets reach beyond the Widgets page while they are on:
+
+- The Pomodoro and Stay Awake add a line to the tray icon's menu to start or stop them, count down in the notch
+  while they run, and say so when you rest on the top edge while they are paused.
+- Lyrics shows the line being sung when you rest on the top edge.
+- **Checksum** has no widget: it adds *Copy SHA-256* to the right-click menu of files on the shelf and in the
+  basket. For several files it copies a line each, with the name after, as `sha256sum` writes them.
 
 ## Good to know
 

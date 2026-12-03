@@ -41,7 +41,7 @@ on the page, and the other way round.
   Alt+F unless you change it beside the switch; see [Quick convert](quick-convert.md). Off until you turn it on.
 - **Volume HUD** lets topsy take the volume keys; see [HUDs](huds.md).
 - **Caps Lock HUD** shows Caps Lock and Num Lock going on or off; see [HUDs](huds.md).
-- **Live Activities** shows downloads and Bluetooth audio in the notch; see [Live Activities](live-activities.md).
+- **Live Activities** shows downloads, Bluetooth audio and running timers in the notch; see [Live Activities](live-activities.md).
 - **Check for updates** keeps a nightly build up to date; see below. On until you turn it off. Saved in
   `HKCU\Software\topsy\Updates`.
 

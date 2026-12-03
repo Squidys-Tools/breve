@@ -122,8 +122,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   PDFs of up to a few hundred pages; a PDF of thousands of pictures runs one ImageMagick per picture.
 - **Idle CPU** is ~1–2% of a core on a busy machine, not close to 0%, and the cause was never found; see
   [Measurements](../operations/measurements.md).
-- **Droplets** are compiled into topsy: there is no way to load one someone else built. A tile on the Widgets page is
-  the only surface a droplet has, and none has a settings pane of its own.
+- **Droplets** are compiled into topsy: there is no way to load one someone else built. Unlike Droppy's, none can
+  show on the lock screen: Windows lets no app draw there. Options are switches and choices only, no text.
 - **Updates.** A nightly trusts what it downloads over HTTPS from the GitHub release, and the `SHA256SUMS` beside
   it comes from the same release: nothing is signed, so a tampered release would be installed. The check thread
   sleeps 4 hours at a time, so after the PC sleeps the next check can come late.
