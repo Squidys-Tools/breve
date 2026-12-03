@@ -10,6 +10,7 @@ mod ai_stats;
 mod audio;
 mod calendar;
 mod catalog;
+mod checksum;
 mod glance;
 mod lyrics;
 mod notifications;
@@ -21,6 +22,7 @@ mod stay_awake;
 mod weather;
 
 use std::any::Any;
+use std::path::PathBuf;
 
 use gpui::{AnyElement, Context, MouseDownEvent, Window};
 
@@ -34,6 +36,7 @@ use model::activity::{Activity, Key};
 use model::droplet_options::Values;
 use model::droplets::Lineup;
 use model::media;
+use model::shelf::Item;
 use model::spring::{Spring, SpringConfig};
 
 /// One droplet. Every method has a default, so a droplet implements only the moments and the
@@ -74,6 +77,21 @@ pub(crate) trait Droplet: Any {
         None
     }
 
+    /// What it offers in the right-click menu of `items` on the shelf or in the basket.
+    fn shelf_actions(&self, _items: &[Item]) -> Vec<ShelfAction> {
+        Vec::new()
+    }
+
+    /// Its shelf action `action` was chosen for the files at `paths`.
+    fn shelf_chosen(
+        &mut self,
+        _action: u8,
+        _paths: Vec<PathBuf>,
+        _cx: &mut Context<Island>,
+    ) -> Option<Effect> {
+        None
+    }
+
     /// The lines it adds to the tray icon's menu while it is on, as things stand.
     fn menu(&self) -> Vec<MenuItem> {
         Vec::new()
@@ -83,6 +101,14 @@ pub(crate) trait Droplet: Any {
     fn chosen(&mut self, _action: u8, _cx: &mut Context<Island>) -> Option<Effect> {
         None
     }
+}
+
+/// A line a droplet adds to the right-click menu of files on the shelf or in the basket.
+pub(crate) struct ShelfAction {
+    /// With `&` before its access key.
+    pub(crate) label: &'static str,
+    /// What the droplet is told when it is chosen.
+    pub(crate) action: u8,
 }
 
 /// A line a droplet adds to the tray icon's menu.
@@ -189,6 +215,34 @@ impl State {
             .filter(|(entry, _)| self.lineup.contains(entry.id))
             .filter_map(|(entry, droplet)| Some((Key::Countdown(entry.id), droplet.live()?)))
             .collect()
+    }
+
+    /// What the droplets that are on offer for `items`, in the lineup's order, each with its
+    /// droplet's place in the catalog.
+    pub(crate) fn shelf_actions(&self, items: &[Item]) -> Vec<(usize, ShelfAction)> {
+        (self.lineup.ids().iter())
+            .filter_map(|id| CATALOG.iter().position(|entry| entry.id == *id))
+            .flat_map(|at| {
+                let actions = self.droplets[at].shelf_actions(items);
+                actions.into_iter().map(move |action| (at, action))
+            })
+            .collect()
+    }
+
+    /// Droplet `at`'s shelf action `action` was chosen for `paths`; one switched off since is not
+    /// told.
+    pub(crate) fn shelf_chosen(
+        &mut self,
+        at: usize,
+        action: u8,
+        paths: Vec<PathBuf>,
+        cx: &mut Context<Island>,
+    ) -> Option<Effect> {
+        let entry = CATALOG.get(at)?;
+        if !self.lineup.contains(entry.id) {
+            return None;
+        }
+        self.droplets.get_mut(at)?.shelf_chosen(action, paths, cx)
     }
 
     /// The menu lines of the droplets that are on, in the lineup's order, each with its droplet's

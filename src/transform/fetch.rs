@@ -205,7 +205,8 @@ fn capital(label: &str) -> String {
         .unwrap_or_default()
 }
 
-fn hash(path: &Path, cancel: &AtomicBool) -> io::Result<[u8; 32]> {
+/// A file's SHA-256, read a megabyte at a time; `cancel` stops it between reads.
+pub(crate) fn hash(path: &Path, cancel: &AtomicBool) -> io::Result<[u8; 32]> {
     let mut file = File::open(path)?;
     let mut hasher = Sha256::new();
     let mut buffer = vec![0u8; 1 << 20];
