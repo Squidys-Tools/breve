@@ -84,7 +84,7 @@ impl Droplet for State {
         if screen != self.screen {
             self.screen = screen;
             self.request = None;
-            self.sync();
+            self.hold();
         }
     }
 
@@ -236,9 +236,14 @@ impl State {
         }
     }
 
-    /// Hold the power request while on, and only then: not while paused.
+    /// Cancel any booked end, and hold the power request as the stay says.
     fn sync(&mut self) {
         self.generation += 1;
+        self.hold();
+    }
+
+    /// Hold the power request while on, and only then: not while paused.
+    fn hold(&mut self) {
         match (self.stay.is_on(), self.request.is_some()) {
             (true, false) => match KeepAwake::new(self.screen) {
                 Ok(request) => self.request = Some(request),

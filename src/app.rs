@@ -98,9 +98,12 @@ impl Island {
                 });
             }
             Setting::LiveGlass => self.frame.set_live_lens(on),
-            // Switched off, what is on screen goes now.
+            // Switched off, what is on screen goes now; on, the droplets' countdowns come back.
             Setting::LiveActivities => {
-                self.update_activities(cx, |_| Some(activity::Effect::Changed(Instant::now())))
+                let (live, now) = (self.droplets.live(), Instant::now());
+                self.update_activities(cx, |activities| {
+                    (activities.sync_countdowns(live, now)).or(Some(activity::Effect::Changed(now)))
+                })
             }
             Setting::Autostart
             | Setting::SendTo

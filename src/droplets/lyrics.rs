@@ -243,9 +243,9 @@ impl Droplet for State {
         };
         let changed = self.now.apply(event.clone());
         if changed || seek {
-            // Where the next line starts may have moved.
-            self.next.set(None);
-            if visible {
+            // Where the next line starts may have moved. A booked redraw means the card or the
+            // peek shows the words, so redraw it now that the booking is dropped.
+            if self.next.take().is_some() || visible {
                 cx.notify();
             }
         }
