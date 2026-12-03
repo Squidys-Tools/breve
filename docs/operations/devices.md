@@ -74,11 +74,11 @@ downloads or ships it, only the models it exported.
 Models are judged, not guessed. With [MCP for Blender](https://github.com/ahujasid/mcp-for-blender) connected
 to a coding agent, the agent runs a shape's `build()` and `studio.setup()` in the open Blender, looks at it
 from several sides in clay, compares it with reference photos of real products (kept out of the repo), fixes
-it, and repeats, then exports it and checks `cargo devices preview` at the card's 56 px on black (112 px at
+it, and repeats, then exports it and checks `cargo devices preview` at the card's 176 px on black (352 px at
 200%). Without the MCP, `devices/render.py` renders it in the studio in Cycles from the command line. Before a
 shape is done, check:
 
 - **No holes.** `shapes.open_edges()` lists every part with an open edge; a visible one is a hollow end.
 - **Parts that touch, touch.** Measure the gap between parts that meet on the final, smoothed surfaces, and
   look at every joint up close, not only from the four standard views.
-- **It reads on black.** An all-black product disappears on the notch at 56 px; pick its lighter colourway.
+- **It reads on black.** An all-black product disappears on the black notch; pick its lighter colourway.

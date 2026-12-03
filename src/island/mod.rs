@@ -248,7 +248,7 @@ impl Render for Island {
         // really has, so the notch's edge always lines up with the window's (and the blur's).
         let (viewport, target) = (window.viewport_size(), self.height.target);
         let (notch, _) = self.frame.outline(viewport);
-        let show_tray = notch.body_width > 260.0 && notch.height > 70.0;
+        let show_tray = self.shows_tray(notch.body_width, notch.height);
 
         let content = if show_tray {
             self.tray_content(cx).into_any_element()

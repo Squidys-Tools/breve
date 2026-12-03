@@ -34,8 +34,8 @@ const BLUE: u32 = 0x0a84ff;
 impl State {
     /// The peek's size while it shows activities.
     pub(crate) fn size(&self) -> Option<(f32, f32)> {
-        if let Some((_, Activity::Connected { power, .. })) = self.list.card() {
-            return Some(card::size(*power));
+        if let Some((_, Activity::Connected { .. })) = self.list.card() {
+            return Some(card::SIZE);
         }
         match self.list.shown().count() {
             0 => None,

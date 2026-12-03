@@ -256,6 +256,13 @@ impl Island {
         self.set_mode(self.resting(), cx);
     }
 
+    /// Whether a notch body this big holds the tray: anything past 260 × 70 px, as it opens and
+    /// as it folds, but for a peek that is that big itself (a headset's card).
+    pub(crate) fn shows_tray(&self, width: f32, height: f32) -> bool {
+        let big = |(width, height): (f32, f32)| width > 260.0 && height > 70.0;
+        big((width, height)) && !(self.mode == Mode::Peek && big(self.size_for(Mode::Peek)))
+    }
+
     /// The notch body's size for `mode`; the tray's is its page's, never narrower than the plain
     /// tray.
     pub(crate) fn size_for(&self, mode: Mode) -> (f32, f32) {
