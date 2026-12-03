@@ -13,11 +13,12 @@ use crate::frame::PEEK;
 use crate::hud::{GREEN, RED, cell};
 use crate::icons::{self, Icon};
 use crate::win32::notifications;
-use model::activity::{Activity, Key};
+use model::activity::{Activity, Countdown, Key};
 use model::archive::Verb;
 use model::headset::spin;
 use model::headset::{Form, Power};
-use model::pomodoro::Phase;
+use model::pomodoro::{self, Phase};
+use model::stay_awake;
 use model::transform::size;
 
 const ONE: f32 = 280.0;
@@ -54,6 +55,21 @@ impl State {
             return Some(card::card(name, *form, *power, art));
         }
         let (w, h) = self.size()?;
+        let now = Instant::now();
+        let ends = (self.list.shown()).filter_map(|(_, activity)| match activity {
+            Activity::Countdown { ends, .. } => *ends,
+            Activity::Downloading { .. }
+            | Activity::Downloaded { .. }
+            | Activity::Connected { .. }
+            | Activity::Disconnected { .. }
+            | Activity::PhaseOver { .. }
+            | Activity::Archiving { .. }
+            | Activity::ArchiveFailed { .. }
+            | Activity::Notified { .. } => None,
+        });
+        if let Some(after) = ends.filter_map(|ends| next_second(ends, now)).min() {
+            self.ticking.book(after, cx, |_, cx| cx.notify());
+        }
         Some(
             div()
                 .w(px(w))
@@ -71,7 +87,7 @@ impl State {
                     divider
                         .map(IntoElement::into_any_element)
                         .into_iter()
-                        .chain([clickable(row(a), key, a, cx)])
+                        .chain([clickable(row(a, now), key, a, cx)])
                 })),
         )
     }
@@ -81,7 +97,7 @@ fn clickable(row: Div, key: &Key, activity: &Activity, cx: &mut Context<Island>)
     let id = match key {
         Key::Download(id) | Key::Archive(id) => *id,
         Key::Notification => return notification(row, activity),
-        Key::Device(_) | Key::Timer => return row.into_any_element(),
+        Key::Device(_) | Key::Timer | Key::Countdown(_) => return row.into_any_element(),
     };
     match activity {
         Activity::Downloaded { path, .. } => {
@@ -107,8 +123,23 @@ fn clickable(row: Div, key: &Key, activity: &Activity, cx: &mut Context<Island>)
         | Activity::Disconnected { .. }
         | Activity::PhaseOver { .. }
         | Activity::ArchiveFailed { .. }
-        | Activity::Notified { .. } => row.into_any_element(),
+        | Activity::Notified { .. }
+        | Activity::Countdown { .. } => row.into_any_element(),
     }
+}
+
+/// How long until a countdown ending at `ends` reads a new second; none once it has ended.
+fn next_second(ends: Instant, now: Instant) -> Option<Duration> {
+    let left = ends.saturating_duration_since(now);
+    if left.is_zero() {
+        return None;
+    }
+    let into = Duration::from_nanos(u64::from(left.subsec_nanos()));
+    Some(if into.is_zero() {
+        Duration::from_secs(1)
+    } else {
+        into
+    })
 }
 
 fn notification(row: Div, activity: &Activity) -> AnyElement {
@@ -125,7 +156,7 @@ fn notification(row: Div, activity: &Activity) -> AnyElement {
         .into_any_element()
 }
 
-fn row(activity: &Activity) -> Div {
+fn row(activity: &Activity, now: Instant) -> Div {
     let (glyph, color, name, trailing) = match activity {
         Activity::Downloading { name, bytes } => (
             Icon::Download,
@@ -182,6 +213,21 @@ fn row(activity: &Activity) -> Div {
             title.as_str(),
             div().text_color(rgba(DIM)).child(app.clone()),
         ),
+        Activity::Countdown { what, ends } => {
+            let left = ends.map(|ends| ends.saturating_duration_since(now));
+            let (glyph, color, name, clock) = match what {
+                Countdown::Focus => (Icon::Timer, rgb(ORANGE), "Focus", left.map(pomodoro::clock)),
+                Countdown::Break => (Icon::Timer, rgb(GREEN), "Break", left.map(pomodoro::clock)),
+                Countdown::Awake => (
+                    Icon::Coffee,
+                    rgb(ORANGE),
+                    "Awake",
+                    left.map(stay_awake::clock),
+                ),
+            };
+            let clock = clock.unwrap_or_else(|| "On".into());
+            (glyph, color, name, div().text_color(rgba(DIM)).child(clock))
+        }
         Activity::PhaseOver { ended } => {
             let (name, next) = match ended {
                 Phase::Focus => ("Focus done", "Take a break"),

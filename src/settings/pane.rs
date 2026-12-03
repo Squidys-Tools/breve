@@ -1,0 +1,110 @@
+//! A droplet's own pane in the Store: what it can be set to, as it declares in its catalog line.
+//! A gear on its row opens it, sliding in over the list; the chevron goes back. A change is saved
+//! at once and handed to the droplet.
+
+use gpui::{Context, Div, FontWeight, Stateful, div, prelude::*, px, rgb, rgba};
+
+use super::controls::{FILL, FILL_HOVER, pressable, row, switch};
+use super::page::{Effect, State};
+use crate::Island;
+use crate::droplets::{CATALOG, options};
+use crate::icons::{Icon, icon};
+use model::droplet_options::Kind;
+
+impl State {
+    /// Open droplet `at`'s pane, or with none go back to the list.
+    pub(super) fn open_pane(&mut self, at: Option<usize>) -> Option<Effect> {
+        match at {
+            Some(at) => self.store.open(at),
+            None => self.store.shown(),
+        }
+        Some(Effect::Redraw)
+    }
+
+    /// Set droplet `at`'s option `option` to `value`, and save it.
+    fn set_option(&mut self, at: usize, option: usize, value: usize) -> Option<Effect> {
+        let (entry, values) = (CATALOG.get(at)?, self.options.get_mut(at)?);
+        let mut changed = values.clone();
+        if !changed.set(option, value) {
+            return None;
+        }
+        if let Err(err) = options::save(entry, &changed) {
+            eprintln!("topsy: could not change {}'s options: {err}", entry.name);
+            return None;
+        }
+        *values = changed.clone();
+        Some(Effect::Options(at, changed))
+    }
+
+    /// The way back, and whose pane it is.
+    pub(super) fn pane_header(&self, at: usize, cx: &mut Context<Island>) -> Div {
+        let name = CATALOG.get(at).map_or("", |entry| entry.name);
+        let back = pressable(div().id("store-back"), cx, |state| state.open_pane(None))
+            .size(px(22.0))
+            .flex_none()
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded_full()
+            .bg(rgba(FILL))
+            .hover(|back| back.bg(rgba(FILL_HOVER)))
+            .child(icon(Icon::ChevronLeft, 12.0, rgb(0xffffff)));
+        div()
+            .flex()
+            .items_center()
+            .gap(px(8.0))
+            .child(back)
+            .child(div().font_weight(FontWeight::SEMIBOLD).child(name))
+    }
+
+    /// Droplet `at`'s options, a row each.
+    pub(super) fn pane(&self, at: usize, cx: &mut Context<Island>) -> Div {
+        let Some(values) = self.options.get(at) else {
+            return div();
+        };
+        let rows = (values.options().iter().enumerate()).map(|(option, opt)| {
+            let value = values.at(option);
+            match opt.kind {
+                Kind::Switch { .. } => {
+                    let flip = pressable(div().id(("pane-switch", option)), cx, move |state| {
+                        state.set_option(at, option, usize::from(value == 0))
+                    });
+                    div().child(flip.child(row(opt.label, opt.line, switch(value != 0))))
+                }
+                Kind::Choice { choices, .. } => {
+                    let mut segments = div().flex().flex_none().gap(px(3.0));
+                    for (choice, label) in choices.iter().enumerate() {
+                        let id = ("pane-choice", option * 8 + choice);
+                        segments = segments.child(pressable(
+                            segment(id, label, choice == value),
+                            cx,
+                            move |state| state.set_option(at, option, choice),
+                        ));
+                    }
+                    row(opt.label, opt.line, segments)
+                }
+            }
+        });
+        div().flex().flex_col().children(rows)
+    }
+}
+
+/// One of a choice's segments: the chosen one white.
+fn segment(id: (&'static str, usize), label: &'static str, chosen: bool) -> Stateful<Div> {
+    div()
+        .id(id)
+        .px(px(8.0))
+        .py(px(3.0))
+        .rounded_full()
+        .text_size(px(11.0))
+        .map(|segment| match chosen {
+            true => segment
+                .bg(rgb(0xffffff))
+                .text_color(rgb(0x000000))
+                .font_weight(FontWeight::SEMIBOLD),
+            false => segment
+                .bg(rgba(0xffffff14))
+                .hover(|segment| segment.bg(rgba(FILL_HOVER))),
+        })
+        .child(label)
+}

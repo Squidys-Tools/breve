@@ -2,7 +2,8 @@
 //! stays while it grows, or [`STALL`] after it stops (paused or failed); a finished one, or earbuds
 //! coming and going, or a Pomodoro phase running out, passes after [`LINGER`]. Earbuds connecting
 //! first show as a card for [`CARD`], then shrink to the row. A zip or an extraction shows while it
-//! runs, and a failed one for [`FAILED`].
+//! runs, and a failed one for [`FAILED`]. A droplet's countdown (a Pomodoro phase, a stay awake)
+//! lasts while the droplet says it runs ([`Activities::sync_countdowns`]).
 //! The notch shows the [`SHOWN`] at the front, newest first.
 
 use std::path::PathBuf;
@@ -28,6 +29,8 @@ pub const JOB: Duration = Duration::from_secs(600);
 pub const FAILED: Duration = Duration::from_secs(6);
 /// How long a notification shows: long enough to read its title.
 pub const NOTICE: Duration = Duration::from_secs(5);
+/// A countdown goes when its droplet stops it; this only drops one that was never stopped.
+pub const HELD: Duration = Duration::from_secs(24 * 3600);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Key {
@@ -39,6 +42,16 @@ pub enum Key {
     Timer,
     /// The latest notification: a new one takes the last one's place.
     Notification,
+    /// A droplet's countdown, by the droplet's id.
+    Countdown(&'static str),
+}
+
+/// What a droplet counts down.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Countdown {
+    Focus,
+    Break,
+    Awake,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -78,6 +91,11 @@ pub enum Activity {
         app: String,
         title: String,
     },
+    /// Running until `ends`, or until stopped.
+    Countdown {
+        what: Countdown,
+        ends: Option<Instant>,
+    },
 }
 
 impl Activity {
@@ -88,6 +106,7 @@ impl Activity {
             Activity::Archiving { .. } => JOB,
             Activity::ArchiveFailed { .. } => FAILED,
             Activity::Notified { .. } => NOTICE,
+            Activity::Countdown { .. } => HELD,
             Activity::Downloaded { .. }
             | Activity::Connected { .. }
             | Activity::Disconnected { .. }
@@ -105,7 +124,8 @@ impl Activity {
             | Activity::PhaseOver { .. }
             | Activity::Archiving { .. }
             | Activity::ArchiveFailed { .. }
-            | Activity::Notified { .. } => false,
+            | Activity::Notified { .. }
+            | Activity::Countdown { .. } => false,
         }
     }
 
@@ -119,7 +139,8 @@ impl Activity {
             | Activity::Disconnected { .. }
             | Activity::PhaseOver { .. }
             | Activity::Archiving { .. }
-            | Activity::ArchiveFailed { .. } => false,
+            | Activity::ArchiveFailed { .. }
+            | Activity::Countdown { .. } => false,
         }
     }
 }
@@ -208,6 +229,33 @@ impl Activities {
         low
     }
 
+    /// Make the countdowns what the droplets say runs: `live`, each under its key. One that changed
+    /// updates in place, a new one comes to the front, and one no longer live goes. True if any
+    /// did.
+    pub fn sync_countdowns(&mut self, live: Vec<(Key, Activity)>, now: Instant) -> bool {
+        let before = self.entries.len();
+        self.entries.retain(|entry| match entry.activity {
+            Activity::Countdown { .. } => live.iter().any(|(key, _)| *key == entry.key),
+            Activity::Downloading { .. }
+            | Activity::Downloaded { .. }
+            | Activity::Connected { .. }
+            | Activity::Disconnected { .. }
+            | Activity::PhaseOver { .. }
+            | Activity::Archiving { .. }
+            | Activity::ArchiveFailed { .. }
+            | Activity::Notified { .. } => true,
+        });
+        let mut changed = self.entries.len() != before;
+        for (key, activity) in live {
+            let same = (self.entries.iter()).any(|e| e.key == key && e.activity == activity);
+            if !same {
+                self.place(key, activity, None, now);
+                changed = true;
+            }
+        }
+        changed
+    }
+
     /// Take one away at once (a cancelled download).
     pub fn remove(&mut self, key: &Key) {
         self.entries.retain(|e| &e.key != key);
@@ -253,204 +301,4 @@ impl Activities {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn downloading(name: &str, bytes: u64) -> Activity {
-        Activity::Downloading {
-            name: name.into(),
-            bytes,
-        }
-    }
-
-    fn names(a: &Activities) -> Vec<String> {
-        a.shown()
-            .map(|(_, a)| match a {
-                Activity::Downloading { name, .. }
-                | Activity::Downloaded { name, .. }
-                | Activity::Connected { name, .. }
-                | Activity::Disconnected { name, .. }
-                | Activity::Archiving { name, .. }
-                | Activity::ArchiveFailed { name, .. } => name.clone(),
-                Activity::PhaseOver { ended } => format!("{ended:?}"),
-                Activity::Notified { title, .. } => title.clone(),
-            })
-            .collect()
-    }
-
-    #[test]
-    fn a_download_stays_while_it_grows_then_lingers() {
-        let t = Instant::now();
-        let mut a = Activities::default();
-        for s in 0..10 {
-            let at = t + Duration::from_secs(s * 59);
-            assert!(!a.expire(at));
-            a.set(Key::Download(1), downloading("a.zip", s), at);
-        }
-
-        let done = t + Duration::from_secs(600);
-        a.set(
-            Key::Download(1),
-            Activity::Downloaded {
-                name: "a.zip".into(),
-                path: "a.zip".into(),
-            },
-            done,
-        );
-        assert_eq!(a.next_expiry(), Some(done + LINGER));
-        assert!(!a.expire(done + LINGER - Duration::from_millis(1)));
-        assert!(a.expire(done + LINGER));
-        assert!(a.is_empty());
-
-        a.set(Key::Download(2), downloading("b.zip", 0), done);
-        assert!(!a.expire(done + STALL - Duration::from_millis(1)));
-        assert!(a.expire(done + STALL));
-    }
-
-    #[test]
-    fn newest_first_two_at_a_time_and_growth_keeps_its_place() {
-        let t = Instant::now();
-        let mut a = Activities::default();
-        a.set(Key::Download(1), downloading("one", 0), t);
-        a.set(Key::Download(2), downloading("two", 0), t);
-        a.set(Key::Download(3), downloading("three", 0), t);
-        assert_eq!(names(&a), ["three", "two"]);
-
-        a.set(Key::Download(1), downloading("one", 500), t);
-        assert_eq!(names(&a), ["three", "two"]);
-
-        a.set(
-            Key::Download(1),
-            Activity::Downloaded {
-                name: "one".into(),
-                path: "one".into(),
-            },
-            t,
-        );
-        assert_eq!(names(&a), ["one", "three"]);
-
-        a.remove(&Key::Download(3));
-        assert_eq!(names(&a), ["one", "two"]);
-    }
-
-    fn connected(power: Option<Power>) -> Activity {
-        Activity::Connected {
-            name: "Buds".into(),
-            form: Form::Buds,
-            power,
-        }
-    }
-
-    fn buds() -> (String, Form) {
-        ("Buds".into(), Form::Buds)
-    }
-
-    #[test]
-    fn a_device_counts_once_opens_with_its_card_and_a_repeat_keeps_it() {
-        let t = Instant::now();
-        let mut a = Activities::default();
-        let key = Key::Device("{c0}".into());
-        a.set(key.clone(), connected(None), t);
-        assert!(a.card().is_some());
-        assert_eq!(a.next_expiry(), Some(t + CARD));
-        let later = t + Duration::from_secs(2);
-        a.set(key.clone(), connected(None), later);
-        assert_eq!(names(&a), ["Buds"]);
-        assert!(a.battery(key.clone(), buds(), None, Power::Single(80), later));
-        assert_eq!(
-            a.card(),
-            Some((&key, &connected(Some(Power::Single(80))))),
-            "a late battery updates the card in place"
-        );
-        assert!(!a.expire(t + CARD));
-        assert_eq!(a.card(), None, "the card closes into the row");
-        assert_eq!(names(&a), ["Buds"]);
-        assert_eq!(a.next_expiry(), Some(t + CARD + LINGER));
-        assert!(a.expire(t + CARD + LINGER));
-    }
-
-    #[test]
-    fn a_connected_device_comes_back_without_its_card_only_when_its_battery_falls_low() {
-        let t = Instant::now();
-        let mut a = Activities::default();
-        let key = Key::Device("{c0}".into());
-        let single = |p| Some(Power::Single(p));
-        let mut battery = |was, p| a.battery(key.clone(), buds(), was, Power::Single(p), t);
-        assert!(!battery(None, 50), "a first reading after it passed");
-        assert!(!battery(single(50), 40));
-        assert!(!battery(single(30), 20));
-        assert!(battery(single(20), 10));
-        assert_eq!(names(&a), ["Buds"]);
-        assert_eq!(a.card(), None);
-        a.expire(t + LINGER);
-        let split = |left, right| Power::Split {
-            left: Some(left),
-            right: Some(right),
-            case: Some(90),
-        };
-        let at = t + LINGER;
-        assert!(!a.battery(key.clone(), buds(), Some(split(30, 25)), split(30, 21), at));
-        assert!(a.battery(key, buds(), Some(split(30, 21)), split(30, 19), at));
-    }
-
-    #[test]
-    fn a_passing_activity_is_replaced_by_the_next() {
-        let t = Instant::now();
-        let mut a = Activities::default();
-        let over = |ended| Activity::PhaseOver { ended };
-        a.set(Key::Timer, over(Phase::Focus), t);
-        a.set(Key::Timer, over(Phase::Break), t + LINGER / 2);
-        assert_eq!(names(&a), ["Break"]);
-        assert!(!a.expire(t + LINGER));
-        assert!(a.expire(t + LINGER / 2 + LINGER));
-
-        let notified = |title: &str| Activity::Notified {
-            app_id: "app".into(),
-            app: "App".into(),
-            title: title.into(),
-        };
-        a.set(Key::Notification, notified("one"), t);
-        a.set(Key::Notification, notified("two"), t + NOTICE / 2);
-        assert_eq!(names(&a), ["two"], "one notification shows at a time");
-        assert!(!a.expire(t + NOTICE));
-        assert!(a.expire(t + NOTICE / 2 + NOTICE));
-
-        // Pushed out of sight by downloads, the next notification still comes to the front.
-        a.set(Key::Notification, notified("three"), t);
-        a.set(Key::Download(1), downloading("a.zip", 0), t);
-        a.set(Key::Download(2), downloading("b.zip", 0), t);
-        a.set(Key::Notification, notified("four"), t + NOTICE / 2);
-        assert_eq!(names(&a)[0], "four");
-    }
-
-    #[test]
-    fn an_archive_job_keeps_its_place_as_it_runs_and_a_failure_comes_to_the_front() {
-        let t = Instant::now();
-        let mut a = Activities::default();
-        let running = |percent| Activity::Archiving {
-            verb: Verb::Zip,
-            name: "photos".into(),
-            percent,
-        };
-        a.set(Key::Archive(1), running(1), t);
-        a.set(Key::Download(1), downloading("a.zip", 0), t);
-        let later = t + STALL * 2;
-        a.set(Key::Archive(1), running(40), later);
-        assert_eq!(names(&a), ["a.zip", "photos"], "progress keeps its place");
-        assert!(a.expire(later), "the stalled download went");
-        assert!(!a.expire(later + JOB - Duration::from_millis(1)));
-
-        a.set(Key::Archive(2), running(3), later);
-        let failed = Activity::ArchiveFailed {
-            verb: Verb::Extract,
-            name: "photos".into(),
-        };
-        a.set(Key::Archive(1), failed, later);
-        assert_eq!(names(&a), ["photos", "photos"]);
-        assert_eq!(a.shown().next().map(|(k, _)| k), Some(&Key::Archive(1)));
-        a.remove(&Key::Archive(2));
-        assert_eq!(a.next_expiry(), Some(later + FAILED));
-        assert!(a.expire(later + FAILED));
-        assert!(a.is_empty());
-    }
-}
+mod tests;

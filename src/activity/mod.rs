@@ -1,7 +1,8 @@
-//! Live Activities, after Droppy's: while a browser download or a zip of topsy's runs, or for a
-//! moment when Bluetooth audio connects or leaves, the notch stays down a little wider and shows
-//! it. The rules are in `model::activity`; this hears the watchers and keeps the notch down while
-//! any last. With them off, a failed zip still says so, in a HUD.
+//! Live Activities, after Droppy's: while a browser download, a zip of topsy's or a droplet's
+//! countdown runs, or for a moment when Bluetooth audio connects or leaves, the notch stays down a
+//! little wider and shows it. The rules are in `model::activity`; this hears the watchers, follows
+//! what the droplets say runs, and keeps the notch down while any last. With them off, a failed
+//! zip still says so, in a HUD.
 
 mod card;
 mod downloads;
@@ -58,6 +59,8 @@ pub struct State {
     art: Art,
     card_since: Cell<Option<Instant>>,
     spinning: Booking,
+    /// A countdown's next second, while one shows.
+    ticking: Booking,
 }
 
 /// On unless switched off (`LiveActivities` = `off`).
@@ -151,6 +154,18 @@ impl State {
             }
         }
         Some(Effect::Changed(now))
+    }
+
+    /// The droplets' countdowns are `live`: the notch follows when that changes what it shows.
+    pub(crate) fn sync_countdowns(
+        &mut self,
+        live: Vec<(Key, Activity)>,
+        now: Instant,
+    ) -> Option<Effect> {
+        if !ENABLED.load(Ordering::Relaxed) {
+            return None;
+        }
+        (self.list.sync_countdowns(live, now)).then_some(Effect::Changed(now))
     }
 
     /// Show an activity of topsy's own, as if a watcher had heard it.

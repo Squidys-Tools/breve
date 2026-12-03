@@ -47,6 +47,8 @@ if (Test-Path $model) {
     }
     foreach ($file in Get-ChildItem $model -Recurse -Filter *.rs) {
         $rel = $file.FullName.Substring($root.Length + 1).Replace('\', '/')
+        # A module's tests.rs is compiled only under #[cfg(test)].
+        if ($file.Name -eq 'tests.rs') { continue }
         $n = 0
         foreach ($line in Get-Content -LiteralPath $file.FullName) {
             $n++

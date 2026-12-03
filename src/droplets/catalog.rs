@@ -1,0 +1,168 @@
+//! Every droplet topsy has, as the Store lists it: its id, name and shelf, what it does and
+//! reaches for, and what it can be set to.
+
+use super::{
+    Droplet, ai_stats, audio, calendar, checksum, lyrics, notifications, pomodoro, stats,
+    stay_awake, weather,
+};
+use crate::icons::Icon;
+use model::droplet_options::Opt;
+
+/// Every droplet topsy has, in the order a new lineup offers them and the Store lists them.
+/// Weather is off at first, since finding where you are asks Windows for your location; Audio and
+/// Stay Awake too, three tiles fill a row; and Lyrics, Notifications and AI stats wait to be asked
+/// for.
+pub(crate) const CATALOG: [Entry; 10] = [
+    Entry::new::<calendar::State>("calendar", "Calendar", true)
+        .about(
+            Category::Focus,
+            Icon::Calendar,
+            "Today, its week, and the month to browse",
+            None,
+        )
+        .options(calendar::OPTIONS),
+    Entry::new::<pomodoro::State>("pomodoro", "Pomodoro", true)
+        .about(
+            Category::Focus,
+            Icon::Timer,
+            "A focus and break timer that chimes at the end",
+            None,
+        )
+        .options(pomodoro::OPTIONS),
+    Entry::new::<stats::State>("stats", "System stats", true).about(
+        Category::System,
+        Icon::Cpu,
+        "CPU and memory as live gauges and graphs",
+        None,
+    ),
+    Entry::new::<weather::State>("weather", "Weather", false)
+        .about(
+            Category::Glance,
+            Icon::SunCloud,
+            "Now, today's high and low, and the next hours",
+            Some("Uses your location"),
+        )
+        .options(weather::OPTIONS),
+    Entry::new::<audio::State>("audio", "Audio", false).about(
+        Category::Media,
+        Icon::VolumeHigh,
+        "A volume slider and mute for every app playing",
+        None,
+    ),
+    Entry::new::<stay_awake::State>("awake", "Stay Awake", false)
+        .about(
+            Category::System,
+            Icon::Coffee,
+            "Keeps the PC and screen awake as long as you choose",
+            None,
+        )
+        .options(stay_awake::OPTIONS),
+    Entry::new::<lyrics::State>("lyrics", "Lyrics", false).about(
+        Category::Media,
+        Icon::Music,
+        "The line being sung, in time with the song",
+        Some("Looks songs up on LRCLIB"),
+    ),
+    Entry::new::<notifications::State>("notifications", "Notifications", false).about(
+        Category::Glance,
+        Icon::Bell,
+        "Your notifications in the notch, to open or clear",
+        Some("Asks for notification access"),
+    ),
+    Entry::new::<ai_stats::State>("aistats", "AI stats", false).about(
+        Category::Focus,
+        Icon::Sparkles,
+        "A receipt of your Claude Code and Codex time",
+        Some("Reads their transcripts"),
+    ),
+    Entry::new::<checksum::State>("checksum", "Checksum", false).about(
+        Category::System,
+        Icon::CheckCircle,
+        "Copy a file's SHA-256 from its right-click menu",
+        None,
+    ),
+];
+
+/// A droplet as the catalog lists it, and as the Store shows it.
+pub(crate) struct Entry {
+    /// Its name in the saved lineup: a lowercase word, never changed once shipped.
+    pub(crate) id: &'static str,
+    pub(crate) name: &'static str,
+    pub(crate) category: Category,
+    pub(crate) icon: Icon,
+    /// What it does, in a line under its name in the Store.
+    pub(crate) line: &'static str,
+    /// What it reaches beyond topsy for, if anything: said beside the line, before it is on.
+    pub(crate) needs: Option<&'static str>,
+    /// What it can be set to, on its pane in the Store.
+    pub(crate) options: &'static [Opt],
+    pub(super) on_at_first: bool,
+    pub(super) make: fn() -> Box<dyn Droplet>,
+}
+
+impl Entry {
+    const fn new<D: Droplet + Default>(id: &'static str, name: &'static str, on: bool) -> Self {
+        Entry {
+            id,
+            name,
+            category: Category::Glance,
+            icon: Icon::Widgets,
+            line: "",
+            needs: None,
+            options: &[],
+            on_at_first: on,
+            make: make::<D>,
+        }
+    }
+
+    const fn about(
+        self,
+        category: Category,
+        icon: Icon,
+        line: &'static str,
+        needs: Option<&'static str>,
+    ) -> Self {
+        Entry {
+            category,
+            icon,
+            line,
+            needs,
+            ..self
+        }
+    }
+
+    const fn options(self, options: &'static [Opt]) -> Self {
+        Entry { options, ..self }
+    }
+}
+
+/// The Store's shelves.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Category {
+    Focus,
+    Glance,
+    Media,
+    System,
+}
+
+impl Category {
+    pub(crate) const ALL: [Category; 4] = [
+        Category::Focus,
+        Category::Glance,
+        Category::Media,
+        Category::System,
+    ];
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Category::Focus => "Focus",
+            Category::Glance => "At a glance",
+            Category::Media => "Media",
+            Category::System => "System",
+        }
+    }
+}
+
+fn make<D: Droplet + Default>() -> Box<dyn Droplet> {
+    Box::new(D::default())
+}

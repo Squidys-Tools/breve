@@ -11,6 +11,7 @@ While something is going on, the notch stays down a little wider and shows it, a
 - **A zip or an extraction** from the shelf or the basket that takes more than a moment, with how far it is.
   Clicking it cancels it. A failed one says so for 6 s.
 - **A [Pomodoro](widgets.md) session ending**, with what comes next, for 3 s.
+- **A running Pomodoro or Stay Awake**, counting down, for as long as it runs.
 
 Two show side by side, newest first. Clicking anything else opens the tray as usual, and an
 open tray folds back to the activity. A HUD takes over the notch for its moment, and a fullscreen app in front

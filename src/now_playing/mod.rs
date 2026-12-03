@@ -5,6 +5,7 @@
 
 mod art;
 mod bars;
+mod buttons;
 pub(crate) mod floating;
 mod parts;
 pub(crate) mod session;
@@ -14,18 +15,18 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use gpui::{
-    App, ClickEvent, Context, Div, Entity, FontWeight, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, Pixels, Point, RenderImage, ScrollHandle, Stateful, div, point, prelude::*, px,
-    rgb, rgba,
+    AnyElement, App, Context, Div, Entity, FontWeight, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, Pixels, Point, RenderImage, ScrollHandle, div, point, prelude::*, px, rgba,
 };
 use windows::Win32::Foundation::HWND;
 
 use crate::booking::Booking;
 use crate::frame::Glass;
-use crate::icons::{self, Icon};
+use crate::icons::Icon;
 use crate::now_playing::art::ArtSizes;
 use crate::now_playing::bars::Bars;
-use crate::now_playing::parts::{DIM, GLYPH, art, control, picture, play_pause_glyph, timeline};
+use crate::now_playing::buttons::{pop_out, pressing, switch};
+use crate::now_playing::parts::{DIM, art, control, picture, play_pause_glyph, timeline};
 use crate::now_playing::session::{self as media, Button};
 use crate::{Island, icon, log};
 use model::marquee;
@@ -38,8 +39,6 @@ const PAD: f32 = 16.0;
 /// The player's height, padding included: what the tray grows by while it shows.
 pub const HEIGHT: f32 = 14.0 + ART + 12.0 + 12.0 + 10.0 + BUTTON.1 + 10.0;
 const BUTTON: (f32, f32) = (48.0, 36.0);
-/// The app's name beside the buttons, at most as wide as the room left of them.
-const SOURCE_WIDTH: f32 = 96.0;
 /// How far a press on the player travels before it pulls the player out of the notch.
 const PULL: f32 = 10.0;
 
@@ -160,10 +159,12 @@ impl Media {
     }
 
     /// The player: art, title and artist; the progress bar; the buttons. With nothing playing,
-    /// the same, empty and greyed. A press on it that moves pulls it out of the notch.
+    /// the same, empty and greyed. A press on it that moves pulls it out of the notch. `badge`
+    /// follows the title, as a droplet's way into what plays.
     pub(crate) fn player(
         &self,
         shown: Shown,
+        badge: Option<AnyElement>,
         cx: &mut Context<Island>,
     ) -> impl IntoElement + use<> {
         let idle = Card {
@@ -222,17 +223,27 @@ impl Media {
                     .flex_col()
                     .child(
                         div()
-                            .id("title")
-                            .when(card.is_none(), |title| title.text_color(rgba(DIM)))
-                            .text_size(px(15.0))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .whitespace_nowrap()
-                            .overflow_x_scroll()
-                            .track_scroll(&self.title)
-                            // GPUI scrolls as far as its children's boxes reach, and a block
-                            // child is only as wide as the line: this one keeps the text's width.
                             .flex()
-                            .child(div().flex_none().child(title.to_owned())),
+                            .flex_row()
+                            .items_center()
+                            .gap(px(6.0))
+                            .child(
+                                div()
+                                    .id("title")
+                                    .min_w(px(0.0))
+                                    .when(card.is_none(), |title| title.text_color(rgba(DIM)))
+                                    .text_size(px(15.0))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .whitespace_nowrap()
+                                    .overflow_x_scroll()
+                                    .track_scroll(&self.title)
+                                    // GPUI scrolls as far as its children's boxes reach, and a
+                                    // block child is only as wide as the line: this one keeps
+                                    // the text's width.
+                                    .flex()
+                                    .child(div().flex_none().child(title.to_owned())),
+                            )
+                            .children(badge),
                     )
                     .children(artist.map(|a| {
                         div()
@@ -419,80 +430,4 @@ impl Media {
         }
         self.bars.draw(height, width, self.accent)
     }
-}
-
-/// A media button in the tray: pressing it is not a press on a chip, nor the start of a pull.
-fn pressing(button: Stateful<Div>, enabled: bool, cx: &mut Context<Island>) -> Stateful<Div> {
-    if !enabled {
-        return button;
-    }
-    button.on_mouse_down(
-        MouseButton::Left,
-        cx.listener(|island, _: &MouseDownEvent, _window, cx| {
-            island.update_media(cx, |_, _, _| Some(Effect::Pressed));
-            cx.stop_propagation();
-        }),
-    )
-}
-
-/// The app playing, beside the buttons while another app has a session too: a click shows the
-/// next one.
-fn switch(app: &str, cx: &mut Context<Island>) -> impl IntoElement + use<> {
-    let button = div()
-        .id("media-source")
-        .absolute()
-        .left_0()
-        .top_0()
-        .h(px(BUTTON.1))
-        .max_w(px(SOURCE_WIDTH))
-        .px(px(8.0))
-        .rounded(px(10.0))
-        .flex()
-        .items_center()
-        .text_size(px(12.0))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(rgba(DIM))
-        .cursor_pointer()
-        .hover(|style| style.bg(rgba(0xffffff14)).text_color(rgb(GLYPH)))
-        .on_click(|_: &ClickEvent, _window, cx| {
-            cx.stop_propagation();
-            log("media switch");
-            media::switch();
-        })
-        .child(
-            div()
-                .max_w(px(SOURCE_WIDTH - 16.0))
-                // Not `truncate`: GPUI keeps a no-wrap text's first measure, so it would never cut.
-                .line_clamp(1)
-                .text_ellipsis()
-                .child(app.to_owned()),
-        );
-    pressing(button, true, cx)
-}
-
-/// At the right of the buttons: float the player, or, while it floats, put it away.
-fn pop_out(out: bool, cx: &mut Context<Island>) -> impl IntoElement + use<> {
-    let glyph = if out { rgb(GLYPH) } else { rgba(DIM) };
-    let button = div()
-        .id("media-float")
-        .absolute()
-        .right_0()
-        .top_0()
-        .size(px(BUTTON.1))
-        .rounded(px(10.0))
-        .flex()
-        .items_center()
-        .justify_center()
-        .cursor_pointer()
-        .hover(|style| style.bg(rgba(0xffffff14)))
-        .child(icons::icon(Icon::Open, 18.0, glyph))
-        .on_click(cx.listener(|island, _: &ClickEvent, _window, cx| {
-            cx.stop_propagation();
-            log("media float button");
-            // The player has left the tray: it folds out of the way.
-            island.update_media(cx, |media, _, cx| {
-                media.toggle_floating(cx).then_some(Effect::PulledOut)
-            });
-        }));
-    pressing(button, true, cx)
 }

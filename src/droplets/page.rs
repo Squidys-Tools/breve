@@ -1,14 +1,15 @@
 //! The Widgets page, the tray's third, after Droppy's: every droplet that is on, as a tile in a
 //! grid whose rows wrap at the page's widest. Turned to, the tiles come in one after another.
 //! Edit lifts the cards' own controls off: a tile is then dragged to reorder, its badge takes it
-//! off, and the droplets that are off wait as dashed tiles to be clicked on.
+//! off, the droplets that are off wait as dashed tiles to be clicked on, and Store opens the
+//! settings page's Droplet Store.
 
 use gpui::{
-    AnyElement, ClickEvent, Context, Div, FontWeight, MouseButton, Stateful, Window, div,
+    AnyElement, ClickEvent, Context, Div, FontWeight, MouseButton, Rgba, Stateful, Window, div,
     prelude::*, px, rgb, rgba,
 };
 
-use super::{CARD, CATALOG, Card, FULL, State, keep_press};
+use super::{CARD, CATALOG, Card, Effect, FULL, State, keep_press};
 use crate::icons::{Icon, icon};
 use crate::{Island, config};
 use model::widget_grid::{self, entrance};
@@ -27,9 +28,10 @@ const RADIUS: f32 = 18.0;
 const EMPTY: f32 = crate::frame::TRAY.1;
 /// How far a tile rises as it comes in.
 const RISE: f32 = 18.0;
+/// A tile's fill and edge while editing, and a dashed one's fill under the pointer.
 const TILE: u32 = 0xffffff0d;
-const EDGE: u32 = 0xffffff14;
-const EDGE_HOVER: u32 = 0xffffff33;
+const TILE_ALPHA: f32 = 0.05;
+const EDGE_ALPHA: f32 = 0.08;
 const DIM: u32 = 0xffffff80;
 /// The badge that takes a tile off, at its fullest.
 const BADGE: f32 = 20.0;
@@ -161,10 +163,11 @@ impl State {
 
     fn header(&self, cx: &mut Context<Island>) -> Div {
         let editing = self.editing;
+        // Only editing says what it is for; at rest the cards speak for themselves.
         let label = match (editing, self.lineup.ids().is_empty()) {
-            (false, _) => "Widgets",
-            (true, true) => "Pick widgets",
-            (true, false) => "Drag to reorder",
+            (false, _) => None,
+            (true, true) => Some("Pick widgets"),
+            (true, false) => Some("Drag to reorder"),
         };
         div()
             .h(px(HEADER))
@@ -178,16 +181,21 @@ impl State {
                     .text_size(px(12.0))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(rgba(DIM))
-                    .child(label),
+                    .children(label),
             )
             .children((!config::get().no_widgets).then(|| {
                 let label = if editing { "Done" } else { "Edit" };
-                pill("widgets-edit", label, editing).on_click(cx.listener(
+                let done = pill("widgets-edit", label, editing).on_click(cx.listener(
                     move |island, _: &ClickEvent, _, cx| {
                         cx.stop_propagation();
                         island.update_droplets(cx, |droplets, _, _| droplets.set_editing(!editing));
                     },
-                ))
+                ));
+                div()
+                    .flex()
+                    .gap(px(6.0))
+                    .when(editing, |pills| pills.child(store(cx)))
+                    .child(done)
             }))
     }
 
@@ -207,16 +215,16 @@ impl State {
             .h(px(CARD))
             .opacity(1.0 - 0.45 * edit)
             .child(tile.card.render(visible, cx));
+        // The cards sit on the glass itself; their frames show only while editing, to be dragged.
         let frame = div()
             .w(px(width))
             .h(px(TILE_HEIGHT))
             .flex_shrink_0()
             .p(px(TILE_PAD))
             .rounded(px(RADIUS))
-            .bg(rgba(TILE))
+            .bg(white(TILE_ALPHA * edit))
             .border_1()
-            .border_color(rgba(EDGE))
-            .hover(|tile| tile.border_color(rgba(EDGE_HOVER)))
+            .border_color(white(EDGE_ALPHA * edit))
             .child(card);
         if !self.editing {
             return frame;
@@ -330,6 +338,23 @@ fn empty(cx: &mut Context<Island>) -> Div {
         .child(icon(Icon::Widgets, 24.0, rgba(DIM)))
         .child("No widgets yet")
         .children(add)
+}
+
+/// "Store", while editing: every droplet, with what each does, on the settings page.
+fn store(cx: &mut Context<Island>) -> Stateful<Div> {
+    pill("widgets-store", "Store", false).on_click(cx.listener(|island, _: &ClickEvent, _, cx| {
+        cx.stop_propagation();
+        island.update_droplets(cx, |_, _, _| Some(Effect::OpenStore));
+    }))
+}
+
+fn white(alpha: f32) -> Rgba {
+    Rgba {
+        r: 1.0,
+        g: 1.0,
+        b: 1.0,
+        a: alpha,
+    }
 }
 
 fn pill(id: &'static str, label: &'static str, primary: bool) -> Stateful<Div> {

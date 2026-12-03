@@ -53,6 +53,10 @@ pub enum TrayEvent {
     Setting(Setting, bool),
     /// "Settings…": open the tray on its settings page, or turn to it.
     OpenSettings,
+    /// "Droplet Store…": open the tray on the settings page's Store.
+    OpenStore,
+    /// A droplet's line: the droplet's place in the catalog, and the line's action.
+    Droplet(usize, u8),
     /// "Clipboard history": open the clipboard strip, to paste into `previous`.
     Clipboard(usize),
     /// "Add my headset…": hand the user's headsets to a coding agent (`headset::report`).

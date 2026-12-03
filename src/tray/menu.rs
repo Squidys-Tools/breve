@@ -14,6 +14,7 @@ use windows::Win32::Foundation::HWND;
 
 use super::TrayEvent;
 use super::lines::{Item, Line, PAD, ROW, SUB_WIDTH, WIDTH, height, lines, top_of};
+use crate::droplets::MenuItem;
 use crate::frame::{Frame, Popup, Shape, open_window};
 use crate::settings::Setting;
 use crate::{clipboard, log, win32};
@@ -46,6 +47,8 @@ impl Global for Open {}
 
 pub struct Menu {
     pub(super) lines: Vec<Line>,
+    /// The droplets' lines, each with its droplet's place in the catalog.
+    pub(super) droplets: Vec<(usize, MenuItem)>,
     pub(super) counts: Counts,
     pub(super) on: [bool; Setting::ALL.len()],
     /// The line under the pointer or the arrows, in the menu and in the submenu.
@@ -72,8 +75,14 @@ pub struct Submenu {
     pub(super) frame: Frame,
 }
 
-/// Open the menu at `at` (physical screen pixels), in place of one already up.
-pub fn open(cx: &mut App, at: (i32, i32), previous: usize) {
+/// Open the menu at `at` (physical screen pixels), in place of one already up, with the lines the
+/// droplets that are on add.
+pub(crate) fn open(
+    cx: &mut App,
+    at: (i32, i32),
+    previous: usize,
+    droplets: Vec<(usize, MenuItem)>,
+) {
     if let Some(handle) = cx.try_global::<Open>().map(|open| open.0) {
         handle
             .update(cx, |menu, _, cx| menu.close(Hand::Leave, cx))
@@ -88,7 +97,7 @@ pub fn open(cx: &mut App, at: (i32, i32), previous: usize) {
         clipboard: clipboard::is_enabled(),
         player: super::player(),
     };
-    let lines = lines(counts.player);
+    let lines = lines(counts.player, droplets.len());
     let size_px = (WIDTH, height(&lines));
     let to_px = |v: f32| (v * scale).round() as i32;
     let origin = menu::place(at, (to_px(size_px.0), to_px(size_px.1)), work);
@@ -116,6 +125,7 @@ pub fn open(cx: &mut App, at: (i32, i32), previous: usize) {
             });
             Menu {
                 lines,
+                droplets,
                 counts,
                 on: Setting::ALL.map(Setting::is_on),
                 highlight: None,
@@ -155,6 +165,24 @@ impl Menu {
         }
     }
 
+    /// Its label, with `&` before its access key.
+    pub(super) fn label(&self, item: Item) -> &'static str {
+        match item {
+            Item::Droplet(at) => self.droplets.get(at).map_or("", |(_, line)| line.label),
+            Item::Show
+            | Item::Clear
+            | Item::Basket
+            | Item::Player(_)
+            | Item::Clipboard
+            | Item::Options
+            | Item::Settings
+            | Item::Store
+            | Item::AddHeadset
+            | Item::Update(_)
+            | Item::Quit => item.label(),
+        }
+    }
+
     pub(super) fn enabled(&self, item: Item) -> bool {
         match item {
             Item::Clear => self.counts.shelf > 0,
@@ -164,6 +192,8 @@ impl Menu {
             | Item::Player(_)
             | Item::Options
             | Item::Settings
+            | Item::Store
+            | Item::Droplet(_)
             | Item::AddHeadset
             | Item::Update(_)
             | Item::Quit => true,
@@ -350,6 +380,13 @@ impl Menu {
                 return;
             }
             Item::Settings => (Hand::Back, TrayEvent::OpenSettings),
+            Item::Store => (Hand::Back, TrayEvent::OpenStore),
+            Item::Droplet(at) => {
+                let Some((droplet, line)) = self.droplets.get(at) else {
+                    return;
+                };
+                (Hand::Back, TrayEvent::Droplet(*droplet, line.action))
+            }
             Item::AddHeadset => (Hand::Leave, TrayEvent::AddHeadset),
             Item::Update(_) => (Hand::Back, TrayEvent::Update),
             Item::Quit => (Hand::Back, TrayEvent::Quit),
@@ -407,7 +444,7 @@ impl Menu {
                     let items: Vec<Item> = (0..self.lines.len())
                         .filter_map(|at| self.item(at))
                         .collect();
-                    let labels = items.iter().map(|item| item.label());
+                    let labels = items.iter().map(|item| self.label(*item));
                     if let Some(at) = menu::by_access_key(labels, typed) {
                         return self.choose(items[at], cx);
                     }

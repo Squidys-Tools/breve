@@ -43,8 +43,10 @@ Decisions behind [Shelf widgets](../user/widgets.md). Each widget is a [droplet]
   an event-context GUID, so their echoes are dropped and only other apps' changes come back. It follows a new
   default output device when the tray next opens, not while it is open.
 - **Lyrics keep their own copy of what plays.** Every droplet hears each media event (`Droplet::media`), on or
-  off, so one switched on mid-song knows the song. The lyrics card looks a song up from its render while the
-  Widgets page shows, and books one redraw for when the next line starts; a seek or a pause drops that booking. A search
+  off, so one switched on mid-song knows the song. The lyrics card, the player's badge and its pane look a
+  song up from their render, and book one redraw for when the next line starts; a seek or a pause drops that
+  booking. The column glides to a new line from `Droplet::step`, on the first frame past the line's start,
+  whatever drew it: the player's level bars redraw often, so the booked redraw is seldom the first. A search
   answers with several recordings of a title, so the one nearest the track's length wins.
 - **Notifications watch a folder, not an event.** `UserNotificationListener` reads the notification center
   without package identity, but its `NotificationChanged` event needs one (it fails with *Element not found*).

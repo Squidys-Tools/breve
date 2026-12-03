@@ -30,7 +30,8 @@ impl Island {
             TrayEvent::Show => self.open_tray(TrayCause::Shelf, cx),
             // Out of the island's update: a new window must not be made while it is leased.
             TrayEvent::Menu { at, previous } => {
-                cx.defer(move |cx| tray::menu::open(cx, at, previous))
+                let droplets = self.droplets.menu();
+                cx.defer(move |cx| tray::menu::open(cx, at, previous, droplets))
             }
             TrayEvent::Clipboard(previous) => {
                 cx.defer(move |cx| crate::clipboard::palette::show(cx, previous))
@@ -41,6 +42,10 @@ impl Island {
                 cx.notify();
             }
             TrayEvent::OpenSettings => self.open_tray(TrayCause::Settings, cx),
+            TrayEvent::OpenStore => self.open_store(cx),
+            TrayEvent::Droplet(at, action) => {
+                self.update_droplets(cx, |droplets, _, cx| droplets.chosen(at, action, cx))
+            }
             TrayEvent::ClearShelf => self.clear_shelf(cx),
             TrayEvent::ShowBasket => {
                 if let Some(basket) = self.basket.clone() {
@@ -93,9 +98,12 @@ impl Island {
                 });
             }
             Setting::LiveGlass => self.frame.set_live_lens(on),
-            // Switched off, what is on screen goes now.
+            // Switched off, what is on screen goes now; on, the droplets' countdowns come back.
             Setting::LiveActivities => {
-                self.update_activities(cx, |_| Some(activity::Effect::Changed(Instant::now())))
+                let (live, now) = (self.droplets.live(), Instant::now());
+                self.update_activities(cx, |activities| {
+                    (activities.sync_countdowns(live, now)).or(Some(activity::Effect::Changed(now)))
+                })
             }
             Setting::Autostart
             | Setting::SendTo
@@ -106,12 +114,6 @@ impl Island {
             | Setting::Updates
             | Setting::QuickConvert => {}
         }
-    }
-
-    /// A screenshot was saved: park it and open the tray, as for Send to.
-    fn on_screenshot(&mut self, path: PathBuf, cx: &mut Context<Self>) {
-        log(&format!("screenshot {}", path.display()));
-        self.on_sent(vec![path], cx);
     }
 
     /// The displays changed: hang from the primary monitor again, at its scale, and reveal from
@@ -430,7 +432,11 @@ pub fn run() {
             crate::clipboard::palette::listen(cx, events);
         }
         if let Some(saved) = saved {
-            forward(cx, &island, saved, Island::on_screenshot);
+            // A screenshot was saved: park it and open the tray, as for Send to.
+            forward(cx, &island, saved, |island, path, cx| {
+                log(&format!("screenshot {}", path.display()));
+                island.on_sent(vec![path], cx);
+            });
         }
 
         // Real input: the global mouse hook reports jiggles, the top edge and button releases.
@@ -460,23 +466,15 @@ pub fn run() {
         if config.demo {
             let demo_island = island.clone();
             cx.spawn(async move |cx| {
-                loop {
+                for open in [true, false].into_iter().cycle() {
                     cx.background_executor()
                         .timer(Duration::from_millis(2500))
                         .await;
-                    if demo_island
-                        .update(cx, |i, cx| i.set_mode(Mode::Tray, cx))
-                        .is_err()
-                    {
-                        break;
-                    }
-                    cx.background_executor()
-                        .timer(Duration::from_millis(2500))
-                        .await;
-                    if demo_island
-                        .update(cx, |i, cx| i.set_mode(i.rest, cx))
-                        .is_err()
-                    {
+                    let toggled = demo_island.update(cx, |island, cx| {
+                        let mode = if open { Mode::Tray } else { island.rest };
+                        island.set_mode(mode, cx)
+                    });
+                    if toggled.is_err() {
                         break;
                     }
                 }

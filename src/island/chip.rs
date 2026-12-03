@@ -1,7 +1,7 @@
 //! A chip: one file on the shelf as the tray draws it, and what can be done with it (open it,
 //! pick it with Ctrl or Shift, drag it out, the actions in its right-click menu).
 
-mod menu;
+pub(crate) mod menu;
 
 use std::io;
 use std::path::PathBuf;

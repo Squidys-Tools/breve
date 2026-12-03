@@ -11,11 +11,12 @@ use gpui::{
     px, rgb, rgba,
 };
 
-use super::{Card, Droplet, Effect, keep_press};
+use super::{Card, Droplet, Effect, Glance, MenuItem, keep_press};
 use crate::booking::Booking;
 use crate::icons::{self, Icon};
 use crate::{Island, log};
-use model::activity::{Activity, Key};
+use model::activity::{Activity, Countdown, Key};
+use model::droplet_options::{Kind, Opt, Values};
 use model::pomodoro::{Clock, Phase, Pomodoro, clock};
 
 const WIDTH: f32 = 176.0;
@@ -26,9 +27,26 @@ const GREY: u32 = 0xffffff26;
 const BUTTON: f32 = 30.0;
 const STEP: f32 = 22.0;
 
+pub(super) const OPTIONS: &[Opt] = &[
+    Opt {
+        key: "chime",
+        label: "Chime",
+        line: "A sound as a phase runs out",
+        kind: Kind::Switch { on: true },
+    },
+    Opt {
+        key: "continue",
+        label: "Keep going",
+        line: "Each phase starts the next by itself",
+        kind: Kind::Switch { on: false },
+    },
+];
+
 #[derive(Default)]
 pub struct State {
     timer: Pomodoro,
+    chime: bool,
+    keep_going: bool,
     /// The countdown's next second.
     ticking: Booking,
     /// Bumped on every change, so only the latest end timer finishes the phase.
@@ -50,8 +68,86 @@ impl Droplet for State {
         self.generation += 1;
     }
 
+    fn configure(&mut self, values: &Values) {
+        self.chime = values.is_on("chime");
+        self.keep_going = values.is_on("continue");
+    }
+
     fn card(&self) -> Option<&dyn Card> {
         Some(self)
+    }
+
+    /// A paused phase, and the time it has left.
+    fn peek(&self, _cx: &mut Context<Island>) -> Option<Glance> {
+        let Clock::Paused { left } = self.timer.clock() else {
+            return None;
+        };
+        let text = match self.timer.phase() {
+            Phase::Focus => "Focus paused",
+            Phase::Break => "Break paused",
+        };
+        Some(Glance {
+            icon: Icon::Timer,
+            color: ORANGE,
+            text: text.into(),
+            detail: Some(clock(left)),
+        })
+    }
+
+    /// A running phase, counting down in the notch.
+    fn live(&self) -> Option<Activity> {
+        let Clock::Running { ends } = self.timer.clock() else {
+            return None;
+        };
+        let what = match self.timer.phase() {
+            Phase::Focus => Countdown::Focus,
+            Phase::Break => Countdown::Break,
+        };
+        Some(Activity::Countdown {
+            what,
+            ends: Some(ends),
+        })
+    }
+
+    /// Start, pause or resume the phase, and reset one under way.
+    fn menu(&self) -> Vec<MenuItem> {
+        let item = |label, icon, press: Press| MenuItem {
+            label,
+            icon,
+            action: press.action(),
+        };
+        let play = match (self.timer.clock(), self.timer.phase()) {
+            (Clock::Idle, Phase::Focus) => "Start &focus",
+            (Clock::Idle, Phase::Break) => "Start &break",
+            (Clock::Running { .. }, Phase::Focus) => "Pause &focus",
+            (Clock::Running { .. }, Phase::Break) => "Pause &break",
+            (Clock::Paused { .. }, Phase::Focus) => "Resume &focus",
+            (Clock::Paused { .. }, Phase::Break) => "Resume &break",
+        };
+        let mut items = vec![item(play, Icon::Timer, Press::PlayPause)];
+        if self.timer.clock() != Clock::Idle {
+            items.push(item("Reset ti&mer", Icon::Reset, Press::Reset));
+        }
+        items
+    }
+
+    fn chosen(&mut self, action: u8, cx: &mut Context<Island>) -> Option<Effect> {
+        let press = [Press::PlayPause, Press::Reset]
+            .into_iter()
+            .find(|press| press.action() == action)?;
+        self.press(press, cx);
+        None
+    }
+}
+
+impl Press {
+    /// Its menu line's action; only those the menu offers have one.
+    fn action(self) -> u8 {
+        match self {
+            Press::PlayPause => 1,
+            Press::Reset => 2,
+            Press::Choose(_) | Press::Adjust(_) => 0,
+        }
     }
 }
 
@@ -173,7 +269,13 @@ impl State {
         };
         log(&format!("pomodoro {ended:?} over"));
         self.generation += 1;
-        crate::win32::sound::chime();
+        if self.chime {
+            crate::win32::sound::chime();
+        }
+        if self.keep_going {
+            self.timer.start(now);
+            self.book_end(now, cx);
+        }
         if visible {
             cx.notify();
         }

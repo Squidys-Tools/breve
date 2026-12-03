@@ -13,6 +13,17 @@ use crate::hud::RED;
 use crate::icons::{self, Icon};
 use crate::win32::clock;
 use model::calendar::{Browse, Date, Weekday, YearMonth, week_from};
+use model::droplet_options::{Kind, Opt, Values};
+
+pub(super) const OPTIONS: &[Opt] = &[Opt {
+    key: "weekstart",
+    label: "Week starts on",
+    line: "Automatic follows your Windows region",
+    kind: Kind::Choice {
+        choices: &["Automatic", "Monday", "Sunday"],
+        chosen: 0,
+    },
+}];
 
 const WIDTH: f32 = 184.0;
 const HEADER: f32 = 15.0;
@@ -28,12 +39,22 @@ const FAINT: u32 = 0xffffff4d;
 #[derive(Default)]
 pub struct State {
     browse: Browse,
+    /// The week's first day, if not the region's.
+    first: Option<Weekday>,
 }
 
 impl Droplet for State {
     /// Show this month again.
     fn shown(&mut self, _cx: &mut Context<Island>) {
         self.browse = Browse::default();
+    }
+
+    fn configure(&mut self, values: &Values) {
+        self.first = match values.get("weekstart") {
+            1 => Some(Weekday::Monday),
+            2 => Some(Weekday::Sunday),
+            _ => None,
+        };
     }
 
     fn card(&self) -> Option<&dyn Card> {
@@ -48,7 +69,7 @@ impl Card for State {
 
     fn render(&self, _visible: bool, cx: &mut Context<Island>) -> AnyElement {
         let today = clock::today();
-        let first = clock::first_weekday();
+        let first = self.first.unwrap_or_else(clock::first_weekday);
         let this_month = today.year_month();
         let shown = self.browse.shown(this_month);
         let week = week_from(first);

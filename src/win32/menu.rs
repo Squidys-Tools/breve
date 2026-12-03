@@ -14,6 +14,7 @@ use super::{restore_foreground, wide};
 
 use crate::log::LogErr;
 
+#[derive(Clone, Copy)]
 pub enum Entry {
     /// A command and its label (`&` marks the access key). Ids start at 1.
     Item(usize, &'static str),

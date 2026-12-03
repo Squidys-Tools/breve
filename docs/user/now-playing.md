@@ -34,5 +34,6 @@ the pointer is over it, so a player left on screen costs next to nothing.
   too, the player names the app beside its buttons: click the name to switch to the next one. topsy stays with
   your pick until that app closes its session, or until another app starts playing while yours is paused.
 - A long title scrolls slowly side to side in the notch's player; the peek and the floating player cut it short.
-- The floating player has no lyrics or *Playing Next* queue, as Droppy's does: Windows doesn't tell other apps
-  either.
+- With the [Lyrics](widgets.md) droplet on, an **L** badge after the title opens the song's words beside the
+  notch's player. The floating player has no lyrics or *Playing Next* queue, as Droppy's does: Windows doesn't
+  tell other apps the queue.

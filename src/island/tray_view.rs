@@ -5,7 +5,7 @@ mod shelf_view;
 
 use std::time::Instant;
 
-use gpui::{Context, Div, ScrollWheelEvent, div, prelude::*, px};
+use gpui::{AnyElement, Context, Div, ScrollWheelEvent, div, prelude::*, px};
 
 use crate::droplets::{self, Droplet, Effect};
 use crate::island::PEEK_LINGER;
@@ -44,9 +44,14 @@ impl Island {
                     activities.show(key, activity, Instant::now())
                 });
             }
+            Some(Effect::OpenStore) => self.open_store(cx),
             Some(Effect::Refit) if self.mode == Mode::Tray => self.set_mode(Mode::Tray, cx),
             Some(Effect::Refit) | None => {}
         }
+        let live = self.droplets.live();
+        self.update_activities(cx, |activities| {
+            activities.sync_countdowns(live, Instant::now())
+        });
     }
 
     /// The media session changed: every droplet hears it, on or off.
@@ -112,9 +117,22 @@ impl Island {
                     droplets.set_lineup(lineup, visible, cx)
                 });
             }
+            Some(settings::Effect::Options(at, values)) => {
+                self.droplets.configure(at, &values);
+            }
+            Some(settings::Effect::Refit) if self.mode == Mode::Tray => {
+                self.set_mode(Mode::Tray, cx)
+            }
+            Some(settings::Effect::Refit) => {}
             Some(settings::Effect::Redraw) | None => {}
         }
         cx.notify();
+    }
+
+    /// Open the tray on the settings page's Droplet Store, or turn to it there.
+    pub(crate) fn open_store(&mut self, cx: &mut Context<Self>) {
+        self.settings.open_store();
+        self.open_tray(TrayCause::Settings, cx);
     }
 
     /// A click on the notch opens the tray, or the settings' About while the update HUD offers
@@ -209,8 +227,8 @@ impl Island {
         }
     }
 
-    /// What the peek says: the HUD, the Live Activities, the playing title with its art, or what
-    /// is on the shelf.
+    /// What the peek says: the HUD, the Live Activities, a droplet's line, the playing title with
+    /// its art, or what is on the shelf.
     pub(crate) fn peek_content(&self, cx: &mut Context<Self>) -> Div {
         if let Some(hud) = self.hud.peek() {
             return hud;
@@ -219,6 +237,9 @@ impl Island {
             return activities;
         }
         let count = self.shelf.len();
+        if let Some(glance) = self.droplets.peek(cx) {
+            return glance.render(count);
+        }
         if let Some(hint) = (self.media).peek_hint(count, self.media_shown(), cx) {
             return hint;
         }
@@ -251,10 +272,13 @@ impl Island {
             return (w, h);
         }
         let (page_w, page_h) = match self.pager.page() {
-            Page::Home => (w, now_playing::HEIGHT),
+            Page::Home => {
+                let pane = self.droplets.pane().map_or(0.0, |pane| pane.width());
+                (w + pane, now_playing::HEIGHT)
+            }
             Page::Shelf => (frame::SHELF_WIDTH, h),
             Page::Widgets => self.droplets.size(),
-            Page::Settings => (settings::WIDTH, h),
+            Page::Settings => (settings::WIDTH, self.settings.height(h)),
         };
         (w.max(page_w), page_h)
     }
@@ -262,7 +286,7 @@ impl Island {
     /// Advance every spring of the island's; true while any still moves.
     pub(crate) fn step_springs(&mut self, dt: f32) -> bool {
         let size = self.width.step(dt) | self.height.step(dt);
-        size | self.pager.step(dt) | self.droplets.step(dt)
+        size | self.pager.step(dt) | self.droplets.step(dt) | self.settings.step(dt)
     }
 
     /// Spring to the size the mode and its page want, and the page capsule out or away.
@@ -290,7 +314,7 @@ impl Island {
     /// `page` has come on screen: what it shows is brought up to date.
     pub(crate) fn page_shown(&mut self, page: Page, cx: &mut Context<Self>) {
         match page {
-            Page::Settings => self.settings.reload(),
+            Page::Settings => self.settings.shown(),
             Page::Widgets => self.droplets.shown(cx),
             Page::Home | Page::Shelf => {}
         }
@@ -304,6 +328,31 @@ impl Island {
         }
     }
 
+    /// The player, with a droplet's pane beside it while one is open.
+    fn home(&self, cx: &mut Context<Self>) -> AnyElement {
+        let badge = self.droplets.badge(cx);
+        let player = self.media.player(self.media_shown(), badge, cx);
+        let Some(pane) = self.droplets.pane() else {
+            return player.into_any_element();
+        };
+        div()
+            .flex()
+            .flex_row()
+            .child(
+                div()
+                    .w(px(Mode::Tray.size().0))
+                    .flex_shrink_0()
+                    .child(player),
+            )
+            .child(
+                div()
+                    .w(px(pane.width()))
+                    .flex_shrink_0()
+                    .child(pane.render(true, cx)),
+            )
+            .into_any_element()
+    }
+
     /// The expanded tray: the page that is up. After a page turn it slides in from the page's
     /// side.
     pub(crate) fn tray_content(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -312,7 +361,7 @@ impl Island {
         let (w, h) = self.size_for(Mode::Tray);
         let slide = self.pager.slide();
         let page = match self.pager.page() {
-            Page::Home => self.media.player(self.media_shown(), cx).into_any_element(),
+            Page::Home => self.home(cx),
             Page::Shelf => self.shelf_section(cx).into_any_element(),
             Page::Widgets => self.droplets.page(self.widgets_visible(), cx),
             Page::Settings => self.settings.view(h, cx).into_any_element(),

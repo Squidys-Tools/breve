@@ -1,18 +1,16 @@
-//! The settings page, the tray's third: its sections down the left, the chosen one's rows on the
-//! right. It reads what it shows when it is turned to, and changes things through
+//! The settings page, the tray's last: its sections down the left, the chosen one's rows on the
+//! right. The Droplet Store is one of them (`store`). It reads what it shows when it is turned to, and changes things through
 //! `Island::update_settings`.
 
-use gpui::{
-    ClickEvent, Context, Div, FontWeight, MouseButton, Stateful, Window, div, prelude::*, px, rgb,
-    rgba,
-};
+use gpui::{Context, Div, FontWeight, MouseButton, Stateful, div, prelude::*, px, rgb, rgba};
 
 use super::about::about;
-use super::controls::{
-    DIM, FILL, FILL_HOVER, button, dot, grid, keep_press, pressable, row, switch,
-};
+use super::controls::{PAD_Y, button, dot, grid, keep_press, pressable, row, switch};
+use super::store::{self, Store};
+use crate::droplets::{CATALOG, options};
 use crate::settings::Setting;
-use crate::{Island, clipboard, droplets, quick_convert, update, win32};
+use crate::{Island, clipboard, config, droplets, quick_convert, update, win32};
+use model::droplet_options::Values;
 use model::droplets::Lineup;
 use model::hotkey::{DEFAULT, Heard, Hotkey, Recorded, Refused};
 
@@ -24,7 +22,7 @@ const NAV_WIDTH: f32 = 92.0;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Section {
     Notch,
-    Widgets,
+    Store,
     Clipboard,
     General,
     About,
@@ -33,7 +31,7 @@ pub enum Section {
 impl Section {
     const ALL: [Section; 5] = [
         Section::Notch,
-        Section::Widgets,
+        Section::Store,
         Section::Clipboard,
         Section::General,
         Section::About,
@@ -42,7 +40,7 @@ impl Section {
     fn label(self) -> &'static str {
         match self {
             Section::Notch => "Notch",
-            Section::Widgets => "Widgets",
+            Section::Store => "Store",
             Section::Clipboard => "Clipboard",
             Section::General => "General",
             Section::About => "About",
@@ -54,6 +52,10 @@ impl Section {
 pub enum Effect {
     Setting(Setting, bool),
     Lineup(Lineup),
+    /// Droplet `at` (its place in the catalog) was set to these.
+    Options(usize, Values),
+    /// The page wants another height: the open tray springs to it.
+    Refit,
     Redraw,
 }
 
@@ -61,7 +63,10 @@ pub struct State {
     section: Section,
     on: [bool; Setting::ALL.len()],
     keep_days: u32,
-    lineup: Lineup,
+    pub(super) lineup: Lineup,
+    /// Each droplet's options, in the catalog's order.
+    pub(super) options: Vec<Values>,
+    pub(super) store: Store,
     shortcut: Hotkey,
     /// Waiting for Quick convert's new shortcut to be pressed.
     recording: bool,
@@ -76,6 +81,8 @@ impl Default for State {
             on: [false; Setting::ALL.len()],
             keep_days: clipboard::DEFAULT_DAYS,
             lineup: Lineup::new([]),
+            options: Vec::new(),
+            store: Store::default(),
             shortcut: DEFAULT,
             recording: false,
             refused: None,
@@ -91,13 +98,45 @@ impl State {
         self.on = Setting::ALL.map(Setting::is_on);
         self.keep_days = clipboard::keep_days();
         self.lineup = droplets::saved();
+        self.options = CATALOG.iter().map(options::saved).collect();
         self.shortcut = quick_convert::shortcut();
         self.taken = quick_convert::taken();
     }
 
+    /// The page was turned to: what it shows is read again, and the Store's rows come in.
+    pub fn shown(&mut self) {
+        self.reload();
+        if self.section == Section::Store {
+            self.store.shown();
+        }
+    }
+
     pub fn show(&mut self, section: Section) -> Option<Effect> {
+        let refit = (self.section == Section::Store) != (section == Section::Store);
+        if section == Section::Store && self.section != section {
+            self.store.shown();
+        }
         self.section = section;
-        Some(Effect::Redraw)
+        Some(if refit { Effect::Refit } else { Effect::Redraw })
+    }
+
+    /// Turn to the Store's list of droplets.
+    pub fn open_store(&mut self) {
+        self.section = Section::Store;
+        self.store.shown();
+    }
+
+    /// The page's height, over a tray `tray` tall: the Store's is taller, for its list.
+    pub fn height(&self, tray: f32) -> f32 {
+        match self.section {
+            Section::Store => store::HEIGHT,
+            Section::Notch | Section::Clipboard | Section::General | Section::About => tray,
+        }
+    }
+
+    /// Advance the page's motion; true while any of it still moves.
+    pub fn step(&mut self, dt: f32) -> bool {
+        self.store.step(dt)
     }
 
     fn is_on(&self, setting: Setting) -> bool {
@@ -157,7 +196,11 @@ impl State {
         Some(Effect::Redraw)
     }
 
-    fn change_lineup(&mut self, change: impl FnOnce(&mut Lineup)) -> Option<Effect> {
+    /// Change the lineup and save it. `TOPSY_NO_WIDGETS` keeps it empty and unsaved.
+    pub(super) fn change_lineup(&mut self, change: impl FnOnce(&mut Lineup)) -> Option<Effect> {
+        if config::get().no_widgets {
+            return None;
+        }
         let mut lineup = self.lineup.clone();
         change(&mut lineup);
         if let Err(err) = droplets::save(&lineup) {
@@ -172,7 +215,7 @@ impl State {
     pub fn view(&self, height: f32, cx: &mut Context<Island>) -> Div {
         let content = match self.section {
             Section::Notch | Section::General => self.switch_grid(cx),
-            Section::Widgets => self.widgets(cx),
+            Section::Store => self.store(cx),
             Section::Clipboard => self.clipboard(cx),
             Section::About => about(),
         };
@@ -181,13 +224,13 @@ impl State {
             .h(px(height))
             .flex()
             .gap(px(16.0))
-            .py(px(12.0))
+            .py(px(PAD_Y))
             .pl(px(14.0))
             .pr(px(22.0))
             .text_size(px(12.0))
             .on_mouse_down(MouseButton::Left, cx.listener(keep_press))
             .child(self.nav(cx))
-            .child(div().flex_1().min_w_0().child(content))
+            .child(div().flex_1().min_w_0().h_full().child(content))
     }
 
     fn nav(&self, cx: &mut Context<Island>) -> Div {
@@ -279,63 +322,6 @@ impl State {
         }
     }
 
-    fn widgets(&self, cx: &mut Context<Island>) -> Div {
-        let rows = self.lineup.rows(&droplets::ids());
-        let (on, off): (Vec<_>, Vec<_>) = rows.into_iter().partition(|(_, on)| *on);
-        let on = on
-            .into_iter()
-            .enumerate()
-            .map(|(at, (id, _))| {
-                let pill = Pill { id, name: name(id) };
-                pill.view(true)
-                    .id(("widget-on", at))
-                    .cursor_grab()
-                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                        cx.stop_propagation();
-                        this.update_settings(cx, |state, _| {
-                            state.change_lineup(|lineup| lineup.set(id, false))
-                        });
-                    }))
-                    .on_drag(pill, |pill, _, _, cx| cx.new(|_| *pill))
-                    .drag_over::<Pill>(|pill, _, _, _| pill.bg(rgba(FILL_HOVER)))
-                    .on_drop(cx.listener(move |this, dragged: &Pill, _, cx| {
-                        let moved = dragged.id;
-                        this.update_settings(cx, |state, _| {
-                            state.change_lineup(|lineup| lineup.move_to(moved, at))
-                        });
-                    }))
-            })
-            .collect::<Vec<_>>();
-        let off: Vec<_> = (off.into_iter().enumerate())
-            .map(|(at, (id, _))| {
-                pressable(div().id(("widget-off", at)), cx, move |state| {
-                    state.change_lineup(|lineup| lineup.set(id, true))
-                })
-                .child(Pill { id, name: name(id) }.view(false))
-            })
-            .collect();
-        let hint = |text: &'static str| {
-            div()
-                .text_size(px(10.5))
-                .text_color(rgba(DIM))
-                .mt(px(2.0))
-                .mb(px(6.0))
-                .child(text)
-        };
-        let pills = || div().flex().flex_wrap().gap(px(6.0));
-        div()
-            .flex()
-            .flex_col()
-            .child(hint(
-                "On the Widgets page, in this order. Drag to reorder; click to take one out.",
-            ))
-            .child(pills().children(on))
-            .when(!off.is_empty(), |page| {
-                page.child(div().mt(px(8.0)).child(hint("Not shown")))
-                    .child(pills().children(off))
-            })
-    }
-
     fn clipboard(&self, cx: &mut Context<Island>) -> Div {
         let segments = clipboard::DAY_CHOICES.map(|days| {
             let current = days == self.keep_days;
@@ -406,54 +392,11 @@ impl Setting {
             Setting::Screenshots => "Win+Shift+S captures wait on the shelf",
             Setting::VolumeHud => "The volume keys' level, in the notch",
             Setting::LockHud => "Caps Lock and Num Lock, on or off",
-            Setting::LiveActivities => "Downloads and Bluetooth audio",
+            Setting::LiveActivities => "Downloads, Bluetooth audio and timers",
             Setting::Updates => "Newer nightlies, installed on restart",
             Setting::QuickConvert => "A ring of conversions for Explorer's files",
         }
     }
-}
-
-/// A droplet in the Widgets section; dragged, it is its own preview.
-#[derive(Clone, Copy)]
-struct Pill {
-    id: &'static str,
-    name: &'static str,
-}
-
-impl Pill {
-    fn view(self, on: bool) -> Div {
-        let pill = div()
-            .h(px(28.0))
-            .px(px(10.0))
-            .flex()
-            .items_center()
-            .rounded_full()
-            .text_size(px(11.5))
-            .font_weight(FontWeight::SEMIBOLD)
-            .whitespace_nowrap();
-        match on {
-            true => pill.bg(rgba(FILL)).child(self.name),
-            false => pill
-                .border_1()
-                .border_dashed()
-                .border_color(rgba(0xffffff38))
-                .text_color(rgba(DIM))
-                .hover(|pill| pill.text_color(rgb(0xffffff)))
-                .child(format!("+ {}", self.name)),
-        }
-    }
-}
-
-impl Render for Pill {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        self.view(true)
-            .bg(rgba(FILL_HOVER))
-            .text_color(rgb(0xffffff))
-    }
-}
-
-fn name(id: &'static str) -> &'static str {
-    droplets::entry(id).map_or(id, |entry| entry.name)
 }
 
 fn days_label(days: u32) -> String {

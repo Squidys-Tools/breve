@@ -173,7 +173,10 @@ impl Menu {
             Item::Player(_) => Some(glyph(Icon::Open, icon_color)),
             Item::Clipboard => Some(glyph(Icon::Copy, icon_color)),
             Item::Update(_) => Some(glyph(Icon::Download, rgb(GREEN))),
-            Item::Options | Item::Settings | Item::AddHeadset | Item::Quit => None,
+            Item::Droplet(at) => {
+                (self.droplets.get(at)).map(|(_, line)| glyph(line.icon, icon_color))
+            }
+            Item::Options | Item::Settings | Item::Store | Item::AddHeadset | Item::Quit => None,
         };
         let right = match item {
             Item::Show => files(self.counts.shelf).map(|text| detail(text, lit)),
@@ -181,14 +184,20 @@ impl Menu {
             Item::Clipboard => Some(detail("Ctrl+Alt+V".into(), lit)),
             Item::Options => Some(glyph(Icon::ChevronRight, icon_color)),
             Item::Update(version) => Some(detail(version.short(), lit)),
-            Item::Clear | Item::Player(_) | Item::Settings | Item::AddHeadset | Item::Quit => None,
+            Item::Clear
+            | Item::Player(_)
+            | Item::Settings
+            | Item::Store
+            | Item::Droplet(_)
+            | Item::AddHeadset
+            | Item::Quit => None,
         };
         let row = row(
             SharedString::from(format!("item-{at}")),
             lit,
             enabled,
             gutter,
-            item.label(),
+            self.label(item),
             right,
         );
         if !enabled {
