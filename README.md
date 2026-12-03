@@ -21,8 +21,9 @@ that holds your files, shows what is playing and keeps your clipboard. Native Ru
   Windows' flyouts.
 - **[Live Activities.](./docs/user/live-activities.md)** A running download or Bluetooth headphones coming and
   going hold the notch down while they last.
-- **[Shelf widgets.](./docs/user/widgets.md)** A calendar, a Pomodoro timer, system stats and the weather
-  across the top of the tray.
+- **[Droplets.](./docs/user/widgets.md)** Small features you switch on one by one in the Droplet Store: a
+  calendar, a Pomodoro timer, system stats, the weather, lyrics beside the player and more, shown as widgets and
+  in the peek, the tray menu and a file's right-click menu.
 - **[Transform.](./docs/user/transform.md)** Compress, convert, resize, trim, turn into a GIF or a PDF, strip
   metadata or cut out the background, all on your PC.
 - **[Quick convert.](./docs/user/quick-convert.md)** Select files in Explorer, press Alt+F, and pick what they

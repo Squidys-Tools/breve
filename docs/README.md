@@ -9,7 +9,8 @@
 - [Clipboard history](./user/clipboard-history.md)
 - [HUDs](./user/huds.md): volume, brightness and battery
 - [Live Activities](./user/live-activities.md): downloads and Bluetooth audio
-- [Shelf widgets](./user/widgets.md): calendar, Pomodoro, system stats, weather, audio and Stay Awake
+- [Shelf widgets](./user/widgets.md): the droplets and their Store: calendar, Pomodoro, stats, weather, audio,
+  Stay Awake, lyrics, notifications, AI stats and Checksum
 - [Transform](./user/transform.md): compress, convert, resize, trim
 - [Quick convert](./user/quick-convert.md): a shortcut opens a ring of conversions for Explorer's selection
 - [Tray icon and settings](./user/settings.md): the menu, start with Windows, Send to, updates
