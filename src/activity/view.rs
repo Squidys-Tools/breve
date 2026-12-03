@@ -5,11 +5,13 @@
 
 use std::time::{Duration, Instant};
 
-use gpui::{AnyElement, ClickEvent, Context, Div, div, prelude::*, px, rgb, rgba};
+use gpui::{AnyElement, ClickEvent, Context, Div, Window, div, prelude::*, px, rgb, rgba};
 
-use super::{State, card};
+use super::State;
+use super::card::{self, Picture};
 use crate::Island;
 use crate::frame::PEEK;
+use crate::headset::art::Turn;
 use crate::hud::{GREEN, RED, cell};
 use crate::icons::{self, Icon};
 use crate::win32::notifications;
@@ -24,16 +26,14 @@ use model::transform::size;
 const ONE: f32 = 280.0;
 const TWO: f32 = 440.0;
 pub(super) const DIM: u32 = 0xffffff99;
-/// The spin's redraws, about 60 a second, for its moment only.
-const FRAME_TIME: Duration = Duration::from_millis(16);
 const ORANGE: u32 = 0xff9f0a;
 const BLUE: u32 = 0x0a84ff;
 
 impl State {
     /// The peek's size while it shows activities.
     pub(crate) fn size(&self) -> Option<(f32, f32)> {
-        if let Some((_, Activity::Connected { power, .. })) = self.list.card() {
-            return Some(card::size(*power));
+        if let Some((_, Activity::Connected { .. })) = self.list.card() {
+            return Some(card::SIZE);
         }
         match self.list.shown().count() {
             0 => None,
@@ -43,16 +43,37 @@ impl State {
     }
 
     /// The activities in the dropped notch, if any are on. A peek opened to look shows them too.
-    pub(crate) fn peek(&self, cx: &mut Context<Island>) -> Option<Div> {
+    pub(crate) fn peek(
+        &self,
+        scale: f32,
+        window: &mut Window,
+        cx: &mut Context<Island>,
+    ) -> Option<Div> {
         if let Some((_, Activity::Connected { name, form, power })) = self.list.card() {
-            let since = self.card_since.get().unwrap_or_else(Instant::now);
-            self.card_since.set(Some(since));
-            let (frame, turning) = spin::frame_at(since.elapsed());
-            if turning {
-                self.spinning.book(FRAME_TIME, cx, |_, cx| cx.notify());
-            }
-            let art = self.art.frames(*form).and_then(|f| f.get(frame).cloned());
-            return Some(card::card(name, *form, *power, art));
+            let size = (card::ART * scale).round() as u32;
+            let picture = match self
+                .art
+                .frames(*form, size, cx, |island| &island.activity.art)
+            {
+                Turn::Ready(frames) => {
+                    // The spin starts once it is drawn.
+                    let since = self.card_since.get().unwrap_or_else(Instant::now);
+                    self.card_since.set(Some(since));
+                    let (frame, turning) = spin::frame_at(since.elapsed());
+                    if turning {
+                        // Each of the display's frames, for the spin's moment only: a timer is held to
+                        // Windows' 15.6 ms tick, and would wait two.
+                        window.request_animation_frame();
+                    }
+                    // Still drawing past where the spin has got to: hold the last frame in.
+                    (frames.get(frame).or(frames.last()))
+                        .cloned()
+                        .map_or(Picture::Glyph, Picture::Frame)
+                }
+                Turn::Failed => Picture::Glyph,
+                Turn::Drawing => Picture::Drawing,
+            };
+            return Some(card::card(name, *form, *power, picture));
         }
         let (w, h) = self.size()?;
         let now = Instant::now();

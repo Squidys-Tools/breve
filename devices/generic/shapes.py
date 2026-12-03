@@ -1,7 +1,8 @@
 # Modelling helpers for the generic headsets: shells lofted through rounded oval rings, parts swept
 # along a path, and materials with procedural detail (grain, creases, roughness variation). Every
 # part gets a subdivision surface, so it is smooth where it should be and holds its edges where a
-# ring or a section says so. Distances are metres, at real size.
+# ring or a section says so. Distances are metres, at real size. A shape can also import a
+# published model instead (`imported`) and set its finish (`refinish`).
 import math
 
 import bpy
@@ -139,6 +140,8 @@ def mat(
             nodes.remove(node)
     bsdf = nodes["Principled BSDF"]
     bsdf.inputs["Base Color"].default_value = (*colour, 1.0)
+    # What the export keeps once it cuts the variation below.
+    bsdf.inputs["Roughness"].default_value = roughness
     bsdf.inputs["Metallic"].default_value = metallic
     bsdf.inputs["Coat Weight"].default_value = coat
     bsdf.inputs["Sheen Weight"].default_value = sheen
@@ -218,31 +221,8 @@ def metaball(name, parts, resolution=0.0003, material=None):
     return mesh
 
 
-def stick(target, part, origin, direction, inset=0.0):
-    """Seat `part` where a ray from `origin` along `direction` meets `target`'s surface, its
-    local +Z along the surface normal, sunk `inset` into it."""
-    direction = Vector(direction).normalized()
-    hit, point, normal, _ = target.ray_cast(Vector(origin), direction)
-    if not hit:
-        raise RuntimeError(f"{part.name} misses {target.name}")
-    part.location = target.matrix_world @ (point - normal * inset)
-    part.rotation_euler = normal.to_track_quat("Z", "Y").to_euler()
-    return part
 
 
-def ellipse_disc(name, a, b, depth, material, segments=48, n=2.0):
-    """A thin rounded oval plate, `a` by `b` across, lying in XY, for vents and grilles; `n`
-    above 2 squares its corners."""
-    obj = loft(
-        name,
-        [(-depth / 2, a, b), (depth / 2, a, b), (depth / 2 + depth * 0.4, a * 0.85, b * 0.85)],
-        "Z",
-        segments=segments,
-        material=material,
-        n=n,
-        closed=True,
-    )
-    return obj
 
 
 def open_edges():
@@ -262,3 +242,32 @@ def open_edges():
         if boundary:
             report[obj.name] = boundary
     return report
+
+
+def imported(path, keep, turn=0.0):
+    """The meshes of a glTF model, the parts `keep` rejects deleted, turned `turn` radians about
+    the vertical."""
+    bpy.ops.import_scene.gltf(filepath=path)
+    for obj in list(bpy.context.scene.objects):
+        if obj.type == "MESH" and not keep(obj):
+            bpy.data.objects.remove(obj)
+    roots = [obj for obj in bpy.context.scene.objects if obj.parent is None]
+    if len(roots) != 1:
+        raise RuntimeError(f"{path}: {len(roots)} roots, not one")
+    # The importer poses its root by quaternion, so turn the matrix, not the Euler angles.
+    roots[0].matrix_world = Matrix.Rotation(turn, 4, "Z") @ roots[0].matrix_world
+    return [obj for obj in bpy.context.scene.objects if obj.type == "MESH"]
+
+
+def refinish(material, colour=None, roughness=None, metallic=None):
+    """Set a glTF material's own values, unlinking any texture that drove them: the export keeps
+    only the values."""
+    tree = material.node_tree
+    bsdf = next(node for node in tree.nodes if node.type == "BSDF_PRINCIPLED")
+    for name, value in (("Base Color", colour), ("Roughness", roughness), ("Metallic", metallic)):
+        if value is None:
+            continue
+        for link in list(bsdf.inputs[name].links):
+            tree.links.remove(link)
+        bsdf.inputs[name].default_value = (*value, 1.0) if name == "Base Color" else value
+

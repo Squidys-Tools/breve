@@ -7,6 +7,7 @@
 //!   cargo devices check
 //!   cargo devices render <folder>
 //!   cargo devices generic [shape]
+//!   cargo devices preview <model.glb> <out.png> [size]
 
 mod render;
 
@@ -26,9 +27,11 @@ const USAGE: &str = "usage:
   cargo devices check
       check devices/catalog.toml, as the tests do
   cargo devices render <folder>
-      render <folder>/model.blend (or model.glb) with Blender into <folder>/spin.png
+      export <folder>/model.blend with Blender into the <folder>/model.glb topsy draws
   cargo devices generic [shape]
-      render each generic shape, or only one, from its module in devices/generic into its spin.png";
+      the same for each generic shape, or only one, from its module in devices/generic
+  cargo devices preview <model.glb> <out.png> [size]
+      draw the turn as topsy does, without Blender, in one sheet (default 112 px a frame)";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -38,6 +41,9 @@ fn main() -> ExitCode {
         Some("check") if args.len() == 1 => check(),
         Some("render") if args.len() == 2 => render::render(Path::new(&args[1])),
         Some("generic") if args.len() <= 2 => render::generic(args.get(1).map(String::as_str)),
+        Some("preview") if (3..=4).contains(&args.len()) => {
+            render::preview(Path::new(&args[1]), Path::new(&args[2]), args.get(3))
+        }
         _ => Err(USAGE.to_owned()),
     };
     match result {

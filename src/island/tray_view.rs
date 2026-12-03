@@ -5,7 +5,7 @@ mod shelf_view;
 
 use std::time::Instant;
 
-use gpui::{AnyElement, Context, Div, ScrollWheelEvent, div, prelude::*, px};
+use gpui::{AnyElement, Context, Div, ScrollWheelEvent, Window, div, prelude::*, px};
 
 use crate::droplets::{self, Droplet, Effect};
 use crate::island::PEEK_LINGER;
@@ -229,11 +229,11 @@ impl Island {
 
     /// What the peek says: the HUD, the Live Activities, a droplet's line, the playing title with
     /// its art, or what is on the shelf.
-    pub(crate) fn peek_content(&self, cx: &mut Context<Self>) -> Div {
+    pub(crate) fn peek_content(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         if let Some(hud) = self.hud.peek() {
             return hud;
         }
-        if let Some(activities) = self.activity.peek(cx) {
+        if let Some(activities) = self.activity.peek(self.scale, window, cx) {
             return activities;
         }
         let count = self.shelf.len();
@@ -254,6 +254,13 @@ impl Island {
     pub(crate) fn fold(&mut self, cx: &mut Context<Self>) {
         self.collapse_generation += 1;
         self.set_mode(self.resting(), cx);
+    }
+
+    /// Whether the notch body, `width` × `height` this frame, holds the tray's pages.
+    pub(crate) fn shows_tray(&mut self, width: f32, height: f32) -> bool {
+        let peek = big(self.size_for(Mode::Peek));
+        self.pager.shown = holds_tray(self.pager.shown, self.mode, big((width, height)), peek);
+        self.pager.shown
     }
 
     /// The notch body's size for `mode`; the tray's is its page's, never narrower than the plain
@@ -381,5 +388,41 @@ impl Island {
             }))
             .child(page)
             .children(self.hud.over_tray())
+    }
+}
+
+/// A notch body the tray's pages fit in.
+fn big((width, height): (f32, f32)) -> bool {
+    width > 260.0 && height > 70.0
+}
+
+/// The tray's pages fill a `big` notch while it is open, and while it folds from them unless the
+/// peek takes that room itself (a headset's card). A card shrinking to its row never shows them.
+fn holds_tray(shown: bool, mode: Mode, big: bool, peek_is_big: bool) -> bool {
+    big && (mode == Mode::Tray || (shown && !(mode == Mode::Peek && peek_is_big)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_tray_shows_while_open_and_folding_but_never_in_a_card() {
+        assert!(holds_tray(false, Mode::Tray, true, false), "opening");
+        assert!(holds_tray(true, Mode::Hidden, true, false), "folding away");
+        assert!(
+            holds_tray(true, Mode::Peek, true, false),
+            "folding to the peek"
+        );
+        assert!(!holds_tray(true, Mode::Hidden, false, false), "folded");
+        assert!(
+            !holds_tray(true, Mode::Peek, true, true),
+            "folding onto a card"
+        );
+        assert!(!holds_tray(false, Mode::Peek, true, true), "the card");
+        assert!(
+            !holds_tray(false, Mode::Peek, true, false),
+            "the card shrinking, or a HUD"
+        );
     }
 }

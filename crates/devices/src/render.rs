@@ -1,13 +1,19 @@
-//! Turning a model into the turntable topsy plays: Blender renders it in the shared studio with
-//! `devices/render.py`, and the frames are packed into a `spin.png`.
+//! Turning a model into the `model.glb` topsy draws its turntable from (Blender runs
+//! `devices/export.py`), and previewing that turntable as topsy draws it.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::Instant;
 
-use image::imageops::{self, FilterType};
+use image::imageops;
 use image::{ImageFormat, RgbaImage};
 use model::headset::Form;
-use model::headset::spin::{FRAME, FRAMES, cell, grid};
+use model::headset::render::{Model, Turntable};
+use model::headset::spin::FRAMES;
+
+/// A preview's frames to a row, and their size unless one is given: about the card's at 200%.
+const COLUMNS: u32 = 12;
+const SIZE: u32 = 112;
 
 fn devices() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../devices")
@@ -50,43 +56,57 @@ fn run_blender(script: &Path, args: &[&Path]) -> Result<(), String> {
     Ok(())
 }
 
-/// `folder/model.blend` (or `model.glb`) into `folder/spin.png`.
+/// `folder/model.blend` into the `folder/model.glb` topsy draws.
 pub fn render(folder: &Path) -> Result<(), String> {
-    let model = ["model.blend", "model.glb"]
-        .into_iter()
-        .map(|name| folder.join(name))
-        .find(|path| path.is_file())
-        .ok_or_else(|| format!("no model.blend or model.glb in {}", folder.display()))?;
-    turntable(&model, folder)
+    let model = folder.join("model.blend");
+    if !model.is_file() {
+        return Err(format!("no model.blend in {}", folder.display()));
+    }
+    export(&model, folder)
 }
 
-/// `source`, a model file or a generic shape's module, into `out/spin.png`.
-fn turntable(source: &Path, out: &Path) -> Result<(), String> {
-    let frames = std::env::temp_dir().join(format!("topsy-render-{}", std::process::id()));
-    std::fs::create_dir_all(&frames).map_err(|err| err.to_string())?;
-    run_blender(&devices().join("render.py"), &[source, &frames])?;
-    let (width, height) = grid();
-    let mut sheet = RgbaImage::new(width, height);
-    for index in 0..FRAMES {
-        let path = frames.join(format!("{index:02}.png"));
-        let frame = image::open(&path)
-            .map_err(|err| format!("{}: {err}", path.display()))?
-            .into_rgba8();
-        let frame = imageops::resize(&frame, FRAME, FRAME, FilterType::Lanczos3);
-        let (x, y) = cell(index);
-        imageops::replace(&mut sheet, &frame, x.into(), y.into());
+/// A model.blend or a generic shape's module into `out/model.glb`.
+fn export(source: &Path, out: &Path) -> Result<(), String> {
+    let glb = out.join("model.glb");
+    run_blender(&devices().join("export.py"), &[source, &glb])?;
+    println!("{}", glb.display());
+    Ok(())
+}
+
+/// `model` drawn as topsy draws it, the whole turn in one sheet, `size` px a frame.
+pub fn preview(model: &Path, out: &Path, size: Option<&String>) -> Result<(), String> {
+    let size = match size {
+        Some(size) => size
+            .parse()
+            .map_err(|_| format!("not a size in px: {size}"))?,
+        None => SIZE,
+    };
+    let bytes = std::fs::read(model).map_err(|err| format!("{}: {err}", model.display()))?;
+    let parsed = Model::parse(&bytes).map_err(|err| format!("{}: {err}", model.display()))?;
+    let started = Instant::now();
+    let frames = Turntable::new(parsed).frames(0..FRAMES, size);
+    println!("{FRAMES} frames at {size} px in {:?}", started.elapsed());
+    let rows = (FRAMES as u32).div_ceil(COLUMNS);
+    let mut sheet = RgbaImage::new(COLUMNS * size, rows * size);
+    for (index, frame) in frames.into_iter().enumerate() {
+        let frame = RgbaImage::from_raw(size, size, frame).ok_or("a frame of the wrong size")?;
+        let (column, row) = (index as u32 % COLUMNS, index as u32 / COLUMNS);
+        imageops::replace(
+            &mut sheet,
+            &frame,
+            (column * size).into(),
+            (row * size).into(),
+        );
     }
-    std::fs::remove_dir_all(&frames).map_err(|err| err.to_string())?;
-    let out = out.join("spin.png");
     sheet
-        .save_with_format(&out, ImageFormat::Png)
+        .save_with_format(out, ImageFormat::Png)
         .map_err(|err| format!("{}: {err}", out.display()))?;
     println!("{}", out.display());
     Ok(())
 }
 
-/// Render each generic shape, or only `only`, from its module (`devices/generic/over_ear.py`
-/// for `over-ear`) into `devices/generic/<shape>/spin.png`.
+/// Export each generic shape, or only `only`, from its module (`devices/generic/over_ear.py`
+/// for `over-ear`) into `devices/generic/<shape>/model.glb`.
 pub fn generic(only: Option<&str>) -> Result<(), String> {
     let generic = devices().join("generic");
     let forms: Vec<Form> = match only {
@@ -104,6 +124,6 @@ pub fn generic(only: Option<&str>) -> Result<(), String> {
         let module = generic.join(format!("{}.py", form.slug().replace('-', "_")));
         let out = generic.join(form.slug());
         std::fs::create_dir_all(&out).map_err(|err| err.to_string())?;
-        turntable(&module, &out)
+        export(&module, &out)
     })
 }
