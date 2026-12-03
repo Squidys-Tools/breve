@@ -44,6 +44,8 @@ pub struct State {
     asking: Cell<bool>,
     /// When the booked redraw fires; a later booking for the same moment is skipped.
     next: Cell<Option<Instant>>,
+    /// The peek showed a line, which a seek must redraw.
+    peeked: Cell<bool>,
 }
 
 impl State {
@@ -223,6 +225,7 @@ impl Droplet for State {
             .text
             .trim()
             .to_owned();
+        self.peeked.set(!text.is_empty());
         (!text.is_empty()).then_some(Glance {
             icon: Icon::Music,
             color: 0xffffff,
@@ -234,6 +237,7 @@ impl Droplet for State {
     fn switched_off(&mut self, _cx: &mut Context<Island>) {
         self.found.clear();
         self.next.set(None);
+        self.peeked.set(false);
     }
 
     fn media(&mut self, event: &Event, visible: bool, cx: &mut Context<Island>) {
@@ -243,9 +247,10 @@ impl Droplet for State {
         };
         let changed = self.now.apply(event.clone());
         if changed || seek {
-            // Where the next line starts may have moved. A booked redraw means the card or the
-            // peek shows the words, so redraw it now that the booking is dropped.
-            if self.next.take().is_some() || visible {
+            // Where the next line starts may have moved. A booking or a line in the peek means the
+            // words are on screen; the last line books nothing, so the peek is tracked on its own.
+            let booked = self.next.take().is_some();
+            if self.peeked.take() || booked || visible {
                 cx.notify();
             }
         }
