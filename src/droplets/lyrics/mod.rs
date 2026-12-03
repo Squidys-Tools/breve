@@ -261,8 +261,10 @@ impl Droplet for State {
 
     /// The badge, once the song's words are found, or while the pane is open.
     fn badge(&self, cx: &mut Context<Island>) -> Option<AnyElement> {
-        let (song, _) = self.song()?;
         self.drawn.set(true);
+        let Some((song, _)) = self.song() else {
+            return self.open.then(|| view::badge(true, cx).into_any_element());
+        };
         let lookup = self.lookup(&song);
         if lookup.is_none() && !self.asking.get() {
             self.ask(song, cx);
@@ -281,15 +283,14 @@ impl Droplet for State {
     }
 
     /// Any redraw can be the first to show the next line (the player's bars redraw often), so
-    /// the glide starts on the frame that crosses the turn, measured from the frame before.
+    /// the glide starts on the frame that crosses the turn, measured from the frame before. Each
+    /// frame that draws the column notes the turn again, so one off screen never glides.
     fn step(&mut self, dt: f32) -> bool {
-        if self.turn.get().is_some_and(|turn| Instant::now() >= turn) {
-            self.turn.set(None);
-            if let Some(sung) = self.lines.bounds_for_item(1)
-                && let Some(next) = self.lines.bounds_for_item(2)
-            {
-                self.glide.start(f32::from(next.top() - sung.top()));
-            }
+        if self.turn.take().is_some_and(|turn| Instant::now() >= turn)
+            && let Some(sung) = self.lines.bounds_for_item(1)
+            && let Some(next) = self.lines.bounds_for_item(2)
+        {
+            self.glide.start(f32::from(next.top() - sung.top()));
         }
         self.glide.step(dt)
     }
