@@ -40,8 +40,9 @@ def materials():
             bump=(1800, 0.2),
             wrinkle=(140, 0.1),
         ),
-        "aluminium": mat("anodised aluminium", (0.82, 0.82, 0.83), 0.30, metallic=1.0, anisotropic=0.5),
-        "steel": mat("polished steel", (0.78, 0.78, 0.80), 0.16, metallic=1.0),
+        # Bead-blasted, not polished: polished metal mirrors the dark studio and goes black.
+        "aluminium": mat("anodised aluminium", (0.82, 0.82, 0.83), 0.5, metallic=1.0, anisotropic=0.5),
+        "steel": mat("satin steel", (0.78, 0.78, 0.80), 0.45, metallic=1.0),
         "cloth": mat("speaker cloth", (0.03, 0.03, 0.032), 0.9, bump=(2600, 0.6)),
     }
 

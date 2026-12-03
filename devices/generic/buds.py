@@ -19,13 +19,13 @@ SPACING = 0.0235
 
 def materials():
     return {
-        "shell": mat("matte porcelain", (0.58, 0.58, 0.565), 0.42),
-        "inner": mat("gloss porcelain", (0.58, 0.58, 0.565), 0.2, coat=0.4),
-        "touch": mat("touch panel", (0.22, 0.215, 0.21), 0.16, coat=0.8),
-        "silicone": mat("pale silicone", (0.5, 0.5, 0.49), 0.55, bump=(2400, 0.1)),
+        "shell": mat("matte porcelain", (0.8, 0.79, 0.76), 0.45),
+        "inner": mat("gloss porcelain", (0.8, 0.79, 0.76), 0.22, coat=0.4),
+        # A mid tone, glossy: a near-black panel reads as a lens at the card's size.
+        "touch": mat("touch panel", (0.42, 0.41, 0.39), 0.1, coat=0.8),
+        "silicone": mat("pale silicone", (0.62, 0.62, 0.6), 0.6, bump=(2400, 0.1)),
         "grille": mat("dark mesh", (0.02, 0.02, 0.021), 0.6, bump=(5000, 0.5)),
         "sensor": mat("sensor glass", (0.015, 0.015, 0.016), 0.08),
-        "contact": mat("contact", (0.86, 0.76, 0.56), 0.25, metallic=1.0),
     }
 
 
@@ -56,15 +56,15 @@ SHELL = [
     (0.0, 8.8, 7.95, 0, 0, "inner"),
     (0.25, 9.1, 8.22, 0, 0, "inner"),
     # The inner shell leans toward the nozzle, in and down.
-    (1.2, 9.25, 8.35, 0.2, -0.1, "inner"),
-    (2.6, 8.75, 7.85, 0.7, -0.4, "inner"),
-    (4.0, 7.5, 6.7, 1.4, -0.8, "inner"),
-    (5.3, 5.6, 5.0, 2.2, -1.2, "inner"),
-    (6.3, 3.9, 3.6, 2.9, -1.6, "inner"),
-    # The nozzle.
-    (7.0, 3.05, 2.9, 3.4, -1.85, "inner"),
-    (8.2, 2.8, 2.7, 4.1, -2.2, "inner"),
-    (9.0, 2.55, 2.45, 4.6, -2.45, "inner"),
+    (1.1, 9.25, 8.35, 0.2, -0.1, "inner"),
+    (2.3, 8.75, 7.85, 0.7, -0.4, "inner"),
+    (3.4, 7.5, 6.7, 1.3, -0.75, "inner"),
+    (4.3, 5.8, 5.2, 1.9, -1.1, "inner"),
+    (5.0, 4.1, 3.8, 2.4, -1.4, "inner"),
+    # The nozzle, short: the tip sits against the shell.
+    (5.5, 3.05, 2.9, 2.75, -1.6, "inner"),
+    (6.2, 2.8, 2.7, 3.15, -1.8, "inner"),
+    (6.8, 2.55, 2.45, 3.5, -2.0, "inner"),
 ]
 
 # The ear tip along its own axis, from the core sunk in the nozzle to the bore at its end:
@@ -134,14 +134,8 @@ def bud(side, m):
         tip,
         # A pill of microphone mesh near the top of the touch panel.
         detail("mic", 1.5, 0.48, m["grille"], (0, -50, 3.7), (0, 1, 0), 0.2, n=3.0),
-        # A second microphone low on the cap's rim.
-        detail("low mic", 0.55, 0.55, m["grille"], (-2.5, -2.0, -50), (0, 0, 1), 0.2, n=2.0),
-        # The wear sensor's window and the charging contacts on the inner shell.
-        detail("sensor", 1.3, 1.0, m["sensor"], (-2.4, 50, 2.0), (0, -1, 0), 0.18),
-        detail("contact", 0.5, 0.5, m["contact"], (-3.6, 50, -2.6), (0, -1, 0), 0.2, n=2.0),
-        detail("contact", 0.5, 0.5, m["contact"], (-1.6, 50, -3.4), (0, -1, 0), 0.2, n=2.0),
-        # The pressure vent beside the nozzle.
-        detail("vent", 0.8, 0.4, m["grille"], (0.5, 50, 3.4), (0, -1, 0), 0.2, n=3.0),
+        # The wear sensor's window on the inner shell. Nothing else dark: a few dots there read as a face.
+        detail("sensor", 1.1, 0.85, m["sensor"], (-2.4, 50, 2.0), (0, -1, 0), 0.18),
     ]
     for part in parts[1:]:
         part.parent = body

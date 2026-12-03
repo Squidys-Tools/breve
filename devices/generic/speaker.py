@@ -37,22 +37,25 @@ SURROUND = [
     (0.0880, 0.0214),
 ]
 DIAPHRAGM = [(0.0882, 0.0226), (0.0886, 0.0218), (0.0888, 0.0208), (0.0889, 0.0190), (0.0890, 0.0110)]
-CENTRE = [(0.0886, 0.0090), (0.0893, 0.0088), (0.0895, 0.0082)]
+# The logo plate on the radiator: a raised metal disc with a rolled edge.
+CENTRE = [(0.0886, 0.0092), (0.0893, 0.0090), (0.0896, 0.0085), (0.0897, 0.0040), (0.0897, 0.0)]
 
 # The fabric, round the middle and where it tucks under the bumpers.
 BODY = [(0.0790, 0.0310), (0.0782, 0.0326), (0.0766, 0.0331), (0.0750, 0.0335), (0.0725, RADIUS)]
 
-# A light colourway: an all-dark speaker disappears on the black notch at the card's size.
-FABRIC = (0.38, 0.33, 0.26)
-RUBBER = (0.15, 0.13, 0.105)
+# A saturated colourway: an all-dark speaker disappears on the black notch at the card's size, and
+# one tone everywhere reads as a can. The rubber is the fabric's colour, deeper.
+FABRIC = (0.045, 0.16, 0.36)
+RUBBER = (0.018, 0.06, 0.15)
 
 
 def materials():
     return {
-        "fabric": mat("woven fabric", FABRIC, 0.95, sheen=0.4, bump=(4000, 0.3)),
-        "rubber": mat("rubber", RUBBER, 0.6, bump=(3000, 0.08)),
-        "diaphragm": mat("radiator", (0.22, 0.195, 0.16), 0.4, coat=0.2),
-        "metal": mat("brushed metal", (0.62, 0.60, 0.57), 0.3, metallic=1.0, anisotropic=0.5),
+        "fabric": mat("woven fabric", FABRIC, 0.9, sheen=0.4, bump=(4000, 0.3)),
+        "rubber": mat("rubber", RUBBER, 0.45, bump=(3000, 0.08)),
+        "diaphragm": mat("radiator", (0.012, 0.014, 0.02), 0.3, coat=0.3),
+        # Satin, not mirror metal: a mirror reflects the dark studio and reads as a hole.
+        "metal": mat("satin silver", (0.62, 0.63, 0.66), 0.3),
         "webbing": mat("webbing", RUBBER, 0.85, bump=(2500, 0.4)),
     }
 
@@ -188,13 +191,13 @@ def build():
         on_body(
             "badge",
             [
-                (pill(0.024, 0.0075, 0), -0.0005),
-                (pill(0.024, 0.0075, 0), 0.0002),
-                (pill(0.024, 0.0075, 0.0003), 0.0006),
+                (pill(0.036, 0.011, 0), -0.0005),
+                (pill(0.036, 0.011, 0), 0.0004),
+                (pill(0.036, 0.011, 0.0004), 0.0009),
             ],
             0.0,
             math.pi / 2,
-            m["rubber"],
+            m["metal"],
         )
     )
     parts.append(strap(m["webbing"]))

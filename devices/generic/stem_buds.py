@@ -16,7 +16,7 @@ STEP = 0.15
 # The head's centre is the bud's origin. The stem leaves its lower back, leaning out and back a little.
 STEM_TOP = numpy.array([-4.3, 0.7, -1.2])
 STEM_DOWN = numpy.array([-0.085, 0.035, -1.0]) / numpy.linalg.norm([-0.085, 0.035, -1.0])
-STEM_LENGTH = 22.4
+STEM_LENGTH = 19.5
 # The chrome foot's length, at the stem's end.
 FOOT = 1.1
 # The tip points in, a little forward and down.
@@ -33,7 +33,7 @@ def material(name, colour, roughness, metallic=0.0):
 
 def materials():
     return {
-        "shell": material("gloss white", (0.86, 0.86, 0.85), 0.16),
+        "shell": material("gloss white", (0.9, 0.9, 0.89), 0.12),
         "silicone": material("white silicone", (0.7, 0.7, 0.69), 0.5),
         "grille": material("black mesh", (0.018, 0.018, 0.02), 0.6),
         "chrome": material("chrome", (0.92, 0.92, 0.94), 0.14, metallic=1.0),
@@ -96,7 +96,7 @@ def rod(t, radial, start, end, round_start, round_end):
 def stem_section(t):
     """The stem's oval half-sizes `t` down it: a touch fuller where it leaves the head."""
     taper = numpy.clip(t / STEM_LENGTH, 0.0, 1.0)
-    return 2.6 - 0.25 * taper, 2.35 - 0.2 * taper
+    return 2.3 - 0.1 * taper, 1.95 - 0.08 * taper
 
 
 def stem(p, start, end, round_start, round_end, shrink=0.0):
@@ -107,10 +107,10 @@ def stem(p, start, end, round_start, round_end, shrink=0.0):
 
 def head(p):
     """The head alone: a pebble, fuller toward the nozzle, the stem blended out of its lower back."""
-    pebble = ellipsoid(p, numpy.array([0.0, 0.0, 0.0]), (7.7, 7.0, 7.2))
+    pebble = ellipsoid(p, numpy.array([0.0, 0.0, 0.0]), (7.3, 6.7, 6.9))
     fuller = ellipsoid(p, NOZZLE, (5.2, 5.3, 5.0))
     shape = blend(pebble, fuller, 2.5)
-    return blend(shape, stem(p, -6.0, STEM_LENGTH - FOOT, 0.0, 0.25), 3.2)
+    return blend(shape, stem(p, -6.0, STEM_LENGTH - FOOT, 0.0, 0.25), 1.4)
 
 
 def surface(field, origin, direction):
@@ -155,10 +155,8 @@ def slots():
     return [
         # The long vent on top of the head.
         Slot((-0.3, -0.3, 0.9), (1.0, 0.0, -0.2), 2.5, 0.72, 0.32, pill=True),
-        # The small vent on its front, by the nozzle.
-        Slot((0.55, -0.8, 0.12), (0.6, 0.0, 0.8), 1.05, 0.62, 0.28),
         # The skin sensor facing the ear.
-        Slot((0.3, 0.8, -0.35), (1.0, 0.0, 0.0), 0.95, 0.7, 0.22),
+        Slot((0.3, 0.8, -0.35), (1.0, 0.0, 0.0), 0.7, 0.5, 0.18),
     ]
 
 
@@ -267,7 +265,7 @@ def build():
     left = bud(m)
     right = mirrored(left)
     for side, shell in ((-1, left[0]), (1, right[0])):
-        shell.location = Vector((0.0128 * side, 0.0, 0.0))
+        shell.location = Vector((0.0145 * side, 0.0, 0.0))
         shell.scale = (-1, 1, 1) if side > 0 else (1, 1, 1)
-        shell.rotation_euler = (0.0, math.radians(-6 * side), math.radians(-18 * side))
+        shell.rotation_euler = (0.0, math.radians(-6 * side), math.radians(-48 * side))
     return left + right

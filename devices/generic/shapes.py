@@ -141,6 +141,8 @@ def mat(
             nodes.remove(node)
     bsdf = nodes["Principled BSDF"]
     bsdf.inputs["Base Color"].default_value = (*colour, 1.0)
+    # What the export keeps once it cuts the variation below.
+    bsdf.inputs["Roughness"].default_value = roughness
     bsdf.inputs["Metallic"].default_value = metallic
     bsdf.inputs["Coat Weight"].default_value = coat
     bsdf.inputs["Sheen Weight"].default_value = sheen
