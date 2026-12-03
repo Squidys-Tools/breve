@@ -38,8 +38,8 @@ widgets**. Calendar, Pomodoro and System stats are on to begin with. Saved in `H
 
 Every widget is a droplet, and the Droplet Store lists them all: under **Store** on the settings page, from
 **Store** beside **Done** while editing the Widgets page, or *Droplet Store…* in the tray icon's menu. Filter by
-shelf, or **Added** for the ones that are on. Click a droplet for what it does and anything it reaches beyond
-topsy for, such as your location. Its switch puts it on at the end of the Widgets page, or takes it out.
+shelf, or **Added** for the ones that are on. Each says in a line what it does and anything it reaches beyond
+topsy for, such as your location. Click one to put it on at the end of the Widgets page, or to take it out.
 Every droplet is built into topsy, so nothing is downloaded.
 
 ## Good to know

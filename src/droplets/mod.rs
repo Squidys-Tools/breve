@@ -37,75 +37,56 @@ pub(crate) const CATALOG: [Entry; 9] = [
     Entry::new::<calendar::State>("calendar", "Calendar", true).about(
         Category::Focus,
         Icon::Calendar,
-        "Today and the month at a glance",
-        "Today's date and its week number over a grid of the month, with today circled. The \
-         arrows browse other months; click today to come back.",
+        "Today, its week, and the month to browse",
         None,
     ),
     Entry::new::<pomodoro::State>("pomodoro", "Pomodoro", true).about(
         Category::Focus,
         Icon::Timer,
-        "Focus and break timer",
-        "Switch between Focus and Break, set the minutes, and start. The end of a phase chimes \
-         and passes through the notch, even with the tray folded away.",
+        "A focus and break timer that chimes at the end",
         None,
     ),
     Entry::new::<stats::State>("stats", "System stats", true).about(
         Category::System,
         Icon::Cpu,
-        "CPU and memory, live",
-        "CPU and memory as ring gauges, each with a rolling graph. Sampled once a second, only \
-         while you are looking at it.",
+        "CPU and memory as live gauges and graphs",
         None,
     ),
     Entry::new::<weather::State>("weather", "Weather", false).about(
         Category::Glance,
         Icon::SunCloud,
-        "The forecast where you are",
-        "The temperature now, today's high and low, and the next hours, from Open-Meteo. It asks \
-         only while the Widgets page is up and a new forecast is due.",
-        Some("Your location, from Windows"),
+        "Now, today's high and low, and the next hours",
+        Some("Uses your location"),
     ),
     Entry::new::<audio::State>("audio", "Audio", false).about(
         Category::Media,
         Icon::VolumeHigh,
-        "A volume slider for every app",
-        "Every app playing sound, with its own level and a mute button, after Windows' volume \
-         mixer.",
+        "A volume slider and mute for every app playing",
         None,
     ),
     Entry::new::<stay_awake::State>("awake", "Stay Awake", false).about(
         Category::System,
         Icon::Coffee,
-        "Keep the PC from sleeping",
-        "Keeps the PC and its screen awake, for as long as you choose or until you stop it. \
-         Quitting topsy lets it sleep again.",
+        "Keeps the PC and screen awake as long as you choose",
         None,
     ),
     Entry::new::<lyrics::State>("lyrics", "Lyrics", false).about(
         Category::Media,
         Icon::Music,
-        "Sing along to what is playing",
-        "The line being sung, with the one before and the one after, in time with the song. \
-         Lyrics come from LRCLIB.",
-        Some("Sends the song's title and artist to LRCLIB"),
+        "The line being sung, in time with the song",
+        Some("Looks songs up on LRCLIB"),
     ),
     Entry::new::<notifications::State>("notifications", "Notifications", false).about(
         Category::Glance,
         Icon::Bell,
-        "Your notifications, in the notch",
-        "What is in the notification center, newest first: click one to open its app, or clear \
-         them. A new one passes through the notch, unless Windows would hold its banner back.",
-        Some("Access to your notifications, which Windows asks for once"),
+        "Your notifications in the notch, to open or clear",
+        Some("Asks for notification access"),
     ),
     Entry::new::<ai_stats::State>("aistats", "AI stats", false).about(
         Category::Focus,
         Icon::Sparkles,
-        "A receipt of your coding agents",
-        "Your time with Claude Code and Codex, the tokens they used, what Claude's would have \
-         cost at API prices, and your streak. Click it for the last 7 days, the last 30, then \
-         Codex's plan limits.",
-        Some("Reads Claude Code's and Codex's transcripts on this PC"),
+        "A receipt of your Claude Code and Codex time",
+        Some("Reads their transcripts"),
     ),
 ];
 
@@ -150,11 +131,9 @@ pub(crate) struct Entry {
     pub(crate) name: &'static str,
     pub(crate) category: Category,
     pub(crate) icon: Icon,
-    /// One line under its name in the Store's list.
-    pub(crate) tagline: &'static str,
-    /// What it does, on its page in the Store.
-    pub(crate) description: &'static str,
-    /// What it reaches beyond topsy for, if anything: said before it is switched on.
+    /// What it does, in a line under its name in the Store.
+    pub(crate) line: &'static str,
+    /// What it reaches beyond topsy for, if anything: said beside the line, before it is on.
     pub(crate) needs: Option<&'static str>,
     on_at_first: bool,
     make: fn() -> Box<dyn Droplet>,
@@ -167,8 +146,7 @@ impl Entry {
             name,
             category: Category::Glance,
             icon: Icon::Widgets,
-            tagline: "",
-            description: "",
+            line: "",
             needs: None,
             on_at_first: on,
             make: make::<D>,
@@ -179,15 +157,13 @@ impl Entry {
         self,
         category: Category,
         icon: Icon,
-        tagline: &'static str,
-        description: &'static str,
+        line: &'static str,
         needs: Option<&'static str>,
     ) -> Self {
         Entry {
             category,
             icon,
-            tagline,
-            description,
+            line,
             needs,
             ..self
         }
@@ -386,11 +362,6 @@ pub(crate) fn ids() -> [&'static str; CATALOG.len()] {
     CATALOG.map(|entry| entry.id)
 }
 
-/// The catalog's entry for `id`.
-pub(crate) fn entry(id: &str) -> Option<&'static Entry> {
-    CATALOG.iter().find(|entry| entry.id == id)
-}
-
 /// The lineup as saved, or the first one if it never was.
 pub fn saved() -> Lineup {
     match SETTING.value() {
@@ -447,7 +418,7 @@ mod tests {
                 entry.id
             );
             assert!(
-                !entry.tagline.is_empty() && !entry.description.is_empty(),
+                !entry.line.is_empty(),
                 "{} needs `about` for its place in the Store",
                 entry.id
             );
