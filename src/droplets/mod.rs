@@ -128,6 +128,11 @@ pub(crate) trait Droplet: Any {
         None
     }
 
+    /// What it has running, as a Live Activity's countdown: the notch keeps it while it lasts.
+    fn live(&self) -> Option<Activity> {
+        None
+    }
+
     /// The lines it adds to the tray icon's menu while it is on, as things stand.
     fn menu(&self) -> Vec<MenuItem> {
         Vec::new()
@@ -312,6 +317,14 @@ impl State {
         if let Some(droplet) = self.droplets.get_mut(at) {
             droplet.configure(values);
         }
+    }
+
+    /// The countdowns of the droplets that are on, each under its droplet's key.
+    pub(crate) fn live(&self) -> Vec<(Key, Activity)> {
+        (CATALOG.iter().zip(&self.droplets))
+            .filter(|(entry, _)| self.lineup.contains(entry.id))
+            .filter_map(|(entry, droplet)| Some((Key::Countdown(entry.id), droplet.live()?)))
+            .collect()
     }
 
     /// The menu lines of the droplets that are on, in the lineup's order, each with its droplet's

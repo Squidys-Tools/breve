@@ -392,7 +392,7 @@ impl Setting {
             Setting::Screenshots => "Win+Shift+S captures wait on the shelf",
             Setting::VolumeHud => "The volume keys' level, in the notch",
             Setting::LockHud => "Caps Lock and Num Lock, on or off",
-            Setting::LiveActivities => "Downloads and Bluetooth audio",
+            Setting::LiveActivities => "Downloads, Bluetooth audio and timers",
             Setting::Updates => "Newer nightlies, installed on restart",
             Setting::QuickConvert => "A ring of conversions for Explorer's files",
         }

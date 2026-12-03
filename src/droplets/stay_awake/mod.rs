@@ -21,6 +21,7 @@ use crate::booking::Booking;
 use crate::icons::Icon;
 use crate::win32::power::KeepAwake;
 use crate::{Island, log};
+use model::activity::{Activity, Countdown};
 use model::droplet_options::{Kind, Opt, Values};
 use model::stay_awake::{Awake, StayAwake, Switching, Turning, Wheel, clock};
 
@@ -84,6 +85,17 @@ impl Droplet for State {
             self.screen = screen;
             self.request = None;
             self.sync();
+        }
+    }
+
+    /// A stay that is on, counting down in the notch if it is timed.
+    fn live(&self) -> Option<Activity> {
+        match self.stay.awake() {
+            Awake::On { ends } => Some(Activity::Countdown {
+                what: Countdown::Awake,
+                ends,
+            }),
+            Awake::Off | Awake::Paused { .. } => None,
         }
     }
 

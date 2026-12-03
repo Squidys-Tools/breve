@@ -15,7 +15,7 @@ use super::{Card, Droplet, Effect, MenuItem, keep_press};
 use crate::booking::Booking;
 use crate::icons::{self, Icon};
 use crate::{Island, log};
-use model::activity::{Activity, Key};
+use model::activity::{Activity, Countdown, Key};
 use model::droplet_options::{Kind, Opt, Values};
 use model::pomodoro::{Clock, Phase, Pomodoro, clock};
 
@@ -75,6 +75,21 @@ impl Droplet for State {
 
     fn card(&self) -> Option<&dyn Card> {
         Some(self)
+    }
+
+    /// A running phase, counting down in the notch.
+    fn live(&self) -> Option<Activity> {
+        let Clock::Running { ends } = self.timer.clock() else {
+            return None;
+        };
+        let what = match self.timer.phase() {
+            Phase::Focus => Countdown::Focus,
+            Phase::Break => Countdown::Break,
+        };
+        Some(Activity::Countdown {
+            what,
+            ends: Some(ends),
+        })
     }
 
     /// Start, pause or resume the phase, and reset one under way.

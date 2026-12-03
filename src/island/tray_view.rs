@@ -48,6 +48,10 @@ impl Island {
             Some(Effect::Refit) if self.mode == Mode::Tray => self.set_mode(Mode::Tray, cx),
             Some(Effect::Refit) | None => {}
         }
+        let live = self.droplets.live();
+        self.update_activities(cx, |activities| {
+            activities.sync_countdowns(live, Instant::now())
+        });
     }
 
     /// The media session changed: every droplet hears it, on or off.

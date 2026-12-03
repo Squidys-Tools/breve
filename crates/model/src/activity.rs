@@ -2,7 +2,8 @@
 //! stays while it grows, or [`STALL`] after it stops (paused or failed); a finished one, or earbuds
 //! coming and going, or a Pomodoro phase running out, passes after [`LINGER`]. Earbuds connecting
 //! first show as a card for [`CARD`], then shrink to the row. A zip or an extraction shows while it
-//! runs, and a failed one for [`FAILED`].
+//! runs, and a failed one for [`FAILED`]. A droplet's countdown (a Pomodoro phase, a stay awake)
+//! lasts while the droplet says it runs ([`Activities::sync_countdowns`]).
 //! The notch shows the [`SHOWN`] at the front, newest first.
 
 use std::path::PathBuf;
@@ -28,6 +29,8 @@ pub const JOB: Duration = Duration::from_secs(600);
 pub const FAILED: Duration = Duration::from_secs(6);
 /// How long a notification shows: long enough to read its title.
 pub const NOTICE: Duration = Duration::from_secs(5);
+/// A countdown goes when its droplet stops it; this only drops one that was never stopped.
+pub const HELD: Duration = Duration::from_secs(24 * 3600);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Key {
@@ -39,6 +42,16 @@ pub enum Key {
     Timer,
     /// The latest notification: a new one takes the last one's place.
     Notification,
+    /// A droplet's countdown, by the droplet's id.
+    Countdown(&'static str),
+}
+
+/// What a droplet counts down.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Countdown {
+    Focus,
+    Break,
+    Awake,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -78,6 +91,11 @@ pub enum Activity {
         app: String,
         title: String,
     },
+    /// Running until `ends`, or until stopped.
+    Countdown {
+        what: Countdown,
+        ends: Option<Instant>,
+    },
 }
 
 impl Activity {
@@ -88,6 +106,7 @@ impl Activity {
             Activity::Archiving { .. } => JOB,
             Activity::ArchiveFailed { .. } => FAILED,
             Activity::Notified { .. } => NOTICE,
+            Activity::Countdown { .. } => HELD,
             Activity::Downloaded { .. }
             | Activity::Connected { .. }
             | Activity::Disconnected { .. }
@@ -105,7 +124,8 @@ impl Activity {
             | Activity::PhaseOver { .. }
             | Activity::Archiving { .. }
             | Activity::ArchiveFailed { .. }
-            | Activity::Notified { .. } => false,
+            | Activity::Notified { .. }
+            | Activity::Countdown { .. } => false,
         }
     }
 
@@ -119,7 +139,8 @@ impl Activity {
             | Activity::Disconnected { .. }
             | Activity::PhaseOver { .. }
             | Activity::Archiving { .. }
-            | Activity::ArchiveFailed { .. } => false,
+            | Activity::ArchiveFailed { .. }
+            | Activity::Countdown { .. } => false,
         }
     }
 }
@@ -208,6 +229,33 @@ impl Activities {
         low
     }
 
+    /// Make the countdowns what the droplets say runs: `live`, each under its key. One that changed
+    /// updates in place, a new one comes to the front, and one no longer live goes. True if any
+    /// did.
+    pub fn sync_countdowns(&mut self, live: Vec<(Key, Activity)>, now: Instant) -> bool {
+        let before = self.entries.len();
+        self.entries.retain(|entry| match entry.activity {
+            Activity::Countdown { .. } => live.iter().any(|(key, _)| *key == entry.key),
+            Activity::Downloading { .. }
+            | Activity::Downloaded { .. }
+            | Activity::Connected { .. }
+            | Activity::Disconnected { .. }
+            | Activity::PhaseOver { .. }
+            | Activity::Archiving { .. }
+            | Activity::ArchiveFailed { .. }
+            | Activity::Notified { .. } => true,
+        });
+        let mut changed = self.entries.len() != before;
+        for (key, activity) in live {
+            let same = (self.entries.iter()).any(|e| e.key == key && e.activity == activity);
+            if !same {
+                self.place(key, activity, None, now);
+                changed = true;
+            }
+        }
+        changed
+    }
+
     /// Take one away at once (a cancelled download).
     pub fn remove(&mut self, key: &Key) {
         self.entries.retain(|e| &e.key != key);
@@ -274,8 +322,51 @@ mod tests {
                 | Activity::ArchiveFailed { name, .. } => name.clone(),
                 Activity::PhaseOver { ended } => format!("{ended:?}"),
                 Activity::Notified { title, .. } => title.clone(),
+                Activity::Countdown { what, .. } => format!("{what:?}"),
             })
             .collect()
+    }
+
+    #[test]
+    fn countdowns_follow_what_the_droplets_say_runs() {
+        let t = Instant::now();
+        let mut a = Activities::default();
+        let focus = |ends| Activity::Countdown {
+            what: Countdown::Focus,
+            ends,
+        };
+        let awake = Activity::Countdown {
+            what: Countdown::Awake,
+            ends: None,
+        };
+        let (timer, stay) = (Key::Countdown("pomodoro"), Key::Countdown("awake"));
+        let ends = Some(t + Duration::from_secs(1500));
+        assert!(a.sync_countdowns(vec![(timer.clone(), focus(ends))], t));
+        assert!(!a.sync_countdowns(vec![(timer.clone(), focus(ends))], t));
+        a.set(
+            Key::Timer,
+            Activity::PhaseOver {
+                ended: Phase::Break,
+            },
+            t,
+        );
+        assert!(a.sync_countdowns(
+            vec![(timer.clone(), focus(ends)), (stay.clone(), awake.clone())],
+            t
+        ));
+        assert_eq!(names(&a), ["Awake", "Break"]);
+        assert!(a.expire(t + HELD - Duration::from_secs(1)));
+        assert_eq!(
+            names(&a),
+            ["Awake", "Focus"],
+            "the phase's end passed; only stopping ends a countdown, long after its end"
+        );
+
+        let paused = t + Duration::from_secs(60);
+        assert!(a.sync_countdowns(vec![(stay.clone(), awake.clone())], paused));
+        assert_eq!(names(&a), ["Awake"]);
+        assert!(a.sync_countdowns(Vec::new(), paused));
+        assert!(a.is_empty());
     }
 
     #[test]
