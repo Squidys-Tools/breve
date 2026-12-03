@@ -12,7 +12,7 @@ use model::headset::render::{Model, Turntable};
 use model::headset::spin::FRAMES;
 
 /// A preview's frames to a row, and their size unless one is given: about the card's at 200%.
-const COLUMNS: u32 = 6;
+const COLUMNS: u32 = 12;
 const SIZE: u32 = 112;
 
 fn devices() -> PathBuf {
@@ -84,7 +84,7 @@ pub fn preview(model: &Path, out: &Path, size: Option<&String>) -> Result<(), St
     let bytes = std::fs::read(model).map_err(|err| format!("{}: {err}", model.display()))?;
     let parsed = Model::parse(&bytes).map_err(|err| format!("{}: {err}", model.display()))?;
     let started = Instant::now();
-    let frames = Turntable::new(parsed).frames(size);
+    let frames = Turntable::new(parsed).frames(0..FRAMES, size);
     println!("{FRAMES} frames at {size} px in {:?}", started.elapsed());
     let rows = (FRAMES as u32).div_ceil(COLUMNS);
     let mut sheet = RgbaImage::new(COLUMNS * size, rows * size);

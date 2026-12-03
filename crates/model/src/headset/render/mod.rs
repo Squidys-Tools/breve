@@ -7,6 +7,8 @@ pub mod glb;
 mod shade;
 mod vector;
 
+use std::ops::Range;
+
 use rayon::prelude::*;
 
 pub use glb::Model;
@@ -14,7 +16,7 @@ use glb::{Material, Vertex};
 use shade::LIGHTS;
 use vector::{Vec3, vec3};
 
-use super::spin::FRAMES;
+use super::spin::turn;
 
 /// studio.py's camera: where the turn starts, how far it looks down, its lens, and how much of
 /// the frame the model's bounding sphere fills.
@@ -24,7 +26,8 @@ const LENS: f32 = 85.0;
 const FILL: f32 = 0.92;
 /// Samples per pixel along each side, for smooth edges.
 const SUPERSAMPLE: u32 = 3;
-const SHADOW: u32 = 384;
+const SAMPLES: usize = (SUPERSAMPLE * SUPERSAMPLE) as usize;
+const SHADOW: u32 = 256;
 /// How far the shadow maps reach from the centre: the model fills a unit sphere.
 const REACH: f32 = 1.05;
 
@@ -68,11 +71,11 @@ impl Turntable {
         }
     }
 
-    /// The whole turn, [`FRAMES`] frames from the hero view, rendered in parallel.
-    pub fn frames(&self, size: u32) -> Vec<Rgba> {
-        (0..FRAMES)
+    /// The spin's frames `range` (of [`FRAMES`](super::spin::FRAMES), from the hero view), rendered in parallel.
+    pub fn frames(&self, range: Range<usize>, size: u32) -> Vec<Rgba> {
+        range
             .into_par_iter()
-            .map(|index| self.frame(360.0 * index as f32 / FRAMES as f32, size))
+            .map(|index| self.frame(turn(index), size))
             .collect()
     }
 
@@ -106,19 +109,30 @@ impl Turntable {
         for (pixel, rgba) in out.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let (px, py) = (pixel as u32 % size, pixel as u32 / size);
             let (mut sum, mut covered) = (Vec3::ZERO, 0u32);
+            // Each triangle in the pixel is shaded once, at its first sample: the samples
+            // find its edges, and light changes little across a pixel.
+            let mut shaded: [(u32, Vec3); SAMPLES] = [(u32::MAX, Vec3::ZERO); SAMPLES];
             for sy in 0..SUPERSAMPLE {
                 for sx in 0..SUPERSAMPLE {
                     let index = ((py * SUPERSAMPLE + sy) * wide + px * SUPERSAMPLE + sx) as usize;
                     let Some(hit) = target.hits[index] else {
                         continue;
                     };
-                    sum = sum + self.shade(&posed, hit, &camera, &shadows);
+                    let colour = match shaded.iter().find(|(seen, _)| *seen == hit.triangle) {
+                        Some(&(_, colour)) => colour,
+                        None => {
+                            let colour = self.shade(&posed, hit, &camera, &shadows);
+                            shaded[covered as usize] = (hit.triangle, colour);
+                            colour
+                        }
+                    };
+                    sum = sum + colour;
                     covered += 1;
                 }
             }
             if covered > 0 {
                 let colour = sum * (1.0 / covered as f32);
-                let alpha = covered as f32 / (SUPERSAMPLE * SUPERSAMPLE) as f32;
+                let alpha = covered as f32 / SAMPLES as f32;
                 rgba.copy_from_slice(&[
                     byte(colour.x),
                     byte(colour.y),
@@ -250,20 +264,27 @@ impl Target {
             let x1 = clamp(p0[0].max(p1[0]).max(p2[0]).ceil(), self.width);
             let y0 = clamp(p0[1].min(p1[1]).min(p2[1]).floor(), self.height);
             let y1 = clamp(p0[1].max(p1[1]).max(p2[1]).ceil(), self.height);
+            let inverse = 1.0 / area;
             for y in y0..y1 {
                 for x in x0..x1 {
                     let (sx, sy) = (x as f32 + 0.5, y as f32 + 0.5);
-                    let w0 = edge(p1, p2, sx, sy) / area;
-                    let w1 = edge(p2, p0, sx, sy) / area;
+                    let w0 = edge(p1, p2, sx, sy) * inverse;
+                    let w1 = edge(p2, p0, sx, sy) * inverse;
                     let w2 = 1.0 - w0 - w1;
                     if w0 < 0.0 || w1 < 0.0 || w2 < 0.0 {
+                        continue;
+                    }
+                    let at = (y * self.width + x) as usize;
+                    if self.hits.is_empty() {
+                        // Depth alone, seen straight on: no perspective to correct.
+                        let depth = w0 * p0[2] + w1 * p1[2] + w2 * p2[2];
+                        self.depth[at] = self.depth[at].min(depth);
                         continue;
                     }
                     let (q0, q1, q2) = (w0 * p0[3], w1 * p1[3], w2 * p2[3]);
                     let sum = q0 + q1 + q2;
                     let weights = [q0 / sum, q1 / sum, q2 / sum];
                     let depth = weights[0] * p0[2] + weights[1] * p1[2] + weights[2] * p2[2];
-                    let at = (y * self.width + x) as usize;
                     if depth < self.depth[at] {
                         self.depth[at] = depth;
                         if let Some(hit) = self.hits.get_mut(at) {

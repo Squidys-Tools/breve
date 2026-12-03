@@ -5,7 +5,7 @@ mod shelf_view;
 
 use std::time::Instant;
 
-use gpui::{AnyElement, Context, Div, ScrollWheelEvent, div, prelude::*, px};
+use gpui::{AnyElement, Context, Div, ScrollWheelEvent, Window, div, prelude::*, px};
 
 use crate::droplets::{self, Droplet, Effect};
 use crate::island::PEEK_LINGER;
@@ -229,11 +229,11 @@ impl Island {
 
     /// What the peek says: the HUD, the Live Activities, a droplet's line, the playing title with
     /// its art, or what is on the shelf.
-    pub(crate) fn peek_content(&self, cx: &mut Context<Self>) -> Div {
+    pub(crate) fn peek_content(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         if let Some(hud) = self.hud.peek() {
             return hud;
         }
-        if let Some(activities) = self.activity.peek(self.scale, cx) {
+        if let Some(activities) = self.activity.peek(self.scale, window, cx) {
             return activities;
         }
         let count = self.shelf.len();

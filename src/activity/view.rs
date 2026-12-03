@@ -5,7 +5,7 @@
 
 use std::time::{Duration, Instant};
 
-use gpui::{AnyElement, ClickEvent, Context, Div, div, prelude::*, px, rgb, rgba};
+use gpui::{AnyElement, ClickEvent, Context, Div, Window, div, prelude::*, px, rgb, rgba};
 
 use super::State;
 use super::card::{self, Picture};
@@ -26,8 +26,6 @@ use model::transform::size;
 const ONE: f32 = 280.0;
 const TWO: f32 = 440.0;
 pub(super) const DIM: u32 = 0xffffff99;
-/// The spin's redraws, about 60 a second, for its moment only.
-const FRAME_TIME: Duration = Duration::from_millis(16);
 const ORANGE: u32 = 0xff9f0a;
 const BLUE: u32 = 0x0a84ff;
 
@@ -45,7 +43,12 @@ impl State {
     }
 
     /// The activities in the dropped notch, if any are on. A peek opened to look shows them too.
-    pub(crate) fn peek(&self, scale: f32, cx: &mut Context<Island>) -> Option<Div> {
+    pub(crate) fn peek(
+        &self,
+        scale: f32,
+        window: &mut Window,
+        cx: &mut Context<Island>,
+    ) -> Option<Div> {
         if let Some((_, Activity::Connected { name, form, power })) = self.list.card() {
             let size = (card::ART * scale).round() as u32;
             let picture = match self
@@ -58,10 +61,12 @@ impl State {
                     self.card_since.set(Some(since));
                     let (frame, turning) = spin::frame_at(since.elapsed());
                     if turning {
-                        self.spinning.book(FRAME_TIME, cx, |_, cx| cx.notify());
+                        // Each of the display's frames, for the spin's moment only: a timer is held to
+                        // Windows' 15.6 ms tick, and would wait two.
+                        window.request_animation_frame();
                     }
-                    frames
-                        .get(frame)
+                    // Still drawing past where the spin has got to: hold the last frame in.
+                    (frames.get(frame).or(frames.last()))
                         .cloned()
                         .map_or(Picture::Glyph, Picture::Frame)
                 }

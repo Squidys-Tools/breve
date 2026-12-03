@@ -1,12 +1,18 @@
-//! A headset's turntable: [`FRAMES`] views a full turn apart, starting from the hero view, drawn
-//! by [`render`](super::render). It plays once as the headset connects, easing out onto the hero
-//! view.
+//! A headset's turntable: one turn from the hero view, easing out back onto it, drawn by
+//! [`render`](super::render) as [`FRAMES`] frames, one for each of a 60 Hz display's over the
+//! [`SPIN`]: the slow end of the turn moves a little each frame, not in jumps between views.
 
 use std::time::Duration;
 
-pub const FRAMES: usize = 24;
 /// How long the turn takes.
 pub const SPIN: Duration = Duration::from_millis(1400);
+pub const FRAMES: usize = 84;
+
+/// How far the model has turned, in degrees past the hero view, at frame `index`.
+pub fn turn(index: usize) -> f32 {
+    let t = index as f32 / FRAMES as f32;
+    360.0 * (1.0 - (1.0 - t).powi(3))
+}
 
 /// The frame to show `elapsed` into the spin, and whether it is still turning.
 pub fn frame_at(elapsed: Duration) -> (usize, bool) {
@@ -14,8 +20,7 @@ pub fn frame_at(elapsed: Duration) -> (usize, bool) {
         return (0, false);
     }
     let t = elapsed.as_secs_f32() / SPIN.as_secs_f32();
-    let eased = 1.0 - (1.0 - t).powi(3);
-    ((eased * FRAMES as f32).round() as usize % FRAMES, true)
+    ((t * FRAMES as f32).round() as usize % FRAMES, true)
 }
 
 #[cfg(test)]
@@ -33,10 +38,11 @@ mod tests {
         let mut seen: Vec<usize> = frames.clone();
         seen.sort_unstable();
         seen.dedup();
-        assert_eq!(seen.len(), FRAMES, "every view shows once on the way round");
-        let forward = frames.windows(2).all(|w| w[1] >= w[0] || w[1] == 0);
-        assert!(forward, "it only turns one way");
-        let early = frame_at(SPIN / 4).0;
-        assert!(early > FRAMES / 3, "it starts fast and slows down: {early}");
+        assert_eq!(seen.len(), FRAMES, "every frame shows on the way round");
+        assert!(frames.windows(2).all(|w| w[1] >= w[0] || w[1] == 0));
+        assert_eq!(turn(0), 0.0);
+        assert!(turn(FRAMES / 4) > 180.0, "it starts fast");
+        let last = turn(FRAMES) - turn(FRAMES - 1);
+        assert!(last < 0.1, "and settles in steps too small to see: {last}");
     }
 }

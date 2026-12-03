@@ -58,7 +58,6 @@ pub struct State {
     /// The headsets' turntables, and when the card showing first drew, for its one spin.
     art: Art,
     card_since: Cell<Option<Instant>>,
-    spinning: Booking,
     /// A countdown's next second, while one shows.
     ticking: Booking,
 }
@@ -195,6 +194,7 @@ impl State {
         self.list.expire(now);
         if self.list.card().is_none() {
             self.card_since.set(None);
+            self.art.release(cx);
         }
         self.generation += 1;
         if let Some(at) = self.list.next_expiry() {
