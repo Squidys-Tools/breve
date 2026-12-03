@@ -5,7 +5,7 @@ mod shelf_view;
 
 use std::time::Instant;
 
-use gpui::{Context, Div, ScrollWheelEvent, div, prelude::*, px};
+use gpui::{AnyElement, Context, Div, ScrollWheelEvent, div, prelude::*, px};
 
 use crate::droplets::{self, Droplet, Effect};
 use crate::island::PEEK_LINGER;
@@ -272,7 +272,10 @@ impl Island {
             return (w, h);
         }
         let (page_w, page_h) = match self.pager.page() {
-            Page::Home => (w, now_playing::HEIGHT),
+            Page::Home => {
+                let pane = self.droplets.pane().map_or(0.0, |pane| pane.width());
+                (w + pane, now_playing::HEIGHT)
+            }
             Page::Shelf => (frame::SHELF_WIDTH, h),
             Page::Widgets => self.droplets.size(),
             Page::Settings => (settings::WIDTH, self.settings.height(h)),
@@ -325,6 +328,31 @@ impl Island {
         }
     }
 
+    /// The player, with a droplet's pane beside it while one is open.
+    fn home(&self, cx: &mut Context<Self>) -> AnyElement {
+        let badge = self.droplets.badge(cx);
+        let player = self.media.player(self.media_shown(), badge, cx);
+        let Some(pane) = self.droplets.pane() else {
+            return player.into_any_element();
+        };
+        div()
+            .flex()
+            .flex_row()
+            .child(
+                div()
+                    .w(px(Mode::Tray.size().0))
+                    .flex_shrink_0()
+                    .child(player),
+            )
+            .child(
+                div()
+                    .w(px(pane.width()))
+                    .flex_shrink_0()
+                    .child(pane.render(true, cx)),
+            )
+            .into_any_element()
+    }
+
     /// The expanded tray: the page that is up. After a page turn it slides in from the page's
     /// side.
     pub(crate) fn tray_content(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -333,7 +361,7 @@ impl Island {
         let (w, h) = self.size_for(Mode::Tray);
         let slide = self.pager.slide();
         let page = match self.pager.page() {
-            Page::Home => self.media.player(self.media_shown(), cx).into_any_element(),
+            Page::Home => self.home(cx),
             Page::Shelf => self.shelf_section(cx).into_any_element(),
             Page::Widgets => self.droplets.page(self.widgets_visible(), cx),
             Page::Settings => self.settings.view(h, cx).into_any_element(),

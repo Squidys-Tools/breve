@@ -67,6 +67,21 @@ pub(crate) trait Droplet: Any {
         None
     }
 
+    /// A badge after the title of the player on Home, if it adds to what plays.
+    fn badge(&self, _cx: &mut Context<Island>) -> Option<AnyElement> {
+        None
+    }
+
+    /// A pane beside the player on Home while it has one open, as tall as the player.
+    fn pane(&self) -> Option<Box<dyn Card + '_>> {
+        None
+    }
+
+    /// Advance its own motion by `dt` seconds; true while it still moves.
+    fn step(&mut self, _dt: f32) -> bool {
+        false
+    }
+
     /// Its line in the peek, if it has something to say at a glance.
     fn peek(&self, _cx: &mut Context<Island>) -> Option<Glance> {
         None
@@ -202,11 +217,26 @@ impl State {
         }
     }
 
-    /// The peek's line from the first droplet in the lineup with something to say.
-    pub(crate) fn peek(&self, cx: &mut Context<Island>) -> Option<Glance> {
+    /// The droplets that are on, in the lineup's order.
+    fn on(&self) -> impl Iterator<Item = &dyn Droplet> {
         (self.lineup.ids().iter())
             .filter_map(|id| CATALOG.iter().position(|entry| entry.id == *id))
-            .find_map(|at| self.droplets[at].peek(cx))
+            .map(|at| self.droplets[at].as_ref())
+    }
+
+    /// The peek's line from the first droplet in the lineup with something to say.
+    pub(crate) fn peek(&self, cx: &mut Context<Island>) -> Option<Glance> {
+        self.on().find_map(|droplet| droplet.peek(cx))
+    }
+
+    /// The player's badge from the first droplet in the lineup with one.
+    pub(crate) fn badge(&self, cx: &mut Context<Island>) -> Option<AnyElement> {
+        self.on().find_map(|droplet| droplet.badge(cx))
+    }
+
+    /// The pane beside the player, from the first droplet in the lineup with one open.
+    pub(crate) fn pane(&self) -> Option<Box<dyn Card + '_>> {
+        self.on().find_map(|droplet| droplet.pane())
     }
 
     /// The countdowns of the droplets that are on, each under its droplet's key.
@@ -307,9 +337,10 @@ impl State {
         self.edit = Spring::new(0.0, SpringConfig::ISLAND);
     }
 
-    /// Advance the page's springs; true while either still moves.
+    /// Advance the page's springs and every droplet's motion; true while any still moves.
     pub(crate) fn step(&mut self, dt: f32) -> bool {
-        self.edit.step(dt) | self.reveal.step(dt)
+        let page = self.edit.step(dt) | self.reveal.step(dt);
+        (self.droplets.iter_mut()).fold(page, |moving, droplet| droplet.step(dt) | moving)
     }
 
     fn set_editing(&mut self, editing: bool) -> Option<Effect> {

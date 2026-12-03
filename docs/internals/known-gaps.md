@@ -50,8 +50,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   track. Two sessions of one app (two browser tabs) are told apart by their order, so a tab closing can move a
   switch to its neighbour. Not checked on the desktop yet: apps that report art late or not at all, and an app that
   never answers a button.
-- **Floating player.** No lyrics (they are a widget only), *Playing Next* queue or motion art, as Droppy's has:
-  the media session Windows shares tells neither of the last two. It stays up over a fullscreen app, and a swipe skips only from a touchpad
+- **Floating player.** No lyrics (they are on the Widgets page and beside the notch's player only), *Playing
+  Next* queue or motion art, as Droppy's has: the media session Windows shares tells neither of the last two. It stays up over a fullscreen app, and a swipe skips only from a touchpad
   and not over its buttons. Dragged to a monitor of another DPI, it relies on GPUI's DPI-change handling as the
   basket does; untested. The tray's button shows whether it is out as of the tray's last redraw. Dragging it
   back onto the notch doesn't put it away; its cross does.
@@ -97,7 +97,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   Widgets page next shows, leaves out system sounds, and its slider stops following a drag that leaves the
   slider's row. Stay Awake forgets a running stay when topsy quits, and a stay running out, or the droplet
   switched off while on, wasn't checked live. Lyrics come from LRCLIB only and follow the position the app
-  reports, and a song looked up while LRCLIB was unreachable is asked again only when the Widgets page next
+  reports, line by line: LRCLIB seldom times single words, so there is no word-by-word fill, and GPUI can't blur
+  text, so the lines to come fade by opacity alone, and a song looked up while LRCLIB was unreachable is asked again only when the Widgets page next
   shows. Notifications show toasts' text and their app's icon, not their pictures or buttons; when several
   arrive at once the notch shows the newest, and while Do not disturb or a Focus session is on it shows
   nothing, even from the apps they allow through. Windows writes its notification database about two seconds

@@ -19,7 +19,8 @@ after another as the page turns.
   the mug, or click a length on it, to pick how long: ∞ until you stop it, or ten minutes at a time up to five
   hours. Then click the mug to start. The ring around it counts the time down. Pause lets the computer sleep
   again but keeps the time left for when you resume; Stop ends it.
-- **Lyrics**: the words of the song playing, line by line as it is sung, with the line before and the next one.
+- **Lyrics**: the words of the song playing, line by line as it is sung: the line being sung in white, the
+  next ones fading below it, the one just sung above. The words glide up as each new line starts.
 - **Notifications**: what is in Windows' notification center, newest first. Click one to open its app, hover
   and click × to dismiss it, or *Clear* to dismiss them all. While it is on, a new notification also shows in
   the notch for a moment; click it there to open its app.
@@ -48,7 +49,9 @@ Some droplets reach beyond the Widgets page while they are on:
 
 - The Pomodoro and Stay Awake add a line to the tray icon's menu to start or stop them, count down in the notch
   while they run, and say so when you rest on the top edge while they are paused.
-- Lyrics shows the line being sung when you rest on the top edge.
+- Lyrics shows the line being sung when you rest on the top edge, and a small **L** badge after the song's
+  title in the Home player once it has found the words. Click the badge to open the lyrics beside the player;
+  click it again to close them.
 - **Checksum** has no widget: it adds *Copy SHA-256* to the right-click menu of files on the shelf and in the
   basket. For several files it copies a line each, with the name after, as `sha256sum` writes them.
 

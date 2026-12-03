@@ -19,8 +19,9 @@ widgets are the first droplets; their own decisions are in [Shelf widgets](widge
 - **Surfaces are optional methods.** The trait's methods all have defaults; a droplet answers only the moments
   and surfaces it uses: a tile on the Widgets page (`card`), options in a pane of the Store (`OPTIONS` in its
   catalog line, read back through `configure`), lines in the tray icon's menu (`menu`), a line in the peek
-  (`peek`), a countdown among the Live Activities (`live`) and lines in a file's right-click menu
-  (`shelf_actions`). The island's code for each surface asks every droplet that is on, in lineup order, so a
+  (`peek`), a countdown among the Live Activities (`live`), lines in a file's right-click menu
+  (`shelf_actions`), and a badge after the Home player's title with a pane it opens beside the player (`badge`,
+  `pane`). `step` advances a droplet's own motion each frame, as the island's springs are. The island's code for each surface asks every droplet that is on, in lineup order, so a
   droplet switched off leaves every surface without being told to. A new kind is a new method with a default of
   nothing, added with the first droplet that needs it.
 - **Live Activities are pulled.** A droplet says what is running now (`live`); after every `update_droplets`

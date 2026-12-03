@@ -1,17 +1,21 @@
-//! The lyrics card, after Droppy's: the line being sung, with the one before and the one after,
-//! from LRCLIB; the line alone is the peek's while a song plays. It hears every media event to keep
-//! its own copy of what plays, looks a song up only while its card or the peek is on screen, and
-//! books its next redraw for when the next line starts. Words without times are spread over the track (`Sheet::spread`). The rules are in
-//! `model::lyrics`.
+//! Lyrics, after Droppy's: the words of the song playing, from LRCLIB, line by line as it is
+//! sung. They show on a card, in a pane beside the player that the badge after its title opens,
+//! and, the line alone, in the peek. It hears every media event to keep its own copy of what plays,
+//! looks a song up only while one of those is on screen, and books its next redraw for when the
+//! next line starts. Words without times are spread over the track (`Sheet::spread`). The rules
+//! are in `model::lyrics`; the look is in [`view`].
+
+mod view;
 
 use std::cell::Cell;
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
-use gpui::{AnyElement, Context, Div, FontWeight, Hsla, MouseButton, div, prelude::*, px, rgba};
+use gpui::{AnyElement, Context, Div, MouseButton, ScrollHandle, div, prelude::*, px};
 
-use super::{Card, Droplet, Glance, keep_press};
-use crate::icons::{self, Icon};
+use self::view::{Glide, Look, column, header, note};
+use super::{Card, Droplet, Effect, Glance, keep_press};
+use crate::icons::Icon;
 use crate::log::LogErr;
 use crate::win32::http::{self, Response};
 use crate::{Island, log};
@@ -19,9 +23,8 @@ use model::lyrics::{self, HOST, LIMIT, Sheet, Song, Words};
 use model::media::{Event, NowPlaying};
 
 const WIDTH: f32 = 248.0;
-const TEXT: u32 = 0xffffffff;
-const DIM: u32 = 0xffffff73;
-const FAINT: u32 = 0xffffff4d;
+/// The pane beside the player.
+const PANE_WIDTH: f32 = 260.0;
 /// Songs looked up, so going back to one doesn't ask again.
 const REMEMBERED: usize = 16;
 /// The line changes a hair after its stamp, so the timer never lands just short.
@@ -44,9 +47,26 @@ pub struct State {
     asking: Cell<bool>,
     /// When the booked redraw fires; a later booking for the same moment is skipped.
     next: Cell<Option<Instant>>,
-    /// The peek showed a line, which a seek must redraw.
-    peeked: Cell<bool>,
+    /// The card, the pane, the badge or the peek drew, so a seek or an answer must redraw.
+    drawn: Cell<bool>,
+    /// The pane beside the player is open.
+    open: bool,
+    /// When the line the column last drew gives way to the next: the frame that draws the next
+    /// glides to it, from the places `lines` holds.
+    turn: Cell<Option<Instant>>,
+    lines: ScrollHandle,
+    glide: Glide,
 }
+
+/// Where the words are drawn.
+#[derive(Clone, Copy)]
+enum Surface {
+    Card,
+    Pane,
+}
+
+/// The pane, as a card beside the player.
+struct Pane<'a>(&'a State);
 
 impl State {
     fn song(&self) -> Option<(Song, bool)> {
@@ -105,9 +125,28 @@ impl State {
         self.found.retain(|(s, _)| s != &song);
         self.found.push_front((song, lookup));
         self.found.truncate(REMEMBERED);
-        if visible {
+        if visible || self.drawn.get() {
             cx.notify();
         }
+    }
+
+    /// The badge was clicked: open the pane, or close it. Words that couldn't be fetched are
+    /// asked for again.
+    fn toggle(&mut self) -> Option<Effect> {
+        self.open = !self.open;
+        self.turn.set(None);
+        self.glide.stop();
+        if self.open {
+            self.forget_failed();
+        }
+        Some(Effect::Refit)
+    }
+
+    fn forget_failed(&mut self) {
+        self.found.retain(|(_, lookup)| match lookup {
+            Lookup::Failed => false,
+            Lookup::Found(_) | Lookup::Missing => true,
+        });
     }
 
     /// Redraw when the next line starts, unless a redraw is booked for then already.
@@ -134,67 +173,125 @@ impl State {
         .detach();
     }
 
-    fn draw(&self, visible: bool, cx: &mut Context<Island>) -> AnyElement {
-        let card = div()
-            .id("lyrics")
+    fn draw(&self, surface: Surface, visible: bool, cx: &mut Context<Island>) -> AnyElement {
+        self.drawn.set(true);
+        let look = match surface {
+            Surface::Card => view::CARD,
+            Surface::Pane => view::PANE,
+        };
+        let song = self.song();
+        let frame = div()
             .size_full()
-            .py(px(4.0))
             .flex()
             .flex_col()
-            .gap(px(6.0))
             .on_mouse_down(MouseButton::Left, cx.listener(keep_press));
-        let Some((song, playing)) = self.song() else {
-            return card
-                .child(header(None))
-                .child(note("Nothing playing"))
-                .into_any_element();
+        let frame = match surface {
+            Surface::Card => (frame.id("lyrics").py(px(4.0)).gap(px(6.0)))
+                .child(header(song.as_ref().map(|(song, _)| song))),
+            Surface::Pane => (frame.id("lyrics-pane").pt(px(12.0)).pb(px(10.0)))
+                .pl(px(4.0))
+                .pr(px(16.0)),
         };
-        let card = card.child(header(Some(&song)));
+        frame
+            .child(self.words(song, look, visible, cx))
+            .into_any_element()
+    }
+
+    /// The words of `song` at the point it has reached, or a note of why there are none.
+    fn words(
+        &self,
+        song: Option<(Song, bool)>,
+        look: Look,
+        visible: bool,
+        cx: &mut Context<Island>,
+    ) -> Div {
+        let Some((song, playing)) = song else {
+            return note("Nothing playing", look);
+        };
         let lookup = self.lookup(&song);
         if lookup.is_none() && visible && !self.asking.get() {
             self.ask(song, cx);
         }
-        let progress = self.now.progress(Instant::now());
-        let sheet = match lookup {
-            None => return card.child(note("Looking for lyrics…")).into_any_element(),
-            Some(Lookup::Missing) => return card.child(note("No lyrics found")).into_any_element(),
-            Some(Lookup::Failed) => {
-                return card.child(note("Couldn't reach LRCLIB")).into_any_element();
-            }
-            Some(Lookup::Found(Words::Instrumental)) => {
-                return card.child(note("Instrumental")).into_any_element();
-            }
-            Some(Lookup::Found(Words::Synced(sheet))) => Some(sheet),
-            Some(Lookup::Found(Words::Plain(words))) => match progress {
-                Some(progress) => Sheet::spread(&words, progress.length),
-                None => return card.child(verse(Some(0), &words)).into_any_element(),
+        let (texts, current) = match lookup {
+            None => return note("Looking for lyrics…", look),
+            Some(Lookup::Missing) => return note("No lyrics found", look),
+            Some(Lookup::Failed) => return note("Couldn't reach LRCLIB", look),
+            Some(Lookup::Found(Words::Instrumental)) => return note("Instrumental", look),
+            Some(Lookup::Found(Words::Synced(sheet))) => self.follow(&sheet, playing, visible, cx),
+            Some(Lookup::Found(Words::Plain(words))) => match self.now.progress(Instant::now()) {
+                Some(progress) => match Sheet::spread(&words, progress.length) {
+                    Some(sheet) => self.follow(&sheet, playing, visible, cx),
+                    None => return note("No lyrics found", look),
+                },
+                None => (words, Some(0)),
             },
         };
-        let Some(sheet) = sheet else {
-            return card.child(note("No lyrics found")).into_any_element();
-        };
+        column(&texts, current, look, &self.glide, &self.lines)
+    }
+
+    /// The sheet's lines and the one being sung, with a redraw booked for the next and the turn
+    /// to it noted.
+    fn follow(
+        &self,
+        sheet: &Sheet,
+        playing: bool,
+        visible: bool,
+        cx: &mut Context<Island>,
+    ) -> (Vec<String>, Option<usize>) {
+        let progress = self.now.progress(Instant::now());
         let position = progress.map_or(Duration::ZERO, |p| p.elapsed);
         // Without a timeline, or past its end, the line never moves: nothing to wake for.
-        if visible
-            && playing
-            && let Some(progress) = progress
-            && let Some(after) = sheet.until_next(position)
-            && position + after < progress.length
-        {
+        let after = (progress.filter(|_| playing))
+            .and_then(|p| Some((p, sheet.until_next(position)?)))
+            .filter(|(p, after)| position + *after < p.length)
+            .map(|(_, after)| after);
+        self.turn.set(after.map(|after| Instant::now() + after));
+        if visible && let Some(after) = after {
             self.book(after, cx);
         }
-        let texts: Vec<String> = sheet.lines().iter().map(|l| l.text.clone()).collect();
-        let current = sheet.current(position);
-        card.child(verse(current, &texts)).into_any_element()
+        let texts = sheet.lines().iter().map(|l| l.text.clone()).collect();
+        (texts, sheet.current(position))
     }
 }
 
 impl Droplet for State {
     fn shown(&mut self, _cx: &mut Context<Island>) {
-        self.found.retain(|(_, lookup)| match lookup {
-            Lookup::Failed => false,
-            Lookup::Found(_) | Lookup::Missing => true,
-        });
+        self.forget_failed();
+    }
+
+    /// The badge, once the song's words are found, or while the pane is open.
+    fn badge(&self, cx: &mut Context<Island>) -> Option<AnyElement> {
+        let (song, _) = self.song()?;
+        self.drawn.set(true);
+        let lookup = self.lookup(&song);
+        if lookup.is_none() && !self.asking.get() {
+            self.ask(song, cx);
+        }
+        let words = match lookup {
+            Some(Lookup::Found(Words::Synced(_) | Words::Plain(_))) => true,
+            Some(Lookup::Found(Words::Instrumental) | Lookup::Missing | Lookup::Failed) | None => {
+                false
+            }
+        };
+        (words || self.open).then(|| view::badge(self.open, cx).into_any_element())
+    }
+
+    fn pane(&self) -> Option<Box<dyn Card + '_>> {
+        self.open.then(|| Box::new(Pane(self)) as Box<dyn Card>)
+    }
+
+    /// Any redraw can be the first to show the next line (the player's bars redraw often), so
+    /// the glide starts on the frame that crosses the turn, measured from the frame before.
+    fn step(&mut self, dt: f32) -> bool {
+        if self.turn.get().is_some_and(|turn| Instant::now() >= turn) {
+            self.turn.set(None);
+            if let Some(sung) = self.lines.bounds_for_item(1)
+                && let Some(next) = self.lines.bounds_for_item(2)
+            {
+                self.glide.start(f32::from(next.top() - sung.top()));
+            }
+        }
+        self.glide.step(dt)
     }
 
     /// The line being sung, while a song with timed words plays.
@@ -225,7 +322,7 @@ impl Droplet for State {
             .text
             .trim()
             .to_owned();
-        self.peeked.set(!text.is_empty());
+        self.drawn.set(true);
         (!text.is_empty()).then_some(Glance {
             icon: Icon::Music,
             color: 0xffffff,
@@ -237,7 +334,10 @@ impl Droplet for State {
     fn switched_off(&mut self, _cx: &mut Context<Island>) {
         self.found.clear();
         self.next.set(None);
-        self.peeked.set(false);
+        self.drawn.set(false);
+        self.open = false;
+        self.turn.set(None);
+        self.glide.stop();
     }
 
     fn media(&mut self, event: &Event, visible: bool, cx: &mut Context<Island>) {
@@ -247,10 +347,12 @@ impl Droplet for State {
         };
         let changed = self.now.apply(event.clone());
         if changed || seek {
-            // Where the next line starts may have moved. A booking or a line in the peek means the
-            // words are on screen; the last line books nothing, so the peek is tracked on its own.
+            // Where the next line starts may have moved, and the column jumps there. A booking
+            // means the words are on screen; the last line books nothing, so drawing is tracked too.
+            self.turn.set(None);
+            self.glide.stop();
             let booked = self.next.take().is_some();
-            if self.peeked.take() || booked || visible {
+            if self.drawn.take() || booked || visible {
                 cx.notify();
             }
         }
@@ -267,7 +369,17 @@ impl Card for State {
     }
 
     fn render(&self, visible: bool, cx: &mut Context<Island>) -> AnyElement {
-        self.draw(visible, cx)
+        self.draw(Surface::Card, visible, cx)
+    }
+}
+
+impl Card for Pane<'_> {
+    fn width(&self) -> f32 {
+        PANE_WIDTH
+    }
+
+    fn render(&self, visible: bool, cx: &mut Context<Island>) -> AnyElement {
+        self.0.draw(Surface::Pane, visible, cx)
     }
 }
 
@@ -291,88 +403,4 @@ fn search(song: &Song, length: Option<Duration>) -> Lookup {
     } else {
         Lookup::Missing
     }
-}
-
-/// The note, the song's title and artist.
-fn header(song: Option<&Song>) -> Div {
-    let title = match song {
-        Some(song) if song.artist.is_empty() => song.title.clone(),
-        Some(song) => format!("{} · {}", song.title, song.artist),
-        None => "Lyrics".into(),
-    };
-    div()
-        .flex()
-        .flex_row()
-        .items_center()
-        .gap(px(5.0))
-        .flex_shrink_0()
-        .child(icons::icon(Icon::Music, 11.0, rgba(DIM)).flex_shrink_0())
-        .child(
-            div()
-                .flex_1()
-                .min_w(px(0.0))
-                .truncate()
-                .text_size(px(10.0))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(rgba(DIM))
-                .child(title),
-        )
-}
-
-fn note(text: &'static str) -> Div {
-    div()
-        .flex_1()
-        .flex()
-        .items_center()
-        .text_size(px(13.0))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(rgba(FAINT))
-        .child(text)
-}
-
-/// The line before `current`, `current` large, and the one after. Before the first line, a rest
-/// shows with the first line next; a pause between verses reads as a rest too.
-fn verse(current: Option<usize>, texts: &[String]) -> Div {
-    let text = |at: Option<usize>| {
-        let line = at.and_then(|at| texts.get(at)).map(String::as_str);
-        match line {
-            Some("") => "♪".to_string(),
-            Some(line) => line.to_string(),
-            None => String::new(),
-        }
-    };
-    let (before, now, after) = match current {
-        Some(at) => (at.checked_sub(1), text(Some(at)), Some(at + 1)),
-        None => (None, "♪".into(), Some(0)),
-    };
-    div()
-        .flex_1()
-        .min_h(px(0.0))
-        .flex()
-        .flex_col()
-        .justify_center()
-        .gap(px(3.0))
-        .child(side(text(before), rgba(FAINT)))
-        .child(
-            div()
-                .text_size(px(14.0))
-                .line_height(px(17.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(rgba(TEXT))
-                .line_clamp(2)
-                .text_ellipsis()
-                .child(now),
-        )
-        .child(side(text(after), rgba(DIM)))
-}
-
-fn side(text: String, color: impl Into<Hsla>) -> Div {
-    div()
-        .h(px(13.0))
-        .text_size(px(11.0))
-        .line_height(px(13.0))
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(color)
-        .truncate()
-        .child(text)
 }
