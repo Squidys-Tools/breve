@@ -53,9 +53,11 @@ Procedural detail plugged into a material shows in Cycles only, so a part's look
 values; set them to its average look. The export brings the model under 24,000 triangles.
 
 - **The generic shapes** are code: `devices/generic/over_ear.py`, `stem_buds.py`, `buds.py` and `speaker.py`,
-  each a `build()` that models the shape at real size with the helpers in `shapes.py` (lofted shells, swept
-  parts, blended bodies). Their `model.glb` is compiled into topsy, so every headset has a picture. `cargo
-  devices generic` exports all four, or one.
+  each a `build()`. The headphones and the speaker are modelled at real size with the helpers in `shapes.py`
+  (lofted shells, swept parts). Both earbud shapes show their charging case, imported from a CC BY model kept
+  as published in the shape's folder (`source.glb`, credited in its `LICENSE`), with logos and printing left
+  out and the finish set in code. Their `model.glb` is compiled into topsy, so every headset has a picture.
+  `cargo devices generic` exports all four, or one.
 - **A model of its own** goes in `devices/<slug>/model.blend`; `cargo devices render devices/<slug>` exports
   it. It must be the contributor's own work or CC0/CC-BY, with a `LICENSE` beside it; never a maker's
   marketing render or CAD file. topsy doesn't download per-model pictures yet, so for now every headset shows

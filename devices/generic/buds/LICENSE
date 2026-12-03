@@ -1,0 +1,12 @@
+source.glb, and the model.glb exported from it, are based on:
+
+  "Samsung Galaxy Buds Live" by DatSketch
+  https://sketchfab.com/3d-models/samsung-galaxy-buds-live-7e4a0f2202144b91b4c47ffbfdf94584
+  licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+source.glb is the file as published (glTF, by way of the Nocturne model library). model.glb is
+changed: the logo is removed, the case recoloured, and the mesh reduced, by
+devices/generic/buds.py and devices/export.py.
+
+Samsung and Galaxy Buds are trademarks of Samsung Electronics. topsy is not affiliated with or
+endorsed by Samsung; the model stands for stemless earbuds in general.

@@ -1,0 +1,12 @@
+source.glb, and the model.glb exported from it, are based on:
+
+  "AirPods Pro" by eltayerkebulan
+  https://sketchfab.com/3d-models/airpods-pro-2a97b522bd1e43ffa342e4a19ff21e35
+  licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+source.glb is the file as published (glTF, by way of the Nocturne model library). model.glb is
+changed: the printing on the case's back is removed, the shell recoloured, and the mesh reduced,
+by devices/generic/stem_buds.py and devices/export.py.
+
+AirPods is a trademark of Apple Inc. topsy is not affiliated with or endorsed by Apple; the model
+stands for stem earbuds in general.
