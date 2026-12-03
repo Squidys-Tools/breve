@@ -16,6 +16,7 @@ use crate::booking::Booking;
 use crate::icons::{self, Icon};
 use crate::{Island, log};
 use model::activity::{Activity, Key};
+use model::droplet_options::{Kind, Opt, Values};
 use model::pomodoro::{Clock, Phase, Pomodoro, clock};
 
 const WIDTH: f32 = 176.0;
@@ -26,9 +27,26 @@ const GREY: u32 = 0xffffff26;
 const BUTTON: f32 = 30.0;
 const STEP: f32 = 22.0;
 
+pub(super) const OPTIONS: &[Opt] = &[
+    Opt {
+        key: "chime",
+        label: "Chime",
+        line: "A sound as a phase runs out",
+        kind: Kind::Switch { on: true },
+    },
+    Opt {
+        key: "continue",
+        label: "Keep going",
+        line: "Each phase starts the next by itself",
+        kind: Kind::Switch { on: false },
+    },
+];
+
 #[derive(Default)]
 pub struct State {
     timer: Pomodoro,
+    chime: bool,
+    keep_going: bool,
     /// The countdown's next second.
     ticking: Booking,
     /// Bumped on every change, so only the latest end timer finishes the phase.
@@ -48,6 +66,11 @@ impl Droplet for State {
     fn switched_off(&mut self, _cx: &mut Context<Island>) {
         self.timer.reset();
         self.generation += 1;
+    }
+
+    fn configure(&mut self, values: &Values) {
+        self.chime = values.is_on("chime");
+        self.keep_going = values.is_on("continue");
     }
 
     fn card(&self) -> Option<&dyn Card> {
@@ -173,7 +196,13 @@ impl State {
         };
         log(&format!("pomodoro {ended:?} over"));
         self.generation += 1;
-        crate::win32::sound::chime();
+        if self.chime {
+            crate::win32::sound::chime();
+        }
+        if self.keep_going {
+            self.timer.start(now);
+            self.book_end(now, cx);
+        }
         if visible {
             cx.notify();
         }

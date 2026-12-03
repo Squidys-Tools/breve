@@ -7,8 +7,10 @@ use gpui::{Context, Div, FontWeight, MouseButton, Stateful, div, prelude::*, px,
 use super::about::about;
 use super::controls::{PAD_Y, button, dot, grid, keep_press, pressable, row, switch};
 use super::store::{self, Store};
+use crate::droplets::{CATALOG, options};
 use crate::settings::Setting;
 use crate::{Island, clipboard, config, droplets, quick_convert, update, win32};
+use model::droplet_options::Values;
 use model::droplets::Lineup;
 use model::hotkey::{DEFAULT, Heard, Hotkey, Recorded, Refused};
 
@@ -50,6 +52,8 @@ impl Section {
 pub enum Effect {
     Setting(Setting, bool),
     Lineup(Lineup),
+    /// Droplet `at` (its place in the catalog) was set to these.
+    Options(usize, Values),
     /// The page wants another height: the open tray springs to it.
     Refit,
     Redraw,
@@ -60,6 +64,8 @@ pub struct State {
     on: [bool; Setting::ALL.len()],
     keep_days: u32,
     pub(super) lineup: Lineup,
+    /// Each droplet's options, in the catalog's order.
+    pub(super) options: Vec<Values>,
     pub(super) store: Store,
     shortcut: Hotkey,
     /// Waiting for Quick convert's new shortcut to be pressed.
@@ -75,6 +81,7 @@ impl Default for State {
             on: [false; Setting::ALL.len()],
             keep_days: clipboard::DEFAULT_DAYS,
             lineup: Lineup::new([]),
+            options: Vec::new(),
             store: Store::default(),
             shortcut: DEFAULT,
             recording: false,
@@ -91,6 +98,7 @@ impl State {
         self.on = Setting::ALL.map(Setting::is_on);
         self.keep_days = clipboard::keep_days();
         self.lineup = droplets::saved();
+        self.options = CATALOG.iter().map(options::saved).collect();
         self.shortcut = quick_convert::shortcut();
         self.taken = quick_convert::taken();
     }

@@ -20,7 +20,15 @@ use super::{Card, Droplet, Effect, keep_press};
 use crate::booking::Booking;
 use crate::win32::power::KeepAwake;
 use crate::{Island, log};
+use model::droplet_options::{Kind, Opt, Values};
 use model::stay_awake::{Awake, StayAwake, Switching, Turning, Wheel, clock};
+
+pub(in crate::droplets) const OPTIONS: &[Opt] = &[Opt {
+    key: "screen",
+    label: "Keep the screen on",
+    line: "Off, the PC stays awake but the screen may turn off",
+    kind: Kind::Switch { on: true },
+}];
 
 const WIDTH: f32 = 170.0;
 const ORANGE: u32 = 0xff9f0a;
@@ -38,6 +46,8 @@ pub struct State {
     parting: Option<Look>,
     /// Held exactly while `stay` is on, unless Windows refused it.
     request: Option<KeepAwake>,
+    /// The request keeps the display on too.
+    screen: bool,
     ticking: Booking,
     /// Bumped on every change, so only the latest end timer switches it off.
     generation: u64,
@@ -64,6 +74,16 @@ impl Droplet for State {
     fn switched_off(&mut self, _cx: &mut Context<Island>) {
         self.stay.stop();
         self.sync();
+    }
+
+    /// A held request is made again with the screen's new say.
+    fn configure(&mut self, values: &Values) {
+        let screen = values.is_on("screen");
+        if screen != self.screen {
+            self.screen = screen;
+            self.request = None;
+            self.sync();
+        }
     }
 
     fn card(&self) -> Option<&dyn Card> {
@@ -172,7 +192,7 @@ impl State {
     fn sync(&mut self) {
         self.generation += 1;
         match (self.stay.is_on(), self.request.is_some()) {
-            (true, false) => match KeepAwake::new() {
+            (true, false) => match KeepAwake::new(self.screen) {
                 Ok(request) => self.request = Some(request),
                 Err(error) => log(&format!("stay awake refused: {error}")),
             },

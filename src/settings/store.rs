@@ -1,15 +1,16 @@
 //! The Droplet Store, a section of the settings page, after Droppy's: every droplet topsy has,
 //! on shelves, each with a line on what it does, what it reaches beyond topsy for, and a switch.
 //! A click anywhere on its row flips it; switched on, it joins the end of the Widgets page's
-//! lineup. The list glides under the wheel, its rows come in one after another, and a switch's
-//! knob springs across; each motion books frames only until it settles.
+//! lineup. A droplet with options has a gear that opens its pane (`pane`). The list glides under
+//! the wheel, its rows come in one after another, a pane slides in, and a switch's knob springs
+//! across; each motion books frames only until it settles.
 
 use gpui::{
     Context, Div, FontWeight, ScrollWheelEvent, Stateful, div, linear_color_stop, linear_gradient,
     prelude::*, px, rgb, rgba,
 };
 
-use super::controls::{DIM, FILL, PAD_Y, pressable, switch_at};
+use super::controls::{DIM, FILL, FILL_HOVER, PAD_Y, pressable, switch_at};
 use super::page::{Effect, State};
 use crate::Island;
 use crate::droplets::{CATALOG, Category, Entry};
@@ -29,8 +30,9 @@ const ROW: f32 = 44.0;
 const VIEWPORT: f32 = HEIGHT - 2.0 * PAD_Y - HEADER - GAP;
 /// The fade over the top of a scrolled list.
 const FADE: f32 = 14.0;
-/// How far a row rises as it comes in.
+/// How far a row rises, and a pane slides, as it comes in.
 const RISE: f32 = 10.0;
+const SLIDE: f32 = 24.0;
 /// Where the springs below rest when all the way in.
 const FULL: f32 = 100.0;
 /// Softer than the island's, so the rows' stagger reads.
@@ -72,6 +74,10 @@ pub(crate) struct Store {
     reveal: Spring,
     /// The switch flipped last, its knob from 0 (off) to 100 (on).
     flip: Option<(&'static str, Spring)>,
+    /// The droplet whose pane is open, by its place in the catalog; none for the list.
+    pane: Option<usize>,
+    /// 0 to 100 as a pane slides in.
+    turn: Spring,
 }
 
 impl Default for Store {
@@ -81,6 +87,8 @@ impl Default for Store {
             scroll: SmoothScroll::default(),
             reveal: Spring::new(FULL, REVEAL),
             flip: None,
+            pane: None,
+            turn: Spring::new(FULL, SpringConfig::ISLAND),
         }
     }
 }
@@ -88,15 +96,24 @@ impl Default for Store {
 impl Store {
     /// The list comes on screen, or changes under the filter: from the top, its rows coming in.
     pub(super) fn shown(&mut self) {
+        self.pane = None;
         self.scroll.reset();
         self.reveal = Spring::new(0.0, REVEAL);
         self.reveal.set_target(FULL);
     }
 
+    /// Droplet `at`'s pane slides in over the list.
+    pub(super) fn open(&mut self, at: usize) {
+        self.pane = Some(at);
+        self.scroll.reset();
+        self.turn = Spring::new(0.0, SpringConfig::ISLAND);
+        self.turn.set_target(FULL);
+    }
+
     /// Advance its motion; true while any of it still moves.
     pub(super) fn step(&mut self, dt: f32) -> bool {
         let flip = self.flip.as_mut().is_some_and(|(_, knob)| knob.step(dt));
-        self.scroll.step(dt) | self.reveal.step(dt) | flip
+        self.scroll.step(dt) | self.reveal.step(dt) | self.turn.step(dt) | flip
     }
 }
 
@@ -114,7 +131,10 @@ impl State {
     }
 
     fn wheel(&mut self, delta: f32) -> Option<Effect> {
-        let content = self.listed().count() as f32 * ROW;
+        let content = match self.store.pane {
+            Some(_) => 0.0,
+            None => self.listed().count() as f32 * ROW,
+        };
         self.store.scroll.fit(content, VIEWPORT);
         self.store.scroll.wheel(delta);
         Some(Effect::Redraw)
@@ -132,10 +152,18 @@ impl State {
         effect.or(Some(Effect::Redraw))
     }
 
-    /// The Store: its filters over the list.
+    /// The Store: its filters over the list, or a droplet's pane.
     pub(super) fn store(&self, cx: &mut Context<Island>) -> Div {
-        let body = self.list(cx);
-        let header = self.filters(cx);
+        let (header, body) = match self.store.pane {
+            Some(at) => {
+                let turn = self.store.turn.value / FULL;
+                let pane = (self.pane(at, cx).relative())
+                    .left(px((1.0 - turn) * SLIDE))
+                    .opacity(turn.clamp(0.0, 1.0));
+                (self.pane_header(at, cx), pane)
+            }
+            None => (self.filters(cx), self.list(cx)),
+        };
         let viewport = div()
             .id("store")
             .flex_1()
@@ -232,6 +260,19 @@ impl State {
     /// A droplet on a shelf: a click anywhere on it flips its switch.
     fn row(&self, at: usize, entry: &'static Entry, cx: &mut Context<Island>) -> Stateful<Div> {
         let (id, on) = (entry.id, self.lineup.contains(entry.id));
+        let gear = (!entry.options.is_empty()).then(|| {
+            pressable(div().id(("store-gear", at)), cx, move |state| {
+                state.open_pane(Some(at))
+            })
+            .size(px(24.0))
+            .flex_none()
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded_full()
+            .hover(|gear| gear.bg(rgba(FILL_HOVER)))
+            .child(icon(Icon::Settings, 13.0, rgba(DIM)))
+        });
         let needs = entry.needs.map(|needs| {
             (div().flex_none().text_color(rgba(0xffffffb3))).child(format!("· {needs}"))
         });
@@ -274,6 +315,7 @@ impl State {
                         .children(needs),
                 ),
         )
+        .children(gear)
         .child(div().p(px(4.0)).child(switch_at(self.knob(id, on))))
     }
 

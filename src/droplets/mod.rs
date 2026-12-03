@@ -11,6 +11,7 @@ mod audio;
 mod calendar;
 mod lyrics;
 mod notifications;
+pub(crate) mod options;
 mod page;
 mod pomodoro;
 mod stats;
@@ -25,6 +26,7 @@ use crate::autostart::RegString;
 use crate::icons::Icon;
 use crate::{Island, config, log};
 use model::activity::{Activity, Key};
+use model::droplet_options::{Opt, Values};
 use model::droplets::Lineup;
 use model::media;
 use model::spring::{Spring, SpringConfig};
@@ -34,42 +36,50 @@ use model::spring::{Spring, SpringConfig};
 /// Stay Awake too, three tiles fill a row; and Lyrics, Notifications and AI stats wait to be asked
 /// for.
 pub(crate) const CATALOG: [Entry; 9] = [
-    Entry::new::<calendar::State>("calendar", "Calendar", true).about(
-        Category::Focus,
-        Icon::Calendar,
-        "Today, its week, and the month to browse",
-        None,
-    ),
-    Entry::new::<pomodoro::State>("pomodoro", "Pomodoro", true).about(
-        Category::Focus,
-        Icon::Timer,
-        "A focus and break timer that chimes at the end",
-        None,
-    ),
+    Entry::new::<calendar::State>("calendar", "Calendar", true)
+        .about(
+            Category::Focus,
+            Icon::Calendar,
+            "Today, its week, and the month to browse",
+            None,
+        )
+        .options(calendar::OPTIONS),
+    Entry::new::<pomodoro::State>("pomodoro", "Pomodoro", true)
+        .about(
+            Category::Focus,
+            Icon::Timer,
+            "A focus and break timer that chimes at the end",
+            None,
+        )
+        .options(pomodoro::OPTIONS),
     Entry::new::<stats::State>("stats", "System stats", true).about(
         Category::System,
         Icon::Cpu,
         "CPU and memory as live gauges and graphs",
         None,
     ),
-    Entry::new::<weather::State>("weather", "Weather", false).about(
-        Category::Glance,
-        Icon::SunCloud,
-        "Now, today's high and low, and the next hours",
-        Some("Uses your location"),
-    ),
+    Entry::new::<weather::State>("weather", "Weather", false)
+        .about(
+            Category::Glance,
+            Icon::SunCloud,
+            "Now, today's high and low, and the next hours",
+            Some("Uses your location"),
+        )
+        .options(weather::OPTIONS),
     Entry::new::<audio::State>("audio", "Audio", false).about(
         Category::Media,
         Icon::VolumeHigh,
         "A volume slider and mute for every app playing",
         None,
     ),
-    Entry::new::<stay_awake::State>("awake", "Stay Awake", false).about(
-        Category::System,
-        Icon::Coffee,
-        "Keeps the PC and screen awake as long as you choose",
-        None,
-    ),
+    Entry::new::<stay_awake::State>("awake", "Stay Awake", false)
+        .about(
+            Category::System,
+            Icon::Coffee,
+            "Keeps the PC and screen awake as long as you choose",
+            None,
+        )
+        .options(stay_awake::OPTIONS),
     Entry::new::<lyrics::State>("lyrics", "Lyrics", false).about(
         Category::Media,
         Icon::Music,
@@ -110,6 +120,9 @@ pub(crate) trait Droplet: Any {
     /// is on screen.
     fn media(&mut self, _event: &media::Event, _visible: bool, _cx: &mut Context<Island>) {}
 
+    /// Its options were read, at launch, or changed on its pane in the Store.
+    fn configure(&mut self, _values: &Values) {}
+
     /// Its card on the Widgets page, if it has one.
     fn card(&self) -> Option<&dyn Card> {
         None
@@ -135,6 +148,8 @@ pub(crate) struct Entry {
     pub(crate) line: &'static str,
     /// What it reaches beyond topsy for, if anything: said beside the line, before it is on.
     pub(crate) needs: Option<&'static str>,
+    /// What it can be set to, on its pane in the Store.
+    pub(crate) options: &'static [Opt],
     on_at_first: bool,
     make: fn() -> Box<dyn Droplet>,
 }
@@ -148,6 +163,7 @@ impl Entry {
             icon: Icon::Widgets,
             line: "",
             needs: None,
+            options: &[],
             on_at_first: on,
             make: make::<D>,
         }
@@ -167,6 +183,10 @@ impl Entry {
             needs,
             ..self
         }
+    }
+
+    const fn options(self, options: &'static [Opt]) -> Self {
+        Entry { options, ..self }
     }
 }
 
@@ -238,7 +258,13 @@ impl Default for State {
                 true => Lineup::new([]),
                 false => saved(),
             },
-            droplets: CATALOG.iter().map(|entry| (entry.make)()).collect(),
+            droplets: (CATALOG.iter())
+                .map(|entry| {
+                    let mut droplet = (entry.make)();
+                    droplet.configure(&options::saved(entry));
+                    droplet
+                })
+                .collect(),
             editing: false,
             edit: Spring::new(0.0, SpringConfig::ISLAND),
             reveal: Spring::new(FULL, REVEAL),
@@ -260,6 +286,13 @@ impl State {
     pub(crate) fn get_mut<D: Droplet>(&mut self) -> Option<&mut D> {
         (self.droplets.iter_mut())
             .find_map(|droplet| (droplet.as_mut() as &mut dyn Any).downcast_mut::<D>())
+    }
+
+    /// Droplet `at`'s options changed on its pane (they are saved already).
+    pub(crate) fn configure(&mut self, at: usize, values: &Values) {
+        if let Some(droplet) = self.droplets.get_mut(at) {
+            droplet.configure(values);
+        }
     }
 
     /// Topsy started.

@@ -18,6 +18,7 @@ pub mod clip_list;
 pub mod clipboard;
 pub mod dib;
 pub mod download;
+pub mod droplet_options;
 pub mod droplets;
 pub mod edge;
 pub mod escape;

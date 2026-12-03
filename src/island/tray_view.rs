@@ -113,6 +113,9 @@ impl Island {
                     droplets.set_lineup(lineup, visible, cx)
                 });
             }
+            Some(settings::Effect::Options(at, values)) => {
+                self.droplets.configure(at, &values);
+            }
             Some(settings::Effect::Refit) if self.mode == Mode::Tray => {
                 self.set_mode(Mode::Tray, cx)
             }

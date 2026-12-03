@@ -16,7 +16,18 @@ use crate::log::LogErr;
 use crate::win32::http::{self, Response};
 use crate::win32::location;
 use crate::{Island, log};
+use model::droplet_options::{Kind, Opt, Values};
 use model::weather::{self, Condition, Forecast, HOST, Hour, LIMIT, Problem, Show, Unit, Weather};
+
+pub(super) const OPTIONS: &[Opt] = &[Opt {
+    key: "units",
+    label: "Temperature",
+    line: "Automatic follows your Windows region",
+    kind: Kind::Choice {
+        choices: &["Automatic", "Celsius", "Fahrenheit"],
+        chosen: 0,
+    },
+}];
 
 const WIDTH: f32 = 184.0;
 const RADIUS: f32 = 16.0;
@@ -31,6 +42,8 @@ pub struct State {
     weather: Weather,
     /// A fetch is on its way; at most one at a time.
     fetching: Cell<bool>,
+    /// The unit picked, if not the region's.
+    unit: Option<Unit>,
 }
 
 impl State {
@@ -80,11 +93,12 @@ impl State {
     /// seconds at worst.
     fn fetch(&self, cx: &mut Context<Island>) {
         self.fetching.set(true);
+        let unit = self.unit;
         let (sender, receiver) = async_channel::bounded(1);
         let spawned = std::thread::Builder::new()
             .name("topsy-weather".into())
             .spawn(move || {
-                sender.send_blocking(fetch()).log_err();
+                sender.send_blocking(fetch(unit)).log_err();
             });
         if let Err(err) = spawned {
             eprintln!("topsy: no weather thread: {err}");
@@ -93,7 +107,7 @@ impl State {
             let result = receiver.recv().await.unwrap_or(Err(Problem::Failed));
             this.update(cx, |this, cx| {
                 this.update_droplet(cx, |weather: &mut State, visible, cx| {
-                    weather.fetched(result, visible, cx);
+                    weather.fetched(unit, result, visible, cx);
                     None
                 });
             })
@@ -102,8 +116,11 @@ impl State {
         .detach();
     }
 
+    /// A forecast fetched in `unit` arrived. One asked for before the unit changed is dropped,
+    /// and the next render asks again.
     fn fetched(
         &mut self,
+        unit: Option<Unit>,
         result: Result<Forecast, Problem>,
         visible: bool,
         cx: &mut Context<Island>,
@@ -113,6 +130,12 @@ impl State {
             result.as_ref().map(|f| f.temperature)
         ));
         self.fetching.set(false);
+        if unit != self.unit {
+            if visible {
+                cx.notify();
+            }
+            return;
+        }
         self.weather.record(Instant::now(), result);
         if visible {
             cx.notify();
@@ -121,6 +144,19 @@ impl State {
 }
 
 impl Droplet for State {
+    /// A new unit forgets the forecast, so the next look fetches one in it.
+    fn configure(&mut self, values: &Values) {
+        let unit = match values.get("units") {
+            1 => Some(Unit::Celsius),
+            2 => Some(Unit::Fahrenheit),
+            _ => None,
+        };
+        if unit != self.unit {
+            self.unit = unit;
+            self.weather = Weather::default();
+        }
+    }
+
     fn card(&self) -> Option<&dyn Card> {
         Some(self)
     }
@@ -136,16 +172,17 @@ impl Card for State {
     }
 }
 
-fn fetch() -> Result<Forecast, Problem> {
+/// `unit`: the one picked, or none for the region's.
+fn fetch(unit: Option<Unit>) -> Result<Forecast, Problem> {
     let (latitude, longitude) = location::locate().map_err(|err| match err {
         location::Error::Off => Problem::NoLocation,
         location::Error::Unavailable => Problem::Failed,
     })?;
-    let unit = if location::us_units() {
+    let unit = unit.unwrap_or(if location::us_units() {
         Unit::Fahrenheit
     } else {
         Unit::Celsius
-    };
+    });
     match http::get(HOST, &weather::path(latitude, longitude, unit), LIMIT) {
         Response::Body(body) => weather::parse(&body).map_err(|err| {
             eprintln!("topsy: unreadable forecast: {err}");

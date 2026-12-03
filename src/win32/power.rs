@@ -13,12 +13,12 @@ use windows::core::{PWSTR, w};
 
 use crate::log::LogErr;
 
-/// Held, the system and the display stay awake; dropped, they may sleep again. Unlike
+/// Held, the system (and the display, if asked) stays awake; dropped, it may sleep again. Unlike
 /// `SetThreadExecutionState`, the request belongs to no thread.
 pub struct KeepAwake(HANDLE);
 
 impl KeepAwake {
-    pub fn new() -> windows::core::Result<Self> {
+    pub fn new(display: bool) -> windows::core::Result<Self> {
         let context = REASON_CONTEXT {
             Version: POWER_REQUEST_CONTEXT_VERSION,
             Flags: POWER_REQUEST_CONTEXT_SIMPLE_STRING,
@@ -32,7 +32,9 @@ impl KeepAwake {
         // SAFETY: a request handle of our own, open until drop.
         unsafe {
             PowerSetRequest(request.0, PowerRequestSystemRequired)?;
-            PowerSetRequest(request.0, PowerRequestDisplayRequired)?;
+            if display {
+                PowerSetRequest(request.0, PowerRequestDisplayRequired)?;
+            }
         }
         Ok(request)
     }
