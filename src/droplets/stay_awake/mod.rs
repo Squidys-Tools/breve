@@ -16,7 +16,7 @@ use gpui::{
     prelude::*, px,
 };
 
-use super::{Card, Droplet, Effect, MenuItem, keep_press};
+use super::{Card, Droplet, Effect, Glance, MenuItem, keep_press};
 use crate::booking::Booking;
 use crate::icons::Icon;
 use crate::win32::power::KeepAwake;
@@ -86,6 +86,19 @@ impl Droplet for State {
             self.request = None;
             self.sync();
         }
+    }
+
+    /// A paused stay, and the time it has left.
+    fn peek(&self, _cx: &mut Context<Island>) -> Option<Glance> {
+        let Awake::Paused { left } = self.stay.awake() else {
+            return None;
+        };
+        Some(Glance {
+            icon: Icon::Coffee,
+            color: ORANGE,
+            text: "Stay Awake paused".into(),
+            detail: Some(clock(left)),
+        })
     }
 
     /// A stay that is on, counting down in the notch if it is timed.

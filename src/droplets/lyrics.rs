@@ -1,7 +1,7 @@
 //! The lyrics card, after Droppy's: the line being sung, with the one before and the one after,
-//! from LRCLIB. It hears every media event to keep its own copy of what plays, looks a song up
-//! only while the Widgets page is on screen, and books its next redraw for when the next line
-//! starts. Words without times are spread over the track (`Sheet::spread`). The rules are in
+//! from LRCLIB; the line alone is the peek's while a song plays. It hears every media event to keep
+//! its own copy of what plays, looks a song up only while its card or the peek is on screen, and
+//! books its next redraw for when the next line starts. Words without times are spread over the track (`Sheet::spread`). The rules are in
 //! `model::lyrics`.
 
 use std::cell::Cell;
@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use gpui::{AnyElement, Context, Div, FontWeight, Hsla, MouseButton, div, prelude::*, px, rgba};
 
-use super::{Card, Droplet, keep_press};
+use super::{Card, Droplet, Glance, keep_press};
 use crate::icons::{self, Icon};
 use crate::log::LogErr;
 use crate::win32::http::{self, Response};
@@ -118,12 +118,11 @@ impl State {
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(after + LATE).await;
             this.update(cx, |this, cx| {
-                this.update_droplet(cx, |lyrics: &mut State, visible, cx| {
+                this.update_droplet(cx, |lyrics: &mut State, _, cx| {
+                    // The card or the peek booked it; once neither draws, nothing books again.
                     if lyrics.next.get() == Some(at) {
                         lyrics.next.set(None);
-                        if visible {
-                            cx.notify();
-                        }
+                        cx.notify();
                     }
                     None
                 });
@@ -194,6 +193,42 @@ impl Droplet for State {
             Lookup::Failed => false,
             Lookup::Found(_) | Lookup::Missing => true,
         });
+    }
+
+    /// The line being sung, while a song with timed words plays.
+    fn peek(&self, cx: &mut Context<Island>) -> Option<Glance> {
+        let (song, playing) = self.song()?;
+        if !playing {
+            return None;
+        }
+        let Some(lookup) = self.lookup(&song) else {
+            if !self.asking.get() {
+                self.ask(song, cx);
+            }
+            return None;
+        };
+        let Lookup::Found(Words::Synced(sheet)) = lookup else {
+            return None;
+        };
+        let progress = self.now.progress(Instant::now())?;
+        let position = progress.elapsed;
+        if let Some(after) = sheet.until_next(position)
+            && position + after < progress.length
+        {
+            self.book(after, cx);
+        }
+        let text = sheet
+            .lines()
+            .get(sheet.current(position)?)?
+            .text
+            .trim()
+            .to_owned();
+        (!text.is_empty()).then_some(Glance {
+            icon: Icon::Music,
+            color: 0xffffff,
+            text,
+            detail: None,
+        })
     }
 
     fn switched_off(&mut self, _cx: &mut Context<Island>) {

@@ -227,8 +227,8 @@ impl Island {
         }
     }
 
-    /// What the peek says: the HUD, the Live Activities, the playing title with its art, or what
-    /// is on the shelf.
+    /// What the peek says: the HUD, the Live Activities, a droplet's line, the playing title with
+    /// its art, or what is on the shelf.
     pub(crate) fn peek_content(&self, cx: &mut Context<Self>) -> Div {
         if let Some(hud) = self.hud.peek() {
             return hud;
@@ -237,6 +237,9 @@ impl Island {
             return activities;
         }
         let count = self.shelf.len();
+        if let Some(glance) = self.droplets.peek(cx) {
+            return glance.render(count);
+        }
         if let Some(hint) = (self.media).peek_hint(count, self.media_shown(), cx) {
             return hint;
         }

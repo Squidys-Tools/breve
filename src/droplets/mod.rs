@@ -10,6 +10,7 @@ mod ai_stats;
 mod audio;
 mod calendar;
 mod catalog;
+mod glance;
 mod lyrics;
 mod notifications;
 pub(crate) mod options;
@@ -24,6 +25,7 @@ use std::any::Any;
 use gpui::{AnyElement, Context, MouseDownEvent, Window};
 
 pub(crate) use catalog::{CATALOG, Category, Entry};
+pub(crate) use glance::Glance;
 
 use crate::autostart::RegString;
 use crate::icons::Icon;
@@ -59,6 +61,11 @@ pub(crate) trait Droplet: Any {
 
     /// Its card on the Widgets page, if it has one.
     fn card(&self) -> Option<&dyn Card> {
+        None
+    }
+
+    /// Its line in the peek, if it has something to say at a glance.
+    fn peek(&self, _cx: &mut Context<Island>) -> Option<Glance> {
         None
     }
 
@@ -167,6 +174,13 @@ impl State {
         if let Some(droplet) = self.droplets.get_mut(at) {
             droplet.configure(values);
         }
+    }
+
+    /// The peek's line from the first droplet in the lineup with something to say.
+    pub(crate) fn peek(&self, cx: &mut Context<Island>) -> Option<Glance> {
+        (self.lineup.ids().iter())
+            .filter_map(|id| CATALOG.iter().position(|entry| entry.id == *id))
+            .find_map(|at| self.droplets[at].peek(cx))
     }
 
     /// The countdowns of the droplets that are on, each under its droplet's key.

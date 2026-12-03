@@ -11,7 +11,7 @@ use gpui::{
     px, rgb, rgba,
 };
 
-use super::{Card, Droplet, Effect, MenuItem, keep_press};
+use super::{Card, Droplet, Effect, Glance, MenuItem, keep_press};
 use crate::booking::Booking;
 use crate::icons::{self, Icon};
 use crate::{Island, log};
@@ -75,6 +75,23 @@ impl Droplet for State {
 
     fn card(&self) -> Option<&dyn Card> {
         Some(self)
+    }
+
+    /// A paused phase, and the time it has left.
+    fn peek(&self, _cx: &mut Context<Island>) -> Option<Glance> {
+        let Clock::Paused { left } = self.timer.clock() else {
+            return None;
+        };
+        let text = match self.timer.phase() {
+            Phase::Focus => "Focus paused",
+            Phase::Break => "Break paused",
+        };
+        Some(Glance {
+            icon: Icon::Timer,
+            color: ORANGE,
+            text: text.into(),
+            detail: Some(clock(left)),
+        })
     }
 
     /// A running phase, counting down in the notch.
