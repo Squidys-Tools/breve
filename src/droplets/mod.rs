@@ -127,6 +127,25 @@ pub(crate) trait Droplet: Any {
     fn card(&self) -> Option<&dyn Card> {
         None
     }
+
+    /// The lines it adds to the tray icon's menu while it is on, as things stand.
+    fn menu(&self) -> Vec<MenuItem> {
+        Vec::new()
+    }
+
+    /// Its menu line with `action` was chosen.
+    fn chosen(&mut self, _action: u8, _cx: &mut Context<Island>) -> Option<Effect> {
+        None
+    }
+}
+
+/// A line a droplet adds to the tray icon's menu.
+pub(crate) struct MenuItem {
+    /// With `&` before its access key, if it has one.
+    pub(crate) label: &'static str,
+    pub(crate) icon: Icon,
+    /// What the droplet is told when it is chosen.
+    pub(crate) action: u8,
 }
 
 /// A droplet's card on the Widgets page: as tall as every card, as wide as it says.
@@ -293,6 +312,34 @@ impl State {
         if let Some(droplet) = self.droplets.get_mut(at) {
             droplet.configure(values);
         }
+    }
+
+    /// The menu lines of the droplets that are on, in the lineup's order, each with its droplet's
+    /// place in the catalog.
+    pub(crate) fn menu(&self) -> Vec<(usize, MenuItem)> {
+        (self.lineup.ids().iter())
+            .filter_map(|id| CATALOG.iter().position(|entry| entry.id == *id))
+            .flat_map(|at| {
+                self.droplets[at]
+                    .menu()
+                    .into_iter()
+                    .map(move |item| (at, item))
+            })
+            .collect()
+    }
+
+    /// Droplet `at`'s menu line with `action` was chosen; one switched off since is not told.
+    pub(crate) fn chosen(
+        &mut self,
+        at: usize,
+        action: u8,
+        cx: &mut Context<Island>,
+    ) -> Option<Effect> {
+        let entry = CATALOG.get(at)?;
+        if !self.lineup.contains(entry.id) {
+            return None;
+        }
+        self.droplets.get_mut(at)?.chosen(action, cx)
     }
 
     /// Topsy started.

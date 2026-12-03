@@ -24,6 +24,8 @@ pub(super) enum Item {
     Options,
     Settings,
     Store,
+    /// A droplet's line, by its place in the menu's droplet lines.
+    Droplet(usize),
     AddHeadset,
     Update(Nightly),
     Quit,
@@ -41,6 +43,7 @@ impl Item {
             Item::Options => "&Options",
             Item::Settings => "Se&ttings…",
             Item::Store => "&Droplet Store…",
+            Item::Droplet(_) => "",
             Item::AddHeadset => "&Add my headset…",
             Item::Update(_) => "&Restart to update",
             Item::Quit => "&Quit topsy",
@@ -74,12 +77,17 @@ pub(super) fn top_of(lines: &[Line], at: usize) -> f32 {
     PAD + lines[..at].iter().map(|line| line.height()).sum::<f32>()
 }
 
-/// The menu's lines; the floating player's only with Now Playing (`player` is whether it is out).
-pub(super) fn lines(player: Option<bool>) -> Vec<Line> {
+/// The menu's lines; the floating player's only with Now Playing (`player` is whether it is out),
+/// and `droplets` lines of the droplets' after the clipboard.
+pub(super) fn lines(player: Option<bool>, droplets: usize) -> Vec<Line> {
     let mut lines = vec![Line::Header, Line::Gap];
     lines.extend([Item::Show, Item::Clear, Item::Basket].map(Line::Item));
     lines.extend(player.map(|out| Line::Item(Item::Player(out))));
     lines.push(Line::Item(Item::Clipboard));
+    if droplets > 0 {
+        lines.push(Line::Gap);
+        lines.extend((0..droplets).map(|at| Line::Item(Item::Droplet(at))));
+    }
     lines.extend([
         Line::Gap,
         Line::Item(Item::Options),

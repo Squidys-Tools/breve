@@ -173,6 +173,9 @@ impl Menu {
             Item::Player(_) => Some(glyph(Icon::Open, icon_color)),
             Item::Clipboard => Some(glyph(Icon::Copy, icon_color)),
             Item::Update(_) => Some(glyph(Icon::Download, rgb(GREEN))),
+            Item::Droplet(at) => {
+                (self.droplets.get(at)).map(|(_, line)| glyph(line.icon, icon_color))
+            }
             Item::Options | Item::Settings | Item::Store | Item::AddHeadset | Item::Quit => None,
         };
         let right = match item {
@@ -185,6 +188,7 @@ impl Menu {
             | Item::Player(_)
             | Item::Settings
             | Item::Store
+            | Item::Droplet(_)
             | Item::AddHeadset
             | Item::Quit => None,
         };
@@ -193,7 +197,7 @@ impl Menu {
             lit,
             enabled,
             gutter,
-            item.label(),
+            self.label(item),
             right,
         );
         if !enabled {

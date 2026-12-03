@@ -30,7 +30,8 @@ impl Island {
             TrayEvent::Show => self.open_tray(TrayCause::Shelf, cx),
             // Out of the island's update: a new window must not be made while it is leased.
             TrayEvent::Menu { at, previous } => {
-                cx.defer(move |cx| tray::menu::open(cx, at, previous))
+                let droplets = self.droplets.menu();
+                cx.defer(move |cx| tray::menu::open(cx, at, previous, droplets))
             }
             TrayEvent::Clipboard(previous) => {
                 cx.defer(move |cx| crate::clipboard::palette::show(cx, previous))
@@ -42,6 +43,9 @@ impl Island {
             }
             TrayEvent::OpenSettings => self.open_tray(TrayCause::Settings, cx),
             TrayEvent::OpenStore => self.open_store(cx),
+            TrayEvent::Droplet(at, action) => {
+                self.update_droplets(cx, |droplets, _, cx| droplets.chosen(at, action, cx))
+            }
             TrayEvent::ClearShelf => self.clear_shelf(cx),
             TrayEvent::ShowBasket => {
                 if let Some(basket) = self.basket.clone() {

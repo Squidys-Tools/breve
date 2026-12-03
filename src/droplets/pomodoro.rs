@@ -11,7 +11,7 @@ use gpui::{
     px, rgb, rgba,
 };
 
-use super::{Card, Droplet, Effect, keep_press};
+use super::{Card, Droplet, Effect, MenuItem, keep_press};
 use crate::booking::Booking;
 use crate::icons::{self, Icon};
 use crate::{Island, log};
@@ -75,6 +75,47 @@ impl Droplet for State {
 
     fn card(&self) -> Option<&dyn Card> {
         Some(self)
+    }
+
+    /// Start, pause or resume the phase, and reset one under way.
+    fn menu(&self) -> Vec<MenuItem> {
+        let item = |label, icon, press: Press| MenuItem {
+            label,
+            icon,
+            action: press.action(),
+        };
+        let play = match (self.timer.clock(), self.timer.phase()) {
+            (Clock::Idle, Phase::Focus) => "Start &focus",
+            (Clock::Idle, Phase::Break) => "Start &break",
+            (Clock::Running { .. }, Phase::Focus) => "Pause &focus",
+            (Clock::Running { .. }, Phase::Break) => "Pause &break",
+            (Clock::Paused { .. }, Phase::Focus) => "Resume &focus",
+            (Clock::Paused { .. }, Phase::Break) => "Resume &break",
+        };
+        let mut items = vec![item(play, Icon::Timer, Press::PlayPause)];
+        if self.timer.clock() != Clock::Idle {
+            items.push(item("Reset ti&mer", Icon::Reset, Press::Reset));
+        }
+        items
+    }
+
+    fn chosen(&mut self, action: u8, cx: &mut Context<Island>) -> Option<Effect> {
+        let press = [Press::PlayPause, Press::Reset]
+            .into_iter()
+            .find(|press| press.action() == action)?;
+        self.press(press, cx);
+        None
+    }
+}
+
+impl Press {
+    /// Its menu line's action; only those the menu offers have one.
+    fn action(self) -> u8 {
+        match self {
+            Press::PlayPause => 1,
+            Press::Reset => 2,
+            Press::Choose(_) | Press::Adjust(_) => 0,
+        }
     }
 }
 

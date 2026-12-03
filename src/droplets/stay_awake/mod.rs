@@ -16,8 +16,9 @@ use gpui::{
     prelude::*, px,
 };
 
-use super::{Card, Droplet, Effect, keep_press};
+use super::{Card, Droplet, Effect, MenuItem, keep_press};
 use crate::booking::Booking;
+use crate::icons::Icon;
 use crate::win32::power::KeepAwake;
 use crate::{Island, log};
 use model::droplet_options::{Kind, Opt, Values};
@@ -84,6 +85,28 @@ impl Droplet for State {
             self.request = None;
             self.sync();
         }
+    }
+
+    /// Start a stay as long as the wheel says, or end the one on.
+    fn menu(&self) -> Vec<MenuItem> {
+        let label = match self.stay.awake() {
+            Awake::Off => "Stay a&wake",
+            Awake::On { .. } | Awake::Paused { .. } => "Stop staying a&wake",
+        };
+        vec![MenuItem {
+            label,
+            icon: Icon::Coffee,
+            action: 1,
+        }]
+    }
+
+    fn chosen(&mut self, _action: u8, cx: &mut Context<Island>) -> Option<Effect> {
+        let press = match self.stay.awake() {
+            Awake::Off => Press::Start,
+            Awake::On { .. } | Awake::Paused { .. } => Press::Stop,
+        };
+        self.press(press, cx);
+        None
     }
 
     fn card(&self) -> Option<&dyn Card> {
