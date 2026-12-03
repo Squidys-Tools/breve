@@ -36,6 +36,8 @@ pub struct State {
     swipe: Swipe,
     /// The shelf's chips, which take a swipe until they can scroll no further.
     pub chips: ScrollHandle,
+    /// The pages are on screen: they stay while the notch folds from them.
+    pub shown: bool,
 }
 
 impl Default for State {
@@ -46,6 +48,7 @@ impl Default for State {
             strip: Spring::new(0.0, SpringConfig::ISLAND),
             swipe: Swipe::default(),
             chips: ScrollHandle::new(),
+            shown: false,
         }
     }
 }
