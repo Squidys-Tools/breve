@@ -17,7 +17,9 @@ Decisions behind [Live Activities](../user/live-activities.md). Nothing polls.
   Configuration Manager, and is looked up in `devices/catalog.toml`, compiled in; the name is only a fallback,
   since users rename their devices. Connecting opens with a card that has the notch to itself for 3 s, then
   shrinks to the row for its 3 s; a low battery brings back only the row. The card plays its picture's turntable
-  once (1.4 s, its redraws booked about 60 a second) and then holds the first view, so nothing repaints after. See
+  once (1.4 s, its redraws booked about 60 a second) and then holds the first view, so nothing repaints after.
+  The frames are drawn on the CPU on a background thread the first time a shape shows at a display's scale
+  (about a third of a second), and the spin waits for them. See
   [Headsets and the device catalog](../operations/devices.md).
 - **AirPods and Beats** report each bud and the case only in Apple's Bluetooth LE broadcasts (manufacturer
   data, proximity pairing); Windows gives one battery at most. A passive scan listens for 8 s as an Apple

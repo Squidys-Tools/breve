@@ -13,7 +13,7 @@ use model::headset::{Form, Power};
 
 /// Under 70 px tall: the island takes anything taller and wider than 260 px for the tray.
 const HEIGHT: f32 = 64.0;
-const ART: f32 = 56.0;
+pub(super) const ART: f32 = 56.0;
 const BIG: (f32, f32) = (42.0, 4.0);
 const SMALL: (f32, f32) = (28.0, 3.0);
 /// A battery at or below this is drawn red.
@@ -27,13 +27,17 @@ pub(super) fn size(power: Option<Power>) -> (f32, f32) {
     }
 }
 
-/// `art` is the turntable's frame to show; the flat glyph stands in without one.
-pub(super) fn card(
-    name: &str,
-    form: Form,
-    power: Option<Power>,
-    art: Option<Arc<RenderImage>>,
-) -> Div {
+/// What stands on the card's left.
+pub(super) enum Picture {
+    /// The turntable's frame to show.
+    Frame(Arc<RenderImage>),
+    /// The turntable is being drawn: an empty space for a moment, not a glyph that pops.
+    Drawing,
+    /// The flat glyph, when the model doesn't draw.
+    Glyph,
+}
+
+pub(super) fn card(name: &str, form: Form, power: Option<Power>, picture: Picture) -> Div {
     let (width, height) = size(power);
     div()
         .w(px(width))
@@ -51,9 +55,12 @@ pub(super) fn card(
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(match art {
-                    Some(frame) => img(frame).size(px(ART)).into_any_element(),
-                    None => icons::icon(glyph(form), 40.0, rgb(0xffffff)).into_any_element(),
+                .children(match picture {
+                    Picture::Frame(frame) => Some(img(frame).size(px(ART)).into_any_element()),
+                    Picture::Drawing => None,
+                    Picture::Glyph => {
+                        Some(icons::icon(glyph(form), 40.0, rgb(0xffffff)).into_any_element())
+                    }
                 }),
         )
         .child(

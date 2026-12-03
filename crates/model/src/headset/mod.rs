@@ -3,6 +3,7 @@
 
 pub mod apple;
 pub mod catalog;
+pub mod render;
 pub mod spin;
 
 use serde::{Deserialize, Serialize};

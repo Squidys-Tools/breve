@@ -7,9 +7,11 @@ use std::time::{Duration, Instant};
 
 use gpui::{AnyElement, ClickEvent, Context, Div, div, prelude::*, px, rgb, rgba};
 
-use super::{State, card};
+use super::State;
+use super::card::{self, Picture};
 use crate::Island;
 use crate::frame::PEEK;
+use crate::headset::art::Turn;
 use crate::hud::{GREEN, RED, cell};
 use crate::icons::{self, Icon};
 use crate::win32::notifications;
@@ -43,16 +45,30 @@ impl State {
     }
 
     /// The activities in the dropped notch, if any are on. A peek opened to look shows them too.
-    pub(crate) fn peek(&self, cx: &mut Context<Island>) -> Option<Div> {
+    pub(crate) fn peek(&self, scale: f32, cx: &mut Context<Island>) -> Option<Div> {
         if let Some((_, Activity::Connected { name, form, power })) = self.list.card() {
-            let since = self.card_since.get().unwrap_or_else(Instant::now);
-            self.card_since.set(Some(since));
-            let (frame, turning) = spin::frame_at(since.elapsed());
-            if turning {
-                self.spinning.book(FRAME_TIME, cx, |_, cx| cx.notify());
-            }
-            let art = self.art.frames(*form).and_then(|f| f.get(frame).cloned());
-            return Some(card::card(name, *form, *power, art));
+            let size = (card::ART * scale).round() as u32;
+            let picture = match self
+                .art
+                .frames(*form, size, cx, |island| &island.activity.art)
+            {
+                Turn::Ready(frames) => {
+                    // The spin starts once it is drawn.
+                    let since = self.card_since.get().unwrap_or_else(Instant::now);
+                    self.card_since.set(Some(since));
+                    let (frame, turning) = spin::frame_at(since.elapsed());
+                    if turning {
+                        self.spinning.book(FRAME_TIME, cx, |_, cx| cx.notify());
+                    }
+                    frames
+                        .get(frame)
+                        .cloned()
+                        .map_or(Picture::Glyph, Picture::Frame)
+                }
+                Turn::Failed => Picture::Glyph,
+                Turn::Drawing => Picture::Drawing,
+            };
+            return Some(card::card(name, *form, *power, picture));
         }
         let (w, h) = self.size()?;
         let now = Instant::now();

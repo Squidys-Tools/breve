@@ -1,179 +1,328 @@
-# Generic over-ear headphones: oval domed cups on padded cushions, held by yokes on metal sliders
-# under a flat padded headband. Real size, in metres; the wearer faces -Y.
+# Generic over-ear headphones, after the premium noise-cancelling kind: egg-oval cups with a domed
+# cap over a parting line, puffy protein-leather cushions, slim aluminium forks on steel sliders,
+# and a tapering band with a padded underside. Real size, in metres; the wearer faces -Y.
 import math
 
-from mathutils import Vector
+import bmesh
+from mathutils import Matrix, Vector
 
-from shapes import cushion_section, loft, mat, oval, rounded_rect, sweep
+from shapes import loft, mat, mesh_object, oval, rounded_rect, sweep
 
-# The cup's oval, across the ear: half its depth front to back, and half its height.
-CUP_A, CUP_B = 0.034, 0.045
-# The cups' outer faces, from the middle of the head.
-CUP_X = 0.088
+# The cup's outline, across the ear: half its depth front to back, and half its height.
+CUP_A, CUP_B = 0.035, 0.045
+# The cups are this much wider at the bottom than at the top, as a fraction.
+EGG = 0.05
+# From the middle of the head: each cushion's face, and where the cup's body starts behind it.
+CUSHION_FACE = 0.050
+CUSHION_DEPTH = 0.019
+BODY = CUSHION_FACE + CUSHION_DEPTH
+BODY_DEPTH = 0.017
+# The fork runs round the cup this far out from its side, halfway along its body.
+FORK_GAP = 0.0042
+FORK_X = BODY + BODY_DEPTH / 2
 HEADBAND_TOP = 0.150
-# Where the band's ends meet the sliders.
-HEADBAND_FOOT = 0.074
+# Where the band's ends stop, inside the blocks the sliders run in.
+HEADBAND_FOOT = 0.080
+BAND_THICKNESS = 0.0065
+
+# Platinum: a light colourway reads on the black notch; a black one disappears at the card's size.
+SHELL = (0.46, 0.45, 0.43)
 
 
-# A space-grey shell reads on the black notch; an all-black one disappears at the card's size.
-SHELL = (0.16, 0.16, 0.17)
-
-
-def materials(shell=SHELL):
+def materials():
     return {
-        "shell": mat("soft-touch plastic", shell, 0.58, bump=(900, 0.05)),
+        "shell": mat("soft-touch plastic", SHELL, 0.55, bump=(900, 0.04)),
         "leather": mat(
             "protein leather",
-            (0.024, 0.024, 0.026),
-            0.48,
-            coat=0.08,
-            bump=(1800, 0.3),
-            wrinkle=(140, 0.12),
+            (0.34, 0.33, 0.315),
+            0.42,
+            coat=0.05,
+            bump=(1800, 0.2),
+            wrinkle=(140, 0.1),
         ),
-        "metal": mat("brushed aluminium", (0.72, 0.72, 0.74), 0.28, metallic=1.0, anisotropic=0.6),
-        "mesh": mat("speaker cloth", (0.01, 0.01, 0.011), 0.85, bump=(2600, 0.6)),
+        "aluminium": mat("anodised aluminium", (0.82, 0.82, 0.83), 0.30, metallic=1.0, anisotropic=0.5),
+        "steel": mat("polished steel", (0.78, 0.78, 0.80), 0.16, metallic=1.0),
+        "cloth": mat("speaker cloth", (0.03, 0.03, 0.032), 0.9, bump=(2600, 0.6)),
     }
 
 
+def outline(t, a, b, n=2.3):
+    """A point on the cups' outline, `a` by `b`: an oval a little wider at the bottom."""
+    u, v = oval(t, a, b, n)
+    return u * (1 - EGG * v / b), v
+
+
+def cup_solid(name, side, rings, material, segments=56, levels=2):
+    """A solid lofted outward along X through rings of (distance from the middle of the head, scale
+    of the cup's outline), capped at both ends."""
+    verts, faces = [], []
+    for offset, scale in rings:
+        for k in range(segments):
+            u, v = outline(2 * math.pi * k / segments, CUP_A * scale, CUP_B * scale)
+            verts.append((side * offset, u, v))
+    for r in range(len(rings) - 1):
+        for k in range(segments):
+            i, j = r * segments + k, r * segments + (k + 1) % segments
+            faces.append((i, j, j + segments, i + segments))
+    for ring, flip in ((0, True), (len(rings) - 1, False)):
+        verts.append((side * rings[ring][0], 0, 0))
+        centre = len(verts) - 1
+        for k in range(segments):
+            i, j = ring * segments + k, ring * segments + (k + 1) % segments
+            faces.append((j, i, centre) if flip else (i, j, centre))
+    return mesh_object(name, verts, faces, material, levels)
+
+
+def puffy_section(width, depth, steps=20):
+    """A cushion's section: foam under leather, rounded and full, pinched at the back (-y) where
+    the leather tucks into the plate it hangs on."""
+    points = []
+    for k in range(steps):
+        u, v = oval(2 * math.pi * k / steps, width / 2, depth / 2, 2.6)
+        back = max(0.0, -v / (depth / 2))
+        points.append((u * (1 - 0.16 * back**2), v))
+    return points
+
+
 def cup(side, m):
-    """One cup: `side` is -1 for the left (−X), 1 for the right."""
-    def x(offset):
-        return side * (CUP_X - 0.032 + offset)
-
-    shell_rings = [
-        (0.000, CUP_A * 0.98, CUP_B * 0.98),
-        (0.003, CUP_A * 1.02, CUP_B * 1.02),
-        (0.012, CUP_A * 1.03, CUP_B * 1.03),
-        (0.021, CUP_A * 0.98, CUP_B * 0.98),
-        (0.027, CUP_A * 0.88, CUP_B * 0.89),
-        (0.0305, CUP_A * 0.70, CUP_B * 0.72),
-        (0.032, CUP_A * 0.40, CUP_B * 0.42),
-    ]
-    shell = loft(
-        f"cup shell {side}",
-        [(x(o), a, b) for o, a, b in shell_rings],
-        "X",
-        material=m["shell"],
+    """One cup and its fork: `side` is -1 for the left (−X), 1 for the right."""
+    # The body, its edges eased, bellying a little, then the cap that closes it, domed, with a
+    # parting line between them as a groove.
+    body = cup_solid(
+        f"cup body {side}",
+        side,
+        [
+            (BODY - 0.0010, 0.955),
+            (BODY, 0.985),
+            (BODY + 0.0020, 1.000),
+            (BODY + 0.0085, 1.006),
+            (BODY + 0.0145, 1.000),
+            (BODY + 0.0162, 0.982),
+            (BODY + BODY_DEPTH, 0.945),
+        ],
+        m["shell"],
     )
-    parts = [shell]
+    cap = cup_solid(
+        f"cup cap {side}",
+        side,
+        [
+            (BODY + 0.0164, 0.920),
+            (BODY + 0.0178, 0.955),
+            (BODY + 0.0196, 0.968),
+            (BODY + 0.0212, 0.952),
+            (BODY + 0.0226, 0.890),
+            (BODY + 0.0236, 0.750),
+            (BODY + 0.0243, 0.500),
+            (BODY + 0.0246, 0.250),
+        ],
+        m["shell"],
+    )
+    # The cloth over the driver, seen through the cushion and running under it.
+    cloth = cup_solid(
+        f"cloth {side}",
+        side,
+        [(BODY - 0.0018, 0.70), (BODY - 0.0004, 0.74)],
+        m["cloth"],
+        levels=1,
+    )
 
-    # The cushion: a slim block of foam under leather, swept round just inside the cup's edge,
-    # narrowing toward the head.
     path = []
-    for k in range(96):
-        u, v = oval(2 * math.pi * k / 96, CUP_A * 0.78, CUP_B * 0.79)
-        path.append(Vector((x(-0.0071), u, v)))
+    for k in range(64):
+        u, v = outline(2 * math.pi * k / 64, CUP_A - 0.008, CUP_B - 0.008)
+        path.append(Vector((side * (CUSHION_FACE + (CUSHION_DEPTH + 0.0015) / 2), u, v)))
     cushion = sweep(
         f"cushion {side}",
         path,
-        cushion_section(0.018, 0.015, taper=0.16, n=3.4),
+        puffy_section(0.019, CUSHION_DEPTH + 0.0015),
         up=Vector((-side, 0, 0)),
         closed=True,
         material=m["leather"],
+        levels=1,
     )
-    parts.append(cushion)
+    return [body, cap, cloth, cushion] + fork(side, m)
 
-    # The cloth inside the cushion, over the driver.
-    cloth = loft(
-        f"cloth {side}",
-        [(x(-0.003), CUP_A * 0.62, CUP_B * 0.62), (x(-0.0035), CUP_A * 0.3, CUP_B * 0.3)],
-        "X",
-        material=m["mesh"],
-    )
-    parts.append(cloth)
 
-    # The yoke: a flat fork hugging the top of the cup, pinned to it at its front and back.
-    reach = 0.0023
-    yoke_path = []
-    for k in range(25):
-        t = math.pi * k / 24
-        u, v = oval(t, CUP_A * 1.03 + reach, CUP_B * 1.03 + reach)
-        yoke_path.append(Vector((x(0.012), -u, v)))
-    yoke = sweep(
-        f"yoke {side}",
-        yoke_path,
-        rounded_rect(0.0045, 0.010, 0.0018),
-        up=Vector((side, 0, 0)),
-        material=m["shell"],
+def fork(side, m):
+    """The fork: a slim aluminium band round the top of the cup, pivoting on its front and back,
+    with a collar at its crown the slider runs out of."""
+    reach_a, reach_b = CUP_A + FORK_GAP, CUP_B + FORK_GAP
+    path = []
+    for k in range(33):
+        u, v = outline(math.pi * k / 32, reach_a, reach_b)
+        path.append(Vector((side * FORK_X, u, v)))
+    arm = sweep(
+        f"fork {side}",
+        path,
+        rounded_rect(0.0040, 0.0080, 0.0017),
+        up=Vector((1, 0, 0)),
+        material=m["aluminium"],
     )
-    parts.append(yoke)
-    # Each arm ends in a solid round boss seated on the cup, with a metal pin head on its outside.
-    # A loft caps its last ring, so the rings run from inside the cup outward.
-    arm_out = CUP_A * 1.03 + reach + 0.00225
-    for sign in (1, -1):
-        boss = loft(
-            f"hinge {side} {sign}",
-            [
-                (sign * CUP_A * 0.95, 0.0064, 0.0064),
-                (sign * (arm_out - 0.0012), 0.0064, 0.0064),
-                (sign * (arm_out - 0.0003), 0.0057, 0.0057),
-                (sign * arm_out, 0.0040, 0.0040),
-            ],
+    parts = [arm]
+    for end in (1, -1):
+        # A stem out of the cup's side into a round eye on the arm's end, and a screw head on it.
+        stem = loft(
+            f"pivot {side} {end}",
+            [(end * CUP_A * 0.97, 0.0030, 0.0030), (end * (reach_a - 0.0015), 0.0030, 0.0030)],
             "Y",
+            segments=24,
             material=m["shell"],
             n=2.0,
+            closed=True,
         )
-        boss.location.x = x(0.012)
-        pin = loft(
-            f"pin {side} {sign}",
+        eye = loft(
+            f"eye {side} {end}",
             [
-                (sign * (arm_out - 0.0004), 0.0026, 0.0026),
-                (sign * (arm_out + 0.0003), 0.0025, 0.0025),
-                (sign * (arm_out + 0.0006), 0.0016, 0.0016),
+                (end * (reach_a - 0.0026), 0.0042, 0.0042),
+                (end * (reach_a - 0.0020), 0.0050, 0.0050),
+                (end * (reach_a + 0.0020), 0.0050, 0.0050),
+                (end * (reach_a + 0.0026), 0.0042, 0.0042),
             ],
             "Y",
-            material=m["metal"],
+            segments=32,
+            material=m["aluminium"],
             n=2.0,
+            closed=True,
         )
-        pin.location.x = x(0.012)
-        parts += [boss, pin]
-
-    # The slider: a metal bar rising out of the yoke's top and into the headband's end.
-    top = CUP_B * 1.03 + reach
-    slider_path = [
-        Vector((x(0.012), 0, top - 0.002 + (HEADBAND_FOOT + 0.006 - top + 0.002) * k / 5))
-        for k in range(6)
-    ]
+        screw = loft(
+            f"screw {side} {end}",
+            [
+                (end * (reach_a + 0.0020), 0.0026, 0.0026),
+                (end * (reach_a + 0.0029), 0.0025, 0.0025),
+                (end * (reach_a + 0.0033), 0.0015, 0.0015),
+            ],
+            "Y",
+            segments=24,
+            material=m["steel"],
+            n=2.0,
+            closed=True,
+        )
+        parts += [stem, eye, screw]
+    top = reach_b + 0.0020
+    collar = loft(
+        f"collar {side}",
+        [
+            (top - 0.0035, 0.0040, 0.0058),
+            (top - 0.0020, 0.0050, 0.0068),
+            (top + 0.0010, 0.0050, 0.0068),
+            (top + 0.0026, 0.0043, 0.0060),
+            (top + 0.0033, 0.0030, 0.0046),
+        ],
+        "Z",
+        segments=32,
+        material=m["aluminium"],
+        n=2.6,
+        closed=True,
+    )
     slider = sweep(
         f"slider {side}",
-        slider_path,
-        rounded_rect(0.014, 0.0032, 0.0014),
-        up=Vector((side, 0, 0)),
-        material=m["metal"],
+        [Vector((0, 0, top + 0.0015)), Vector((0, 0, HEADBAND_FOOT - 0.002))],
+        rounded_rect(0.010, 0.0028, 0.0012),
+        up=Vector((1, 0, 0)),
+        material=m["steel"],
     )
-    parts.append(slider)
+    # The block at the band's end the slider runs in.
+    block = loft(
+        f"band end {side}",
+        [
+            (0.0710, 0.0042, 0.0098),
+            (0.0717, 0.0052, 0.0112),
+            (0.0732, 0.0055, 0.0116),
+            (0.0895, 0.0053, 0.0113),
+            (0.0928, 0.0044, 0.0100),
+            (0.0940, 0.0030, 0.0080),
+        ],
+        "Z",
+        segments=32,
+        material=m["shell"],
+        n=3.2,
+        closed=True,
+    )
+    parts += [collar, slider, block]
+    # All but the arm are built on the middle of the head.
+    for part in parts[1:]:
+        part.data.transform(Matrix.Translation((side * FORK_X, 0, 0)))
     return parts
 
 
-def headband(m):
-    """A flat band arching between the sliders, its padding underneath."""
-    def arc(inset, count=41, spread=1.0):
-        points = []
-        for k in range(count):
-            t = math.pi * (0.5 + (k / (count - 1) - 0.5) * spread)
-            # Wider than it is tall, and a little flat on top, as a band on a head is.
-            px = (CUP_X - 0.020 - inset) * math.cos(t) * -1
-            pz = HEADBAND_FOOT + (HEADBAND_TOP - HEADBAND_FOOT - inset) * math.sin(t) ** 0.8
-            points.append(Vector((px, 0, pz)))
-        return points
+def arch(count=49):
+    """The band's centre line, from the right foot over the top to the left: wider than tall,
+    and a little flat on top, as a band on a head is."""
+    rise = HEADBAND_TOP - BAND_THICKNESS / 2 - HEADBAND_FOOT
+    points = []
+    for k in range(count):
+        t = math.pi * k / (count - 1)
+        points.append(Vector((FORK_X * math.cos(t), 0, HEADBAND_FOOT + rise * math.sin(t) ** 0.8)))
+    return points
 
-    # Sections are (across the band, along Y): thin across, wide front to back.
-    band = sweep(
-        "headband", arc(0.0), rounded_rect(0.0075, 0.032, 0.0034), up=Vector((0, 1, 0)), material=m["shell"]
+
+def inward(path, i):
+    """The direction toward the head at point `i` of a path round it in the XZ plane."""
+    tangent = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized()
+    return tangent.cross(Vector((0, 1, 0))).normalized()
+
+
+def sweep_sections(name, path, sections, material, levels=2):
+    """A part along `path` in the XZ plane with a section of its own at each point: loops of
+    (toward the head, along Y), the same count in each. Its ends are capped."""
+    verts, faces = [], []
+    count = len(sections[0])
+    for i, point in enumerate(path):
+        across = inward(path, i)
+        for x, y in sections[i]:
+            verts.append(point + across * x + Vector((0, y, 0)))
+    for i in range(len(path) - 1):
+        for k in range(count):
+            a, b = i * count + k, i * count + (k + 1) % count
+            faces.append((a, b, b + count, a + count))
+    faces.append(tuple(range(count))[::-1])
+    last = (len(path) - 1) * count
+    faces.append(tuple(range(last, last + count)))
+    return mesh_object(name, verts, faces, material, levels)
+
+
+def ring(a, b, n, steps=20):
+    return [oval(2 * math.pi * k / steps, a, b, n) for k in range(steps)]
+
+
+def headband(m):
+    """The band, narrowing from its crown to its ends, and the padding under its top."""
+    path = arch()
+    widths = [0.020 + 0.011 * math.sin(math.pi * k / (len(path) - 1)) ** 2 for k in range(len(path))]
+    band = sweep_sections(
+        "headband",
+        path,
+        [ring(BAND_THICKNESS / 2, width / 2, 3.0) for width in widths],
+        m["shell"],
     )
-    pad = sweep(
-        "headband pad",
-        arc(0.0085, spread=0.62),
-        rounded_rect(0.011, 0.026, 0.0048),
-        up=Vector((0, 1, 0)),
-        material=m["leather"],
-    )
+    first, last = 8, len(path) - 9
+    pad_path, pad_sections = [], []
+    for i in range(first, last + 1):
+        s = (i - first) / (last - first)
+        ease = min(1.0, min(s, 1 - s) / 0.22)
+        ease = ease * ease * (3 - 2 * ease)
+        thickness = 0.003 + 0.0065 * ease
+        width = widths[i] - 0.004 - 0.003 * (1 - ease)
+        pad_path.append(path[i] + inward(path, i) * (BAND_THICKNESS / 2 + thickness / 2 - 0.0012))
+        pad_sections.append(ring(thickness / 2, width / 2, 2.5))
+    pad = sweep_sections("headband pad", pad_path, pad_sections, m["leather"])
     return [band, pad]
 
 
-def build(shell=SHELL):
-    m = materials(shell)
+def outward(obj):
+    """Turns every face of a closed part outward, as the occlusion bake needs, however its loops
+    were wound."""
+    mesh = bmesh.new()
+    mesh.from_mesh(obj.data)
+    bmesh.ops.recalc_face_normals(mesh, faces=mesh.faces)
+    mesh.to_mesh(obj.data)
+    mesh.free()
+
+
+def build():
+    m = materials()
     parts = headband(m)
     for side in (-1, 1):
         parts += cup(side, m)
+    for part in parts:
+        outward(part)
     return parts

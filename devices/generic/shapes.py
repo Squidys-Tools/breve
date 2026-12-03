@@ -5,6 +5,8 @@
 import math
 
 import bpy
+import numpy
+import openvdb
 from mathutils import Matrix, Vector
 
 
@@ -262,3 +264,73 @@ def open_edges():
         if boundary:
             report[obj.name] = boundary
     return report
+
+
+def ring_shell(name, rings, materials, bands, segments=48, n=2.2, levels=2):
+    """A closed shell through `rings` of (centre, half-width along X, half-height along Z), each
+    lying across Y, capped at both ends. Band k, between ring k and k+1, takes `materials[bands[k]]`
+    (the caps take their neighbour's), so one watertight shell can change finish at a ring."""
+    verts, faces = [], []
+    for centre, a, b in rings:
+        for k in range(segments):
+            u, v = oval(2 * math.pi * k / segments, a, b, n)
+            verts.append(Vector(centre) + Vector((u, 0, v)))
+    for r in range(len(rings) - 1):
+        for k in range(segments):
+            i, j = r * segments + k, r * segments + (k + 1) % segments
+            faces.append((i, i + segments, j + segments, j))
+    last = (len(rings) - 1) * segments
+    verts.append(Vector(rings[0][0]))
+    verts.append(Vector(rings[-1][0]))
+    first_centre, last_centre = len(verts) - 2, len(verts) - 1
+    for k in range(segments):
+        faces.append((k, (k + 1) % segments, first_centre))
+    for k in range(segments):
+        faces.append((last + (k + 1) % segments, last + k, last_centre))
+    obj = mesh_object(name, verts, faces, levels=levels)
+    for material in materials:
+        obj.data.materials.append(material)
+    indices = [bands[r] for r in range(len(rings) - 1) for _ in range(segments)]
+    indices += [bands[0]] * segments + [bands[-1]] * segments
+    obj.data.polygons.foreach_set("material_index", indices)
+    obj.data.update()
+    return obj
+
+
+def field_body(name, field, low, high, step, materials, paint=None):
+    """A smooth closed body where `field`, a signed distance (negative inside) of an (N, 3) numpy
+    array of points, crosses zero between corners `low` and `high`. It is meshed every `step`, then
+    each vertex is settled onto the surface itself, so no grid shows in its highlights. `paint`
+    maps an (N, 3) array of face centres to each face's index into `materials`."""
+    low = numpy.array(low, dtype=numpy.float64)
+    counts = numpy.ceil((numpy.array(high) - low) / step).astype(int) + 1
+    ys, zs = numpy.meshgrid(
+        low[1] + step * numpy.arange(counts[1]), low[2] + step * numpy.arange(counts[2]), indexing="ij"
+    )
+    across = numpy.stack([ys.ravel(), zs.ravel()], axis=1)
+    values = numpy.empty(counts, dtype=numpy.float32)
+    for i in range(counts[0]):
+        points = numpy.column_stack([numpy.full(len(across), low[0] + step * i), across])
+        values[i] = field(points).reshape(counts[1], counts[2]) / step
+    # Meshed in voxels; only a narrow band around the surface matters.
+    grid = openvdb.FloatGrid(3.0)
+    grid.copyFromArray(numpy.clip(values, -3.0, 3.0), tolerance=0.0)
+    grid.gridClass = openvdb.GridClass.LEVEL_SET
+    points, quads = grid.convertToQuads(isovalue=0.0)
+    verts = low + points.astype(numpy.float64) * step
+    offsets = numpy.eye(3) * step * 0.25
+    for _ in range(4):
+        gradient = numpy.column_stack(
+            [(field(verts + o) - field(verts - o)) / (2 * step * 0.25) for o in offsets]
+        )
+        verts -= (field(verts) / numpy.maximum((gradient**2).sum(axis=1), 1e-12))[:, None] * gradient
+    # OpenVDB winds its quads inward.
+    faces = quads[:, ::-1]
+    obj = mesh_object(name, verts.tolist(), faces.tolist(), levels=0)
+    for material in materials:
+        obj.data.materials.append(material)
+    if paint is not None:
+        centres = verts[faces].mean(axis=1)
+        obj.data.polygons.foreach_set("material_index", paint(centres).astype(numpy.int32))
+        obj.data.update()
+    return obj

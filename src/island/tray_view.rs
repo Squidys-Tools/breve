@@ -233,7 +233,7 @@ impl Island {
         if let Some(hud) = self.hud.peek() {
             return hud;
         }
-        if let Some(activities) = self.activity.peek(cx) {
+        if let Some(activities) = self.activity.peek(self.scale, cx) {
             return activities;
         }
         let count = self.shelf.len();
