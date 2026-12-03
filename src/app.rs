@@ -116,12 +116,6 @@ impl Island {
         }
     }
 
-    /// A screenshot was saved: park it and open the tray, as for Send to.
-    fn on_screenshot(&mut self, path: PathBuf, cx: &mut Context<Self>) {
-        log(&format!("screenshot {}", path.display()));
-        self.on_sent(vec![path], cx);
-    }
-
     /// The displays changed: hang from the primary monitor again, at its scale, and reveal from
     /// the top row above it.
     pub(crate) fn follow_displays(&mut self, cx: &mut Context<Self>) {
@@ -438,7 +432,11 @@ pub fn run() {
             crate::clipboard::palette::listen(cx, events);
         }
         if let Some(saved) = saved {
-            forward(cx, &island, saved, Island::on_screenshot);
+            // A screenshot was saved: park it and open the tray, as for Send to.
+            forward(cx, &island, saved, |island, path, cx| {
+                log(&format!("screenshot {}", path.display()));
+                island.on_sent(vec![path], cx);
+            });
         }
 
         // Real input: the global mouse hook reports jiggles, the top edge and button releases.
@@ -468,23 +466,15 @@ pub fn run() {
         if config.demo {
             let demo_island = island.clone();
             cx.spawn(async move |cx| {
-                loop {
+                for open in [true, false].into_iter().cycle() {
                     cx.background_executor()
                         .timer(Duration::from_millis(2500))
                         .await;
-                    if demo_island
-                        .update(cx, |i, cx| i.set_mode(Mode::Tray, cx))
-                        .is_err()
-                    {
-                        break;
-                    }
-                    cx.background_executor()
-                        .timer(Duration::from_millis(2500))
-                        .await;
-                    if demo_island
-                        .update(cx, |i, cx| i.set_mode(i.rest, cx))
-                        .is_err()
-                    {
+                    let toggled = demo_island.update(cx, |island, cx| {
+                        let mode = if open { Mode::Tray } else { island.rest };
+                        island.set_mode(mode, cx)
+                    });
+                    if toggled.is_err() {
                         break;
                     }
                 }
