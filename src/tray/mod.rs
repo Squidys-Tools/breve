@@ -46,9 +46,9 @@ pub enum TrayEvent {
     },
     /// "Show ledge" in the menu.
     Show,
-    ClearShelf,
+    ClearLedge,
     /// "Show stash": bring the stash up with what it holds, as a jiggle would.
-    ShowBasket,
+    ShowStash,
     /// "Show floating player" or "Hide floating player".
     Player,
     /// A setting was switched to this value; it is saved already.

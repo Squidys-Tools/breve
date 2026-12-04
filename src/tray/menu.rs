@@ -362,8 +362,8 @@ impl Menu {
         let previous = self.previous;
         let (hand, event) = match item {
             Item::Show => (Hand::Back, TrayEvent::Show),
-            Item::Clear => (Hand::Back, TrayEvent::ClearShelf),
-            Item::Stash => (Hand::Back, TrayEvent::ShowBasket),
+            Item::Clear => (Hand::Back, TrayEvent::ClearLedge),
+            Item::Stash => (Hand::Back, TrayEvent::ShowStash),
             Item::Player(_) => (Hand::Back, TrayEvent::Player),
             Item::Clipboard => (Hand::Keep, TrayEvent::Clipboard(previous)),
             Item::Options => {

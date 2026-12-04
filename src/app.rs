@@ -46,8 +46,8 @@ impl Island {
             TrayEvent::Kit(at, action) => {
                 self.update_kits(cx, |kits, _, cx| kits.chosen(at, action, cx))
             }
-            TrayEvent::ClearShelf => self.clear_ledge(cx),
-            TrayEvent::ShowBasket => {
+            TrayEvent::ClearLedge => self.clear_ledge(cx),
+            TrayEvent::ShowStash => {
                 if let Some(stash) = self.stash.clone() {
                     stash.update(cx, |stash, cx| stash.show(cx));
                 }

@@ -262,10 +262,10 @@ try {
     if (-not (Wait-Log $appLog 'tray Show' 3000)) { throw 'Show ledge did nothing' }
     if (-not (Wait-Until { Island-Open } 3000)) { throw 'Show ledge did not open the ledge' }
     Use-Menu $IconMenu @(0x43) 'clear'                 # C
-    if (-not (Wait-Log $appLog 'tray ClearShelf' 3000)) { throw 'Clear ledge did nothing' }
+    if (-not (Wait-Log $appLog 'tray ClearLedge' 3000)) { throw 'Clear ledge did nothing' }
     if (-not (Wait-Log $appLog 'ledge now 0' 3000)) { throw 'Clear ledge did not empty the ledge' }
     Use-Menu $IconMenu @(0) 'empty'                    # Clear is greyed out now; look, then Escape
-    if ((Log-Count $appLog 'tray ClearShelf') -ne 1) { throw 'dismissing the menu must not clear anything' }
+    if ((Log-Count $appLog 'tray ClearLedge') -ne 1) { throw 'dismissing the menu must not clear anything' }
 
     # 5. Right-clicking the notch itself opens the same menu.
     if (Island-Open) { Icon-Click; [void](Wait-Until { -not (Island-Open) } 3000) }   # fold it so the peek is what is on screen
