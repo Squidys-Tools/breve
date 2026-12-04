@@ -145,6 +145,36 @@ pub(super) fn button(
         .child(label.into())
 }
 
+/// One pill per choice, the current one filled; a click on another chooses it.
+pub(super) fn segments<T: Copy + PartialEq + 'static>(
+    id: &'static str,
+    choices: impl IntoIterator<Item = (T, SharedString)>,
+    current: T,
+    cx: &mut Context<Island>,
+    choose: impl Fn(&mut State, T) -> Option<Effect> + Clone + 'static,
+) -> Div {
+    let pills = choices
+        .into_iter()
+        .enumerate()
+        .map(|(at, (choice, label))| {
+            let choose = choose.clone();
+            pressable(div().id((id, at)), cx, move |state| choose(state, choice))
+                .px(px(8.0))
+                .py(px(3.0))
+                .rounded_full()
+                .text_size(px(11.0))
+                .map(|pill| match choice == current {
+                    true => pill
+                        .bg(rgb(0xffffff))
+                        .text_color(rgb(0x000000))
+                        .font_weight(FontWeight::SEMIBOLD),
+                    false => pill.bg(rgba(0xffffff14)),
+                })
+                .child(label)
+        });
+    div().flex().flex_none().gap(px(3.0)).children(pills)
+}
+
 pub(super) fn dot() -> Div {
     div().size(px(5.0)).rounded_full().bg(rgb(0xffffff))
 }

@@ -8,11 +8,14 @@ The binary imports `msvcrt.dll`, with no VCRUNTIME or MSVCP to install. How to s
   libraries, and a GPUI dependency links `ktmw32`. `build.rs` asks the system MinGW-w64 `gcc` where `libktmw32.a`
   lives and copies that one file, so the build doesn't mix two MinGW runtimes.
 - **Pointing rustc's linker at the system gcc does not work.** scoop's gcc has no `libgcc_eh.a`.
-- **The icon is drawn in code and linked as a `.res`.** `build.rs` draws the icon (`crates/model/src/app_icon.rs`),
-  writes it as a binary `.res`, and the same MinGW's `windres` turns it into an object linked into the exe, so no
-  `.rc` script and no preprocessor are involved. GPUI's windows and the tray icon load it as resource 1. It is
-  linked into every link, tests included, so a test can check the icon made it in. `build/res.rs` does this for
-  `topsy.exe` and `topsy-setup.exe` both.
+- **The icons are drawn in code and linked as a `.res`.** `build.rs` draws them (`crates/model/src/app_icon.rs`),
+  writes them as a binary `.res`, and the same MinGW's `windres` turns it into an object linked into the exe, so no
+  `.rc` script and no preprocessor are involved. Resource 1 is what Explorer shows for the exe and what GPUI's
+  windows load: dark in a release, blue in any other build (`TOPSY_RELEASE_VERSION` decides, and CI sets it for
+  every step, so the gates and the exe agree). A release also carries its light icon as 2, which the tray icon,
+  the Start shortcut and Installed apps name by id when it is chosen. They are linked into every link, tests
+  included, so a test can check the icon made it in. `build/res.rs` does this for `topsy.exe` and
+  `topsy-setup.exe` both.
 - **`topsy-setup.exe` carries a manifest asking for `asInvoker`.** Without one, Windows takes an exe named like an
   installer for one that needs an administrator, and asks for one. It embeds the `topsy.exe` named by
   `TOPSY_SETUP_PAYLOAD` at build time, so it is built after topsy, as CI does; without the variable it carries

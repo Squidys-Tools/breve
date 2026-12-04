@@ -11,23 +11,25 @@ mod menu_view;
 
 use std::ffi::c_void;
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicIsize, AtomicU8, AtomicU32, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicIsize, AtomicU8, AtomicU16, AtomicU32, AtomicUsize, Ordering};
 
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Shell::{
-    NIF_ICON, NIF_MESSAGE, NIF_SHOWTIP, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_SETVERSION, NIN_SELECT,
-    NOTIFYICON_VERSION_4, NOTIFYICONDATAW, Shell_NotifyIconW,
+    NIF_ICON, NIF_MESSAGE, NIF_SHOWTIP, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY, NIM_SETVERSION,
+    NIN_SELECT, NOTIFYICON_VERSION_4, NOTIFYICONDATAW, Shell_NotifyIconW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DispatchMessageW, GetCursorPos, GetMessageW, GetSystemMetrics,
-    HICON, IMAGE_ICON, LR_DEFAULTCOLOR, LoadImageW, MSG, PostMessageW, PostQuitMessage,
-    RegisterClassW, RegisterWindowMessageW, SM_CXSMICON, SetForegroundWindow, TranslateMessage,
-    WM_APP, WM_CONTEXTMENU, WM_DESTROY, WNDCLASSW, WS_EX_TOOLWINDOW, WS_POPUP,
+    CreateWindowExW, DefWindowProcW, DestroyIcon, DispatchMessageW, GetCursorPos, GetMessageW,
+    GetSystemMetrics, HICON, IMAGE_ICON, LR_DEFAULTCOLOR, LoadImageW, MSG, PostMessageW,
+    PostQuitMessage, RegisterClassW, RegisterWindowMessageW, SM_CXSMICON, SetForegroundWindow,
+    TranslateMessage, WM_APP, WM_CONTEXTMENU, WM_DESTROY, WM_SETTINGCHANGE, WNDCLASSW,
+    WS_EX_TOOLWINDOW, WS_POPUP,
 };
 use windows::core::{PCWSTR, w};
 
+use crate::app_icon;
 use crate::log::LogErr;
 use crate::settings::Setting;
 
@@ -71,12 +73,16 @@ const NIN_KEYSELECT: u32 = NIN_SELECT | 1;
 
 const WM_TRAY: u32 = WM_APP + 1;
 const WM_SHOW_MENU: u32 = WM_APP + 2;
+/// Show another of the exe's icons: its resource id in `wParam`.
+const WM_SET_ICON: u32 = WM_APP + 3;
 const ICON_ID: u32 = 1;
 
 /// The hidden window on the tray thread; 0 until it exists.
 static WINDOW: AtomicIsize = AtomicIsize::new(0);
 /// The icon handle, kept so it can be added again after Explorer restarts.
 static ICON: AtomicIsize = AtomicIsize::new(0);
+/// The resource id it was loaded from.
+static ICON_RESOURCE: AtomicU16 = AtomicU16::new(0);
 /// The "TaskbarCreated" broadcast Explorer sends when it (re)starts.
 static TASKBAR_CREATED: AtomicU32 = AtomicU32::new(0);
 static SHELF_COUNT: AtomicUsize = AtomicUsize::new(0);
@@ -115,6 +121,14 @@ fn player() -> Option<bool> {
     match PLAYER.load(Ordering::Relaxed) {
         0 => None,
         state => Some(state == 2),
+    }
+}
+
+/// Show the exe's icon resource `resource` in the notification area.
+pub fn set_icon(resource: u16) {
+    if let Some(hwnd) = window() {
+        unsafe { PostMessageW(Some(hwnd), WM_SET_ICON, WPARAM(resource.into()), LPARAM(0)) }
+            .log_err();
     }
 }
 
@@ -210,8 +224,10 @@ unsafe fn run() {
             RegisterWindowMessageW(w!("TaskbarCreated")),
             Ordering::Relaxed,
         );
-        if let Some(icon) = make_icon() {
+        let resource = app_icon::resource();
+        if let Some(icon) = make_icon(resource) {
             ICON.store(icon.0 as isize, Ordering::Release);
+            ICON_RESOURCE.store(resource, Ordering::Relaxed);
         }
         WINDOW.store(hwnd.0 as isize, Ordering::Release);
         add_icon(hwnd);
@@ -286,6 +302,19 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
             }
             LRESULT(0)
         }
+        WM_SET_ICON => {
+            unsafe { swap_icon(hwnd, wparam.0 as u16) };
+            LRESULT(0)
+        }
+        // On Auto, the icon follows the taskbar from dark to light.
+        WM_SETTINGCHANGE
+            if lparam.0 != 0
+                && unsafe { PCWSTR(lparam.0 as *const u16).to_string() }
+                    .is_ok_and(|area| area == "ImmersiveColorSet") =>
+        {
+            app_icon::show();
+            LRESULT(0)
+        }
         WM_DESTROY => {
             unsafe { PostQuitMessage(0) };
             LRESULT(0)
@@ -315,14 +344,34 @@ unsafe fn open_menu(hwnd: HWND, at: POINT) {
     });
 }
 
-/// The exe's own icon (resource 1, written by `build.rs`) at the shell's small-icon size.
-fn make_icon() -> Option<HICON> {
+/// Show the icon resource `resource` in place of the one shown, unless it is the one shown.
+unsafe fn swap_icon(hwnd: HWND, resource: u16) {
+    if ICON_RESOURCE.load(Ordering::Relaxed) == resource {
+        return;
+    }
+    let Some(icon) = make_icon(resource) else {
+        return;
+    };
+    ICON_RESOURCE.store(resource, Ordering::Relaxed);
+    let old = ICON.swap(icon.0 as isize, Ordering::AcqRel);
+    let mut data = icon_data(hwnd, NIF_ICON);
+    data.hIcon = icon;
+    unsafe {
+        Shell_NotifyIconW(NIM_MODIFY, &data).ok().log_err();
+        if old != 0 {
+            DestroyIcon(HICON(old as *mut c_void)).log_err();
+        }
+    }
+}
+
+/// One of the exe's icons (written by `build.rs`) at the shell's small-icon size.
+fn make_icon(resource: u16) -> Option<HICON> {
     unsafe {
         let module = GetModuleHandleW(None).ok()?;
         let side = GetSystemMetrics(SM_CXSMICON);
         let handle = LoadImageW(
             Some(module.into()),
-            PCWSTR(1 as _),
+            PCWSTR(usize::from(resource) as _),
             IMAGE_ICON,
             side,
             side,
@@ -338,6 +387,6 @@ mod tests {
 
     #[test]
     fn the_exe_carries_its_icon() {
-        assert!(make_icon().is_some());
+        assert!(make_icon(1).is_some());
     }
 }

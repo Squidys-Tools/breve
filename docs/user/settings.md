@@ -2,7 +2,7 @@
 
 ## Tray icon
 
-topsy's icon in the notification area is a small topsy-turvy notch. **Left-click** it to open or close the
+topsy's icon in the notification area is a b wearing a blue breve (b̆). **Left-click** it to open or close the
 shelf. **Right-click** it, or right-click the notch itself, for the menu: *Show shelf*, *Clear shelf*, *Show
 basket*, *Show floating player* (or *Hide* while it is out), *Clipboard history*, *Options* (a submenu with each
 setting below, ticked when on), *Settings…*, *Droplet Store…*, *Add my headset…* (see
@@ -44,6 +44,10 @@ on the page, and the other way round.
 - **Live Activities** shows downloads, Bluetooth audio and running timers in the notch; see [Live Activities](live-activities.md).
 - **Check for updates** keeps a nightly build up to date; see below. On until you turn it off. Saved in
   `HKCU\Software\topsy\Updates`.
+- **App icon** is *Dark*, *Light* or *Auto*, which matches the taskbar and changes with it. It sets the icon in
+  the notification area, in Start and in Installed apps; Explorer shows `topsy.exe` itself dark either way. A
+  build from source or from CI is always blue, so you can tell it from a nightly. Saved in
+  `HKCU\Software\topsy\Icon`.
 
 ## Updates
 

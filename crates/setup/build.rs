@@ -53,7 +53,7 @@ fn main() {
     };
     println!("cargo:rustc-env=TOPSY_PAYLOAD={}", payload.display());
 
-    let mut res = res::with_icon(app_icon::app_icon);
+    let mut res = res::icons();
     // Resource 1 is the manifest Windows reads when it starts the exe.
     res::resource(&mut res, RT_MANIFEST, 1, MANIFEST.as_bytes());
     res::link(&out_dir, "setup", &res);

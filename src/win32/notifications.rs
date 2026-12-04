@@ -20,8 +20,8 @@ use windows::Win32::Storage::FileSystem::{
 };
 use windows::Win32::System::Com::COINIT_MULTITHREADED;
 use windows::Win32::System::Registry::{
-    HKEY, HKEY_CURRENT_USER, KEY_READ, RRF_RT_REG_BINARY, RRF_RT_REG_DWORD, RegCloseKey,
-    RegEnumKeyExW, RegGetValueW, RegOpenKeyExW,
+    HKEY, HKEY_CURRENT_USER, KEY_READ, RRF_RT_REG_BINARY, RegCloseKey, RegEnumKeyExW, RegGetValueW,
+    RegOpenKeyExW,
 };
 use windows::Win32::System::Threading::{CreateEventW, INFINITE, SetEvent, WaitForMultipleObjects};
 use windows::Win32::UI::Shell::{QUNS_ACCEPTS_NOTIFICATIONS, SHQueryUserNotificationState};
@@ -29,7 +29,7 @@ use windows::core::{HSTRING, PWSTR};
 
 use crate::icon;
 use crate::log::LogErr;
-use crate::win32::{shell, with_com};
+use crate::win32::{shell, user_dword, with_com};
 use model::notifications::{Notice, do_not_disturb};
 
 /// Writes come in bursts; the list is read once they have been quiet this long.
@@ -227,10 +227,10 @@ pub fn now() -> i64 {
 /// disturb is off, and nothing runs full screen or presents.
 pub fn banners_allowed(app_id: &str) -> bool {
     let settings = r"Software\Microsoft\Windows\CurrentVersion\Notifications\Settings";
-    if dword(settings, "NOC_GLOBAL_SETTING_TOASTS_ENABLED") == Some(0) || quiet() {
+    if user_dword(settings, "NOC_GLOBAL_SETTING_TOASTS_ENABLED") == Some(0) || quiet() {
         return false;
     }
-    if dword(&format!(r"{settings}\{app_id}"), "ShowBanner") == Some(0) {
+    if user_dword(&format!(r"{settings}\{app_id}"), "ShowBanner") == Some(0) {
         return false;
     }
     unsafe { SHQueryUserNotificationState() }.is_ok_and(|state| state == QUNS_ACCEPTS_NOTIFICATIONS)
@@ -307,25 +307,6 @@ fn binary(key: &str, name: &str) -> Option<Vec<u8>> {
     read(Some(data.as_mut_ptr().cast()), &mut size).ok().ok()?;
     data.truncate(size as usize);
     Some(data)
-}
-
-fn dword(key: &str, name: &str) -> Option<u32> {
-    let mut value = 0u32;
-    let mut size = 4u32;
-    unsafe {
-        RegGetValueW(
-            HKEY_CURRENT_USER,
-            &HSTRING::from(key),
-            &HSTRING::from(name),
-            RRF_RT_REG_DWORD,
-            None,
-            Some((&raw mut value).cast()),
-            Some(&mut size),
-        )
-    }
-    .ok()
-    .ok()?;
-    Some(value)
 }
 
 /// Take one notification out of the Action Center, or all of them, on a thread of its own.

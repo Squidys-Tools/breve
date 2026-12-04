@@ -14,8 +14,8 @@ use crate::tray::{self, TrayEvent};
 use crate::win32::inbox::Delivery;
 use crate::win32::sendto;
 use crate::{
-    Island, Mode, activity, autostart, config, headset, install, log, look, screenshot, state,
-    update, win32,
+    Island, Mode, activity, app_icon, autostart, config, headset, install, log, look, screenshot,
+    state, update, win32,
 };
 use model::edge::EdgeZone;
 use model::jiggle::JiggleConfig;
@@ -393,6 +393,7 @@ pub fn run() {
                     sendto::refresh(&exe);
                 }
                 install::register(&exe);
+                app_icon::show();
             }
             forward(cx, &island, tray::spawn(), Island::on_tray);
             // However the app ends, don't leave a dead icon in the notification area.
