@@ -64,7 +64,7 @@ impl Setting {
             Setting::Screenshots => "&Screenshots to the ledge",
             Setting::VolumeHud => "&Volume HUD",
             Setting::LockHud => "&Caps Lock HUD",
-            Setting::Glance => "&Glance",
+            Setting::Glance => "G&lance",
             Setting::Updates => "Check for &updates",
             Setting::QuickConvert => "&Quick convert",
         }
@@ -123,5 +123,31 @@ impl Setting {
                 None
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use model::menu::access_key;
+
+    #[test]
+    fn every_option_has_its_own_access_key() {
+        let mut keys: Vec<char> = (Setting::ALL.into_iter())
+            .filter_map(|setting| access_key(setting.menu_label()))
+            .map(|key| key.to_ascii_lowercase())
+            .collect();
+        assert_eq!(
+            keys.len(),
+            Setting::ALL.len(),
+            "every option has an access key"
+        );
+        keys.sort_unstable();
+        keys.dedup();
+        assert_eq!(
+            keys.len(),
+            Setting::ALL.len(),
+            "two options share an access key"
+        );
     }
 }

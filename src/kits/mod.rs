@@ -19,6 +19,8 @@ mod page;
 mod peek_line;
 mod stats;
 mod stay_awake;
+#[cfg(test)]
+pub(crate) use stay_awake::MENU_LABELS as STAY_AWAKE_LABELS;
 mod weather;
 
 use std::any::Any;

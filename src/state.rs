@@ -31,12 +31,12 @@ pub fn start(topsy_state: Option<&OsStr>) -> (Persistence, Persistence) {
 }
 
 /// The stash's file, beside the ledge's: `basket.txt` next to the default `shelf.txt` (both
-/// saved under their first names), else the `TOPSY_STATE` file's name with a `.stash` extension.
+/// saved under their first names), else the `TOPSY_STATE` file's name with a `.basket` extension.
 fn stash_path(ledge: &Path) -> PathBuf {
     if ledge.file_name() == Some(OsStr::new("shelf.txt")) {
         ledge.with_file_name("basket.txt")
     } else {
-        ledge.with_extension("stash")
+        ledge.with_extension("basket")
     }
 }
 
@@ -250,7 +250,7 @@ mod tests {
         );
         assert_eq!(
             stash_path(Path::new(r"D:\scratch\ledge.state")),
-            PathBuf::from(r"D:\scratch\ledge.stash")
+            PathBuf::from(r"D:\scratch\ledge.basket")
         );
     }
 }

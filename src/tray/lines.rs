@@ -102,3 +102,37 @@ pub(super) fn lines(player: Option<bool>, kits: usize) -> Vec<Line> {
     lines.push(Line::Item(Item::Quit));
     lines
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::kits::STAY_AWAKE_LABELS;
+    use model::menu::access_key;
+
+    #[test]
+    fn every_line_of_the_menu_has_its_own_access_key() {
+        let fixed = [
+            Item::Show,
+            Item::Clear,
+            Item::Stash,
+            Item::Player(false),
+            Item::Clipboard,
+            Item::Options,
+            Item::Settings,
+            Item::Store,
+            Item::AddHeadset,
+            Item::Quit,
+        ]
+        .map(Item::label);
+        for stay in STAY_AWAKE_LABELS {
+            let mut keys: Vec<char> = (fixed.iter().copied().chain([stay]))
+                .filter_map(access_key)
+                .map(|key| key.to_ascii_lowercase())
+                .collect();
+            let count = keys.len();
+            keys.sort_unstable();
+            keys.dedup();
+            assert_eq!(keys.len(), count, "{stay}: two lines share an access key");
+        }
+    }
+}

@@ -221,7 +221,7 @@ try {
     Start-Sleep -Milliseconds 400
     & "$PSScriptRoot\shot.ps1" -Out (Join-Path $shots 'tray-1-opened.png')
     Icon-Click
-    if (-not (Wait-Log $appLog 'tray Toggle \(mode Tray\)' 3000)) { throw 'the second click on the icon did nothing' }
+    if (-not (Wait-Log $appLog 'tray Toggle \(mode Open\)' 3000)) { throw 'the second click on the icon did nothing' }
     if (-not (Wait-Until { -not (Island-Open) } 3000)) { throw 'the ledge did not close from the icon' }
 
     # 3. Start with Windows: the menu item writes the real Run value, and clears it again.

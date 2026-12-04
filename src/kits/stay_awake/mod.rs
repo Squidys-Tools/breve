@@ -72,6 +72,9 @@ enum Press {
     Step(i32),
 }
 
+/// Its line in the tray icon's menu, off and on.
+pub(crate) const MENU_LABELS: [&str; 2] = ["Sta&y awake", "Stop sta&ying awake"];
+
 impl Kit for State {
     fn switched_off(&mut self, _cx: &mut Context<Island>) {
         self.stay.stop();
@@ -115,8 +118,8 @@ impl Kit for State {
     /// Start a stay as long as the wheel says, or end the one on.
     fn menu(&self) -> Vec<MenuItem> {
         let label = match self.stay.awake() {
-            Awake::Off => "Stay a&wake",
-            Awake::On { .. } | Awake::Paused { .. } => "Stop staying a&wake",
+            Awake::Off => MENU_LABELS[0],
+            Awake::On { .. } | Awake::Paused { .. } => MENU_LABELS[1],
         };
         vec![MenuItem {
             label,

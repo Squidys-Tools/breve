@@ -86,7 +86,7 @@ $renamed = Join-Path $work 'beach.txt'
 $gone = Join-Path $work 'gone-meanwhile.txt'
 Set-Content $first 'topsy stash a'; Set-Content $second 'topsy stash b'
 $state = Join-Path $work 'ledge.state'
-$stashState = Join-Path $work 'ledge.stash'
+$stashState = Join-Path $work 'ledge.basket'
 Set-Content $stashState "$first`n$gone`n$second" -Encoding utf8NoBOM
 $appLog = Join-Path $work 'app.log'
 $shots = Join-Path (Split-Path $PSScriptRoot) 'shots'
@@ -140,7 +140,7 @@ try {
 
     # 2. "Show stash" in the notch's menu (the tray icon's menu) brings it up, without the focus.
     $r = Rect-Of $true
-    Use-TrayMenu { Click (($r.Left + $r.Right) / 2) (($r.Top + $r.Bottom) / 2) -Right } 0x4B 'show-stash'   # K
+    Use-TrayMenu { Click (($r.Left + $r.Right) / 2) (($r.Top + $r.Bottom) / 2) -Right } 0x57 'show-stash'   # W
     if (-not (Wait-Log $appLog 'stash at' 2000)) { throw '"Show stash" did not bring the stash up' }
     if (-not (Wait-Until { Stash-Open } 2000)) { throw 'the stash did not open' }
     Start-Sleep -Milliseconds 500
