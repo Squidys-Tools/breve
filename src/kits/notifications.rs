@@ -141,7 +141,7 @@ impl State {
                     cx.stop_propagation();
                     notifications::open_settings();
                 })
-                .child(note("Topsy can't read them", Some("Click to allow it")))
+                .child(note("Breve can't read them", Some("Click to allow it")))
                 .into_any_element();
         }
         if list.is_empty() {

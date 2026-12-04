@@ -99,7 +99,7 @@ pub(super) fn open(cx: &mut App, island: WeakEntity<Island>, files: Vec<PathBuf>
     let opened = open_window(
         cx,
         Popup {
-            title: "topsy quick convert",
+            title: "Breve quick convert",
             origin: (center.0 - side / 2, center.1 - side / 2),
             size: (SIZE, SIZE),
             scale,

@@ -31,7 +31,7 @@ the pointer is over it, so a player left on screen costs next to nothing.
 - The level bars follow the default output device, so they move with everything playing, not only the session
   shown. A player routed to another output (per-app output in Sound settings) shows resting bars.
 - The player shows the app Windows picks, as the volume flyout does. When another app is playing or paused
-  too, the player names the app beside its buttons: click the name to switch to the next one. topsy stays with
+  too, the player names the app beside its buttons: click the name to switch to the next one. Breve stays with
   your pick until that app closes its session, or until another app starts playing while yours is paused.
 - A long title scrolls slowly side to side in the notch's player; the peek and the floating player cut it short.
 - With the [Lyrics](kits.md) kit on, an **L** badge after the title opens the song's words beside the

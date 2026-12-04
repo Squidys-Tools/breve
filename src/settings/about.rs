@@ -57,7 +57,7 @@ pub(super) fn about() -> Div {
                     div()
                         .text_size(px(14.0))
                         .font_weight(FontWeight::BOLD)
-                        .child("topsy"),
+                        .child("Breve"),
                 )
                 .child(
                     div()
@@ -80,7 +80,7 @@ pub(super) fn about() -> Div {
         link(
             "settings-help",
             "Help",
-            "What each part of topsy does",
+            "What each part of Breve does",
             HELP,
         ),
     ]))

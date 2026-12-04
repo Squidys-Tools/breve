@@ -299,7 +299,7 @@ impl State {
                 cx.stop_propagation();
                 cx.quit();
             });
-            rows.push(row("Quit topsy", "Until you start it again", quit));
+            rows.push(row("Quit Breve", "Until you start it again", quit));
         }
         grid(rows)
     }
@@ -388,7 +388,7 @@ impl Setting {
         match self {
             Setting::Black => "Plain black instead of glass",
             Setting::LiveGlass => "Glass follows the screen behind it",
-            Setting::Autostart => "Start topsy when you sign in",
+            Setting::Autostart => "Start Breve when you sign in",
             Setting::SendTo => "In Explorer's right-click menu",
             Setting::Clipboard => "Keep what you copy, to paste it again later",
             Setting::Screenshots => "Win+Shift+S captures wait on the ledge",

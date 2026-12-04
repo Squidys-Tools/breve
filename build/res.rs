@@ -36,6 +36,69 @@ pub fn icons() -> Vec<u8> {
     out
 }
 
+/// The name Task Manager and Startup apps show for the exe, in a `VS_VERSIONINFO`.
+pub fn version(out: &mut Vec<u8>, description: &str) {
+    const RT_VERSION: u16 = 16;
+    let mut numbers = env!("CARGO_PKG_VERSION").split(['.', '-']);
+    let mut next = || -> u32 { numbers.next().and_then(|n| n.parse().ok()).unwrap_or(0) };
+    let (major, minor, patch) = (next(), next(), next());
+    let mut fixed = Vec::new();
+    // Signature, struct version, file and product version, flags mask and flags, NT
+    // Windows, an app, and no subtype or date.
+    for word in [
+        0xfeef04bd,
+        0x10000,
+        major << 16 | minor,
+        patch << 16,
+        major << 16 | minor,
+    ] {
+        fixed.extend_from_slice(&u32::to_le_bytes(word));
+    }
+    for word in [patch << 16, 0x3f, 0, 0x40004, 1, 0, 0, 0] {
+        fixed.extend_from_slice(&u32::to_le_bytes(word));
+    }
+    let text = |key: &str, value: &str| {
+        let value: Vec<u16> = value.encode_utf16().chain([0]).collect();
+        let bytes: Vec<u8> = value.iter().flat_map(|unit| unit.to_le_bytes()).collect();
+        block(key, &bytes, value.len() as u16, 1, &[])
+    };
+    let shown = std::env::var("TOPSY_RELEASE_VERSION").unwrap_or(env!("CARGO_PKG_VERSION").into());
+    // .NET, and so PowerShell, reads none of the strings without a FileVersion.
+    let strings = [
+        text("FileDescription", description),
+        text("FileVersion", &shown),
+        text("ProductName", "Breve"),
+        text("ProductVersion", &shown),
+    ];
+    let table = block("040904B0", &[], 0, 1, &strings);
+    let translation = block("Translation", &[9, 4, 0xb0, 4], 4, 0, &[]);
+    let info = [
+        block("StringFileInfo", &[], 0, 1, &[table]),
+        block("VarFileInfo", &[], 0, 1, &[translation]),
+    ];
+    let root = block("VS_VERSION_INFO", &fixed, fixed.len() as u16, 0, &info);
+    resource(out, RT_VERSION, 1, &root);
+}
+
+/// One node of a `VS_VERSIONINFO`: its length, value length and type, its key, then its value
+/// and its children, each starting on a DWORD.
+fn block(key: &str, value: &[u8], value_length: u16, kind: u16, children: &[Vec<u8>]) -> Vec<u8> {
+    let pad = |out: &mut Vec<u8>| out.resize(out.len().next_multiple_of(4), 0);
+    let mut out = vec![0, 0];
+    out.extend_from_slice(&value_length.to_le_bytes());
+    out.extend_from_slice(&kind.to_le_bytes());
+    out.extend(key.encode_utf16().chain([0]).flat_map(u16::to_le_bytes));
+    pad(&mut out);
+    out.extend_from_slice(value);
+    for child in children {
+        pad(&mut out);
+        out.extend_from_slice(child);
+    }
+    let length = out.len() as u16;
+    out[..2].copy_from_slice(&length.to_le_bytes());
+    out
+}
+
 /// One `.res` entry with a numeric type and name, padded to a DWORD.
 pub fn resource(out: &mut Vec<u8>, kind: u16, name: u16, data: &[u8]) {
     let header: [u32; 8] = [

@@ -21,12 +21,12 @@ keeps it hidden. The *Glance* setting turns it all off (see [Tray icon and setti
 
 - Only the Downloads folder is watched, so a download saved elsewhere doesn't show. There is no progress ring,
   because nothing says how big a download will be.
-- A download already running when topsy starts shows once it next grows.
+- A download already running when Breve starts shows once it next grows.
 
 ## Your headset
 
-topsy knows popular headsets by model and draws each as its shape: earbuds with or without stems, headphones
+Breve knows popular headsets by model and draws each as its shape: earbuds with or without stems, headphones
 or a speaker. One it doesn't know gets the shape its name suggests. To have yours recognised, connect it and
 choose *Add my headset…* in the tray icon's menu: if you have Claude Code, Codex or Antigravity installed, it
-opens one to add your headset to topsy and send the change for you, asking before anything leaves your
-machine. Otherwise it opens a GitHub issue with what topsy saw of it, filled in for you to check and send.
+opens one to add your headset to Breve and send the change for you, asking before anything leaves your
+machine. Otherwise it opens a GitHub issue with what Breve saw of it, filled in for you to check and send.

@@ -18,8 +18,8 @@ fn main() -> ExitCode {
     match install() {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
-            let text = HSTRING::from(format!("topsy couldn't be installed.\n\n{err}"));
-            unsafe { MessageBoxW(None, &text, w!("topsy setup"), MB_OK | MB_ICONERROR) };
+            let text = HSTRING::from(format!("Breve couldn't be installed.\n\n{err}"));
+            unsafe { MessageBoxW(None, &text, w!("Breve setup"), MB_OK | MB_ICONERROR) };
             ExitCode::FAILURE
         }
     }

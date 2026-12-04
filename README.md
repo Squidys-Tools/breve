@@ -1,8 +1,9 @@
-# topsy
+# Breve
 
 A free, open-source take on [Droppy](https://getdroppy.app) for Windows: a glass notch at the top of the screen
 that holds your files, shows what is playing and keeps your clipboard. Native Rust on
-[GPUI](https://crates.io/crates/gpui), with real acrylic glass, no webview and no background polling.
+[GPUI](https://crates.io/crates/gpui), with real acrylic glass, no webview and no background polling. Breve was
+first called topsy, which the code, the exe and the repository still are.
 
 ## What it does
 
@@ -33,24 +34,24 @@ that holds your files, shows what is playing and keeps your clipboard. Native Ru
 
 ## Install
 
-topsy has no stable release yet. A nightly build of `main` comes out every 8 hours when something has changed:
+Breve has no stable release yet. A nightly build of `main` comes out every 8 hours when something has changed:
 
 1. Download `topsy-setup.exe` from the newest **Nightly** on the
    [releases page](https://github.com/Squidys-Tools/topsy/releases).
-2. Run it. It installs topsy in `%LOCALAPPDATA%\Programs\topsy` and starts it, with nothing to answer and no
-   admin rights. Running it again reinstalls over the topsy already there.
-3. topsy is not code-signed, so Windows SmartScreen warns the first time: choose **More info**, then **Run
+2. Run it. It installs Breve in `%LOCALAPPDATA%\Programs\topsy` and starts it, with nothing to answer and no
+   admin rights. Running it again reinstalls over the Breve already there.
+3. Breve is not code-signed, so Windows SmartScreen warns the first time: choose **More info**, then **Run
    anyway**.
 
-topsy adds itself to Start and to *Installed apps*, where *Uninstall* removes it. Turn on *Start with Windows*
-from the tray icon's menu to keep it running. topsy keeps itself up to date: when a
+Breve adds itself to Start and to *Installed apps*, where *Uninstall* removes it. Turn on *Start with Windows*
+from the tray icon's menu to keep it running. Breve keeps itself up to date: when a
 newer nightly is downloaded, the notch says so and *Restart to update* installs it
 ([Updates](./docs/user/settings.md#updates)). The settings window shows which build you run.
 [CI, the artifact and nightlies](./docs/operations/ci.md) explains how to build one for any branch.
 
 ## Build from source
 
-topsy builds with the GNU Rust toolchain (pinned in `rust-toolchain.toml`), a MinGW-w64 `gcc` on `PATH`, and
+Breve builds with the GNU Rust toolchain (pinned in `rust-toolchain.toml`), a MinGW-w64 `gcc` on `PATH`, and
 `fxc.exe` from the Windows SDK (or `scripts/get-fxc.ps1`, no admin needed). No MSVC.
 
 ```powershell
@@ -61,8 +62,8 @@ cargo run --release
 
 ## Documentation
 
-- [Using topsy](./docs/README.md#using-topsy): a page per feature.
-- [Working on topsy](./docs/README.md#working-on-topsy): building, test switches, live checks, and the
+- [Using Breve](./docs/README.md#using-breve): a page per feature.
+- [Working on Breve](./docs/README.md#working-on-breve): building, test switches, live checks, and the
   decisions and traps behind the design. Start with [AGENTS.md](./AGENTS.md).
 
 ## License
@@ -70,7 +71,7 @@ cargo run --release
 [MIT](LICENSE). The crates this builds on (GPUI and its dependency tree, 485 packages on Windows) are all
 permissively licensed (MIT, Apache-2.0, BSD, Zlib, ISC and similar); a distributed binary should ship their
 notices. The tools Transform downloads on first use (FFmpeg under the GPL, ImageMagick, oxipng, pdfium) are
-separate programs fetched from their own releases, never shipped with topsy. The icons are
+separate programs fetched from their own releases, never shipped with Breve. The icons are
 [Hugeicons](https://hugeicons.com)' free set (`@hugeicons/core-free-icons` 4.4.0, MIT, `assets/icons/LICENSE.md`),
 their path data written out as SVG; play, pause, skip and the pin star are filled. A distributed binary should
 ship that licence too.

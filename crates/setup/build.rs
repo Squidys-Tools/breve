@@ -56,5 +56,6 @@ fn main() {
     let mut res = res::icons();
     // Resource 1 is the manifest Windows reads when it starts the exe.
     res::resource(&mut res, RT_MANIFEST, 1, MANIFEST.as_bytes());
+    res::version(&mut res, "Breve setup");
     res::link(&out_dir, "setup", &res);
 }

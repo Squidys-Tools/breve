@@ -100,7 +100,7 @@ pub(crate) fn open(cx: &mut App, at: (i32, i32), previous: usize, kits: Vec<(usi
     let opened = open_window(
         cx,
         Popup {
-            title: "topsy menu",
+            title: "Breve menu",
             origin,
             size: size_px,
             scale,
@@ -299,7 +299,7 @@ impl Menu {
             let opened = open_window(
                 cx,
                 Popup {
-                    title: "topsy submenu",
+                    title: "Breve submenu",
                     origin,
                     size: size_px,
                     scale,

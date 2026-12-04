@@ -134,7 +134,7 @@ fn header(cx: &mut Context<Menu>) -> impl IntoElement + use<> {
                     div()
                         .text_size(px(13.0))
                         .font_weight(gpui::FontWeight::SEMIBOLD)
-                        .child("topsy"),
+                        .child("Breve"),
                 )
                 .child(
                     div()

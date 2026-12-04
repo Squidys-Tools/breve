@@ -64,7 +64,7 @@ pub(crate) fn save(doc: &mut Document) -> io::Result<Vec<u8>> {
     let mut out = Vec::new();
     doc.save_modern(&mut out).map_err(|e| {
         crate::log(&format!("transform: pdf save: {e}"));
-        io::Error::other("topsy couldn't write the PDF")
+        io::Error::other("Breve couldn't write the PDF")
     })?;
     Ok(out)
 }

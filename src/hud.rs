@@ -290,7 +290,7 @@ fn row(hud: Hud) -> Div {
             .child(
                 div()
                     .text_color(rgba(0xffffffb3))
-                    .child(format!("topsy {}", version.short())),
+                    .child(format!("Breve {}", version.short())),
             ),
         Hud::Welcome => base
             .text_xs()
@@ -301,7 +301,7 @@ fn row(hud: Hud) -> Div {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child("Rest the cursor up here"),
             )
-            .child(div().text_color(rgba(0xffffffb3)).child("topsy")),
+            .child(div().text_color(rgba(0xffffffb3)).child("Breve")),
         Hud::Lock(Lock { key, on }) => base
             .text_xs()
             .child(icon(if on { Icon::Lock } else { Icon::Unlock }))

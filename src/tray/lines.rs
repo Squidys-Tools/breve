@@ -46,7 +46,7 @@ impl Item {
             Item::Kit(_) => "",
             Item::AddHeadset => "&Add my headset…",
             Item::Update(_) => "&Restart to update",
-            Item::Quit => "&Quit topsy",
+            Item::Quit => "&Quit Breve",
         }
     }
 }

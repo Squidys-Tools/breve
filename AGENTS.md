@@ -33,6 +33,8 @@ unsurprising. Measure twice, cut once, and YAGNI. Honor the developer's intent m
 
 - **you**: the agent reading this file. **we**: the developer and the agents working on topsy. **user**: someone
   running topsy.
+- **Breve**: the app's name wherever a user reads it. It stays **topsy** in the code, the exe, the `TOPSY_*`
+  switches, the repository, window classes and saved state (`Software\topsy`, `%LOCALAPPDATA%\topsy`).
 - **island**: the whole app window at the top of the screen. The OS window *is* the notch
   ([Notch](docs/internals/notch.md)).
 - **notch**: the island's shape, hanging from the top edge. **hidden**: folded away, the resting state. **peek**: the

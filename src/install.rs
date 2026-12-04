@@ -27,7 +27,7 @@ const DESCRIPTION: &str = "A glass island at the top of the screen";
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 fn start_link() -> Option<PathBuf> {
-    shortcut::in_folder(&FOLDERID_Programs, "topsy.lnk")
+    shortcut::in_folder(&FOLDERID_Programs, "Breve.lnk")
 }
 
 fn starts(link: &Path, exe: &Path) -> bool {
@@ -39,6 +39,12 @@ pub fn register(exe: &Path) {
     if update::STAMP.is_none() {
         return;
     }
+    // Start's shortcut from before the app was Breve.
+    if let Some(first) = shortcut::in_folder(&FOLDERID_Programs, "topsy.lnk")
+        && let Some(link) = start_link()
+    {
+        shortcut::rename(&first, &link).log_err();
+    }
     if let Some(link) = start_link()
         && !starts(&link, exe)
     {
@@ -46,7 +52,7 @@ pub fn register(exe: &Path) {
     }
     let dir = exe.parent().unwrap_or(exe).display().to_string();
     let values = [
-        ("DisplayName", "topsy".to_string()),
+        ("DisplayName", "Breve".to_string()),
         ("DisplayVersion", update::VERSION.to_string()),
         ("DisplayIcon", display_icon(exe, app_icon::resource())),
         ("Publisher", "Squidys-Tools".to_string()),
@@ -100,8 +106,8 @@ pub fn install_if_asked() -> bool {
         return false;
     }
     if let Err(err) = std::env::current_exe().and_then(|exe| install(&exe)) {
-        let text = HSTRING::from(format!("topsy couldn't be installed.\n\n{err}"));
-        unsafe { MessageBoxW(None, &text, w!("topsy setup"), MB_OK | MB_ICONERROR) };
+        let text = HSTRING::from(format!("Breve couldn't be installed.\n\n{err}"));
+        unsafe { MessageBoxW(None, &text, w!("Breve setup"), MB_OK | MB_ICONERROR) };
     }
     true
 }
