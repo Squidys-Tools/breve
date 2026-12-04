@@ -2,11 +2,11 @@
 
 use std::path::Path;
 
-use gpui::{Div, FontWeight, div, prelude::*, px, rgb, rgba};
+use gpui::{Div, FontWeight, ObjectFit, div, img, prelude::*, px, rgba};
 
 use super::controls::{DIM, HAIRLINE, button, grid, row};
 use crate::island::chip::on_thread;
-use crate::{log, update, win32};
+use crate::{app_icon, log, update, win32};
 
 const SOURCE: &str = env!("CARGO_PKG_REPOSITORY");
 const HELP: &str = concat!(env!("CARGO_PKG_REPOSITORY"), "/tree/main/docs/user");
@@ -20,20 +20,12 @@ pub(super) fn about() -> Div {
     let badge = div()
         .size(px(40.0))
         .flex_none()
-        .flex()
-        .justify_center()
-        .rounded(px(11.0))
-        .bg(rgb(0x15151a))
-        .border_1()
-        .border_color(rgba(0xffffff29))
-        .child(
-            div()
-                .w(px(22.0))
-                .h(px(10.0))
-                .mt(px(9.0))
-                .rounded_b(px(7.0))
-                .bg(rgb(0xffffff)),
-        );
+        .children(app_icon::render_image(96).map(|icon| {
+            img(icon)
+                .size_full()
+                .object_fit(ObjectFit::Fill)
+                .into_any_element()
+        }));
     let restart = ready.map(|_| {
         button("settings-restart", "Restart to update", true).on_click(|_, _, cx| {
             cx.stop_propagation();

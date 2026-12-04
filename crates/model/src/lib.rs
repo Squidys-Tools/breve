@@ -3,9 +3,6 @@
 //! `gpui` nor `windows`; `scripts/check-structure.ps1` keeps the clock and the environment out.
 
 pub mod ai_stats;
-pub mod glance;
-// Drawn by build.rs into the exe's icon; here only for its tests.
-#[cfg(test)]
 pub mod app_icon;
 pub mod archive;
 pub mod browser_download;
@@ -24,6 +21,7 @@ pub mod explorer;
 pub mod favicon;
 pub mod float;
 pub mod focus;
+pub mod glance;
 pub mod headset;
 pub mod heif;
 pub mod highlight;

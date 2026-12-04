@@ -1,6 +1,8 @@
 //! Which of the exe's icons to show: the user's choice of dark, light, or whichever suits the
 //! taskbar. A development build carries one icon only, so it shows that whatever was chosen.
 
+use crate::app_icon::Style;
+
 /// The icon resources a release carries (`app_icon::resources`).
 pub const DARK: u16 = 1;
 pub const LIGHT: u16 = 2;
@@ -43,15 +45,26 @@ impl Choice {
         }
     }
 
+    /// The style to draw.
+    pub fn style(self, release: bool, light_taskbar: bool) -> Style {
+        if !release {
+            return Style::Dev;
+        }
+        match self {
+            Choice::Auto => match light_taskbar {
+                true => Style::Light,
+                false => Style::Dark,
+            },
+            Choice::Dark => Style::Dark,
+            Choice::Light => Style::Light,
+        }
+    }
+
     /// The icon resource to show.
     pub fn resource(self, release: bool, light_taskbar: bool) -> u16 {
-        match (release, self) {
-            (false, _) | (true, Choice::Dark) => DARK,
-            (true, Choice::Light) => LIGHT,
-            (true, Choice::Auto) => match light_taskbar {
-                true => LIGHT,
-                false => DARK,
-            },
+        match self.style(release, light_taskbar) {
+            Style::Dark | Style::Dev => DARK,
+            Style::Light => LIGHT,
         }
     }
 }
@@ -79,5 +92,21 @@ mod tests {
             assert_eq!(Choice::parse(choice.saved()), choice);
         }
         assert_eq!(Choice::parse(Some("sepia")), Choice::Auto);
+    }
+
+    #[test]
+    fn the_style_is_the_one_behind_the_chosen_resource() {
+        for release in [false, true] {
+            for light_taskbar in [false, true] {
+                for choice in Choice::ALL {
+                    let resource = choice.resource(release, light_taskbar);
+                    let style = choice.style(release, light_taskbar);
+                    assert!(
+                        crate::app_icon::resources(release).contains(&(resource, style)),
+                        "{choice:?} release {release}, light taskbar {light_taskbar}"
+                    );
+                }
+            }
+        }
     }
 }

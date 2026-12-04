@@ -8,7 +8,8 @@ pub(super) const WIDTH: f32 = 250.0;
 pub(super) const SUB_WIDTH: f32 = 200.0;
 /// Room round the rows, and each kind of line's height.
 pub(super) const PAD: f32 = 6.0;
-pub(super) const HEADER: f32 = 46.0;
+pub(super) const HEADER: f32 = 34.0;
+pub(super) const HEADER_ICON: f32 = 24.0;
 pub(super) const GAP: f32 = 11.0;
 pub(super) const ROW: f32 = 26.0;
 
