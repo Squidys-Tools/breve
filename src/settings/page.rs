@@ -1,5 +1,5 @@
-//! The settings page, the tray's last: its sections down the left, the chosen one's rows on the
-//! right. The Droplet Store is one of them (`store`). It reads what it shows when it is turned to, and changes things through
+//! The settings page, the open notch's last: its sections down the left, the chosen one's rows on the
+//! right. The Kit Store is one of them (`store`). It reads what it shows when it is turned to, and changes things through
 //! `Island::update_settings`.
 
 use gpui::{Context, Div, FontWeight, MouseButton, Stateful, div, prelude::*, px, rgb, rgba};
@@ -7,15 +7,15 @@ use gpui::{Context, Div, FontWeight, MouseButton, Stateful, div, prelude::*, px,
 use super::about::about;
 use super::controls::{PAD_Y, button, dot, grid, keep_press, pressable, row, segments, switch};
 use super::store::{self, Store};
-use crate::droplets::{CATALOG, options};
+use crate::kits::{CATALOG, options};
 use crate::settings::Setting;
-use crate::{Island, app_icon, clipboard, config, droplets, quick_convert, update, win32};
-use model::droplet_options::Values;
-use model::droplets::Lineup;
+use crate::{Island, app_icon, clipboard, config, kits, quick_convert, update, win32};
 use model::hotkey::{DEFAULT, Heard, Hotkey, Recorded, Refused};
 use model::icon_choice::Choice;
+use model::kit_options::Values;
+use model::kits::Lineup;
 
-/// The page's least width; its height is the tray's.
+/// The page's least width; its height is the open notch's.
 pub const WIDTH: f32 = 620.0;
 
 const NAV_WIDTH: f32 = 92.0;
@@ -53,9 +53,9 @@ impl Section {
 pub enum Effect {
     Setting(Setting, bool),
     Lineup(Lineup),
-    /// Droplet `at` (its place in the catalog) was set to these.
+    /// Kit `at` (its place in the catalog) was set to these.
     Options(usize, Values),
-    /// The page wants another height: the open tray springs to it.
+    /// The page wants another height: the open notch springs to it.
     Refit,
     Redraw,
 }
@@ -66,7 +66,7 @@ pub struct State {
     keep_days: u32,
     icon: Choice,
     pub(super) lineup: Lineup,
-    /// Each droplet's options, in the catalog's order.
+    /// Each kit's options, in the catalog's order.
     pub(super) options: Vec<Values>,
     pub(super) store: Store,
     shortcut: Hotkey,
@@ -101,7 +101,7 @@ impl State {
         self.on = Setting::ALL.map(Setting::is_on);
         self.keep_days = clipboard::keep_days();
         self.icon = app_icon::choice();
-        self.lineup = droplets::saved();
+        self.lineup = kits::saved();
         self.options = CATALOG.iter().map(options::saved).collect();
         self.shortcut = quick_convert::shortcut();
         self.taken = quick_convert::taken();
@@ -124,13 +124,13 @@ impl State {
         Some(if refit { Effect::Refit } else { Effect::Redraw })
     }
 
-    /// Turn to the Store's list of droplets.
+    /// Turn to the Store's list of kits.
     pub fn open_store(&mut self) {
         self.section = Section::Store;
         self.store.shown();
     }
 
-    /// The page's height, over a tray `tray` tall: the Store's is taller, for its list.
+    /// The page's height, over an open notch `tray` tall: the Store's is taller, for its list.
     pub fn height(&self, tray: f32) -> f32 {
         match self.section {
             Section::Store => store::HEIGHT,
@@ -208,15 +208,15 @@ impl State {
         Some(Effect::Redraw)
     }
 
-    /// Change the lineup and save it. `TOPSY_NO_WIDGETS` keeps it empty and unsaved.
+    /// Change the lineup and save it. `TOPSY_NO_KITS` keeps it empty and unsaved.
     pub(super) fn change_lineup(&mut self, change: impl FnOnce(&mut Lineup)) -> Option<Effect> {
-        if config::get().no_widgets {
+        if config::get().no_kits {
             return None;
         }
         let mut lineup = self.lineup.clone();
         change(&mut lineup);
-        if let Err(err) = droplets::save(&lineup) {
-            eprintln!("topsy: could not change the shelf widgets: {err}");
+        if let Err(err) = kits::save(&lineup) {
+            eprintln!("topsy: could not change the kits: {err}");
             return None;
         }
         self.lineup = lineup.clone();
@@ -373,7 +373,7 @@ impl Setting {
             | Setting::LiveGlass
             | Setting::VolumeHud
             | Setting::LockHud
-            | Setting::LiveActivities => Section::Notch,
+            | Setting::Glance => Section::Notch,
             Setting::Clipboard => Section::Clipboard,
             Setting::Autostart
             | Setting::SendTo
@@ -391,10 +391,10 @@ impl Setting {
             Setting::Autostart => "Start topsy when you sign in",
             Setting::SendTo => "In Explorer's right-click menu",
             Setting::Clipboard => "Keep what you copy, to paste it again later",
-            Setting::Screenshots => "Win+Shift+S captures wait on the shelf",
+            Setting::Screenshots => "Win+Shift+S captures wait on the ledge",
             Setting::VolumeHud => "The volume keys' level, in the notch",
             Setting::LockHud => "Caps Lock and Num Lock, on or off",
-            Setting::LiveActivities => "Downloads, Bluetooth audio and timers",
+            Setting::Glance => "Downloads, Bluetooth audio and timers",
             Setting::Updates => "Newer nightlies, installed on restart",
             Setting::QuickConvert => "A ring of conversions for Explorer's files",
         }

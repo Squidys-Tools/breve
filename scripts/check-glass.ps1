@@ -1,9 +1,9 @@
 # Does the notch really blur what is behind it?
 #
-# Puts a hard black/white stripe pattern (6px stripes) behind the open tray, then compares
+# Puts a hard black/white stripe pattern (6px stripes) behind the open notch, then compares
 # the stripe amplitude seen *through* its glass with the amplitude of the same stripes
 # beside it. A blur flattens fine stripes; a tint or a transparent notch does not.
-# Runs the tray four ways against the same backdrop:
+# Runs the open notch four ways against the same backdrop:
 #
 #   TOPSY_GLASS=clear    control: transparent, no blur   -> ratio ~1, proves the measurement
 #   TOPSY_GLASS=tint     control: the fill, no blur      -> ratio set by the fill's opacity alone
@@ -60,13 +60,13 @@ function Amplitude($left, $top, $width, $height) {
 function Measure-Mode($mode) {
     $app = Start-Topsy -Exe $Exe -Env @{
         TOPSY_GLASS = $mode
-        # The notch is solid black where it meets the screen edge; the glass is the open tray's
-        # lower part, so keep the tray open.
-        TOPSY_IDLE = 'tray'
+        # The notch is solid black where it meets the screen edge; the glass is the open notch's
+        # lower part, so keep the notch open.
+        TOPSY_IDLE = 'open'
         TOPSY_STATE = Join-Path $env:TEMP 'topsy-glass-state.txt'
         # A playing song puts its row where the glass is measured.
         TOPSY_NO_MEDIA = '1'
-        TOPSY_NO_WIDGETS = '1'
+        TOPSY_NO_KITS = '1'
     }
     try {
         # Wait for the pill: its window answers hit-tests at the pill's centre.
@@ -92,7 +92,7 @@ function Measure-Mode($mode) {
             if ($beside -lt 200) { Start-Sleep -Milliseconds 250 }
         }
         if ($beside -lt 200) { throw "the stripe backdrop never became visible (amplitude $beside), so there is nothing to measure" }
-        # Inside the tray's glass: its lowest part, where the black has faded the most.
+        # Inside the open notch's glass: its lowest part, where the black has faded the most.
         $inside = Amplitude ([int]($cx - 185 * $scale)) $rowTop $cols $rows
 
         # Screenshot for eyeballing.

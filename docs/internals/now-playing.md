@@ -1,7 +1,7 @@
 # Now Playing
 
-Decisions behind [Now Playing](../user/now-playing.md). The player is the tray's Home page, never empty: with no
-session it shows an idle card of the same size, so the tray doesn't jump when something starts.
+Decisions behind [Now Playing](../user/now-playing.md). The player is the open notch's Home page, never empty: with no
+session it shows an idle card of the same size, so the open notch doesn't jump when something starts.
 
 - **Event-driven only.** `src/now_playing/session.rs` subscribes to `SessionsChanged`, `CurrentSessionChanged` and
   every session's `PlaybackInfoChanged` (`model::sessions` picks the one shown from them), and the shown session's
@@ -22,20 +22,20 @@ session it shows an idle card of the same size, so the tray doesn't jump when so
   art's vivid pixels, lifted to read on black, or white when the art has none.
 - **A long title** scrolls side to side in the player (`model::marquee`): it rests two seconds at each end and
   glides between at 30 px/s, read off the title line's own scroll extent, so no text is measured. Only a glide
-  books frames; a rest books one wake for its end, and a tray that closes books nothing more.
+  books frames; a rest books one wake for its end, and an open notch that closes books nothing more.
 - **Buttons** go to the same thread, which calls the session's `Try*Async` without waiting; the icon changes
   when the app reports its new state.
 
 ## Floating player
 
-- **Its own window, made at launch**, hidden as a 1 px window with an empty region, for the basket's reason: made
+- **Its own window, made at launch**, hidden as a 1 px window with an empty region, for the stash's reason: made
   later, its creation would take the foreground. `TOPSY_NO_MEDIA` makes none.
 - **Its own copy of what is playing.** `Media::apply` hands every update from the media thread to the player
   too, art included (`Update` is cheap to clone; the art is shared). The island never reads the player's entity
   in its render: GPUI redraws every window that read an entity whenever that entity notifies, so the island would
-  redraw with each of the player's frames. What the tray needs (whether the player is out) is a flag the two
+  redraw with each of the player's frames. What the open notch needs (whether the player is out) is a flag the two
   share (`floating::Handle`).
-- **Pulling it out** hands the press to Windows' move loop: once the tray player has been dragged a few pixels,
+- **Pulling it out** hands the press to Windows' move loop: once the notch's player has been dragged a few pixels,
   the floating player is placed at its full size with its art under the pointer, then the island lets go of the
   mouse and the player is posted `WM_NCLBUTTONDOWN` on its caption (`win32::grab`). The move loop keeps the
   pointer's offset from where the window was when it started, so the window must already be in place: it is not

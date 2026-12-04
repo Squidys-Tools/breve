@@ -1,4 +1,4 @@
-//! The system stats widget's rules: CPU usage from two samples of the system's times, memory
+//! The system stats kit's rules: CPU usage from two samples of the system's times, memory
 //! in use, the rolling history each graph draws, and how they read on the card.
 
 use std::collections::VecDeque;

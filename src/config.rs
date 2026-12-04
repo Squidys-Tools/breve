@@ -39,7 +39,7 @@ pub struct Config {
     /// screen once or to follow it whatever the *Live glass* setting says. `off` also leaves the
     /// floating player without one.
     pub lens: Lens,
-    /// What the island folds back to: `TOPSY_IDLE=peek|tray` keeps it down for the live checks,
+    /// What the island folds back to: `TOPSY_IDLE=peek|open` keeps it down for the live checks,
     /// and without the mouse hook nothing could reveal it, so it peeks.
     pub rest: Mode,
     /// `TOPSY_NO_HOOK`: no global mouse hook, to measure idle cost without hook traffic.
@@ -52,9 +52,9 @@ pub struct Config {
     pub no_keys: bool,
     /// `TOPSY_NO_LOCK_HUD`: no Caps Lock or Num Lock HUD, whatever the setting says.
     pub no_lock_hud: bool,
-    /// `TOPSY_NO_WIDGETS`: no shelf widgets in the tray, whatever the lineup says, so the live
-    /// checks find the shelf where they expect it.
-    pub no_widgets: bool,
+    /// `TOPSY_NO_KITS`: no kits in the open notch, whatever the lineup says, so the live
+    /// checks find the ledge where they expect it.
+    pub no_kits: bool,
     /// `TOPSY_NO_QUICK_CONVERT`: never register Quick convert's shortcut, whatever the setting says.
     pub no_quick_convert: bool,
     /// `TOPSY_PLAYER=mini|player|expanded`: open the floating player at startup at this size,
@@ -62,13 +62,13 @@ pub struct Config {
     pub player: Option<Size>,
     /// `TOPSY_DEMO`: open and fold on a timer, to watch the motion without a mouse.
     pub demo: bool,
-    /// `TOPSY_SEED=path;path`: files put on the shelf at startup.
+    /// `TOPSY_SEED=path;path`: files put on the ledge at startup.
     pub seed: Option<Vec<PathBuf>>,
     /// `TOPSY_TRANSFORM=path;path`: open the Transform panel with these files at startup.
     pub transform: Option<Vec<PathBuf>>,
     /// `TOPSY_EXIT_AFTER_MS`: quit after this long.
     pub exit_after: Option<Duration>,
-    /// `TOPSY_STATE`: where the shelf is saved (the basket goes beside it); empty turns saving off.
+    /// `TOPSY_STATE`: where the ledge is saved (the stash goes beside it); empty turns saving off.
     pub state: Option<OsString>,
     /// Where clipboard history is kept: `TOPSY_CLIPBOARD` (empty: nowhere), else
     /// `%LOCALAPPDATA%\topsy\clipboard`. A run with `TOPSY_STATE` set is scripted and keeps
@@ -110,7 +110,7 @@ impl Config {
             },
             rest: match text("TOPSY_IDLE").as_deref() {
                 Some("peek") => Mode::Peek,
-                Some("tray") => Mode::Tray,
+                Some("open") => Mode::Open,
                 _ if no_hook => Mode::Peek,
                 _ => Mode::Hidden,
             },
@@ -119,7 +119,7 @@ impl Config {
             no_media: var("TOPSY_NO_MEDIA").is_some(),
             no_keys: var("TOPSY_NO_KEYS").is_some(),
             no_lock_hud: var("TOPSY_NO_LOCK_HUD").is_some(),
-            no_widgets: var("TOPSY_NO_WIDGETS").is_some(),
+            no_kits: var("TOPSY_NO_KITS").is_some(),
             no_quick_convert: var("TOPSY_NO_QUICK_CONVERT").is_some(),
             player: text("TOPSY_PLAYER").and_then(|v| Size::parse(&v)),
             demo: var("TOPSY_DEMO").is_some(),
@@ -169,7 +169,7 @@ mod tests {
         assert_eq!(c.rest, Mode::Hidden);
         assert_eq!(c.glass, None);
         assert!(!c.no_hook && !c.no_tray && !c.no_media && !c.no_keys && !c.demo && !c.log);
-        assert!(!c.no_widgets && config(&[("TOPSY_NO_WIDGETS", "1")]).no_widgets);
+        assert!(!c.no_kits && config(&[("TOPSY_NO_KITS", "1")]).no_kits);
         assert!(config(&[("TOPSY_NO_MEDIA", "1")]).no_media);
         assert!(!c.no_quick_convert && config(&[("TOPSY_NO_QUICK_CONVERT", "1")]).no_quick_convert);
         assert!(!c.no_lock_hud && config(&[("TOPSY_NO_LOCK_HUD", "1")]).no_lock_hud);
@@ -219,8 +219,8 @@ mod tests {
     fn without_the_hook_the_notch_rests_at_peek_unless_told_otherwise() {
         assert_eq!(config(&[("TOPSY_NO_HOOK", "1")]).rest, Mode::Peek);
         assert_eq!(
-            config(&[("TOPSY_NO_HOOK", "1"), ("TOPSY_IDLE", "tray")]).rest,
-            Mode::Tray
+            config(&[("TOPSY_NO_HOOK", "1"), ("TOPSY_IDLE", "open")]).rest,
+            Mode::Open
         );
         assert_eq!(config(&[("TOPSY_IDLE", "bogus")]).rest, Mode::Hidden);
     }

@@ -1,4 +1,4 @@
-//! A battery- or load-style ring, drawn on a canvas: the stats widget's and a headset's.
+//! A battery- or load-style ring, drawn on a canvas: the stats kit's and a headset's.
 
 use std::f32::consts::TAU;
 

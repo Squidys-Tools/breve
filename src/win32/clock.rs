@@ -1,4 +1,4 @@
-//! The local date and time of day and the user's first day of the week, for the calendar widget
+//! The local date and time of day and the user's first day of the week, for the calendar kit
 //! and the clipboard palette's sections. All are cheap enough to read on every render.
 
 use windows::Win32::Foundation::FILETIME;

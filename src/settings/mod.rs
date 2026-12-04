@@ -1,4 +1,4 @@
-//! The app's on/off settings, in one list that both the tray icon's menu and the tray's settings
+//! The app's on/off settings, in one list that both the tray icon's menu and the open notch's settings
 //! page are built from. A new toggle is a variant here and an arm in each match below and in
 //! `page`.
 
@@ -11,7 +11,7 @@ mod store;
 pub(crate) use page::{Effect, Section, State, WIDTH};
 
 use crate::win32::sendto;
-use crate::{activity, autostart, clipboard, hud, look, quick_convert, screenshot, update};
+use crate::{autostart, clipboard, glance, hud, look, quick_convert, screenshot, update};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Setting {
@@ -21,14 +21,14 @@ pub enum Setting {
     SendTo,
     /// Keep what is copied (`clipboard`).
     Clipboard,
-    /// Park each Win+Shift+S capture on the shelf (`screenshot`).
+    /// Park each Win+Shift+S capture on the ledge (`screenshot`).
     Screenshots,
     /// Take the volume keys and show topsy's HUD for them (`hud`).
     VolumeHud,
     /// Show a HUD for Caps Lock and Num Lock (`hud`).
     LockHud,
-    /// Downloads and Bluetooth audio in the notch (`activity`).
-    LiveActivities,
+    /// Downloads and Bluetooth audio in the notch (`glance`).
+    Glance,
     /// The open notch's glass follows the screen (`look`).
     LiveGlass,
     /// A nightly checks for a newer one and downloads it (`update`).
@@ -49,7 +49,7 @@ impl Setting {
         Setting::QuickConvert,
         Setting::VolumeHud,
         Setting::LockHud,
-        Setting::LiveActivities,
+        Setting::Glance,
         Setting::Updates,
     ];
 
@@ -61,10 +61,10 @@ impl Setting {
             Setting::Autostart => "Start with &Windows",
             Setting::SendTo => "Show in Sen&d to",
             Setting::Clipboard => "Clipboard &history",
-            Setting::Screenshots => "&Screenshots to the shelf",
+            Setting::Screenshots => "&Screenshots to the ledge",
             Setting::VolumeHud => "&Volume HUD",
             Setting::LockHud => "&Caps Lock HUD",
-            Setting::LiveActivities => "&Live Activities",
+            Setting::Glance => "G&lance",
             Setting::Updates => "Check for &updates",
             Setting::QuickConvert => "&Quick convert",
         }
@@ -85,7 +85,7 @@ impl Setting {
             Setting::Screenshots => screenshot::is_enabled(),
             Setting::VolumeHud => hud::takes_volume_keys(),
             Setting::LockHud => hud::shows_lock_keys(),
-            Setting::LiveActivities => activity::is_enabled(),
+            Setting::Glance => glance::is_enabled(),
             Setting::Updates => update::is_enabled(),
             Setting::QuickConvert => quick_convert::is_enabled(),
         }
@@ -107,7 +107,7 @@ impl Setting {
             Setting::Screenshots => screenshot::set_enabled(on),
             Setting::VolumeHud => hud::set_volume_keys(on),
             Setting::LockHud => hud::set_lock_keys(on),
-            Setting::LiveActivities => activity::set_enabled(on),
+            Setting::Glance => glance::set_enabled(on),
             Setting::Updates => update::set_enabled(on),
             Setting::QuickConvert => quick_convert::set_enabled(on),
         }
@@ -123,5 +123,31 @@ impl Setting {
                 None
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use model::menu::access_key;
+
+    #[test]
+    fn every_option_has_its_own_access_key() {
+        let mut keys: Vec<char> = (Setting::ALL.into_iter())
+            .filter_map(|setting| access_key(setting.menu_label()))
+            .map(|key| key.to_ascii_lowercase())
+            .collect();
+        assert_eq!(
+            keys.len(),
+            Setting::ALL.len(),
+            "every option has an access key"
+        );
+        keys.sort_unstable();
+        keys.dedup();
+        assert_eq!(
+            keys.len(),
+            Setting::ALL.len(),
+            "two options share an access key"
+        );
     }
 }

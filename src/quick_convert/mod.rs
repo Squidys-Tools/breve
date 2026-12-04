@@ -1,8 +1,8 @@
 //! Quick convert, after Zest and Tangerine: a shortcut (Alt+F unless changed) reads the files
 //! selected in the Explorer window in front, or on the desktop, and opens a ring of what they can
 //! become at the pointer. A pick runs as a Transform job, whose result cards show it and whose
-//! results land beside the originals and on the shelf. Off until turned on. With no Explorer in
-//! front, the shelf's selected chips are used. The ring's rules are in `model::ring_menu`, the
+//! results land beside the originals and on the ledge. Off until turned on. With no Explorer in
+//! front, the ledge's selected chips are used. The ring's rules are in `model::ring_menu`, the
 //! shortcut's in `model::hotkey`, the selection is read by `win32::explorer`.
 
 mod hub;
@@ -117,11 +117,11 @@ fn on_press(cx: &mut App, island: &WeakEntity<Island>, pressed: Pressed) {
     };
     let files = match pressed.selected {
         Ok(Selected::Files(files)) => files,
-        // Nothing of Explorer's in front: the chips picked on the shelf, if any.
+        // Nothing of Explorer's in front: the chips picked on the ledge, if any.
         Err(Unread::NotExplorer) => {
-            let shelf = &island.read(cx).shelf;
-            (shelf.items().iter().enumerate())
-                .filter(|(at, _)| shelf.is_selected(*at))
+            let ledge = &island.read(cx).ledge;
+            (ledge.items().iter().enumerate())
+                .filter(|(at, _)| ledge.is_selected(*at))
                 .map(|(_, item)| item.path.clone())
                 .collect()
         }

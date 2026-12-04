@@ -47,7 +47,7 @@ pub fn share(hwnd: HWND, title: String, paths: Vec<PathBuf>) -> Result<()> {
         registered.push(hwnd.0 as usize);
     }
     drop(registered);
-    // The sheet only comes up over the foreground window: for the basket, a no-activate
+    // The sheet only comes up over the foreground window: for the stash, a no-activate
     // window, it otherwise returns success and never asks for the files.
     super::bring_to_front(hwnd);
     unsafe { interop.ShowShareUIForWindow(hwnd) }

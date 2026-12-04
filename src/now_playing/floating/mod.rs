@@ -1,6 +1,6 @@
 //! The floating player: Droppy's, pulled out of the notch to float anywhere on the desktop, at
 //! one of three sizes (`model::player`). It is a glass window of its own, made at launch as the
-//! basket's is so that showing it never takes the foreground, and it hears the same media
+//! stash's is so that showing it never takes the foreground, and it hears the same media
 //! updates as the island, so it keeps its own copy of what is playing.
 
 mod view;
@@ -80,7 +80,7 @@ pub(crate) struct Player {
 }
 
 /// Make the floating player's window, hidden, and bring it back if it was left out. `None`
-/// when the window can't be made: the tray's player stays in the notch.
+/// when the window can't be made: the open notch's player stays in the notch.
 pub(crate) fn open(cx: &mut App, glass: Glass, black: bool, previous: HWND) -> Option<Handle> {
     let config = config::get();
     let persist = config.state.is_none() && config.player.is_none();

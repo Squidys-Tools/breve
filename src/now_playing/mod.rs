@@ -1,7 +1,7 @@
-//! Now Playing on the island: the player on Home, the page a tray opened to look shows first (art,
+//! Now Playing on the island: the player on Home, the page a notch opened to look shows first (art,
 //! title and artist, the progress bar, the buttons), laid out after Droppy's, and, while something
 //! plays, the peek's hint (art and title). With nothing playing it keeps its place, empty. Pulled
-//! out of the tray, the player floats in a window of its own ([`floating`]). The rules are in `model::media`, the system session in `session`.
+//! out of the open notch, the player floats in a window of its own ([`floating`]). The rules are in `model::media`, the system session in `session`.
 
 mod art;
 mod bars;
@@ -36,7 +36,7 @@ use model::media::{Card, Controls, Event, NowPlaying, Progress};
 const ART: f32 = 48.0;
 const PEEK_ART: f32 = 20.0;
 const PAD: f32 = 16.0;
-/// The player's height, padding included: what the tray grows by while it shows.
+/// The player's height, padding included: what the open notch grows by while it shows.
 pub const HEIGHT: f32 = 14.0 + ART + 12.0 + 12.0 + 10.0 + BUTTON.1 + 10.0;
 const BUTTON: (f32, f32) = (48.0, 36.0);
 /// How far a press on the player travels before it pulls the player out of the notch.
@@ -72,7 +72,7 @@ pub(crate) struct Shown {
     /// The island is not hidden.
     pub(crate) open: bool,
     pub(crate) tray: bool,
-    /// The open tray shows the player.
+    /// The open notch shows the player.
     pub(crate) player: bool,
     pub(crate) peek: bool,
 }
@@ -81,9 +81,9 @@ pub(crate) struct Shown {
 pub(crate) enum Effect {
     /// A button took the left button: no chip is being pressed.
     Pressed,
-    /// The session changed: an open tray springs to its page's size.
+    /// The session changed: the open notch springs to its page's size.
     Refit,
-    /// The player left the tray to float: the tray folds.
+    /// The player left the open notch to float: the notch folds.
     PulledOut,
 }
 
@@ -101,7 +101,7 @@ pub fn start(cx: &mut App, island: &Entity<Island>, glass: Glass, black: bool, p
     let player = floating::open(cx, glass, black, previous);
     island.update(cx, |island, _| island.media.floating = player);
     crate::app::forward(cx, island, media::spawn(sizes), |island, update, cx| {
-        island.media_to_droplets(&update.event, cx);
+        island.media_to_kits(&update.event, cx);
         island.update_media(cx, |media, shown, cx| media.apply(update, shown, cx));
     });
 }
@@ -119,7 +119,7 @@ impl Media {
             (floating.player).update(cx, |player, cx| player.apply(update, cx));
         }
         let track = matches!(update.event, Event::Track(_) | Event::Gone);
-        // Only the open tray shows the position; apps report it every few seconds.
+        // Only the open notch shows the position; apps report it every few seconds.
         let drawn = match update.event {
             Event::Timeline(_) => shown.player,
             _ => shown.open,
@@ -141,7 +141,7 @@ impl Media {
         Some(Effect::Refit)
     }
 
-    /// Show the floating player, or put it away if it is out: the tray player's button and the
+    /// Show the floating player, or put it away if it is out: the open notch's player button and the
     /// tray icon's menu. Whether it is out now.
     pub(crate) fn toggle_floating(&mut self, cx: &mut Context<Island>) -> bool {
         let Some(floating) = &self.floating else {
@@ -160,7 +160,7 @@ impl Media {
 
     /// The player: art, title and artist; the progress bar; the buttons. With nothing playing,
     /// the same, empty and greyed. A press on it that moves pulls it out of the notch. `badge`
-    /// follows the title, as a droplet's way into what plays.
+    /// follows the title, as a kit's way into what plays.
     pub(crate) fn player(
         &self,
         shown: Shown,
@@ -372,7 +372,7 @@ impl Media {
     }
 
     /// The peek's hint while something plays: the title with its art, and how many files
-    /// (`count`) are on the shelf.
+    /// (`count`) are on the ledge.
     pub(crate) fn peek_hint(
         &self,
         count: usize,

@@ -1,4 +1,4 @@
-//! Screenshots to the shelf: an image a capture tool copies (Win+Shift+S) is saved as a PNG in
+//! Screenshots to the ledge: an image a capture tool copies (Win+Shift+S) is saved as a PNG in
 //! topsy's `screenshots` folder and parked, ready to drag out. The clipboard watcher spots the
 //! captures; a thread of this module's own encodes and saves them, and clears out old ones once
 //! at startup. The rules are in `model::screenshot`.
@@ -32,7 +32,7 @@ pub fn set_enabled(on: bool) -> windows::core::Result<()> {
 }
 
 /// Start the thread that saves captures in `dir`, after it deletes the old ones not in `kept`
-/// (the shelf's and the basket's files; `None` when they aren't saved, so nothing is known to
+/// (the ledge's and the stash's files; `None` when they aren't saved, so nothing is known to
 /// be unused). Captures go in on the sender; saved files come out.
 pub fn start(
     dir: PathBuf,
@@ -59,7 +59,7 @@ pub fn start(
             }
         });
     if let Err(err) = spawned {
-        eprintln!("topsy: screenshots won't reach the shelf: {err}");
+        eprintln!("topsy: screenshots won't reach the ledge: {err}");
     }
     (shots, heard)
 }

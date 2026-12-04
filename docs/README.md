@@ -2,14 +2,14 @@
 
 ## Using topsy
 
-- [The notch](./user/notch.md): bringing it down, the peek and the tray
-- [The shelf](./user/shelf.md): parking files on the notch
-- [The basket](./user/basket.md): jiggle a drag for a floating file tray
+- [The notch](./user/notch.md): bringing it down, the peek and the open notch
+- [The ledge](./user/ledge.md): parking files on the notch
+- [The stash](./user/stash.md): jiggle a drag for a floating file tray
 - [Now Playing](./user/now-playing.md)
 - [Clipboard history](./user/clipboard-history.md)
 - [HUDs](./user/huds.md): volume, brightness and battery
-- [Live Activities](./user/live-activities.md): downloads and Bluetooth audio
-- [Shelf widgets](./user/widgets.md): the droplets and their Store: calendar, Pomodoro, stats, weather, audio,
+- [Glance](./user/glance.md): downloads and Bluetooth audio
+- [Kits](./user/kits.md): the Kits page and the Kit Store: calendar, Focus mode, stats, weather, audio,
   Stay Awake, lyrics, notifications, AI stats and Checksum
 - [Transform](./user/transform.md): compress, convert, resize, trim
 - [Quick convert](./user/quick-convert.md): a shortcut opens a ring of conversions for Explorer's selection
@@ -31,14 +31,14 @@ not explain. Most code changes need no internal doc change. Follow the
 - [Notch](./internals/notch.md)
 - [Glass](./internals/glass.md)
 - [Drag and drop](./internals/drag-and-drop.md)
-- [Shelf, tray icon and settings](./internals/shelf-and-tray-icon.md)
-- [Basket](./internals/basket.md)
+- [Ledge, tray icon and settings](./internals/ledge-and-tray-icon.md)
+- [Stash](./internals/stash.md)
 - [Now Playing](./internals/now-playing.md)
 - [Clipboard history](./internals/clipboard-history.md)
 - [HUDs](./internals/huds.md)
-- [Live Activities](./internals/live-activities.md)
-- [Droplets](./internals/droplets.md): the framework small features are built on
-- [Shelf widgets](./internals/widgets.md)
+- [Glance](./internals/glance.md)
+- [Kits](./internals/kits.md): the framework small features are built on
+- [The Kits page](./internals/kit-page.md)
 - [Transform](./internals/transform.md)
 - [GNU toolchain and build.rs](./internals/toolchain.md)
 - [Not done / known gaps](./internals/known-gaps.md)

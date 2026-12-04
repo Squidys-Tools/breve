@@ -12,7 +12,7 @@ use crate::win32::{same_path, shortcut};
 
 /// The shortcut's file name, which is what the Send to menu shows.
 const NAME: &str = "topsy.lnk";
-const DESCRIPTION: &str = "Park on topsy's shelf";
+const DESCRIPTION: &str = "Park on topsy's ledge";
 
 fn system() -> Option<PathBuf> {
     shortcut::in_folder(&FOLDERID_SendTo, NAME)

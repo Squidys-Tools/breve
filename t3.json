@@ -20,8 +20,8 @@
       "runOnWorktreeCreate": false
     },
     {
-      "name": "Run topsy with a demo shelf (your shelf untouched)",
-      "command": "cmd /c \"set TOPSY_STATE=%TEMP%\\topsy-demo-shelf.txt&& set TOPSY_SEED=%CD%\\README.md;%CD%\\Cargo.toml;%CD%\\src&& cargo run --release\"",
+      "name": "Run topsy with a demo ledge (your ledge untouched)",
+      "command": "cmd /c \"set TOPSY_STATE=%TEMP%\\topsy-demo-ledge.txt&& set TOPSY_SEED=%CD%\\README.md;%CD%\\Cargo.toml;%CD%\\src&& cargo run --release\"",
       "icon": "play",
       "runOnWorktreeCreate": false
     },
@@ -62,8 +62,8 @@
       "runOnWorktreeCreate": false
     },
     {
-      "name": "Live: shelf e2e (moves your mouse)",
-      "command": "cargo build --release && pwsh -NoProfile -File scripts/e2e-shelf.ps1 -Exe target/release/topsy.exe",
+      "name": "Live: ledge e2e (moves your mouse)",
+      "command": "cargo build --release && pwsh -NoProfile -File scripts/e2e-ledge.ps1 -Exe target/release/topsy.exe",
       "icon": "test",
       "runOnWorktreeCreate": false
     },

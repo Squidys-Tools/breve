@@ -1,14 +1,14 @@
 # Now Playing
 
-A tray opened to look (a click on the notch, the tray icon) opens on its Home page, a player for what Windows is
+A notch opened to look (a click on the notch, the tray icon) opens on its Home page, a player for what Windows is
 playing:
 the session the volume flyout shows, such as Spotify, a browser tab or the Media Player. It has the art, title
 and artist with level bars beside them, the elapsed time, a progress bar and the time left, then previous,
 play/pause and next. A button the app doesn't take is greyed. With nothing playing it says *Nothing playing*, with its
-controls greyed, until something starts. The [shelf](shelf.md) is the next page (see [The notch](notch.md)).
+controls greyed, until something starts. The [ledge](ledge.md) is the next page (see [The notch](notch.md)).
 
-While something is playing (not paused), the peek shows its art, title and level bars, with the shelf
-count beside it. Stopped, or no session, shows nothing. A tray opened by dragging up to the edge or by a drop opens on the shelf.
+While something is playing (not paused), the peek shows its art, title and level bars, with the ledge
+count beside it. Stopped, or no session, shows nothing. A notch opened by dragging up to the edge or by a drop opens on the ledge.
 
 ## Floating player
 
@@ -34,6 +34,6 @@ the pointer is over it, so a player left on screen costs next to nothing.
   too, the player names the app beside its buttons: click the name to switch to the next one. topsy stays with
   your pick until that app closes its session, or until another app starts playing while yours is paused.
 - A long title scrolls slowly side to side in the notch's player; the peek and the floating player cut it short.
-- With the [Lyrics](widgets.md) droplet on, an **L** badge after the title opens the song's words beside the
+- With the [Lyrics](kits.md) kit on, an **L** badge after the title opens the song's words beside the
   notch's player. The floating player has no lyrics or *Playing Next* queue, as Droppy's does: Windows doesn't
   tell other apps the queue.

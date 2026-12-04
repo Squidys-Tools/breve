@@ -1,4 +1,4 @@
-//! The Audio widget's list: a row per app holding an audio session on the output device, in
+//! The Audio kit's list: a row per app holding an audio session on the output device, in
 //! name order. An app with several sessions (a browser's tabs, its helper processes) is one
 //! row, and its slider sets them all. `P` is the app's picture, which the list only carries.
 

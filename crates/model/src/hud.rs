@@ -26,11 +26,11 @@ pub enum Hud {
     Battery(Battery),
     /// A newer nightly is downloaded; clicking the HUD opens the settings to restart into it.
     Update(Nightly),
-    /// topsy's first launch says where the notch is; clicking it opens the tray.
+    /// topsy's first launch says where the notch is; clicking it opens the notch.
     Welcome,
     /// Caps Lock or Num Lock was just pressed.
     Lock(Lock),
-    /// A zip or an extraction failed while the Live Activities, which would say so, are off.
+    /// A zip or an extraction failed while the Glance, which would say so, are off.
     ArchiveFailed(Verb),
 }
 

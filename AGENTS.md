@@ -36,14 +36,19 @@ unsurprising. Measure twice, cut once, and YAGNI. Honor the developer's intent m
 - **island**: the whole app window at the top of the screen. The OS window *is* the notch
   ([Notch](docs/internals/notch.md)).
 - **notch**: the island's shape, hanging from the top edge. **hidden**: folded away, the resting state. **peek**: the
-  small notch revealed by resting the cursor on the top edge. **tray**: the island expanded, showing the shelf.
-- **shelf**: the files parked on the island (`crates/model/src/shelf.rs`). **chip**: one shelf entry.
-- **jiggle**: side-to-side reversals of a held-button drag (`crates/model/src/jiggle.rs`); it brings up the basket.
-- **basket**: the floating file tray a jiggle brings up, in a window of its own (`src/basket/`).
-- **tray icon**: the notification-area icon and its menu (`src/tray/`). Not the same thing as the tray.
+  small notch revealed by resting the cursor on the top edge. **open**: the island expanded, showing a page
+  (`Mode::Open`).
+- **ledge**: the files parked on the island (`crates/model/src/ledge/`). **chip**: one ledge entry.
+- **jiggle**: side-to-side reversals of a held-button drag (`crates/model/src/jiggle.rs`); it brings up the stash.
+- **stash**: the floating file tray a jiggle brings up, in a window of its own (`src/stash/`).
+- **tray icon**: the notification-area icon and its menu (`src/tray/`). Not the open island.
 - **glass**: the acrylic blur behind the notch.
-- **droplet**: a feature switched on and off by itself, a `Droplet` in `src/droplets/` with a line in its `CATALOG`
-  ([Droplets](docs/internals/droplets.md)). The shelf widgets are the first droplets.
+- **kit**: a feature switched on and off by itself, a `Kit` in `src/kits/` with a line in its `CATALOG`
+  ([Kits](docs/internals/kits.md)). The cards on the Kits page are the first kits.
+- **glance**: a live status in the notch (downloads, headsets, timers), after Droppy's Live Activities
+  (`src/glance/`).
+- Feature names are topsy's own, not Droppy's. Persisted names (registry values, saved files, kit ids) keep
+  their first spelling, so a rename never loses a setting.
 
 ## Hard constraints
 
@@ -79,9 +84,9 @@ The most common defect is a change that works on the path you tried and is missi
 calling work done, walk this list and say which entries applied:
 
 - **Entry points.** The notch (the top-edge reveal, left click, right-click menu), the tray icon (left click,
-  its menu), the basket and the jiggle gesture often reach the same behaviour. Fixing one is not fixing the
+  its menu), the stash and the jiggle gesture often reach the same behaviour. Fixing one is not fixing the
   feature.
-- **Reverse states.** A way in needs a way out and a way to see it. Add to the shelf needs remove and clear;
+- **Reverse states.** A way in needs a way out and a way to see it. Add to the ledge needs remove and clear;
   turning startup on needs turning it off and a check mark.
 - **Threads.** The UI thread, the mouse-hook thread, the tray thread and one-off worker threads each own their
   state. Events cross to the UI thread over `async_channel` and back to the tray thread as posted messages;
@@ -97,7 +102,7 @@ calling work done, walk this list and say which entries applied:
 Win32 delivers the outside world on threads of topsy's own: the low-level mouse and keyboard hooks, the tray
 icon's hidden window, the media session, the clipboard listener, power and WMI events. Each thread does only its
 Win32 part and sends a plain event to the UI thread over an `async_channel`. There a foreground task hands it to
-the pure rules in `crates/model` (the jiggle detector, the edge, the shelf, the spring), and the view renders what
+the pure rules in `crates/model` (the jiggle detector, the edge, the ledge, the spring), and the view renders what
 they decide. Work that blocks or pumps messages goes back out to a `cx.spawn` task or a thread.
 
 ## Where code lives
@@ -108,10 +113,10 @@ they decide. Work that blocks or pumps messages goes back out to a `cx.spawn` ta
   only tests use is `#[cfg(any(test, feature = "test-support"))]`, so the app's tests can reach it too.
 - `src/win32/`: Win32 glue GPUI doesn't expose, a file per job (`window`, `dragdrop`, `hook`, `shell`, `menu`,
   `clipboard`, …).
-- `src/island/`: the island view, its modes and springs, the shelf's chips, the tray's layout and pages, and the
+- `src/island/`: the island view, its modes and springs, the ledge's chips, the open notch's layout and pages, and the
   entry points features reach it through. `src/app.rs`: the app's wiring. `src/config.rs`: every `TOPSY_*` switch.
-- One file or folder per feature beside them: `activity/`, `basket/`, `clipboard/`, `now_playing/`, `settings/`,
-  `transform/`, `droplets/`, `hud.rs`, `tray/` (the tray icon). Each module's doc comment says what it owns. A
+- One file or folder per feature beside them: `glance/`, `stash/`, `clipboard/`, `now_playing/`, `settings/`,
+  `transform/`, `kits/`, `hud.rs`, `tray/` (the tray icon). Each module's doc comment says what it owns. A
   feature keeps its logic on its own types and never adds methods to `Island`; how a feature is wired in, and every
   place a new one touches, is in [Features](docs/internals/features.md).
 
@@ -157,7 +162,7 @@ Rules for new and touched code. Don't sweep old code to match.
 - A cold build of GPUI takes about 10 minutes in a fresh worktree. Run long builds in the background.
 - Keep logic in `crates/model`, with no OS calls and no clock reads: take `now: Instant` or a step as an argument,
   so tests drive time instead of sleeping.
-- Test behaviour that can break: gesture detection, spring physics, shelf rules, registry round trips, parsing.
+- Test behaviour that can break: gesture detection, spring physics, ledge rules, registry round trips, parsing.
   Leave out tests for what types already guarantee, trivial getters, and wiring. Extend an existing test before
   adding one, and test at the lowest layer that fails without the fix.
 - A logic bug gets a failing test first, then the fix. A visual bug (spacing, colour, glass, motion) gets
@@ -175,7 +180,7 @@ Rules for new and touched code. Don't sweep old code to match.
 
 - Never open a PR unless the developer asks, and never merge one unless they explicitly say to for that PR.
   Work goes on a branch off `main`.
-- Conventional commit titles in plain language: `fix(shelf): chips survive a drag to the same drive`.
+- Conventional commit titles in plain language: `fix(ledge): chips survive a drag to the same drive`.
 - Body: the problem in a sentence or two, how you fixed it, then how you verified it and what you could not
   check. End with the model and harness that did the work. Follow `.github/pull_request_template.md`.
 - UI changes need before/after screenshots; motion or timing needs a short recording. Upload them to GitHub;

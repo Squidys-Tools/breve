@@ -38,7 +38,7 @@ impl Frame {
         };
 
         // Black at the top, giving way to glass near the bottom: Droppy's dynamic glass, on the
-        // basket as on the notch. The closed notch is black all the way down, like the
+        // stash as on the notch. The closed notch is black all the way down, like the
         // real one. The band is measured on the height the body is growing to, so the glass
         // rises out of the black as it opens rather than the black sliding down with it.
         let h = notch.height.max(1.0);

@@ -118,7 +118,7 @@ fn install(from: &Path) -> io::Result<()> {
 }
 
 /// `topsy.exe --uninstall`: quit the topsy running this exe, take away each entry that starts
-/// this exe, and delete it once this process has gone. The shelf, the clipboard history and the
+/// this exe, and delete it once this process has gone. The ledge, the clipboard history and the
 /// settings stay, as most uninstallers leave a user's data. True if this launch asked for it.
 pub fn uninstall_if_asked() -> bool {
     if !asked(UNINSTALL) {

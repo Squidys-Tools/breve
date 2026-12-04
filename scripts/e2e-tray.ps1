@@ -1,9 +1,9 @@
 # End-to-end check of the tray icon, its menu and start-with-Windows on a live desktop:
-#   the icon is registered in the notification area -> left click toggles the shelf -> right click
+#   the icon is registered in the notification area -> left click toggles the ledge -> right click
 #   opens the menu (a glass window of topsy's own) and its Options submenu of settings -> "Start with Windows" writes and then removes the real HKCU Run value ->
 #   "Black notch" saves the look and turns it back -> "Show in Send to" writes and removes the
-#   SendTo shortcut -> Show shelf / Clear shelf -> right-clicking the notch opens the same menu ->
-#   Quit exits the app and takes the icon out of the notification area -> without a tray
+#   SendTo shortcut -> Show ledge / Clear ledge -> right-clicking the notch opens the same menu ->
+#   Quit exits the app and takes the icon out of the notification area -> without a tray icon
 #   (TOPSY_NO_TRAY) right-clicking the notch quits instead, as there is no other way out.
 # Moves the real cursor for ~40s. Briefly edits HKCU\...\Run\topsy (start with Windows),
 # HKCU\Software\topsy\Look (the black notch), the SendTo folder's topsy.lnk and the shell's own "show this icon" flag for topsy under
@@ -117,7 +117,7 @@ function Icon-Click([switch]$Right) {
     $r = Reveal-Taskbar
     Click (($r.Left + $r.Right) / 2) (($r.Top + $r.Bottom) / 2) -Right:$Right
 }
-# How many pixels in the icon's rectangle are the icon's blue (it is the only blue thing in the tray).
+# How many pixels in the icon's rectangle are the icon's blue (it is the only blue thing in the notification area).
 function Blue-Pixels($r) {
     $w = $r.Right - $r.Left; $h = $r.Bottom - $r.Top
     $bmp = New-Object System.Drawing.Bitmap $w, $h
@@ -188,15 +188,15 @@ $topsyEnv = @{
     # Keep the notch down at rest, so there is something to right-click.
     TOPSY_IDLE = 'peek'
     TOPSY_SEED = $files -join ';'
-    TOPSY_STATE = Join-Path $work 'shelf.state'
-    # A playing song adds a row to the tray and moves what this clicks.
+    TOPSY_STATE = Join-Path $work 'ledge.state'
+    # A playing song adds a row to the open notch and moves what this clicks.
     TOPSY_NO_MEDIA = '1'
-    TOPSY_NO_WIDGETS = '1'
+    TOPSY_NO_KITS = '1'
 }
 $app = Start-Topsy -Exe $Exe -Env $topsyEnv -Log $appLog
 $failed = $null
 try {
-    if (-not (Wait-Log $appLog 'seeded 2' 8000)) { throw 'the shelf was never seeded' }
+    if (-not (Wait-Log $appLog 'seeded 2' 8000)) { throw 'the ledge was never seeded' }
     if ($null -ne (Run-Value)) { throw 'starting the app must not turn on start-with-Windows by itself' }
 
     # 1. The icon is registered with the shell (it can say where it is), promoted out of the overflow
@@ -214,15 +214,15 @@ try {
     $blue = Blue-Pixels $ir
     if ($blue -lt 30) { throw "the tray icon is not drawn where the shell put it ($blue blue pixels)" }
 
-    # 2. Left click toggles the shelf: open, then closed again.
+    # 2. Left click toggles the ledge: open, then closed again.
     Icon-Click
     if (-not (Wait-Log $appLog 'tray Toggle \(mode Peek\)' 3000)) { throw 'left-clicking the icon did nothing' }
-    if (-not (Wait-Until { Island-Open } 3000)) { throw 'the shelf did not open from the icon' }
+    if (-not (Wait-Until { Island-Open } 3000)) { throw 'the ledge did not open from the icon' }
     Start-Sleep -Milliseconds 400
     & "$PSScriptRoot\shot.ps1" -Out (Join-Path $shots 'tray-1-opened.png')
     Icon-Click
-    if (-not (Wait-Log $appLog 'tray Toggle \(mode Tray\)' 3000)) { throw 'the second click on the icon did nothing' }
-    if (-not (Wait-Until { -not (Island-Open) } 3000)) { throw 'the shelf did not close from the icon' }
+    if (-not (Wait-Log $appLog 'tray Toggle \(mode Open\)' 3000)) { throw 'the second click on the icon did nothing' }
+    if (-not (Wait-Until { -not (Island-Open) } 3000)) { throw 'the ledge did not close from the icon' }
 
     # 3. Start with Windows: the menu item writes the real Run value, and clears it again.
     Use-Menu $IconMenu (0x4F, 0x57) 'autostart-on'          # W
@@ -239,11 +239,11 @@ try {
     if (-not (Wait-Log $appLog 'tray Setting\(Black, true\)' 3000)) { throw 'Black notch did not reach the island' }
     Use-Menu $IconMenu (0x4F, 0) 'black-checked'            # look at it (checked), then Escape
     Icon-Click
-    if (-not (Wait-Until { Island-Open } 3000)) { throw 'the shelf did not open from the icon' }
+    if (-not (Wait-Until { Island-Open } 3000)) { throw 'the ledge did not open from the icon' }
     Start-Sleep -Milliseconds 500
     & "$PSScriptRoot\shot.ps1" -Out (Join-Path $shots 'tray-black.png')
     Icon-Click
-    if (-not (Wait-Until { -not (Island-Open) } 3000)) { throw 'the shelf did not close from the icon' }
+    if (-not (Wait-Until { -not (Island-Open) } 3000)) { throw 'the ledge did not close from the icon' }
     Use-Menu $IconMenu (0x4F, 0x42) 'black-off'             # B again
     if (-not (Wait-Until { $null -eq (Look-Value) } 3000)) { throw 'Black notch did not turn back to glass' }
     if (-not (Wait-Log $appLog 'tray Setting\(Black, false\)' 3000)) { throw 'turning Black notch off did not reach the island' }
@@ -257,15 +257,15 @@ try {
     Use-Menu $IconMenu (0x4F, 0x44) 'sendto-off'            # D again
     if (-not (Wait-Until { -not (Test-Path $SendToLink) } 3000)) { throw 'Show in Send to did not remove the shortcut' }
 
-    # 4. Show shelf opens it (a closed island), Clear shelf empties it.
+    # 4. Show ledge opens it (a closed island), Clear ledge empties it.
     Use-Menu $IconMenu @(0x53) 'show'                  # S
-    if (-not (Wait-Log $appLog 'tray Show' 3000)) { throw 'Show shelf did nothing' }
-    if (-not (Wait-Until { Island-Open } 3000)) { throw 'Show shelf did not open the shelf' }
+    if (-not (Wait-Log $appLog 'tray Show' 3000)) { throw 'Show ledge did nothing' }
+    if (-not (Wait-Until { Island-Open } 3000)) { throw 'Show ledge did not open the ledge' }
     Use-Menu $IconMenu @(0x43) 'clear'                 # C
-    if (-not (Wait-Log $appLog 'tray ClearShelf' 3000)) { throw 'Clear shelf did nothing' }
-    if (-not (Wait-Log $appLog 'shelf now 0' 3000)) { throw 'Clear shelf did not empty the shelf' }
+    if (-not (Wait-Log $appLog 'tray ClearLedge' 3000)) { throw 'Clear ledge did nothing' }
+    if (-not (Wait-Log $appLog 'ledge now 0' 3000)) { throw 'Clear ledge did not empty the ledge' }
     Use-Menu $IconMenu @(0) 'empty'                    # Clear is greyed out now; look, then Escape
-    if ((Log-Count $appLog 'tray ClearShelf') -ne 1) { throw 'dismissing the menu must not clear anything' }
+    if ((Log-Count $appLog 'tray ClearLedge') -ne 1) { throw 'dismissing the menu must not clear anything' }
 
     # 5. Right-clicking the notch itself opens the same menu.
     if (Island-Open) { Icon-Click; [void](Wait-Until { -not (Island-Open) } 3000) }   # fold it so the peek is what is on screen

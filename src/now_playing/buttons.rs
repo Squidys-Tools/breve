@@ -1,4 +1,4 @@
-//! The tray player's own buttons: the media keys, the app switch and the float button. A press on
+//! The open notch's player's own buttons: the media keys, the app switch and the float button. A press on
 //! any is not a press on a chip, nor the start of a pull.
 
 use gpui::{
@@ -15,7 +15,7 @@ use crate::{Island, log};
 /// The app's name beside the buttons, at most as wide as the room left of them.
 const SOURCE_WIDTH: f32 = 96.0;
 
-/// A media button in the tray: pressing it is not a press on a chip, nor the start of a pull.
+/// A media button in the open notch: pressing it is not a press on a chip, nor the start of a pull.
 pub(super) fn pressing(
     button: Stateful<Div>,
     enabled: bool,
@@ -87,7 +87,7 @@ pub(super) fn pop_out(out: bool, cx: &mut Context<Island>) -> impl IntoElement +
         .on_click(cx.listener(|island, _: &ClickEvent, _window, cx| {
             cx.stop_propagation();
             log("media float button");
-            // The player has left the tray: it folds out of the way.
+            // The player has left the open notch: it folds out of the way.
             island.update_media(cx, |media, _, cx| {
                 media.toggle_floating(cx).then_some(Effect::PulledOut)
             });

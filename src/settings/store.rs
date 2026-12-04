@@ -1,7 +1,7 @@
-//! The Droplet Store, a section of the settings page, after Droppy's: every droplet topsy has,
-//! on shelves, each with a line on what it does, what it reaches beyond topsy for, and a switch.
-//! A click anywhere on its row flips it; switched on, it joins the end of the Widgets page's
-//! lineup. A droplet with options has a gear that opens its pane (`pane`). The list glides under
+//! The Kit Store, a section of the settings page, after Droppy's: every kit topsy has,
+//! on ledges, each with a line on what it does, what it reaches beyond topsy for, and a switch.
+//! A click anywhere on its row flips it; switched on, it joins the end of the Kits page's
+//! lineup. A kit with options has a gear that opens its pane (`pane`). The list glides under
 //! the wheel, its rows come in one after another, a pane slides in, and a switch's knob springs
 //! across; each motion books frames only until it settles.
 
@@ -13,18 +13,18 @@ use gpui::{
 use super::controls::{DIM, FILL, FILL_HOVER, PAD_Y, pressable, switch_at};
 use super::page::{Effect, State};
 use crate::Island;
-use crate::droplets::{CATALOG, Category, Entry};
 use crate::icons::{Icon, icon};
+use crate::kits::{CATALOG, Category, Entry};
+use model::kit_grid::entrance;
 use model::smooth_scroll::SmoothScroll;
 use model::spring::{Spring, SpringConfig};
-use model::widget_grid::entrance;
 
-/// The settings page's height while the Store shows: room for a shelf of droplets.
+/// The settings page's height while the Store shows: room for a ledge of kits.
 pub(super) const HEIGHT: f32 = 320.0;
 /// The filters above the list.
 const HEADER: f32 = 24.0;
 const GAP: f32 = 8.0;
-/// Every droplet's row in the list.
+/// Every kit's row in the list.
 const ROW: f32 = 44.0;
 /// The list's window onto its rows.
 const VIEWPORT: f32 = HEIGHT - 2.0 * PAD_Y - HEADER - GAP;
@@ -74,7 +74,7 @@ pub(crate) struct Store {
     reveal: Spring,
     /// The switch flipped last, its knob from 0 (off) to 100 (on).
     flip: Option<(&'static str, Spring)>,
-    /// The droplet whose pane is open, by its place in the catalog; none for the list.
+    /// The kit whose pane is open, by its place in the catalog; none for the list.
     pane: Option<usize>,
     /// 0 to 100 as a pane slides in.
     turn: Spring,
@@ -102,7 +102,7 @@ impl Store {
         self.reveal.set_target(FULL);
     }
 
-    /// Droplet `at`'s pane slides in over the list.
+    /// Kit `at`'s pane slides in over the list.
     pub(super) fn open(&mut self, at: usize) {
         self.pane = Some(at);
         self.scroll.reset();
@@ -124,7 +124,7 @@ impl State {
         Some(Effect::Redraw)
     }
 
-    /// The droplets the list shows, with their places in the catalog.
+    /// The kits the list shows, with their places in the catalog.
     fn listed(&self) -> impl Iterator<Item = (usize, &'static Entry)> + '_ {
         (CATALOG.iter().enumerate())
             .filter(|(_, entry)| (self.store.filter).lists(entry, self.lineup.contains(entry.id)))
@@ -140,7 +140,7 @@ impl State {
         Some(Effect::Redraw)
     }
 
-    /// Switch droplet `id` on or off, its knob springing across.
+    /// Switch kit `id` on or off, its knob springing across.
     fn flip(&mut self, id: &'static str, on: bool) -> Option<Effect> {
         let (from, to) = if on { (0.0, FULL) } else { (FULL, 0.0) };
         let mut knob = Spring::new(from, SpringConfig::ISLAND);
@@ -152,7 +152,7 @@ impl State {
         effect.or(Some(Effect::Redraw))
     }
 
-    /// The Store: its filters over the list, or a droplet's pane.
+    /// The Store: its filters over the list, or a kit's pane.
     pub(super) fn store(&self, cx: &mut Context<Island>) -> Div {
         let (header, body) = match self.store.pane {
             Some(at) => {
@@ -172,7 +172,7 @@ impl State {
             .on_scroll_wheel(cx.listener(|island, event: &ScrollWheelEvent, window, cx| {
                 let delta = event.delta.pixel_delta(window.line_height());
                 let (dx, dy) = (f32::from(delta.x), f32::from(delta.y));
-                // Up and down is the list's; sideways still turns the tray's page.
+                // Up and down is the list's; sideways still turns the open notch's page.
                 if dy.abs() > dx.abs() {
                     cx.stop_propagation();
                     island.update_settings(cx, |state, _| state.wheel(dy));
@@ -205,12 +205,12 @@ impl State {
     }
 
     fn filters(&self, cx: &mut Context<Island>) -> Div {
-        let shelves = (Category::ALL.into_iter())
+        let ledges = (Category::ALL.into_iter())
             .filter(|category| CATALOG.iter().any(|entry| entry.category == *category))
             .map(Filter::Category);
         let chips = [Filter::All, Filter::Added]
             .into_iter()
-            .chain(shelves)
+            .chain(ledges)
             .enumerate()
             .map(|(at, filter)| {
                 let current = filter == self.store.filter;
@@ -257,7 +257,7 @@ impl State {
         div().flex().flex_col().children(rows).children(empty)
     }
 
-    /// A droplet on a shelf: a click anywhere on it flips its switch.
+    /// A kit on a ledge: a click anywhere on it flips its switch.
     fn row(&self, at: usize, entry: &'static Entry, cx: &mut Context<Island>) -> Stateful<Div> {
         let (id, on) = (entry.id, self.lineup.contains(entry.id));
         let gear = (!entry.options.is_empty()).then(|| {
@@ -319,7 +319,7 @@ impl State {
         .child(div().p(px(4.0)).child(switch_at(self.knob(id, on))))
     }
 
-    /// Where droplet `id`'s knob is, 0 off to 1 on: mid-spring if it was just flipped.
+    /// Where kit `id`'s knob is, 0 off to 1 on: mid-spring if it was just flipped.
     fn knob(&self, id: &'static str, on: bool) -> f32 {
         match self.store.flip {
             Some((flipped, knob)) if flipped == id && (knob.target == FULL) == on => {
@@ -346,7 +346,7 @@ fn fade() -> Div {
         ))
 }
 
-/// A droplet's icon on a rounded tile, `size` square.
+/// A kit's icon on a rounded tile, `size` square.
 fn badge(glyph: Icon, size: f32) -> Div {
     div()
         .size(px(size))

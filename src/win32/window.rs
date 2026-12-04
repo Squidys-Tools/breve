@@ -309,7 +309,7 @@ pub enum Clip {
     Nothing,
     /// The whole window (the acrylic fallback, which DWM rounds itself).
     Everything,
-    /// A rounded rectangle filling the window: the floating tray.
+    /// A rounded rectangle filling the window: the stash.
     Rounded {
         width: i32,
         height: i32,

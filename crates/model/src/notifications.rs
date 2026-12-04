@@ -1,4 +1,4 @@
-//! The notifications droplet's rules: Windows' notification list as the card keeps it, which
+//! The notifications kit's rules: Windows' notification list as the card keeps it, which
 //! ones just arrived (and so pass through the notch), and how old each reads.
 
 use std::collections::HashSet;

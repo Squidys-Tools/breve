@@ -1,18 +1,18 @@
-//! A droplet's own pane in the Store: what it can be set to, as it declares in its catalog line.
+//! A kit's own pane in the Store: what it can be set to, as it declares in its catalog line.
 //! A gear on its row opens it, sliding in over the list; the chevron goes back. A change is saved
-//! at once and handed to the droplet.
+//! at once and handed to the kit.
 
 use gpui::{Context, Div, FontWeight, Stateful, div, prelude::*, px, rgb, rgba};
 
 use super::controls::{FILL, FILL_HOVER, pressable, row, switch};
 use super::page::{Effect, State};
 use crate::Island;
-use crate::droplets::{CATALOG, options};
 use crate::icons::{Icon, icon};
-use model::droplet_options::Kind;
+use crate::kits::{CATALOG, options};
+use model::kit_options::Kind;
 
 impl State {
-    /// Open droplet `at`'s pane, or with none go back to the list.
+    /// Open kit `at`'s pane, or with none go back to the list.
     pub(super) fn open_pane(&mut self, at: Option<usize>) -> Option<Effect> {
         match at {
             Some(at) => self.store.open(at),
@@ -21,7 +21,7 @@ impl State {
         Some(Effect::Redraw)
     }
 
-    /// Set droplet `at`'s option `option` to `value`, and save it.
+    /// Set kit `at`'s option `option` to `value`, and save it.
     fn set_option(&mut self, at: usize, option: usize, value: usize) -> Option<Effect> {
         let (entry, values) = (CATALOG.get(at)?, self.options.get_mut(at)?);
         let mut changed = values.clone();
@@ -57,7 +57,7 @@ impl State {
             .child(div().font_weight(FontWeight::SEMIBOLD).child(name))
     }
 
-    /// Droplet `at`'s options, a row each.
+    /// Kit `at`'s options, a row each.
     pub(super) fn pane(&self, at: usize, cx: &mut Context<Island>) -> Div {
         let Some(values) = self.options.get(at) else {
             return div();

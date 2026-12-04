@@ -2,7 +2,7 @@
 //!
 //! GPUI owns the main thread's message loop and gives no way into it, so the icon lives on
 //! its own thread with a hidden window, like the mouse hook. It reaches the app through a
-//! channel of [`TrayEvent`]; the app reaches it through [`show_menu`], [`set_shelf_count`]
+//! channel of [`TrayEvent`]; the app reaches it through [`show_menu`], [`set_ledge_count`]
 //! and [`remove`]. The menu itself is a glass window on the UI thread ([`menu`]).
 
 mod lines;
@@ -35,7 +35,7 @@ use crate::settings::Setting;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TrayEvent {
-    /// Left click on the icon: open the shelf, or close it if it is open.
+    /// Left click on the icon: open the ledge, or close it if it is open.
     Toggle,
     /// Right click on the icon, or on the notch: open the menu at `at` (physical screen
     /// pixels). `previous` is the window that was foreground before (as an address: `HWND` can't
@@ -44,21 +44,21 @@ pub enum TrayEvent {
         at: (i32, i32),
         previous: usize,
     },
-    /// "Show shelf" in the menu.
+    /// "Show ledge" in the menu.
     Show,
-    ClearShelf,
-    /// "Show basket": bring the basket up with what it holds, as a jiggle would.
-    ShowBasket,
+    ClearLedge,
+    /// "Show stash": bring the stash up with what it holds, as a jiggle would.
+    ShowStash,
     /// "Show floating player" or "Hide floating player".
     Player,
     /// A setting was switched to this value; it is saved already.
     Setting(Setting, bool),
-    /// "Settings…": open the tray on its settings page, or turn to it.
+    /// "Settings…": open the notch on its settings page, or turn to it.
     OpenSettings,
-    /// "Droplet Store…": open the tray on the settings page's Store.
+    /// "Kit Store…": open the notch on the settings page's Store.
     OpenStore,
-    /// A droplet's line: the droplet's place in the catalog, and the line's action.
-    Droplet(usize, u8),
+    /// A kit's line: the kit's place in the catalog, and the line's action.
+    Kit(usize, u8),
     /// "Clipboard history": open the clipboard strip, to paste into `previous`.
     Clipboard(usize),
     /// "Add my headset…": hand the user's headsets to a coding agent (`headset::report`).
@@ -85,8 +85,8 @@ static ICON: AtomicIsize = AtomicIsize::new(0);
 static ICON_RESOURCE: AtomicU16 = AtomicU16::new(0);
 /// The "TaskbarCreated" broadcast Explorer sends when it (re)starts.
 static TASKBAR_CREATED: AtomicU32 = AtomicU32::new(0);
-static SHELF_COUNT: AtomicUsize = AtomicUsize::new(0);
-static BASKET_COUNT: AtomicUsize = AtomicUsize::new(0);
+static LEDGE_COUNT: AtomicUsize = AtomicUsize::new(0);
+static STASH_COUNT: AtomicUsize = AtomicUsize::new(0);
 /// The floating player: 0 without one, 1 put away, 2 out.
 static PLAYER: AtomicU8 = AtomicU8::new(0);
 static EVENTS: OnceLock<async_channel::Sender<TrayEvent>> = OnceLock::new();
@@ -102,14 +102,14 @@ fn window() -> Option<HWND> {
     (raw != 0).then_some(HWND(raw as *mut c_void))
 }
 
-/// Tell the menu how many files are on the shelf (it greys out "Clear shelf" at zero).
-pub fn set_shelf_count(count: usize) {
-    SHELF_COUNT.store(count, Ordering::Relaxed);
+/// Tell the menu how many files are on the ledge (it greys out "Clear ledge" at zero).
+pub fn set_ledge_count(count: usize) {
+    LEDGE_COUNT.store(count, Ordering::Relaxed);
 }
 
-/// Tell the menu how many files are in the basket (it greys out "Show basket" at zero).
-pub fn set_basket_count(count: usize) {
-    BASKET_COUNT.store(count, Ordering::Relaxed);
+/// Tell the menu how many files are in the stash (it greys out "Show stash" at zero).
+pub fn set_stash_count(count: usize) {
+    STASH_COUNT.store(count, Ordering::Relaxed);
 }
 
 /// Tell the menu whether the floating player is out (it offers to show it or hide it).
@@ -132,12 +132,12 @@ pub fn set_icon(resource: u16) {
     }
 }
 
-fn shelf_count() -> usize {
-    SHELF_COUNT.load(Ordering::Relaxed)
+fn ledge_count() -> usize {
+    LEDGE_COUNT.load(Ordering::Relaxed)
 }
 
-fn basket_count() -> usize {
-    BASKET_COUNT.load(Ordering::Relaxed)
+fn stash_count() -> usize {
+    STASH_COUNT.load(Ordering::Relaxed)
 }
 
 /// Make the hidden window foreground, so topsy keeps the right to bring a window of its own to
@@ -155,7 +155,7 @@ fn hold_foreground() {
 }
 
 /// Pop the menu up at the cursor, as if the icon had been right-clicked. For the pill.
-/// False if there is no tray to do it (it is switched off, or its window could not be made).
+/// False if there is no tray icon to do it (it is switched off, or its window could not be made).
 pub fn show_menu() -> bool {
     let Some(hwnd) = window() else {
         return false;

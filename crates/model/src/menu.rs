@@ -100,12 +100,12 @@ mod tests {
 
     #[test]
     fn access_keys_ignore_case_and_the_ampersand_is_hidden() {
-        let labels = ["&Show shelf", "Show bas&ket", "Se&ttings…", "No key"];
-        assert_eq!(by_access_key(labels, 'K'), Some(1));
+        let labels = ["&Show ledge", "Sho&w stash", "Se&ttings…", "No key"];
+        assert_eq!(by_access_key(labels, 'W'), Some(1));
         assert_eq!(by_access_key(labels, 's'), Some(0));
         assert_eq!(by_access_key(labels, 't'), Some(2));
         assert_eq!(by_access_key(labels, 'x'), None);
-        assert_eq!(shown("Show bas&ket"), "Show basket");
+        assert_eq!(shown("Sho&w stash"), "Show stash");
     }
 
     #[test]

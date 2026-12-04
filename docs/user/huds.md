@@ -3,9 +3,9 @@
 When the volume, the brightness or the battery changes, or Caps Lock or Num Lock is pressed, the notch drops down
 a little wider and shows it: an icon and a bar lit up to the level, for the battery what happened, the charge and a
 battery cell, and for Caps Lock or Num Lock whether it is now on. It folds away 1.5 seconds after the last change,
-later if the cursor is on it. Over an open tray it shows as a pill across the top instead.
+later if the cursor is on it. Over the open notch it shows as a pill across the top instead.
 
-With [Live Activities](live-activities.md) off, a zip or an extraction that fails says so here, for 6 s.
+With [Glance](glance.md) off, a zip or an extraction that fails says so here, for 6 s.
 
 The battery shows when it is plugged in, when it falls below 20% and 10% (or is unplugged below 20%), and when it
 is full on the charger. It also shows when Energy Saver turns on or off, by hand or on its own at the battery

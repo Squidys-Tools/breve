@@ -3,10 +3,10 @@
 ## Tray icon
 
 topsy's icon in the notification area is a b wearing a blue breve (b̆). **Left-click** it to open or close the
-shelf. **Right-click** it, or right-click the notch itself, for the menu: *Show shelf*, *Clear shelf*, *Show
-basket*, *Show floating player* (or *Hide* while it is out), *Clipboard history*, *Options* (a submenu with each
-setting below, ticked when on), *Settings…*, *Droplet Store…*, *Add my headset…* (see
-[Live Activities](live-activities.md#your-headset)), *Restart to update* when an update is ready, and *Quit
+ledge. **Right-click** it, or right-click the notch itself, for the menu: *Show ledge*, *Clear ledge*, *Show
+stash*, *Show floating player* (or *Hide* while it is out), *Clipboard history*, *Options* (a submenu with each
+setting below, ticked when on), *Settings…*, *Kit Store…*, *Add my headset…* (see
+[Glance](glance.md#your-headset)), *Restart to update* when an update is ready, and *Quit
 topsy*. The arrow keys and Enter work in it too, and Escape closes it.
 
 On Windows 11 a new icon starts in the overflow flyout (the ^ arrow); drag it onto the taskbar to keep it
@@ -14,9 +14,9 @@ visible.
 
 ## Settings page
 
-The settings live in the notch, on the tray's last page: click the gear in the capsule under the open tray, or
+The settings live in the notch, on the open notch's last page: click the gear in the capsule under the open notch, or
 choose *Settings…* in the menu. Its sections run down the left: **Notch** and **General** hold the switches below,
-**Store** the [Droplet Store](widgets.md#the-droplet-store), **Clipboard** how long
+**Store** the [Kit Store](kits.md#the-kit-store), **Clipboard** how long
 [clipboard history](clipboard-history.md) is kept, and **About** the version, an update waiting (a dot marks the
 section) and links to the source and this help. *Quit topsy* is under General. A switch changed in the menu shows
 on the page, and the other way round.
@@ -24,24 +24,24 @@ on the page, and the other way round.
 ## Settings
 
 - **Black notch** draws the notch plain black instead of glass. Saved in `HKCU\Software\topsy\Look`.
-- **Live glass** keeps what the open tray bends up to date as the screen behind it changes. Without it the glass
-  shows what was there when the tray opened. It uses a little graphics power while the tray is open. The floating
+- **Live glass** keeps what the open notch bends up to date as the screen behind it changes. Without it the glass
+  shows what was there when the notch opened. It uses a little graphics power while the notch is open. The floating
   player's glass always follows the screen, more slowly while the pointer is away from it. Saved in
   `HKCU\Software\topsy\Lens`.
 - **Start with Windows** starts topsy when you sign in. It is off until you turn it on, needs no admin rights,
   and writes `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\topsy`. If you move `topsy.exe`, the entry
   follows it the next time you start it.
 - **Show in Send to** adds topsy to Explorer's *Send to* menu (a `topsy.lnk` in
-  `%APPDATA%\Microsoft\Windows\SendTo`). Sending files to topsy parks them on the [shelf](shelf.md) and opens
-  the tray, whether topsy is running or not. Off until you turn it on.
+  `%APPDATA%\Microsoft\Windows\SendTo`). Sending files to topsy parks them on the [ledge](ledge.md) and opens
+  the notch, whether topsy is running or not. Off until you turn it on.
 - **Clipboard history** and how long it is kept; see [Clipboard history](clipboard-history.md).
-- **Screenshots to the shelf** parks each Win+Shift+S capture on the shelf; see [Screenshots](shelf.md#screenshots).
+- **Screenshots to the ledge** parks each Win+Shift+S capture on the ledge; see [Screenshots](ledge.md#screenshots).
   On until you turn it off. Saved in `HKCU\Software\topsy\Screenshots`.
 - **Quick convert** opens a ring of conversions for the files selected in Explorer when you press its shortcut,
   Alt+F unless you change it beside the switch; see [Quick convert](quick-convert.md). Off until you turn it on.
 - **Volume HUD** lets topsy take the volume keys; see [HUDs](huds.md).
 - **Caps Lock HUD** shows Caps Lock and Num Lock going on or off; see [HUDs](huds.md).
-- **Live Activities** shows downloads, Bluetooth audio and running timers in the notch; see [Live Activities](live-activities.md).
+- **Glance** shows downloads, Bluetooth audio and running timers in the notch; see [Glance](glance.md).
 - **Check for updates** keeps a nightly build up to date; see below. On until you turn it off. Saved in
   `HKCU\Software\topsy\Updates`.
 - **App icon** is *Dark*, *Light* or *Auto*, which matches the taskbar and changes with it. It sets the icon in
@@ -64,11 +64,11 @@ Only nightlies update. A build from source or from CI never does.
 `topsy-setup.exe` installs topsy in `%LOCALAPPDATA%\Programs\topsy` and starts it; a topsy already running from
 there quits first, and the new one starts in its place. A nightly puts itself in Start (a `topsy.lnk` in
 `%APPDATA%\Microsoft\Windows\Start Menu\Programs`) and in *Settings > Apps > Installed apps* the first time it
-runs, so Start's search and launchers such as Raycast find it. Starting it again while it runs opens the shelf. If you move `topsy.exe`, both follow it the next time you
+runs, so Start's search and launchers such as Raycast find it. Starting it again while it runs opens the ledge. If you move `topsy.exe`, both follow it the next time you
 start it.
 
 *Uninstall* in Installed apps quits topsy, removes it from Start, startup and *Send to*, and deletes `topsy.exe`.
-Your shelf, clipboard history and settings stay in `%LOCALAPPDATA%\topsy` and `HKCU\Software\topsy`; delete
+Your ledge, clipboard history and settings stay in `%LOCALAPPDATA%\topsy` and `HKCU\Software\topsy`; delete
 them by hand if you want them gone.
 
 ## Quitting

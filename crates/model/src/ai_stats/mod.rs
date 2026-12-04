@@ -1,4 +1,4 @@
-//! The AI stats droplet's rules, after Droppy's receipt: how long you worked with coding agents,
+//! The AI stats kit's rules, after Droppy's receipt: how long you worked with coding agents,
 //! the tokens they used, what Claude's would have cost at API prices, your streak of days, and
 //! Codex's plan limits. Read from the transcripts Claude Code and Codex keep on disk, one line
 //! at a time; nothing here touches a file or reads the clock.

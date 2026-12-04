@@ -8,9 +8,9 @@ that holds your files, shows what is playing and keeps your clipboard. Native Ru
 
 - **[A notch that stays out of the way.](./docs/user/notch.md)** Hidden until you rest the cursor on the top
   edge of the screen. It never takes the focus from the app you are in.
-- **[A shelf for files.](./docs/user/shelf.md)** Drop files on the notch, then drag them out to any window
+- **[A ledge for files.](./docs/user/ledge.md)** Drop files on the notch, then drag them out to any window
   later, as you would from Explorer.
-- **[A basket that comes to you.](./docs/user/basket.md)** Jiggle a drag anywhere on screen and a floating file
+- **[A stash that comes to you.](./docs/user/stash.md)** Jiggle a drag anywhere on screen and a floating file
   tray flies in under the pointer to catch it. Rename, share or hand over everything at once.
 - **[Now Playing.](./docs/user/now-playing.md)** The art, title, progress and controls of whatever Windows is
   playing, with level bars that move with the music. Pull it out of the notch into a floating player that stays
@@ -19,11 +19,11 @@ that holds your files, shows what is playing and keeps your clipboard. Native Ru
   links, colours, code, images and files. Search, pin, paste.
 - **[HUDs.](./docs/user/huds.md)** Volume, brightness and battery changes drop the notch down instead of
   Windows' flyouts.
-- **[Live Activities.](./docs/user/live-activities.md)** A running download or Bluetooth headphones coming and
+- **[Glance.](./docs/user/glance.md)** A running download or Bluetooth headphones coming and
   going hold the notch down while they last.
-- **[Droplets.](./docs/user/widgets.md)** Small features you switch on one by one in the Droplet Store: a
-  calendar, a Pomodoro timer, system stats, the weather, lyrics beside the player and more, shown as widgets and
-  in the peek, the tray menu and a file's right-click menu.
+- **[Kits.](./docs/user/kits.md)** Small features you switch on one by one in the Kit Store: a
+  calendar, a Focus mode timer, system stats, the weather, lyrics beside the player and more, shown as kits and
+  in the peek, the tray icon's menu and a file's right-click menu.
 - **[Transform.](./docs/user/transform.md)** Compress, convert, resize, trim, turn into a GIF or a PDF, strip
   metadata or cut out the background, all on your PC.
 - **[Quick convert.](./docs/user/quick-convert.md)** Select files in Explorer, press Alt+F, and pick what they

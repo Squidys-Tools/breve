@@ -1,5 +1,5 @@
 //! A glass window and its shape: where it sits (hanging from the top edge as the notch, or
-//! floating where a jiggle opened it, as the basket), how big it is, and what it is filled with.
+//! floating where a jiggle opened it, as the stash), how big it is, and what it is filled with.
 //! The OS window is always exactly the shape (docs/internals/notch.md, glass.md).
 
 mod float;
@@ -17,12 +17,12 @@ use crate::backdrop::{self, Backdrop, Outline};
 use crate::{log, win32};
 use model::notch::Notch;
 
-/// The notch's body when it peeks down from the top edge, and when it holds the tray: its least
-/// width, and the shelf page's height. The shelf page is wider, to fit four chips.
+/// The notch's body when it peeks down from the top edge, and when it is open: its least
+/// width, and the ledge page's height. The ledge page is wider, to fit four chips.
 pub const PEEK: (f32, f32) = (200.0, 32.0);
-pub const TRAY: (f32, f32) = (400.0, 152.0);
-pub const SHELF_WIDTH: f32 = 460.0;
-/// The page capsule under the open tray, and the strip of window it hangs in: Droppy's, a gap
+pub const OPEN: (f32, f32) = (400.0, 152.0);
+pub const LEDGE_WIDTH: f32 = 460.0;
+/// The page capsule under the open notch, and the strip of window it hangs in: Droppy's, a gap
 /// below the notch.
 pub const CAPSULE: (f32, f32) = (176.0, 32.0);
 pub const STRIP: f32 = 8.0 + CAPSULE.1;
@@ -32,7 +32,7 @@ const CAPSULE_EDGE: u32 = 0xffffff24;
 
 /// DWM's fixed window corner, which clips the window-wide acrylic of [`Glass::Acrylic`].
 const DWM_RADIUS: f32 = 8.0;
-/// The basket's corners, rounded all round.
+/// The stash's corners, rounded all round.
 const FLOAT_RADIUS: f32 = 26.0;
 /// The tray icon's menu's corners.
 const MENU_RADIUS: f32 = 12.0;
@@ -41,7 +41,7 @@ const MENU_RADIUS: f32 = 12.0;
 pub const ACRYLIC_TINT: u32 = 0x0c101c8c;
 /// Droppy's recipe, measured from its screenshots: solid black for the top 45% of the notch,
 /// then fading to about 44% black at the bottom edge, so the backdrop's own colour shows
-/// through, darkened but not greyed. The basket is filled the same way, to a darker floor.
+/// through, darkened but not greyed. The stash is filled the same way, to a darker floor.
 const BLACK_UNTIL: f32 = 0.45;
 const GLASS_FLOOR: u32 = 0x00000070;
 /// The open notch's floor over the lens glass: lighter, so the bend shows. A floating window's is
@@ -50,8 +50,8 @@ const LENS_FLOOR: u32 = 0x00000040;
 const FLOATING_LENS_FLOOR: u32 = 0x00000090;
 /// The tray icon's menu: one even shade of glass, dark enough that it only just shows.
 const MENU_FLOOR: u32 = 0x000000c4;
-/// The basket's floor, sampled from Droppy's: about 88% black at the bottom edge.
-pub const BASKET_FLOOR: u32 = 0x000000e0;
+/// The stash's floor, sampled from Droppy's: about 88% black at the bottom edge.
+pub const STASH_FLOOR: u32 = 0x000000e0;
 /// A light rim along the bottom edge, fading out up the sides where the notch turns black.
 const RIM: u32 = 0xffffff38;
 
@@ -112,9 +112,10 @@ impl Glass {
 pub enum Mode {
     /// Folded up past the top edge: nothing drawn, nothing to click.
     Hidden,
-    /// The notch, showing what is on the shelf.
+    /// The notch, showing what is on the ledge.
     Peek,
-    Tray,
+    /// Open, showing a page.
+    Open,
 }
 
 impl Mode {
@@ -123,7 +124,7 @@ impl Mode {
         match self {
             Mode::Hidden => (PEEK.0, 0.0),
             Mode::Peek => PEEK,
-            Mode::Tray => TRAY,
+            Mode::Open => OPEN,
         }
     }
 }
@@ -133,7 +134,7 @@ impl Mode {
 pub enum Place {
     /// Hanging from the top edge of its monitor.
     Notch,
-    /// The basket, centred on `center` (physical screen pixels) on a monitor of `scale`.
+    /// The stash, centred on `center` (physical screen pixels) on a monitor of `scale`.
     Floating { center: (i32, i32), scale: f32 },
 }
 
@@ -265,7 +266,7 @@ impl Frame {
     }
 
     /// Make the OS window exactly the shape for a body of `width` x `height` (logical pixels),
-    /// hanging from the anchor or centred on the basket's point. The lens glass, if it has one,
+    /// hanging from the anchor or centred on the stash's point. The lens glass, if it has one,
     /// takes the glass while `open`.
     ///
     /// The window is resized every frame as the spring moves, and its region and the glass's

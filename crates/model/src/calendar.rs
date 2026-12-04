@@ -1,4 +1,4 @@
-//! The calendar widget's rules: civil dates in the proleptic Gregorian calendar, the month grid
+//! The calendar kit's rules: civil dates in the proleptic Gregorian calendar, the month grid
 //! for a given first day of the week, ISO-8601 week numbers, and the month being browsed.
 
 /// A day of the week, Monday first as ISO-8601 numbers them.

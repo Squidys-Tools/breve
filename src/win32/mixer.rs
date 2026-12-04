@@ -1,4 +1,4 @@
-//! Every app's volume, for the Audio widget. A thread of its own in the MTA opens the default
+//! Every app's volume, for the Audio kit. A thread of its own in the MTA opens the default
 //! output device's session manager, lists its sessions and hears new ones
 //! (`IAudioSessionNotification`), and each one's volume and end (`IAudioSessionEvents`). The
 //! callbacks only post to that thread, which reads the session and reports a plain event.

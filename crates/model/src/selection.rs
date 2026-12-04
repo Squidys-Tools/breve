@@ -1,10 +1,10 @@
-//! Which chips on the shelf are picked, as in Explorer: Ctrl-click picks one or puts it back,
+//! Which chips on the ledge are picked, as in Explorer: Ctrl-click picks one or puts it back,
 //! Shift-click picks the run from the last one Ctrl-clicked. Held by path, so it follows the
-//! files as chips come and go; `Shelf` keeps it to what is still parked.
+//! files as chips come and go; `Ledge` keeps it to what is still parked.
 
 use std::path::{Path, PathBuf};
 
-use crate::shelf::{Item, same_path};
+use crate::ledge::{Item, same_path};
 
 #[derive(Default, Debug)]
 pub struct Selection {
@@ -85,108 +85,108 @@ pub fn common_parent(paths: &[PathBuf]) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shelf::Shelf;
+    use crate::ledge::Ledge;
 
-    fn shelf(names: &[&str]) -> Shelf {
-        let mut shelf = Shelf::default();
-        shelf.add(names.iter().map(|n| PathBuf::from(format!(r"C:\x\{n}"))));
-        shelf
+    fn ledge(names: &[&str]) -> Ledge {
+        let mut ledge = Ledge::default();
+        ledge.add(names.iter().map(|n| PathBuf::from(format!(r"C:\x\{n}"))));
+        ledge
     }
 
-    fn picked(shelf: &Shelf) -> Vec<String> {
-        (shelf.items().iter())
-            .filter(|i| shelf.selection().contains(&i.path))
+    fn picked(ledge: &Ledge) -> Vec<String> {
+        (ledge.items().iter())
+            .filter(|i| ledge.selection().contains(&i.path))
             .map(|i| i.name())
             .collect()
     }
 
     #[test]
     fn ctrl_click_picks_and_puts_back() {
-        let mut shelf = shelf(&["a", "b", "c"]);
-        shelf.toggle_selected(0);
-        shelf.toggle_selected(2);
-        assert_eq!(picked(&shelf), ["a", "c"]);
-        shelf.toggle_selected(0);
-        assert_eq!(picked(&shelf), ["c"]);
-        shelf.toggle_selected(9);
-        assert_eq!(picked(&shelf), ["c"]);
+        let mut ledge = ledge(&["a", "b", "c"]);
+        ledge.toggle_selected(0);
+        ledge.toggle_selected(2);
+        assert_eq!(picked(&ledge), ["a", "c"]);
+        ledge.toggle_selected(0);
+        assert_eq!(picked(&ledge), ["c"]);
+        ledge.toggle_selected(9);
+        assert_eq!(picked(&ledge), ["c"]);
     }
 
     #[test]
     fn shift_click_picks_the_run_from_the_anchor_either_way() {
-        let mut shelf = shelf(&["a", "b", "c", "d", "e"]);
-        shelf.toggle_selected(2);
-        shelf.select_through(4);
-        assert_eq!(picked(&shelf), ["c", "d", "e"]);
+        let mut ledge = ledge(&["a", "b", "c", "d", "e"]);
+        ledge.toggle_selected(2);
+        ledge.select_through(4);
+        assert_eq!(picked(&ledge), ["c", "d", "e"]);
         // The anchor stays put: a second Shift-click replaces the run.
-        shelf.select_through(0);
-        assert_eq!(picked(&shelf), ["a", "b", "c"]);
+        ledge.select_through(0);
+        assert_eq!(picked(&ledge), ["a", "b", "c"]);
     }
 
     #[test]
     fn shift_click_with_no_anchor_picks_the_chip_alone() {
-        let mut shelf = shelf(&["a", "b", "c"]);
-        shelf.select_through(1);
-        assert_eq!(picked(&shelf), ["b"]);
-        shelf.select_through(2);
-        assert_eq!(picked(&shelf), ["b", "c"]);
+        let mut ledge = ledge(&["a", "b", "c"]);
+        ledge.select_through(1);
+        assert_eq!(picked(&ledge), ["b"]);
+        ledge.select_through(2);
+        assert_eq!(picked(&ledge), ["b", "c"]);
     }
 
     #[test]
     fn chips_that_leave_leave_the_selection() {
-        let mut shelf = shelf(&["a", "b", "c"]);
-        shelf.toggle_selected(0);
-        shelf.toggle_selected(1);
-        shelf.remove(1);
-        assert_eq!(picked(&shelf), ["a"]);
-        shelf.remove_path(Path::new(r"C:\X\A"));
-        assert!(shelf.selection().is_empty());
+        let mut ledge = ledge(&["a", "b", "c"]);
+        ledge.toggle_selected(0);
+        ledge.toggle_selected(1);
+        ledge.remove(1);
+        assert_eq!(picked(&ledge), ["a"]);
+        ledge.remove_path(Path::new(r"C:\X\A"));
+        assert!(ledge.selection().is_empty());
 
-        // The anchor went with them, and the file coming back does not bring it back: the shelf is
+        // The anchor went with them, and the file coming back does not bring it back: the ledge is
         // now c, a, and a Shift-click with no anchor picks the chip alone.
-        shelf.add([PathBuf::from(r"C:\x\a")]);
-        assert!(shelf.selection().is_empty());
-        shelf.select_through(0);
-        assert_eq!(picked(&shelf), ["c"]);
+        ledge.add([PathBuf::from(r"C:\x\a")]);
+        assert!(ledge.selection().is_empty());
+        ledge.select_through(0);
+        assert_eq!(picked(&ledge), ["c"]);
 
-        shelf.prune(|_| false);
-        assert!(shelf.selection().is_empty());
+        ledge.prune(|_| false);
+        assert!(ledge.selection().is_empty());
     }
 
     #[test]
-    fn clearing_the_shelf_or_the_selection_forgets_it() {
-        let mut shelf = shelf(&["a", "b"]);
-        shelf.toggle_selected(1);
-        shelf.deselect();
-        assert!(shelf.selection().is_empty());
+    fn clearing_the_ledge_or_the_selection_forgets_it() {
+        let mut ledge = ledge(&["a", "b"]);
+        ledge.toggle_selected(1);
+        ledge.deselect();
+        assert!(ledge.selection().is_empty());
         // The anchor is gone too.
-        shelf.select_through(0);
-        assert_eq!(picked(&shelf), ["a"]);
-        shelf.clear();
-        shelf.add([PathBuf::from(r"C:\x\a")]);
-        assert!(shelf.selection().is_empty());
+        ledge.select_through(0);
+        assert_eq!(picked(&ledge), ["a"]);
+        ledge.clear();
+        ledge.add([PathBuf::from(r"C:\x\a")]);
+        assert!(ledge.selection().is_empty());
     }
 
     #[test]
     fn a_renamed_file_stays_picked() {
-        let mut shelf = shelf(&["a", "b"]);
-        shelf.toggle_selected(0);
-        shelf.rename(Path::new(r"C:\x\a"), PathBuf::from(r"C:\x\z"));
-        assert_eq!(picked(&shelf), ["z"]);
+        let mut ledge = ledge(&["a", "b"]);
+        ledge.toggle_selected(0);
+        ledge.rename(Path::new(r"C:\x\a"), PathBuf::from(r"C:\x\z"));
+        assert_eq!(picked(&ledge), ["z"]);
     }
 
     #[test]
     fn actions_take_the_selection_when_the_chip_is_in_it() {
-        let mut shelf = shelf(&["a", "b", "c"]);
+        let mut ledge = ledge(&["a", "b", "c"]);
         let names = |items: Vec<Item>| items.iter().map(Item::name).collect::<Vec<_>>();
-        assert_eq!(names(shelf.targets(1)), ["b"]);
-        shelf.toggle_selected(2);
-        shelf.toggle_selected(0);
-        // In shelf order, whichever chip was clicked.
-        assert_eq!(names(shelf.targets(2)), ["a", "c"]);
+        assert_eq!(names(ledge.targets(1)), ["b"]);
+        ledge.toggle_selected(2);
+        ledge.toggle_selected(0);
+        // In ledge order, whichever chip was clicked.
+        assert_eq!(names(ledge.targets(2)), ["a", "c"]);
         // A chip outside the selection is acted on alone.
-        assert_eq!(names(shelf.targets(1)), ["b"]);
-        assert!(shelf.targets(9).is_empty());
+        assert_eq!(names(ledge.targets(1)), ["b"]);
+        assert!(ledge.targets(9).is_empty());
     }
 
     #[test]

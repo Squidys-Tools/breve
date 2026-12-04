@@ -1,5 +1,5 @@
-//! The open tray's pages, after Droppy's: Home (Now Playing), the shelf, the widgets and the
-//! settings, one at a time. A capsule hanging under every open tray shows which is up and switches
+//! The open notch's pages, after Droppy's: Home (Now Playing), the ledge, the kits and the
+//! settings, one at a time. A capsule hanging under every open notch shows which is up and switches
 //! them, and a sideways swipe (a touchpad, a tilt wheel, Shift and the wheel) turns them. The
 //! rules are in `model::pager`.
 
@@ -34,7 +34,7 @@ pub struct State {
     /// The room under the notch for the capsule, springing out and back with it.
     strip: Spring,
     swipe: Swipe,
-    /// The shelf's chips, which take a swipe until they can scroll no further.
+    /// The ledge's chips, which take a swipe until they can scroll no further.
     pub chips: ScrollHandle,
     /// The pages are on screen: they stay while the notch folds from them.
     pub shown: bool,
@@ -71,7 +71,7 @@ impl State {
         self.slide.step(dt) | self.strip.step(dt)
     }
 
-    /// The tray opened, on `page`.
+    /// The notch opened, on `page`.
     pub fn opened(&mut self, page: Page) {
         self.page = page;
         self.slide = Spring::new(0.0, SpringConfig::ISLAND);
@@ -105,13 +105,13 @@ impl Island {
         window: &Window,
         cx: &mut Context<Self>,
     ) {
-        if self.mode != Mode::Tray {
+        if self.mode != Mode::Open {
             return;
         }
         let delta = event.delta.pixel_delta(window.line_height());
         let (dx, dy) = (f32::from(delta.x), f32::from(delta.y));
         let chips = &self.pager.chips;
-        if self.pager.page == Page::Shelf && chips.bounds().contains(&event.position) {
+        if self.pager.page == Page::Ledge && chips.bounds().contains(&event.position) {
             // The chips have already moved by this scroll: look at where they were.
             let before = f32::from(chips.offset().x) - dx;
             let end = -f32::from(chips.max_offset().width);
@@ -129,7 +129,7 @@ impl Island {
     }
 
     /// The capsule's buttons, while it shows: a highlight under the page that is up, sliding with
-    /// the turn, and the shelf's count beside its icon.
+    /// the turn, and the ledge's count beside its icon.
     pub(crate) fn capsule(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         if self.pager.strip() < 0.5 {
             return None;
@@ -143,7 +143,7 @@ impl Island {
             .h(px(INNER.1))
             .rounded_full()
             .bg(rgba(ACTIVE));
-        let count = self.shelf.len();
+        let count = self.ledge.len();
         let buttons = Page::ALL.map(|page| {
             let color = if page == self.pager.page {
                 rgb(0xffffff)
@@ -152,8 +152,8 @@ impl Island {
             };
             let (glyph, badge) = match page {
                 Page::Home => (Icon::Home, None),
-                Page::Shelf => (Icon::Tray, (count > 0).then(|| count.to_string())),
-                Page::Widgets => (Icon::Widgets, None),
+                Page::Ledge => (Icon::Tray, (count > 0).then(|| count.to_string())),
+                Page::Kits => (Icon::Kits, None),
                 Page::Settings => (Icon::Settings, None),
             };
             div()

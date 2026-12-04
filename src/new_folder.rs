@@ -1,4 +1,4 @@
-//! New folder with selection: shelf files moved into a new folder beside them, as Explorer's.
+//! New folder with selection: ledge files moved into a new folder beside them, as Explorer's.
 //!
 //! Touches the disk, so run it on a worker thread, never the UI thread.
 

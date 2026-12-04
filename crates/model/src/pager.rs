@@ -1,4 +1,4 @@
-//! The open tray's pages, after Droppy's: Home (Now Playing), the shelf, the widgets and the
+//! The open notch's pages, after Droppy's: Home (Now Playing), the ledge, the kits and the
 //! settings, one at a time, switched by the capsule under the notch or by a sideways swipe.
 
 use std::time::{Duration, Instant};
@@ -7,19 +7,19 @@ use std::time::{Duration, Instant};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
     Home,
-    Shelf,
-    Widgets,
+    Ledge,
+    Kits,
     Settings,
 }
 
 impl Page {
-    pub const ALL: [Page; 4] = [Page::Home, Page::Shelf, Page::Widgets, Page::Settings];
+    pub const ALL: [Page; 4] = [Page::Home, Page::Ledge, Page::Kits, Page::Settings];
 
     pub fn index(self) -> usize {
         match self {
             Page::Home => 0,
-            Page::Shelf => 1,
-            Page::Widgets => 2,
+            Page::Ledge => 1,
+            Page::Kits => 2,
             Page::Settings => 3,
         }
     }
@@ -91,11 +91,11 @@ mod tests {
 
     #[test]
     fn pages_step_within_the_ends() {
-        assert_eq!(Page::Home.step(Step::On), Some(Page::Shelf));
-        assert_eq!(Page::Shelf.step(Step::Back), Some(Page::Home));
-        assert_eq!(Page::Shelf.step(Step::On), Some(Page::Widgets));
-        assert_eq!(Page::Widgets.step(Step::On), Some(Page::Settings));
-        assert_eq!(Page::Settings.step(Step::Back), Some(Page::Widgets));
+        assert_eq!(Page::Home.step(Step::On), Some(Page::Ledge));
+        assert_eq!(Page::Ledge.step(Step::Back), Some(Page::Home));
+        assert_eq!(Page::Ledge.step(Step::On), Some(Page::Kits));
+        assert_eq!(Page::Kits.step(Step::On), Some(Page::Settings));
+        assert_eq!(Page::Settings.step(Step::Back), Some(Page::Kits));
         assert_eq!(Page::Home.step(Step::Back), None);
         assert_eq!(Page::Settings.step(Step::On), None);
     }

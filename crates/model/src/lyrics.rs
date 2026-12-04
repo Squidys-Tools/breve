@@ -1,4 +1,4 @@
-//! The lyrics droplet's rules: asking LRCLIB for a song's words, choosing among its answers,
+//! The lyrics kit's rules: asking LRCLIB for a song's words, choosing among its answers,
 //! reading an LRC sheet, and which line is sung at a moment. Nothing here ticks: the card asks
 //! for the line at the position it draws, and when the next one starts.
 

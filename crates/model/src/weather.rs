@@ -1,4 +1,4 @@
-//! The weather widget's rules: the Open-Meteo request, reading its answer into a forecast, what
+//! The weather kit's rules: the Open-Meteo request, reading its answer into a forecast, what
 //! the card shows, and when to ask again.
 
 use std::time::{Duration, Instant};

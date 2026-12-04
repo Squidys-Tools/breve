@@ -1,4 +1,4 @@
-//! A chip: one file on the shelf as the tray draws it, and what can be done with it (open it,
+//! A chip: one file on the ledge as the open notch draws it, and what can be done with it (open it,
 //! pick it with Ctrl or Shift, drag it out, the actions in its right-click menu).
 
 pub(crate) mod menu;
@@ -14,7 +14,7 @@ use gpui::{
 use crate::icons::{Icon, icon};
 use crate::log::LogErr;
 use model::archive::Verb;
-use model::shelf::Item;
+use model::ledge::Item;
 use windows::Win32::Foundation::HWND;
 
 use crate::island::COLLAPSE_AFTER_RELEASE;
@@ -67,31 +67,31 @@ pub(crate) fn on_thread(name: &str, work: impl FnOnce() + Send + 'static) -> boo
 }
 
 impl Island {
-    pub(crate) fn clear_shelf(&mut self, cx: &mut Context<Self>) {
-        self.shelf.clear();
-        self.shelf_changed(cx);
+    pub(crate) fn clear_ledge(&mut self, cx: &mut Context<Self>) {
+        self.ledge.clear();
+        self.ledge_changed(cx);
     }
 
     pub(crate) fn remove_item(&mut self, index: usize, cx: &mut Context<Self>) {
-        if let Some(item) = self.shelf.remove(index) {
+        if let Some(item) = self.ledge.remove(index) {
             log(&format!("removed {}", item.name()));
-            self.shelf_changed(cx);
+            self.ledge_changed(cx);
         }
     }
 
-    /// One file on the shelf: its thumbnail or icon (a coloured type badge until that arrives,
+    /// One file on the ledge: its thumbnail or icon (a coloured type badge until that arrives,
     /// or if the shell has none), the name and its size. Press and drag to take it out (with the
     /// rest of the selection, if it is picked), click to open it (or pick it, while picking),
     /// Ctrl- or Shift-click to pick it, right-click for its actions, the corner cross to remove
-    /// it from the shelf (not from disk).
+    /// it from the ledge (not from disk).
     pub(crate) fn chip(
         &self,
         index: usize,
         item: &Item,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
-        let picking = self.shelf.is_picking();
-        let selected = self.shelf.is_selected(index);
+        let picking = self.ledge.is_picking();
+        let selected = self.ledge.is_selected(index);
         let remove = div()
             .id(("remove", index))
             .absolute()
@@ -203,7 +203,7 @@ impl Island {
                 cx.listener(|this, _: &gpui::MouseUpEvent, _window, _cx| this.press = None),
             )
             .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                // The shelf's own click would clear the selection.
+                // The ledge's own click would clear the selection.
                 cx.stop_propagation();
                 this.click_chip(index, cx);
             }))
@@ -255,9 +255,9 @@ impl Island {
     /// A click opens the chip, or picks it (with Ctrl or Shift, or while picking).
     fn click_chip(&mut self, index: usize, cx: &mut Context<Self>) {
         let held = win32::held_keys();
-        let was_picking = self.shelf.is_picking();
-        if self.shelf.click(index, held.ctrl, held.shift)
-            && let Some(item) = self.shelf.items().get(index)
+        let was_picking = self.ledge.is_picking();
+        if self.ledge.click(index, held.ctrl, held.shift)
+            && let Some(item) = self.ledge.items().get(index)
         {
             open(item.clone());
             if !was_picking {
@@ -274,7 +274,7 @@ impl Island {
     /// while it runs, so it can't run inside the event handler that got us here: that would
     /// re-enter GPUI. It runs from a task instead, outside any borrow of this entity.
     fn begin_drag_out(&mut self, index: usize, cx: &mut Context<Self>) {
-        let items = self.shelf.targets(index);
+        let items = self.ledge.targets(index);
         let Some(hwnd) = self.hwnd.filter(|_| !items.is_empty()) else {
             return;
         };
@@ -282,7 +282,7 @@ impl Island {
             return;
         }
         self.drag_out = true;
-        // Whatever was about to fold the tray away must not, mid-drag.
+        // Whatever was about to fold the notch away must not, mid-drag.
         self.collapse_generation += 1;
         log(&format!("dragout start {}", names(&items)));
         cx.spawn(async move |this, cx| {
@@ -313,9 +313,9 @@ impl Island {
         ));
         if moved {
             for item in items {
-                self.shelf.remove_path(&item.path);
+                self.ledge.remove_path(&item.path);
             }
-            self.shelf_changed(cx);
+            self.ledge_changed(cx);
         }
         // The button is up and the cursor is usually elsewhere by now.
         self.schedule_collapse(COLLAPSE_AFTER_RELEASE, cx);

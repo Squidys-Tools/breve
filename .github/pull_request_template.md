@@ -1,5 +1,5 @@
 <!--
-Title: a conventional commit in plain language, such as "fix(shelf): chips survive a drag to the same drive".
+Title: a conventional commit in plain language, such as "fix(ledge): chips survive a drag to the same drive".
 One request, one PR.
 -->
 

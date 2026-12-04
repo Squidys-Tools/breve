@@ -1,7 +1,7 @@
 //! The HUDs, after Droppy's: when the volume, the brightness or the battery changes, Caps Lock or
-//! Num Lock is pressed, or a zip fails with the Live Activities off, the notch drops down a little
+//! Num Lock is pressed, or a zip fails with the Glance off, the notch drops down a little
 //! wider and shows it (an icon and a bar of segments, or a label), then folds away.
-//! Over an open tray the HUD sits on top of it instead. The rules are in `model::hud`.
+//! Over the open notch the HUD sits on top of it instead. The rules are in `model::hud`.
 
 use std::time::{Duration, Instant};
 
@@ -63,7 +63,7 @@ impl State {
 
 /// What the island must do in turn for a change the HUD made.
 pub(crate) enum Effect {
-    /// A HUD came up: the notch drops to show it, or the open tray redraws under it.
+    /// A HUD came up: the notch drops to show it, or the open notch redraws under it.
     Shown,
     /// The HUD folded away: the notch goes back to what it was showing.
     Done,
@@ -198,7 +198,7 @@ impl State {
         )
     }
 
-    /// The HUD over the top of the open tray, if one is showing.
+    /// The HUD over the top of the open notch, if one is showing.
     pub(crate) fn over_tray(&self) -> Option<Div> {
         let hud = self.shown?;
         Some(

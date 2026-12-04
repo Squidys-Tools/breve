@@ -47,7 +47,7 @@ pub struct Copy {
     pub content: Content,
     pub pixels: Option<dib::Rgba>,
     pub app: Option<PathBuf>,
-    /// An image copied by a screen capture tool, while screenshots go to the shelf.
+    /// An image copied by a screen capture tool, while screenshots go to the ledge.
     pub screenshot: bool,
 }
 
@@ -67,7 +67,7 @@ const HOTKEY: (HOT_KEY_MODIFIERS, u32) = (
 );
 /// Off while the user has clipboard history turned off: copies are not even read.
 pub static WATCHING: AtomicBool = AtomicBool::new(true);
-/// On while screenshots go to the shelf: a capture tool's copies are read even with history off.
+/// On while screenshots go to the ledge: a capture tool's copies are read even with history off.
 pub static SCREENSHOTS: AtomicBool = AtomicBool::new(false);
 
 /// Whether this process is the only one keeping history in `dir`: two would each number
