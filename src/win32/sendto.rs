@@ -49,14 +49,14 @@ pub fn forget(exe: &Path) -> std::io::Result<()> {
 /// reinstalled), point it at this one. A different exe that still exists is left alone. Called
 /// only from a nightly, so a development build never takes it over.
 pub fn refresh(exe: &Path) {
-    if let Some(first) = shortcut::in_folder(&FOLDERID_SendTo, FIRST_NAME)
-        && let Some(link) = system()
-    {
-        shortcut::rename(&first, &link).log_err();
-    }
+    let renamed = shortcut::in_folder(&FOLDERID_SendTo, FIRST_NAME)
+        .zip(system())
+        .and_then(|(first, link)| shortcut::rename(&first, &link).log_err())
+        .unwrap_or(false);
+    // A renamed shortcut still carries its first description.
     if let Some(link) = system()
         && let Some(target) = shortcut::target(&link)
-        && !target.exists()
+        && (!target.exists() || renamed && same_path(&target, exe))
         && let Err(err) = shortcut::write(&link, exe, DESCRIPTION, app_icon::resource())
     {
         eprintln!("topsy: could not update the Send to entry: {err}");

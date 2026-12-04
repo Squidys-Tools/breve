@@ -94,8 +94,8 @@ jobs:
           sha256sum topsy-setup.exe topsy.exe > SHA256SUMS
           notes="Nightly build of \`main\` at ${GITHUB_SHA::12}. It may be broken.
 
-          To install, download \`topsy-setup.exe\` and run it: it installs topsy for you and starts
-          it, with nothing to answer and no admin rights. topsy is not code-signed, so Windows
+          To install, download \`topsy-setup.exe\` and run it: it installs Breve for you and starts
+          it, with nothing to answer and no admin rights. Breve is not code-signed, so Windows
           SmartScreen warns the first time: choose **More info**, then **Run anyway**. A nightly
           updates itself; one from before the updater is updated by quitting it and running this setup."
           start_tag=()
@@ -103,7 +103,7 @@ jobs:
           gh release create "v$VERSION" topsy-setup.exe topsy.exe SHA256SUMS \
             -R "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "topsy Nightly $VERSION (${GITHUB_SHA::12})" \
+            --title "Breve Nightly $VERSION (${GITHUB_SHA::12})" \
             --prerelease --latest=false \
             --notes "$notes" \
             --generate-notes "${start_tag[@]}"

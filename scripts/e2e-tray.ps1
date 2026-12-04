@@ -6,7 +6,7 @@
 #   Quit exits the app and takes the icon out of the notification area -> without a tray icon
 #   (TOPSY_NO_TRAY) right-clicking the notch quits instead, as there is no other way out.
 # Moves the real cursor for ~40s. Briefly edits HKCU\...\Run\topsy (start with Windows),
-# HKCU\Software\topsy\Look (the black notch), the SendTo folder's topsy.lnk and the shell's own "show this icon" flag for topsy under
+# HKCU\Software\topsy\Look (the black notch), the SendTo folder's Breve.lnk and the shell's own "show this icon" flag for topsy under
 # HKCU\Control Panel\NotifyIconSettings; all are restored.
 # Works with an auto-hidden taskbar: the cursor is parked on the screen edge to bring it up.
 # usage: e2e-tray.ps1 [-Exe target\release\topsy.exe]
@@ -179,7 +179,7 @@ $LookKey = 'HKCU:\Software\topsy'
 function Look-Value { (Get-ItemProperty -Path $LookKey -Name Look -ErrorAction SilentlyContinue).Look }
 $savedLook = Look-Value
 Remove-ItemProperty -Path $LookKey -Name Look -ErrorAction SilentlyContinue
-$SendToLink = Join-Path ([Environment]::GetFolderPath('SendTo')) 'topsy.lnk'
+$SendToLink = Join-Path ([Environment]::GetFolderPath('SendTo')) 'Breve.lnk'
 $savedLink = if (Test-Path $SendToLink) { [IO.File]::ReadAllBytes($SendToLink) }
 Remove-Item $SendToLink -ErrorAction SilentlyContinue
 

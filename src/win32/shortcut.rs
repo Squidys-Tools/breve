@@ -85,12 +85,12 @@ pub fn icon(link: &Path) -> Option<u16> {
     })
 }
 
-/// Move the shortcut at `first` to `link`, unless `link` is already there.
-pub fn rename(first: &Path, link: &Path) -> std::io::Result<()> {
+/// Move the shortcut at `first` to `link`, unless `link` is already there. True if it moved.
+pub fn rename(first: &Path, link: &Path) -> std::io::Result<bool> {
     if link.exists() || !first.exists() {
-        return Ok(());
+        return Ok(false);
     }
-    std::fs::rename(first, link)
+    std::fs::rename(first, link).map(|()| true)
 }
 
 /// Remove the shortcut. Succeeds if it was already gone.
@@ -129,14 +129,16 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let (first, link) = (dir.join("topsy.lnk"), dir.join("Breve.lnk"));
         std::fs::write(&first, "first").unwrap();
-        rename(&first, &link).unwrap();
-        let moved = !first.exists() && std::fs::read_to_string(&link).unwrap() == "first";
+        let moved = rename(&first, &link).unwrap()
+            && !first.exists()
+            && std::fs::read_to_string(&link).unwrap() == "first";
         std::fs::write(&first, "second").unwrap();
-        rename(&first, &link).unwrap();
+        let again = rename(&first, &link).unwrap();
         let kept = std::fs::read_to_string(&link).unwrap();
-        rename(&dir.join("gone.lnk"), &dir.join("new.lnk")).unwrap();
+        let none = rename(&dir.join("gone.lnk"), &dir.join("new.lnk")).unwrap();
         std::fs::remove_dir_all(&dir).missing_ok().log_err();
         assert!(moved);
+        assert!(!again && !none);
         assert_eq!(kept, "first");
     }
 }
