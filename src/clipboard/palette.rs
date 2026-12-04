@@ -116,7 +116,7 @@ fn toggle(cx: &mut App, previous: usize) {
     let opened = open_window(
         cx,
         Popup {
-            title: "topsy clipboard",
+            title: "Breve clipboard",
             origin,
             size: (WIDTH, HEIGHT),
             scale,

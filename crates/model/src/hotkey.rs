@@ -50,7 +50,7 @@ impl Refused {
         match self {
             Refused::NeedsModifier => "Use Ctrl, Alt or Win with it",
             Refused::Key => "Use a letter, a digit or F1 to F24",
-            Refused::Reserved => "That one is taken by Windows or topsy",
+            Refused::Reserved => "That one is taken by Windows or Breve",
         }
     }
 }

@@ -14,19 +14,19 @@ both. On Windows older than 11 24H2, Battery Saver stands in for Energy Saver.
 
 ## Volume
 
-With the *Volume HUD* setting on (the default), topsy takes the volume keys from Windows, so Windows' own volume
+With the *Volume HUD* setting on (the default), Breve takes the volume keys from Windows, so Windows' own volume
 flyout no longer shows, and steps the volume itself, as Windows does. Turn *Volume HUD* off in the settings
 window to give the keys back to Windows (see [Tray icon and settings](settings.md)).
 
 ## Caps Lock and Num Lock
 
-Pressing Caps Lock or Num Lock shows whether it is now on or off. The keys still work as they always do; topsy
+Pressing Caps Lock or Num Lock shows whether it is now on or off. The keys still work as they always do; Breve
 only watches them. Turn *Caps Lock HUD* off in the settings to stop it.
 
 ## Good to know
 
 - Brightness shows only for displays that report it to Windows (a laptop's own panel, usually not an external
   monitor), and Windows' own brightness flyout still shows beside it.
-- Volume keys that a keyboard's own software handles without sending the standard keys don't reach topsy.
+- Volume keys that a keyboard's own software handles without sending the standard keys don't reach Breve.
 - The volume and lock HUDs show over a fullscreen video or game.
 - A PC without a battery shows no battery HUD.

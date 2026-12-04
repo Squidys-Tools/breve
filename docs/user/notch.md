@@ -1,6 +1,6 @@
 # The notch
 
-topsy lives at the top of the screen as a notch, square at the top and rounded at the bottom, like a
+Breve lives at the top of the screen as a notch, square at the top and rounded at the bottom, like a
 MacBook's. At rest it is **hidden**: nothing on screen, nothing to click. It never takes the keyboard focus
 from the app you are working in.
 
@@ -23,7 +23,7 @@ The notch folds away shortly after the cursor leaves it. **Escape** folds the no
 at once.
 
 Volume, brightness and battery changes also drop the notch down for a moment; see [HUDs](huds.md). The
-first time topsy starts, the notch drops down once by itself to show where it lives; click it to open the notch.
+first time Breve starts, the notch drops down once by itself to show where it lives; click it to open the notch.
 
 ## Things that may surprise you
 

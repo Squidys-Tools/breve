@@ -85,6 +85,14 @@ pub fn icon(link: &Path) -> Option<u16> {
     })
 }
 
+/// Move the shortcut at `first` to `link`, unless `link` is already there. True if it moved.
+pub fn rename(first: &Path, link: &Path) -> std::io::Result<bool> {
+    if link.exists() || !first.exists() {
+        return Ok(false);
+    }
+    std::fs::rename(first, link).map(|()| true)
+}
+
 /// Remove the shortcut. Succeeds if it was already gone.
 pub fn remove(link: Option<PathBuf>) -> std::io::Result<()> {
     match link.map(std::fs::remove_file) {
@@ -113,5 +121,24 @@ mod tests {
         std::fs::remove_dir_all(&dir).missing_ok().log_err();
         assert_eq!(read, Some(exe));
         assert!(gone);
+    }
+
+    #[test]
+    fn a_rename_never_overwrites_a_shortcut() {
+        let dir = std::env::temp_dir().join(format!("topsy-test-{}-rename", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (first, link) = (dir.join("topsy.lnk"), dir.join("Breve.lnk"));
+        std::fs::write(&first, "first").unwrap();
+        let moved = rename(&first, &link).unwrap()
+            && !first.exists()
+            && std::fs::read_to_string(&link).unwrap() == "first";
+        std::fs::write(&first, "second").unwrap();
+        let again = rename(&first, &link).unwrap();
+        let kept = std::fs::read_to_string(&link).unwrap();
+        let none = rename(&dir.join("gone.lnk"), &dir.join("new.lnk")).unwrap();
+        std::fs::remove_dir_all(&dir).missing_ok().log_err();
+        assert!(moved);
+        assert!(!again && !none);
+        assert_eq!(kept, "first");
     }
 }

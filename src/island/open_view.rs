@@ -238,7 +238,7 @@ impl Island {
             return hint;
         }
         let label = match count {
-            0 => "topsy".to_string(),
+            0 => "Breve".to_string(),
             n => format!("{n} on ledge"),
         };
         div().text_xs().child(label)

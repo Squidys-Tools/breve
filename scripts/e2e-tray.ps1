@@ -6,7 +6,7 @@
 #   Quit exits the app and takes the icon out of the notification area -> without a tray icon
 #   (TOPSY_NO_TRAY) right-clicking the notch quits instead, as there is no other way out.
 # Moves the real cursor for ~40s. Briefly edits HKCU\...\Run\topsy (start with Windows),
-# HKCU\Software\topsy\Look (the black notch), the SendTo folder's topsy.lnk and the shell's own "show this icon" flag for topsy under
+# HKCU\Software\topsy\Look (the black notch), the SendTo folder's Breve.lnk and the shell's own "show this icon" flag for topsy under
 # HKCU\Control Panel\NotifyIconSettings; all are restored.
 # Works with an auto-hidden taskbar: the cursor is parked on the screen edge to bring it up.
 # usage: e2e-tray.ps1 [-Exe target\release\topsy.exe]
@@ -28,7 +28,7 @@ public static class Native {
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr e);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
-  // The process's visible window titled `title` (the menu is "topsy menu", its submenu "topsy submenu").
+  // The process's visible window titled `title` (the menu is "Breve menu", its submenu "Breve submenu").
   public static IntPtr Titled(uint pid, string title) {
     IntPtr found = IntPtr.Zero;
     EnumWindows((h, l) => {
@@ -56,7 +56,7 @@ public static class Native {
       var s = new StringBuilder(256); GetClassName(h, s, 256);
       if (s.ToString() == "topsy-tray") return true;
       var t = new StringBuilder(256); GetWindowText(h, t, 256);
-      if (t.ToString() == "topsy menu" || t.ToString() == "topsy submenu") return true;
+      if (t.ToString() == "Breve menu" || t.ToString() == "Breve submenu") return true;
       found = h; return false; }, IntPtr.Zero);
     return found;
   }
@@ -82,8 +82,8 @@ function Island-Rect {
     $r = New-Object Native+RECT; [void][Native]::GetWindowRect($h, [ref]$r); $r
 }
 function Island-Open { $r = Island-Rect; $r.Bottom - $r.Top -ge 100 * $scale }
-function Menu-Visible { [Native]::Titled($app.Id, 'topsy menu') -ne [IntPtr]::Zero }
-function Submenu-Visible { [Native]::Titled($app.Id, 'topsy submenu') -ne [IntPtr]::Zero }
+function Menu-Visible { [Native]::Titled($app.Id, 'Breve menu') -ne [IntPtr]::Zero }
+function Submenu-Visible { [Native]::Titled($app.Id, 'Breve submenu') -ne [IntPtr]::Zero }
 function Run-Value { (Get-ItemProperty -Path $RunKey -Name topsy -ErrorAction SilentlyContinue).topsy }
 
 # Where the notification-area icon is, as the shell reports it; throws if it was never added.
@@ -179,7 +179,7 @@ $LookKey = 'HKCU:\Software\topsy'
 function Look-Value { (Get-ItemProperty -Path $LookKey -Name Look -ErrorAction SilentlyContinue).Look }
 $savedLook = Look-Value
 Remove-ItemProperty -Path $LookKey -Name Look -ErrorAction SilentlyContinue
-$SendToLink = Join-Path ([Environment]::GetFolderPath('SendTo')) 'topsy.lnk'
+$SendToLink = Join-Path ([Environment]::GetFolderPath('SendTo')) 'Breve.lnk'
 $savedLink = if (Test-Path $SendToLink) { [IO.File]::ReadAllBytes($SendToLink) }
 Remove-Item $SendToLink -ErrorAction SilentlyContinue
 

@@ -1,6 +1,6 @@
-# topsy docs
+# Breve docs
 
-## Using topsy
+## Using Breve
 
 - [The notch](./user/notch.md): bringing it down, the peek and the open notch
 - [The ledge](./user/ledge.md): parking files on the notch
@@ -17,7 +17,7 @@
 
 ---
 
-## Working on topsy
+## Working on Breve
 
 Start with [AGENTS.md](../AGENTS.md), then [Building](./operations/building.md).
 

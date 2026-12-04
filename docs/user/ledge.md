@@ -7,7 +7,7 @@ the file itself is never touched.
 ## Using it
 
 - **Add files** by dragging them to the top edge of the screen and dropping them on the notch, from a
-  [stash](stash.md) stack, or with Explorer's *Send to* → *topsy* (turn on *Show in Send to* first, see
+  [stash](stash.md) stack, or with Explorer's *Send to* → *Breve* (turn on *Show in Send to* first, see
   [Tray icon and settings](settings.md)).
 - **Take a file out** by dragging its chip onto any window, as you would from Explorer. The window you drop on
   decides whether the file is copied or moved, as in Explorer, so a drag to a folder on the same drive moves
@@ -44,7 +44,7 @@ the ones already moved go back and the folder is removed.
 A screenshot taken with **Win+Shift+S** (or Print Screen, when it opens Snipping Tool) lands on the ledge as
 well as on the clipboard, and the notch opens to show it. Drag it straight into a chat, a mail or a folder. It is
 saved as a PNG in `%LOCALAPPDATA%\topsy\screenshots`, named as Snipping Tool names its own. A screenshot that
-has been on neither the ledge nor the [stash](stash.md) for a week is deleted when topsy starts, so save one
+has been on neither the ledge nor the [stash](stash.md) for a week is deleted when Breve starts, so save one
 you want to keep somewhere of your own. Turn it off with *Screenshots to the ledge* in
 [settings](settings.md) (`HKCU\Software\topsy\Screenshots`).
 
@@ -61,4 +61,4 @@ you want to keep somewhere of your own. Turn it off with *Screenshots to the led
   A PDF shows its first page once the PDF viewer Transform uses has been downloaded.
 - A zip or an extraction that takes more than a moment shows its progress in the notch as a
   [glance](glance.md); click it to cancel, which leaves nothing behind. A failed one says so in
-  the notch, even with Glance off. Quitting topsy cancels one that is running.
+  the notch, even with Glance off. Quitting Breve cancels one that is running.

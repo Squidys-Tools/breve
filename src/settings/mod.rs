@@ -17,7 +17,7 @@ use crate::{autostart, clipboard, glance, hud, look, quick_convert, screenshot, 
 pub enum Setting {
     Black,
     Autostart,
-    /// "Send to > topsy" in Explorer's right-click menu.
+    /// "Send to > Breve" in Explorer's right-click menu.
     SendTo,
     /// Keep what is copied (`clipboard`).
     Clipboard,

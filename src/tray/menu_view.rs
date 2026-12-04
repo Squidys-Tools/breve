@@ -2,11 +2,14 @@
 //! with a gutter for an icon or a check, a highlight that follows the pointer and the arrows,
 //! and greyed rows that can't be chosen.
 
+use std::sync::Arc;
+
 use gpui::{
-    AnyElement, Context, Div, Hsla, SharedString, Stateful, Window, div, prelude::*, px, rgb, rgba,
+    AnyElement, Context, Div, Hsla, ObjectFit, RenderImage, SharedString, Stateful, Window, div,
+    img, prelude::*, px, rgb, rgba,
 };
 
-use super::lines::{GAP, HEADER, Item, Line, PAD, ROW, SUB_WIDTH, WIDTH, height};
+use super::lines::{GAP, HEADER, HEADER_ICON, Item, Line, PAD, ROW, SUB_WIDTH, WIDTH, height};
 use super::menu::{Menu, Submenu};
 use crate::icons::{self, Icon};
 use crate::settings::Setting;
@@ -81,28 +84,20 @@ fn files(count: usize) -> Option<String> {
     }
 }
 
-/// The app's tile, its name and build, and the update's pill when one is waiting.
-fn header(cx: &mut Context<Menu>) -> impl IntoElement + use<> {
+/// The app's icon, its name and build, and the update's pill when one is waiting.
+fn header(icon: Option<Arc<RenderImage>>, cx: &mut Context<Menu>) -> impl IntoElement + use<> {
     let tile = div()
-        .size(px(32.0))
+        .size(px(HEADER_ICON))
         .flex_none()
-        .flex()
-        .justify_center()
-        .rounded(px(9.0))
-        .bg(rgb(0x000000))
-        .border_1()
-        .border_color(rgba(0xffffff38))
-        .child(
-            div()
-                .mt(px(11.0))
-                .w(px(17.0))
-                .h(px(7.0))
-                .rounded_b(px(5.0))
-                .bg(rgb(0xffffff)),
-        );
+        .children(icon.map(|icon| {
+            img(icon)
+                .size_full()
+                .object_fit(ObjectFit::Fill)
+                .into_any_element()
+        }));
     let build = match Nightly::parse(update::VERSION) {
-        Some(nightly) => format!("Nightly {}", nightly.short()),
-        None => format!("Version {}", update::VERSION),
+        Some(nightly) => nightly.short(),
+        None => update::VERSION.into(),
     };
     let pill = update::ready().map(|version| {
         div()
@@ -123,7 +118,7 @@ fn header(cx: &mut Context<Menu>) -> impl IntoElement + use<> {
         .flex_none()
         .flex()
         .items_center()
-        .gap(px(10.0))
+        .gap(px(8.0))
         .px(px(8.0))
         .child(tile)
         .child(
@@ -132,13 +127,13 @@ fn header(cx: &mut Context<Menu>) -> impl IntoElement + use<> {
                 .flex_col()
                 .child(
                     div()
-                        .text_size(px(13.0))
+                        .text_size(px(12.5))
                         .font_weight(gpui::FontWeight::SEMIBOLD)
-                        .child("topsy"),
+                        .child("Breve"),
                 )
                 .child(
                     div()
-                        .text_size(px(11.0))
+                        .text_size(px(10.5))
                         .text_color(rgba(0xffffff80))
                         .child(build),
                 ),
@@ -159,7 +154,7 @@ fn gap() -> Div {
 impl Menu {
     fn line(&self, at: usize, line: Line, cx: &mut Context<Self>) -> AnyElement {
         let item = match line {
-            Line::Header => return header(cx).into_any_element(),
+            Line::Header => return header(self.icon.clone(), cx).into_any_element(),
             Line::Gap => return gap().into_any_element(),
             Line::Item(item) => item,
         };

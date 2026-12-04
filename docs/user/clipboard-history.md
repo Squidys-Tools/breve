@@ -1,6 +1,6 @@
 # Clipboard history
 
-topsy keeps what you copy: text, links, colours, code, images and files, each with the app it came from. Press
+Breve keeps what you copy: text, links, colours, code, images and files, each with the app it came from. Press
 **Ctrl+Alt+V** and the **palette** drops out of the top of the monitor under the cursor, like the notch: a search
 field over a list of your copies, pinned ones first and the rest by day, with a preview of the selected one beside
 it.

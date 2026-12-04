@@ -261,7 +261,7 @@ unsafe fn add_icon(hwnd: HWND) {
     let mut data = icon_data(hwnd, NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP);
     data.uCallbackMessage = WM_TRAY;
     data.hIcon = HICON(ICON.load(Ordering::Acquire) as *mut c_void);
-    for (slot, unit) in data.szTip.iter_mut().zip("topsy".encode_utf16()) {
+    for (slot, unit) in data.szTip.iter_mut().zip("Breve".encode_utf16()) {
         *slot = unit;
     }
     unsafe {

@@ -6,18 +6,20 @@
 //! Every choice goes to the island as the [`TrayEvent`] the old Win32 menu sent. What it lists
 //! is in `lines`.
 
+use std::sync::Arc;
+
 use gpui::{
-    AnyWindowHandle, App, Context, FocusHandle, Global, KeyDownEvent, Subscription, WeakEntity,
-    Window, WindowHandle,
+    AnyWindowHandle, App, Context, FocusHandle, Global, KeyDownEvent, RenderImage, Subscription,
+    WeakEntity, Window, WindowHandle,
 };
 use windows::Win32::Foundation::HWND;
 
 use super::TrayEvent;
-use super::lines::{Item, Line, PAD, ROW, SUB_WIDTH, WIDTH, height, lines, top_of};
+use super::lines::{HEADER_ICON, Item, Line, PAD, ROW, SUB_WIDTH, WIDTH, height, lines, top_of};
 use crate::frame::{Frame, Popup, Shape, open_window};
 use crate::kits::MenuItem;
 use crate::settings::Setting;
-use crate::{clipboard, log, win32};
+use crate::{app_icon, clipboard, log, win32};
 use model::menu;
 
 /// What the menu shows, read once as it opens.
@@ -50,6 +52,7 @@ pub struct Menu {
     /// The kits' lines, each with its kit's place in the catalog.
     pub(super) kits: Vec<(usize, MenuItem)>,
     pub(super) counts: Counts,
+    pub(super) icon: Option<Arc<RenderImage>>,
     pub(super) on: [bool; Setting::ALL.len()],
     /// The line under the pointer or the arrows, in the menu and in the submenu.
     pub(super) highlight: Option<usize>,
@@ -92,6 +95,7 @@ pub(crate) fn open(cx: &mut App, at: (i32, i32), previous: usize, kits: Vec<(usi
         clipboard: clipboard::is_enabled(),
         player: super::player(),
     };
+    let icon = app_icon::render_image((HEADER_ICON * scale).ceil() as u32);
     let lines = lines(counts.player, kits.len());
     let size_px = (WIDTH, height(&lines));
     let to_px = |v: f32| (v * scale).round() as i32;
@@ -100,7 +104,7 @@ pub(crate) fn open(cx: &mut App, at: (i32, i32), previous: usize, kits: Vec<(usi
     let opened = open_window(
         cx,
         Popup {
-            title: "topsy menu",
+            title: "Breve menu",
             origin,
             size: size_px,
             scale,
@@ -122,6 +126,7 @@ pub(crate) fn open(cx: &mut App, at: (i32, i32), previous: usize, kits: Vec<(usi
                 lines,
                 kits,
                 counts,
+                icon,
                 on: Setting::ALL.map(Setting::is_on),
                 highlight: None,
                 sub_highlight: None,
@@ -299,7 +304,7 @@ impl Menu {
             let opened = open_window(
                 cx,
                 Popup {
-                    title: "topsy submenu",
+                    title: "Breve submenu",
                     origin,
                     size: size_px,
                     scale,

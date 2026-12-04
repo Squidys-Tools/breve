@@ -3,11 +3,18 @@
 //! exe file itself with its first icon whatever is chosen. On Auto, the tray thread calls
 //! [`show`] again when the taskbar's theme changes.
 
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, OnceLock};
+
+use gpui::RenderImage;
+use image::{Frame, RgbaImage};
 use model::icon_choice::Choice;
 
 use crate::autostart::RegString;
 use crate::win32::{sendto, user_dword};
 use crate::{install, tray, update};
+
+type CachedIcons = Mutex<HashMap<(u16, u32), Arc<RenderImage>>>;
 
 const CHOICE: RegString<'static> = RegString::new(r"Software\topsy", "Icon");
 const PERSONALIZE: &str = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
@@ -25,11 +32,34 @@ pub fn set_choice(choice: Choice) -> windows::core::Result<()> {
     Ok(())
 }
 
+// The taskbar follows the system theme, not the apps' one.
+fn light_taskbar() -> bool {
+    user_dword(PERSONALIZE, "SystemUsesLightTheme") == Some(1)
+}
+
 /// The icon resource to show now.
 pub fn resource() -> u16 {
-    // The taskbar follows the system theme, not the apps' one.
-    let light_taskbar = user_dword(PERSONALIZE, "SystemUsesLightTheme") == Some(1);
-    choice().resource(update::STAMP.is_some(), light_taskbar)
+    choice().resource(update::STAMP.is_some(), light_taskbar())
+}
+
+/// The chosen icon as GPUI pixels, `side` physical pixels square.
+pub fn render_image(side: u32) -> Option<Arc<RenderImage>> {
+    static IMAGES: OnceLock<CachedIcons> = OnceLock::new();
+    let choice = choice();
+    let light_taskbar = light_taskbar();
+    let resource = choice.resource(update::STAMP.is_some(), light_taskbar);
+    let key = (resource, side);
+    let cache = IMAGES.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Some(image) = cache.lock().ok()?.get(&key) {
+        return Some(Arc::clone(image));
+    }
+    let style = choice.style(update::STAMP.is_some(), light_taskbar);
+    let pixels = model::app_icon::app_icon(style, side as usize);
+    let image = Arc::new(RenderImage::new(vec![Frame::new(RgbaImage::from_raw(
+        side, side, pixels,
+    )?)]));
+    cache.lock().ok()?.insert(key, Arc::clone(&image));
+    Some(image)
 }
 
 /// Show the icon now chosen everywhere.

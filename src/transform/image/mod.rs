@@ -362,7 +362,7 @@ fn head(path: &Path) -> io::Result<Vec<u8>> {
 fn unsupported() -> io::Error {
     io::Error::new(
         io::ErrorKind::Unsupported,
-        "topsy can't open this kind of picture",
+        "Breve can't open this kind of picture",
     )
 }
 

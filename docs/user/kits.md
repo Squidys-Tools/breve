@@ -40,8 +40,8 @@ kits**. Calendar, Focus mode and System stats are on to begin with. Saved in `HK
 The Kit Store lists every kit: under **Store** on the settings page, from
 **Store** beside **Done** while editing the Kits page, or *Kit Store…* in the tray icon's menu. Filter by
 ledge, or **Added** for the ones that are on. Each says in a line what it does and anything it reaches beyond
-topsy for, such as your location. Click one to put it on at the end of the Kits page, or to take it out.
-Every kit is built into topsy, so nothing is downloaded. A kit with settings of its own has a gear in
+Breve for, such as your location. Click one to put it on at the end of the Kits page, or to take it out.
+Every kit is built into Breve, so nothing is downloaded. A kit with settings of its own has a gear in
 its row: Calendar's first day of the week, Weather's units, Focus mode's chime and *Keep going* (each phase
 starts the next by itself), and whether Stay Awake keeps the screen on too.
 
@@ -68,14 +68,14 @@ Some kits reach beyond the Kits page while they are on:
   sending your position rounded to about a kilometre. Fahrenheit or Celsius follows your region's measurement
   system.
 - **Stay Awake** is off until you turn it on in the settings. It asks Windows to stay awake the way a video
-  player does, and lets go when its time is up, when you switch the kit off, or when topsy quits. Closing a
+  player does, and lets go when its time is up, when you switch the kit off, or when Breve quits. Closing a
   laptop's lid or choosing *Sleep* still puts it to sleep.
-- **Lyrics** come from [LRCLIB](https://lrclib.net), a free, open lyrics database: topsy sends it the song's
+- **Lyrics** come from [LRCLIB](https://lrclib.net), a free, open lyrics database: Breve sends it the song's
   title and artist, and nothing else, the first time you look at the kit during a song. Most songs have words
   timed to the music; for one with words but no times, the card spreads them over the song, so it is only
   roughly in step. A video's title is tidied up (*Official Video*, *VEVO*) before it's looked up.
 - **Notifications** reads the notification center the way Windows' own widgets can. Windows may ask once whether
-  topsy may read your notifications; if you refuse, the kit says so, and clicking it opens Settings › Privacy &
+  Breve may read your notifications; if you refuse, the kit says so, and clicking it opens Settings › Privacy &
   security › Notifications. Nothing shows in the notch while Do not disturb is on, while an app is full screen,
   or for an app whose banners you turned off. Windows still shows its own banner too.
 - **AI stats** reads the transcripts Claude Code (`~/.claude/projects`) and Codex (`~/.codex/sessions`) keep on
@@ -84,4 +84,4 @@ Some kits reach beyond the Kits page while they are on:
   Claude's tokens only: Codex's are counted but not priced. It reads again when you turn to the kits, at most
   every 30 seconds, and only what was added since.
 - Focus mode's chime and message come from a timer set for the end of the session, so nothing ticks while the
-  notch is folded. Quitting topsy stops the timer.
+  notch is folded. Quitting Breve stops the timer.

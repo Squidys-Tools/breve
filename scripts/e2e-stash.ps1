@@ -25,7 +25,7 @@ public static class Native {
   [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr e);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
-  // The process's visible window titled `title` (the tray icon's menu is "topsy menu").
+  // The process's visible window titled `title` (the tray icon's menu is "Breve menu").
   public static IntPtr Titled(uint pid, string title) {
     IntPtr found = IntPtr.Zero;
     EnumWindows((h, l) => {
@@ -70,7 +70,7 @@ public static class Native {
       var s = new StringBuilder(256); GetClassName(h, s, 256);
       if (s.ToString() == "#32768" || s.ToString() == "topsy-tray") return true;
       var t = new StringBuilder(256); GetWindowText(h, t, 256);
-      if (t.ToString() == "topsy menu" || t.ToString() == "topsy submenu") return true;
+      if (t.ToString() == "Breve menu" || t.ToString() == "Breve submenu") return true;
       if (island ? (r.Top == 0 && r.Right - r.Left > 20) : r.Top > 0) { found = h; return false; }
       return true; }, IntPtr.Zero);
     return found;
@@ -117,10 +117,10 @@ function Use-Menu([scriptblock]$open, [byte]$key, $what) {
 # The tray icon's menu (here from the notch): a window of topsy's own, not a Win32 menu.
 function Use-TrayMenu([scriptblock]$open, [byte]$key, $what) {
     & $open
-    if (-not (Wait-Until { [Native]::Titled($app.Id, 'topsy menu') -ne [IntPtr]::Zero } 2500)) { throw "the menu did not open ($what)" }
+    if (-not (Wait-Until { [Native]::Titled($app.Id, 'Breve menu') -ne [IntPtr]::Zero } 2500)) { throw "the menu did not open ($what)" }
     Start-Sleep -Milliseconds 200
     Tap-Key $key
-    if (-not (Wait-Until { [Native]::Titled($app.Id, 'topsy menu') -eq [IntPtr]::Zero } 2000)) { throw "the menu did not close ($what)" }
+    if (-not (Wait-Until { [Native]::Titled($app.Id, 'Breve menu') -eq [IntPtr]::Zero } 2000)) { throw "the menu did not close ($what)" }
 }
 function Start-App {
     $script:app = Start-Topsy -Exe $Exe -Env $topsyEnv -Log $appLog

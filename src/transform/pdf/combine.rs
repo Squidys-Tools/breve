@@ -45,7 +45,7 @@ impl Part {
             None => {
                 return Err(io::Error::new(
                     io::ErrorKind::Unsupported,
-                    "topsy can't put this kind of file in a PDF",
+                    "Breve can't put this kind of file in a PDF",
                 ));
             }
         })

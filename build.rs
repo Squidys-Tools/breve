@@ -57,7 +57,9 @@ fn main() {
         println!("cargo:rustc-link-search=native={}", out_dir.display());
     }
 
-    res::link(&out_dir, "topsy", &res::icons());
+    let mut res = res::icons();
+    res::version(&mut res, "Breve");
+    res::link(&out_dir, "topsy", &res);
 }
 
 /// Ask the system gcc where it keeps `lib`. `gcc -print-file-name` echoes the bare name back
