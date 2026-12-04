@@ -291,8 +291,8 @@ impl State {
             let choices = Choice::ALL.map(|icon| (icon, icon.label().into()));
             let icon = segments("app-icon", choices, self.icon, cx, State::choose_icon);
             let description = match update::STAMP {
-                Some(_) => "Auto matches the taskbar",
-                None => "A development build is always blue",
+                Some(_) => "Auto follows the taskbar",
+                None => "Blue in dev builds",
             };
             rows.push(row("App icon", description, icon));
             let quit = button("settings-quit", "Quit", false).on_click(|_, _, cx| {
