@@ -14,8 +14,8 @@ use crate::tray::{self, TrayEvent};
 use crate::win32::inbox::Delivery;
 use crate::win32::sendto;
 use crate::{
-    Island, Mode, app_icon, autostart, config, glance, headset, install, log, look, screenshot,
-    state, update, win32,
+    Island, Mode, app_icon, autostart, command, config, glance, headset, install, log, look,
+    screenshot, state, update, win32,
 };
 use model::edge::EdgeZone;
 use model::jiggle::JiggleConfig;
@@ -148,6 +148,7 @@ impl Island {
             Delivery::Paths(paths) => self.on_sent(paths, cx),
             Delivery::Show => self.open_tray(OpenCause::Opened, cx),
             Delivery::Quit => cx.quit(),
+            Delivery::Command(command) => command.apply(self, cx),
         }
     }
 }
@@ -192,6 +193,7 @@ pub fn run() {
     match std::env::args_os().nth(1) {
         Some(arg) if arg == "--add-headset" => return headset::report::run(),
         Some(arg) if arg == "--check-selection" => return win32::explorer::check(),
+        Some(arg) if arg == "--do" => std::process::exit(command::run(std::env::args_os().skip(2))),
         Some(_) | None => {}
     }
     // Explorer's Send to starts topsy with the selected paths: a topsy already running takes
@@ -200,7 +202,7 @@ pub fn run() {
         .skip(1)
         .filter_map(|arg| std::path::absolute(arg).ok())
         .collect();
-    if !sent.is_empty() && win32::inbox::hand_off(sent.clone()) {
+    if !sent.is_empty() && win32::inbox::hand_off(&sent) {
         return;
     }
     // Started again from Start or a launcher: the island already up is shown instead.

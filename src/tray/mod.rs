@@ -136,7 +136,7 @@ fn ledge_count() -> usize {
     LEDGE_COUNT.load(Ordering::Relaxed)
 }
 
-fn stash_count() -> usize {
+pub(crate) fn stash_count() -> usize {
     STASH_COUNT.load(Ordering::Relaxed)
 }
 

@@ -1,0 +1,161 @@
+//! Commands: what a person does from the tray icon, its menu and the open notch's capsule,
+//! by name, so a script or an agent can do it too. `topsy --do <command>` hands one to the
+//! running topsy through its inbox (`win32::inbox`), which does what the same click does.
+
+use std::ffi::OsString;
+
+use gpui::Context;
+
+use crate::settings::Setting;
+use crate::tray::{self, TrayEvent};
+use crate::{Island, Mode, log, win32};
+use model::open_cause::OpenCause;
+use model::pager::Page;
+
+/// `--do`'s exit codes, for a script to tell what happened.
+const DONE: i32 = 0;
+const NOT_RUNNING: i32 = 1;
+const UNKNOWN: i32 = 2;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Command {
+    /// Open the notch, as a click on it does, and turn to `page` if there is one.
+    Open(Option<Page>),
+    /// Fold the open notch away, as Escape does.
+    Fold,
+    /// Save the setting as `on`, then tell the island, as the Options submenu does.
+    Set(Setting, bool),
+    /// A line of the tray icon's menu, or a click on the icon.
+    Tray(TrayEvent),
+}
+
+impl Command {
+    /// The command spelled by `words`, the first being its name.
+    pub(crate) fn parse(words: &[String]) -> Option<Command> {
+        let words: Vec<&str> = words.iter().map(String::as_str).collect();
+        let command = match words.as_slice() {
+            ["open"] => Command::Open(None),
+            ["open", page] => Command::Open(Some(page_named(page)?)),
+            ["fold"] => Command::Fold,
+            ["toggle"] => Command::Tray(TrayEvent::Toggle),
+            ["clear-ledge"] => Command::Tray(TrayEvent::ClearLedge),
+            ["stash"] => Command::Tray(TrayEvent::ShowStash),
+            ["player"] => Command::Tray(TrayEvent::Player),
+            ["store"] => Command::Tray(TrayEvent::OpenStore),
+            ["quit"] => Command::Tray(TrayEvent::Quit),
+            ["set", setting, value] => {
+                let setting = Setting::ALL.into_iter().find(|s| s.id() == *setting)?;
+                let on = match *value {
+                    "on" => true,
+                    "off" => false,
+                    _ => return None,
+                };
+                Command::Set(setting, on)
+            }
+            _ => return None,
+        };
+        Some(command)
+    }
+
+    pub(crate) fn apply(self, island: &mut Island, cx: &mut Context<Island>) {
+        match self {
+            // The pages *Show ledge* and *Settings…* open on go through the menu's own events.
+            Command::Open(Some(Page::Ledge)) => island.on_tray(TrayEvent::Show, cx),
+            Command::Open(Some(Page::Settings)) => island.on_tray(TrayEvent::OpenSettings, cx),
+            Command::Open(page) => {
+                island.open_tray(OpenCause::Opened, cx);
+                if let Some(page) = page {
+                    island.turn_to(page, cx);
+                }
+            }
+            Command::Fold if island.mode == Mode::Open => island.fold(cx),
+            Command::Fold => {}
+            Command::Set(setting, on) => match setting.set(on) {
+                Ok(()) => island.on_tray(TrayEvent::Setting(setting, on), cx),
+                Err(err) => log(&format!("could not change {}: {err}", setting.label())),
+            },
+            // The menu greys *Show stash* out when it is empty: an empty stash would stay up.
+            Command::Tray(TrayEvent::ShowStash) if tray::stash_count() == 0 => {}
+            Command::Tray(event) => island.on_tray(event, cx),
+        }
+    }
+}
+
+fn page_named(name: &str) -> Option<Page> {
+    Page::ALL.into_iter().find(|page| page_name(*page) == name)
+}
+
+fn page_name(page: Page) -> &'static str {
+    match page {
+        Page::Home => "home",
+        Page::Ledge => "ledge",
+        Page::Kits => "kits",
+        Page::Settings => "settings",
+    }
+}
+
+/// `topsy --do <command>`: hand the command in `args` to the topsy running this exe. The exit
+/// code says whether it was taken.
+pub(crate) fn run(args: impl Iterator<Item = OsString>) -> i32 {
+    let words: Vec<String> = args.map(|arg| arg.to_string_lossy().into_owned()).collect();
+    if Command::parse(&words).is_none() {
+        eprintln!("topsy: no such command: {}", words.join(" "));
+        return UNKNOWN;
+    }
+    if win32::inbox::command(&words) {
+        DONE
+    } else {
+        eprintln!("topsy: no topsy running this exe took the command");
+        NOT_RUNNING
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(line: &str) -> Option<Command> {
+        let words: Vec<String> = line.split_whitespace().map(String::from).collect();
+        Command::parse(&words)
+    }
+
+    #[test]
+    fn commands_parse_by_name() {
+        assert_eq!(parse("open"), Some(Command::Open(None)));
+        assert_eq!(parse("open kits"), Some(Command::Open(Some(Page::Kits))));
+        assert_eq!(parse("fold"), Some(Command::Fold));
+        assert_eq!(
+            parse("clear-ledge"),
+            Some(Command::Tray(TrayEvent::ClearLedge))
+        );
+        assert_eq!(
+            parse("set black on"),
+            Some(Command::Set(Setting::Black, true))
+        );
+        assert_eq!(
+            parse("set quick-convert off"),
+            Some(Command::Set(Setting::QuickConvert, false))
+        );
+        for bad in [
+            "",
+            "opn",
+            "open nowhere",
+            "set black",
+            "set black maybe",
+            "fold now",
+        ] {
+            assert_eq!(parse(bad), None, "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn every_page_and_setting_has_a_name_of_its_own() {
+        for page in Page::ALL {
+            assert_eq!(page_named(page_name(page)), Some(page));
+        }
+        for setting in Setting::ALL {
+            let on = format!("set {} on", setting.id());
+            assert_eq!(parse(&on), Some(Command::Set(setting, true)));
+        }
+    }
+}

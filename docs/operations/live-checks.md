@@ -34,6 +34,9 @@ footprint on a release build (see [Building](building.md)). Each script states i
   the icon. It handles an auto-hidden taskbar, and briefly sets the shell's "show this icon" flag for topsy under
   `HKCU\Control Panel\NotifyIconSettings`; that flag, the Run value and the `Look` value are restored when it
   finishes, and so is any Send to shortcut it found.
+- `e2e-commands.ps1`: drives the island only with `topsy --do`, never the cursor: opens it, turns its pages,
+  folds it, clears a seeded ledge, switches *Black notch* on and back (the `Look` value is restored), checks an
+  unknown command and a missing topsy are told apart by exit code, and quits. The foreground window never changes.
 - `check-overlay.ps1`: the notch starts hidden (nothing hit-testable), comes down when the cursor rests on the
   top edge, then only the notch is hit-testable, and it folds once the cursor leaves; neither launching nor the
   reveal changes the foreground window. Last, it puts a borderless fullscreen window in front (`fullscreen.ps1`)

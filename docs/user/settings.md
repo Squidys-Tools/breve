@@ -72,6 +72,11 @@ Your ledge, clipboard history and settings stay in `%LOCALAPPDATA%\topsy` and `H
 them by hand if you want them gone. Breve was first called topsy, and its exe, folders and settings keep that
 name.
 
+## From a script
+
+Most of the tray icon's menu can be done from a script or a launcher: `topsy.exe --do open ledge`,
+`--do fold`, `--do set black on`. Breve does it as if you had clicked, and never takes the focus. The full list is in [Running](../operations/running.md#driving-a-running-topsy).
+
 ## Quitting
 
 *Quit Breve* in the menu or *Quit* on the settings page quits and removes the icon.

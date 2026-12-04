@@ -70,6 +70,23 @@ impl Setting {
         }
     }
 
+    /// Its name in `topsy --do set <id> on|off` (`command`). Scripts rely on it: never rename one.
+    pub fn id(self) -> &'static str {
+        match self {
+            Setting::Black => "black",
+            Setting::LiveGlass => "live-glass",
+            Setting::Autostart => "autostart",
+            Setting::SendTo => "send-to",
+            Setting::Clipboard => "clipboard",
+            Setting::Screenshots => "screenshots",
+            Setting::VolumeHud => "volume-hud",
+            Setting::LockHud => "lock-hud",
+            Setting::Glance => "glance",
+            Setting::Updates => "updates",
+            Setting::QuickConvert => "quick-convert",
+        }
+    }
+
     pub fn label(self) -> String {
         self.menu_label().replace('&', "")
     }

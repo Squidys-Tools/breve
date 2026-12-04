@@ -1,8 +1,9 @@
 //! The running topsy's inbox: a message-only window that another topsy, started later, hands its
 //! launch to. Explorer's Send to brings paths for the ledge (as UTF-16 over `WM_COPYDATA`, each
-//! ended by a NUL); a plain launch from Start asks to be shown; `--uninstall` asks it to quit.
+//! ended by a NUL); a plain launch from Start asks to be shown; `--uninstall` asks it to quit;
+//! `--do` brings a command's words (`command`), encoded as paths are.
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -17,6 +18,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{PCWSTR, w};
 
+use crate::command::Command;
 use crate::win32::process;
 
 const CLASS: PCWSTR = w!("topsy.inbox");
@@ -24,6 +26,7 @@ const CLASS: PCWSTR = w!("topsy.inbox");
 const PATHS: usize = 0x7470_7379;
 const SHOW: usize = 0x7470_7380;
 const QUIT: usize = 0x7470_7381;
+const COMMAND: usize = 0x7470_7382;
 
 /// What a later launch hands the running topsy.
 #[derive(Debug, PartialEq)]
@@ -34,6 +37,8 @@ pub enum Delivery {
     Show,
     /// `--uninstall`: the exe is about to go.
     Quit,
+    /// `--do`: a script or an agent doing what a click would.
+    Command(Command),
 }
 
 static INBOX: OnceLock<async_channel::Sender<Delivery>> = OnceLock::new();
@@ -57,12 +62,7 @@ fn find(exe: Option<&Path>) -> Option<(HWND, u32)> {
     }
 }
 
-fn send(hwnd: HWND, delivery: &Delivery) -> bool {
-    let (marker, data) = match delivery {
-        Delivery::Paths(paths) => (PATHS, encode(paths)),
-        Delivery::Show => (SHOW, Vec::new()),
-        Delivery::Quit => (QUIT, Vec::new()),
-    };
+fn send(hwnd: HWND, marker: usize, data: &[u16]) -> bool {
     let copy = COPYDATASTRUCT {
         dwData: marker,
         cbData: (data.len() * 2) as u32,
@@ -84,22 +84,33 @@ fn send(hwnd: HWND, delivery: &Delivery) -> bool {
 }
 
 /// Give `paths` to a topsy already running. False if there is none, or it didn't take them.
-pub fn hand_off(paths: Vec<PathBuf>) -> bool {
-    find(None).is_some_and(|(hwnd, _)| send(hwnd, &Delivery::Paths(paths)))
+pub fn hand_off(paths: &[PathBuf]) -> bool {
+    let data = encode(paths.iter().map(|path| path.as_os_str()));
+    find(None).is_some_and(|(hwnd, _)| send(hwnd, PATHS, &data))
 }
 
 /// Show a topsy already running this exe. False if there is none, or it didn't answer.
 pub fn show() -> bool {
+    to_this_exe(SHOW, &[])
+}
+
+/// Hand a command's `words` to a topsy running this exe. False if there is none, or it didn't
+/// take them.
+pub fn command(words: &[String]) -> bool {
+    to_this_exe(COMMAND, &encode(words.iter().map(OsStr::new)))
+}
+
+fn to_this_exe(marker: usize, data: &[u16]) -> bool {
     std::env::current_exe()
         .ok()
         .and_then(|exe| find(Some(&exe)))
-        .is_some_and(|(hwnd, _)| send(hwnd, &Delivery::Show))
+        .is_some_and(|(hwnd, _)| send(hwnd, marker, data))
 }
 
 /// Ask a topsy running `exe` to quit, and wait until it has.
 pub fn quit(exe: &Path) {
     if let Some((hwnd, pid)) = find(Some(exe))
-        && send(hwnd, &Delivery::Quit)
+        && send(hwnd, QUIT, &[])
     {
         process::wait_for_exit(pid);
     }
@@ -160,15 +171,19 @@ unsafe fn run() {
 unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if msg == WM_COPYDATA {
         let copy = unsafe { &*(lparam.0 as *const COPYDATASTRUCT) };
-        let delivery = match copy.dwData {
-            PATHS if !copy.lpData.is_null() => {
-                let data = unsafe {
-                    std::slice::from_raw_parts(copy.lpData as *const u16, copy.cbData as usize / 2)
-                };
-                Some(Delivery::Paths(decode(data)))
+        let data = || {
+            if copy.lpData.is_null() {
+                return &[][..];
             }
+            unsafe {
+                std::slice::from_raw_parts(copy.lpData as *const u16, copy.cbData as usize / 2)
+            }
+        };
+        let delivery = match copy.dwData {
+            PATHS if !copy.lpData.is_null() => Some(Delivery::Paths(decode(data()))),
             SHOW => Some(Delivery::Show),
             QUIT => Some(Delivery::Quit),
+            COMMAND => Command::parse(&words(data())).map(Delivery::Command),
             _ => None,
         };
         if let Some(delivery) = delivery {
@@ -179,10 +194,10 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPA
     unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
 }
 
-fn encode(paths: &[PathBuf]) -> Vec<u16> {
-    paths
-        .iter()
-        .flat_map(|p| p.as_os_str().encode_wide().chain([0]))
+/// Each of `items`, ended by a NUL.
+fn encode<'a>(items: impl IntoIterator<Item = &'a OsStr>) -> Vec<u16> {
+    (items.into_iter())
+        .flat_map(|item| item.encode_wide().chain([0]))
         .collect()
 }
 
@@ -190,6 +205,12 @@ fn decode(data: &[u16]) -> Vec<PathBuf> {
     data.split(|&c| c == 0)
         .filter(|p| !p.is_empty())
         .map(|p| PathBuf::from(OsString::from_wide(p)))
+        .collect()
+}
+
+fn words(data: &[u16]) -> Vec<String> {
+    (decode(data).into_iter())
+        .map(|word| word.to_string_lossy().into_owned())
         .collect()
 }
 
@@ -203,7 +224,16 @@ mod tests {
             PathBuf::from(r"C:\Users\me\Desktop\report.pdf"),
             PathBuf::from(r"\\server\share\naïve 文件 🎵.mp3"),
         ];
-        assert_eq!(decode(&encode(&paths)), paths);
+        assert_eq!(
+            decode(&encode(paths.iter().map(|path| path.as_os_str()))),
+            paths
+        );
         assert_eq!(decode(&[]), Vec::<PathBuf>::new());
+    }
+
+    #[test]
+    fn a_command_crosses_as_its_words() {
+        let sent = ["set", "black", "on"];
+        assert_eq!(words(&encode(sent.map(OsStr::new))), sent);
     }
 }
