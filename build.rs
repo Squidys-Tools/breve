@@ -5,7 +5,7 @@
 //! for trouble), copy just the missing import libraries from a system MinGW-w64 into the build
 //! output directory and add that to the link search path.
 //!
-//! It also gives the exe its icon, drawn by `crates/model/src/app_icon.rs` (see `build/res.rs`).
+//! It also gives the exe its icons, drawn by `crates/model/src/app_icon.rs` (see `build/res.rs`).
 
 #![expect(
     clippy::expect_used,
@@ -57,7 +57,7 @@ fn main() {
         println!("cargo:rustc-link-search=native={}", out_dir.display());
     }
 
-    res::link(&out_dir, "topsy", &res::with_icon(app_icon::app_icon));
+    res::link(&out_dir, "topsy", &res::icons());
 }
 
 /// Ask the system gcc where it keeps `lib`. `gcc -print-file-name` echoes the bare name back

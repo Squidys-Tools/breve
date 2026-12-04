@@ -17,8 +17,8 @@ use windows::core::{HSTRING, w};
 
 use crate::autostart::{self, RegString, command_for, exe_in};
 use crate::log::LogErr;
-use crate::update;
 use crate::win32::{inbox, same_path, sendto, shortcut};
+use crate::{app_icon, update};
 
 const INSTALL: &str = "--install";
 const UNINSTALL: &str = "--uninstall";
@@ -42,13 +42,13 @@ pub fn register(exe: &Path) {
     if let Some(link) = start_link()
         && !starts(&link, exe)
     {
-        shortcut::write(&link, exe, DESCRIPTION).log_err();
+        shortcut::write(&link, exe, DESCRIPTION, app_icon::resource()).log_err();
     }
     let dir = exe.parent().unwrap_or(exe).display().to_string();
     let values = [
         ("DisplayName", "topsy".to_string()),
         ("DisplayVersion", update::VERSION.to_string()),
-        ("DisplayIcon", format!("{},0", exe.display())),
+        ("DisplayIcon", display_icon(exe, app_icon::resource())),
         ("Publisher", "Squidys-Tools".to_string()),
         (
             "URLInfoAbout",
@@ -64,6 +64,26 @@ pub fn register(exe: &Path) {
         if RegString::new(ENTRY, name).set(&data).log_err().is_none() {
             return;
         }
+    }
+}
+
+/// Installed apps shows the icon by its resource id, as the Start shortcut does.
+fn display_icon(exe: &Path, icon: u16) -> String {
+    format!("{},-{icon}", exe.display())
+}
+
+/// Show the icon resource `icon` in Start and Installed apps, where they start `exe`.
+pub fn show_icon(exe: &Path, icon: u16) {
+    if let Some(link) = start_link()
+        && starts(&link, exe)
+        && shortcut::icon(&link) != Some(icon)
+    {
+        shortcut::write(&link, exe, DESCRIPTION, icon).log_err();
+    }
+    let registered = RegString::new(ENTRY, "UninstallString").value();
+    if registered.is_some_and(|command| same_path(&exe_in(&command), exe)) {
+        let shown = RegString::new(ENTRY, "DisplayIcon");
+        shown.set(&display_icon(exe, icon)).log_err();
     }
 }
 

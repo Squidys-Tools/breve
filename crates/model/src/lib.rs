@@ -31,6 +31,7 @@ pub mod heif;
 pub mod highlight;
 pub mod hotkey;
 pub mod hud;
+pub mod icon_choice;
 pub mod image_geometry;
 pub mod image_ops;
 pub mod jiggle;

@@ -5,14 +5,15 @@
 use gpui::{Context, Div, FontWeight, MouseButton, Stateful, div, prelude::*, px, rgb, rgba};
 
 use super::about::about;
-use super::controls::{PAD_Y, button, dot, grid, keep_press, pressable, row, switch};
+use super::controls::{PAD_Y, button, dot, grid, keep_press, pressable, row, segments, switch};
 use super::store::{self, Store};
 use crate::droplets::{CATALOG, options};
 use crate::settings::Setting;
-use crate::{Island, clipboard, config, droplets, quick_convert, update, win32};
+use crate::{Island, app_icon, clipboard, config, droplets, quick_convert, update, win32};
 use model::droplet_options::Values;
 use model::droplets::Lineup;
 use model::hotkey::{DEFAULT, Heard, Hotkey, Recorded, Refused};
+use model::icon_choice::Choice;
 
 /// The page's least width; its height is the tray's.
 pub const WIDTH: f32 = 620.0;
@@ -63,6 +64,7 @@ pub struct State {
     section: Section,
     on: [bool; Setting::ALL.len()],
     keep_days: u32,
+    icon: Choice,
     pub(super) lineup: Lineup,
     /// Each droplet's options, in the catalog's order.
     pub(super) options: Vec<Values>,
@@ -80,6 +82,7 @@ impl Default for State {
             section: Section::Notch,
             on: [false; Setting::ALL.len()],
             keep_days: clipboard::DEFAULT_DAYS,
+            icon: Choice::Auto,
             lineup: Lineup::new([]),
             options: Vec::new(),
             store: Store::default(),
@@ -97,6 +100,7 @@ impl State {
     pub fn reload(&mut self) {
         self.on = Setting::ALL.map(Setting::is_on);
         self.keep_days = clipboard::keep_days();
+        self.icon = app_icon::choice();
         self.lineup = droplets::saved();
         self.options = CATALOG.iter().map(options::saved).collect();
         self.shortcut = quick_convert::shortcut();
@@ -196,6 +200,14 @@ impl State {
         Some(Effect::Redraw)
     }
 
+    fn choose_icon(&mut self, icon: Choice) -> Option<Effect> {
+        match app_icon::set_choice(icon) {
+            Ok(()) => self.icon = icon,
+            Err(err) => eprintln!("topsy: could not change the app icon: {err}"),
+        }
+        Some(Effect::Redraw)
+    }
+
     /// Change the lineup and save it. `TOPSY_NO_WIDGETS` keeps it empty and unsaved.
     pub(super) fn change_lineup(&mut self, change: impl FnOnce(&mut Lineup)) -> Option<Effect> {
         if config::get().no_widgets {
@@ -276,6 +288,13 @@ impl State {
             .map(|setting| self.switch_row(setting, cx))
             .collect();
         if section == Section::General {
+            let choices = Choice::ALL.map(|icon| (icon, icon.label().into()));
+            let icon = segments("app-icon", choices, self.icon, cx, State::choose_icon);
+            let description = match update::STAMP {
+                Some(_) => "Auto matches the taskbar",
+                None => "A development build is always blue",
+            };
+            rows.push(row("App icon", description, icon));
             let quit = button("settings-quit", "Quit", false).on_click(|_, _, cx| {
                 cx.stop_propagation();
                 cx.quit();
@@ -323,25 +342,8 @@ impl State {
     }
 
     fn clipboard(&self, cx: &mut Context<Island>) -> Div {
-        let segments = clipboard::DAY_CHOICES.map(|days| {
-            let current = days == self.keep_days;
-            pressable(div().id(("keep", days as usize)), cx, move |state| {
-                state.keep(days)
-            })
-            .px(px(8.0))
-            .py(px(3.0))
-            .rounded_full()
-            .text_size(px(11.0))
-            .map(|segment| match current {
-                true => segment
-                    .bg(rgb(0xffffff))
-                    .text_color(rgb(0x000000))
-                    .font_weight(FontWeight::SEMIBOLD),
-                false => segment.bg(rgba(0xffffff14)),
-            })
-            .child(days_label(days))
-        });
-        let keep = div().flex().flex_none().gap(px(3.0)).children(segments);
+        let choices = clipboard::DAY_CHOICES.map(|days| (days, days_label(days).into()));
+        let keep = segments("keep", choices, self.keep_days, cx, State::keep);
         let clear = button("settings-clear", "Clear", false).on_click(|_, _, cx| {
             cx.stop_propagation();
             clipboard::send(clipboard::Command::Clear);

@@ -5,28 +5,34 @@
 use std::path::Path;
 use std::process::Command;
 
-/// Resource id 1: GPUI's windows load their icon from it, and so does the tray icon.
-const ICON_ID: u16 = 1;
+/// Resource id 1 is the icon Explorer shows for the exe, GPUI's windows load, and the tray icon
+/// starts with; a release carries its light icon as 2 (`model::icon_choice`).
 const ICON_SIZES: &[usize] = &[16, 20, 24, 32, 40, 48, 64, 256];
 const RT_ICON: u16 = 3;
 const RT_GROUP_ICON: u16 = 14;
 
-/// A `.res` holding the app icon, drawn at each size by `draw` as rows of BGRA top-down.
-pub fn with_icon(draw: impl Fn(usize) -> Vec<u8>) -> Vec<u8> {
+/// A `.res` holding the build's icons (`app_icon::resources`): a release's dark and light, or a
+/// development build's blue one.
+pub fn icons() -> Vec<u8> {
+    println!("cargo:rerun-if-env-changed=TOPSY_RELEASE_VERSION");
+    let release = std::env::var_os("TOPSY_RELEASE_VERSION").is_some();
     let mut out = Vec::new();
     resource(&mut out, 0, 0, &[]);
-    let mut group = vec![0, 0, 1, 0];
-    group.extend_from_slice(&(ICON_SIZES.len() as u16).to_le_bytes());
-    for (i, &size) in ICON_SIZES.iter().enumerate() {
-        let image = dib(size, &draw(size));
-        let id = ICON_ID + 1 + i as u16;
-        let side = if size >= 256 { 0 } else { size as u8 };
-        group.extend_from_slice(&[side, side, 0, 0, 1, 0, 32, 0]);
-        group.extend_from_slice(&(image.len() as u32).to_le_bytes());
-        group.extend_from_slice(&id.to_le_bytes());
-        resource(&mut out, RT_ICON, id, &image);
+    for (group_id, style) in crate::app_icon::resources(release) {
+        let mut group = vec![0, 0, 1, 0];
+        group.extend_from_slice(&(ICON_SIZES.len() as u16).to_le_bytes());
+        for (i, &size) in ICON_SIZES.iter().enumerate() {
+            let image = dib(size, &crate::app_icon::app_icon(style, size));
+            // Image ids share one namespace across groups.
+            let id = group_id * 16 + i as u16;
+            let side = if size >= 256 { 0 } else { size as u8 };
+            group.extend_from_slice(&[side, side, 0, 0, 1, 0, 32, 0]);
+            group.extend_from_slice(&(image.len() as u32).to_le_bytes());
+            group.extend_from_slice(&id.to_le_bytes());
+            resource(&mut out, RT_ICON, id, &image);
+        }
+        resource(&mut out, RT_GROUP_ICON, group_id, &group);
     }
-    resource(&mut out, RT_GROUP_ICON, ICON_ID, &group);
     out
 }
 

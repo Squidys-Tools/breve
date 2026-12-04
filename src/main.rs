@@ -3,6 +3,7 @@
 
 mod activity;
 mod app;
+mod app_icon;
 mod archive;
 mod autostart;
 mod backdrop;

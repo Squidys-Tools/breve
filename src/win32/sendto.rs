@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use windows::Win32::UI::Shell::FOLDERID_SendTo;
 use windows::core::Result;
 
+use crate::app_icon;
 use crate::win32::{same_path, shortcut};
 
 /// The shortcut's file name, which is what the Send to menu shows.
@@ -23,7 +24,7 @@ pub fn is_enabled() -> bool {
 
 pub fn enable(exe: &Path) -> Result<()> {
     let link = system().ok_or_else(windows::core::Error::empty)?;
-    shortcut::write(&link, exe, DESCRIPTION)
+    shortcut::write(&link, exe, DESCRIPTION, app_icon::resource())
 }
 
 /// Remove the shortcut. Succeeds if it was already gone.
@@ -48,8 +49,19 @@ pub fn refresh(exe: &Path) {
     if let Some(link) = system()
         && let Some(target) = shortcut::target(&link)
         && !target.exists()
-        && let Err(err) = shortcut::write(&link, exe, DESCRIPTION)
+        && let Err(err) = shortcut::write(&link, exe, DESCRIPTION, app_icon::resource())
     {
         eprintln!("topsy: could not update the Send to entry: {err}");
+    }
+}
+
+/// Show the icon resource `icon` on the shortcut, if it starts `exe`.
+pub fn show_icon(exe: &Path, icon: u16) {
+    if let Some(link) = system()
+        && shortcut::target(&link).is_some_and(|target| same_path(&target, exe))
+        && shortcut::icon(&link) != Some(icon)
+        && let Err(err) = shortcut::write(&link, exe, DESCRIPTION, icon)
+    {
+        eprintln!("topsy: could not update the Send to entry's icon: {err}");
     }
 }

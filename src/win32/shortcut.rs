@@ -6,7 +6,10 @@ use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoTaskMemFree, IPersistFile,
     STGM_READ,
 };
-use windows::Win32::UI::Shell::{IShellLinkW, KF_FLAG_DEFAULT, SHGetKnownFolderPath, ShellLink};
+use windows::Win32::UI::Shell::{
+    IShellLinkW, KF_FLAG_DEFAULT, SHCNE_UPDATEITEM, SHCNF_PATHW, SHChangeNotify,
+    SHGetKnownFolderPath, ShellLink,
+};
 use windows::core::{GUID, HSTRING, Interface, Result};
 
 use crate::win32::with_com;
@@ -25,18 +28,28 @@ fn shell_link() -> Result<IShellLinkW> {
     unsafe { CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER) }
 }
 
-/// Write a shortcut at `link` that starts `exe`.
-pub fn write(link: &Path, exe: &Path, description: &str) -> Result<()> {
+/// Write a shortcut at `link` that starts `exe` and shows its icon resource `icon`.
+pub fn write(link: &Path, exe: &Path, description: &str, icon: u16) -> Result<()> {
     with_com(COINIT_APARTMENTTHREADED, || unsafe {
         let shortcut = shell_link()?;
-        shortcut.SetPath(&HSTRING::from(exe.as_os_str()))?;
+        let exe_path = HSTRING::from(exe.as_os_str());
+        shortcut.SetPath(&exe_path)?;
+        // A negative index names an icon by its resource id rather than its position.
+        shortcut.SetIconLocation(&exe_path, -i32::from(icon))?;
         if let Some(dir) = exe.parent() {
             shortcut.SetWorkingDirectory(&HSTRING::from(dir.as_os_str()))?;
         }
         shortcut.SetDescription(&HSTRING::from(description))?;
-        shortcut
-            .cast::<IPersistFile>()?
-            .Save(&HSTRING::from(link.as_os_str()), true)
+        let link_path = HSTRING::from(link.as_os_str());
+        shortcut.cast::<IPersistFile>()?.Save(&link_path, true)?;
+        // Start and Explorer cache a shortcut's icon until told it changed.
+        SHChangeNotify(
+            SHCNE_UPDATEITEM,
+            SHCNF_PATHW,
+            Some(link_path.as_ptr().cast()),
+            None,
+        );
+        Ok(())
     })
 }
 
@@ -53,6 +66,22 @@ pub fn target(link: &Path) -> Option<PathBuf> {
         shortcut.GetPath(&mut buf, std::ptr::null_mut(), 0).ok()?;
         let len = buf.iter().position(|&c| c == 0)?;
         Some(PathBuf::from(String::from_utf16_lossy(&buf[..len])))
+    })
+}
+
+/// The icon resource a shortcut names, if it names one by id (see [`write`]).
+pub fn icon(link: &Path) -> Option<u16> {
+    with_com(COINIT_APARTMENTTHREADED, || unsafe {
+        let shortcut = shell_link().ok()?;
+        shortcut
+            .cast::<IPersistFile>()
+            .ok()?
+            .Load(&HSTRING::from(link.as_os_str()), STGM_READ)
+            .ok()?;
+        let mut path = [0u16; 32768];
+        let mut index = 0;
+        shortcut.GetIconLocation(&mut path, &mut index).ok()?;
+        u16::try_from(index.checked_neg()?).ok()
     })
 }
 
@@ -75,8 +104,9 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let link = dir.join("topsy.lnk");
         let exe = dir.join("topsy.exe");
-        write(&link, &exe, "test").unwrap();
+        write(&link, &exe, "test", 1).unwrap();
         let read = target(&link);
+        assert_eq!(icon(&link), Some(1));
         remove(Some(link.clone())).unwrap();
         let gone = !link.exists();
         remove(Some(link)).unwrap();
