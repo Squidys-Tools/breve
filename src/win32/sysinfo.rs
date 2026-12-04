@@ -1,4 +1,4 @@
-//! The system's CPU times and physical memory, for the stats widget. Both are single cheap
+//! The system's CPU times and physical memory, for the stats kit. Both are single cheap
 //! kernel calls, fine on the UI thread. And Windows' build, for reports.
 
 use windows::Win32::Foundation::FILETIME;

@@ -2,13 +2,13 @@
 
 Keep this honest: remove a gap you close, add one you find and leave.
 
-- **Jiggle.** Real jiggle thresholds are untuned (tested only with synthetic input). The shelf takes files only,
-  by choice: a jiggled text or link drag still opens the basket (the hook can't tell what is being dragged), the
-  drop target refuses the payload at once, the basket closes itself, and further jiggles of that drag are ignored
+- **Jiggle.** Real jiggle thresholds are untuned (tested only with synthetic input). The ledge takes files only,
+  by choice: a jiggled text or link drag still opens the stash (the hook can't tell what is being dragged), the
+  drop target refuses the payload at once, the stash closes itself, and further jiggles of that drag are ignored
   until the button is released.
 - **Displays.** Multi-monitor and non-100% DPI are handled in code (scale factor, the notch anchors to the monitor
-  it opens on, the basket opens on the pointer's monitor at its scale) but only tested on one 100% display. A
-  basket on a monitor of another DPI relies on GPUI's DPI-change handling, then is put back to its own size and
+  it opens on, the stash opens on the pointer's monitor at its scale) but only tested on one 100% display. A
+  stash on a monitor of another DPI relies on GPUI's DPI-change handling, then is put back to its own size and
   place; that hand-off is untested. The notch hangs from the primary monitor again when the displays change, but
   only a resolution change was checked live: a monitor plugged in or out, a new primary monitor and a scale change
   were not.
@@ -18,9 +18,9 @@ Keep this honest: remove a gap you close, add one you find and leave.
 - **Glass.** The fill, ears and rim are matched to Droppy's screenshots by sampling them, and compared over a
   vivid blue and a purple backdrop, not side by side with Droppy itself. The live glass rests on undocumented dwmapi
   ordinals, tested on build 26300 only: another build could accept them and draw nothing (one other project reports
-  that), and nothing detects it; `TOPSY_GLASS=host` is the way out. No luminosity layer. The lens (the open tray's
+  that), and nothing detects it; `TOPSY_GLASS=host` is the way out. No luminosity layer. The lens (the open notch's
   refraction) shows what was behind the notch as it opened unless *Live glass* is on, which costs a few percent
-  of GPU for as long as the tray is open, even over a still desktop. The floating player's lens always follows
+  of GPU for as long as the notch is open, even over a still desktop. The floating player's lens always follows
   the screen, so a player left out costs about 2% of a core at rest even over a still desktop, and for a moment
   after it opens it shows the screen as it was. The lenses are untested on a second monitor and at scales other
   than 100%. Not verified: Windows 10
@@ -28,36 +28,36 @@ Keep this honest: remove a gap you close, add one you find and leave.
   backdrops.
 - **Motion.** Resizing a window every frame is not profiled, and the window trails the spring by a frame. No
   tearing showed in sampled frames, but it was not measured at speed.
-- **Chips.** A chip's picture is fetched once, when it is parked; a file edited while on the shelf keeps its old
+- **Chips.** A chip's picture is fetched once, when it is parked; a file edited while on the ledge keeps its old
   thumbnail. Until the picture arrives, or if the shell has none, the chip shows an extension badge. A PDF's chip
   shows its first page only once pdfium has been downloaded (by the Transform panel or *Convert* on a PDF);
   before that it has the shell's icon.
-- **Zip.** A zip's or an extraction's progress shows only as a Live Activity; with those off, only a failure
+- **Zip.** A zip's or an extraction's progress shows only as a glance; with those off, only a failure
   shows (as a HUD), not why it failed (that goes to stderr). Quitting waits 3 s at most for a running job to
   delete what it half-made; a slower disk can be left with the partial zip or folder. Extraction has no guard
   against a zip bomb beyond the disk filling up.
 - **Selection.** Chips are picked with Ctrl- and Shift-click only: no Ctrl+A (the island never takes the keys)
-  and no dragging a box around them. The basket has no *Extract here* or *New folder with selection*.
-- **Tray.** A file dragged straight into a tray already opened by a click keeps the player on screen until it
-  lands. The drop lands anywhere on the tray.
-- **Basket.** Droppy's basket settings are not copied. A hidden basket shows nothing on screen until the next
-  jiggle or *Show basket*. The rename field draws no blinking caret (nothing repaints at idle), can't be clicked
-  to place the caret, and shows the end of a long name while typing there rather than scrolling. The shelf still
-  has no rename: the island never takes focus. After the share sheet closes, the basket or island it was opened
+  and no dragging a box around them. The stash has no *Extract here* or *New folder with selection*.
+- **Open notch.** A file dragged straight into a notch already opened by a click keeps the player on screen until it
+  lands. The drop lands anywhere on the open notch.
+- **Stash.** Droppy's stash settings are not copied. A hidden stash shows nothing on screen until the next
+  jiggle or *Show stash*. The rename field draws no blinking caret (nothing repaints at idle), can't be clicked
+  to place the caret, and shows the end of a long name while typing there rather than scrolling. The ledge still
+  has no rename: the island never takes focus. After the share sheet closes, the stash or island it was opened
   over keeps the foreground until you click elsewhere.
 - **Now Playing.** The level bars read the default output device, so a player routed to another output (per-app
   output in Sound settings) shows resting bars. Its art is fetched on every properties change, not cached by
   track. Two sessions of one app (two browser tabs) are told apart by their order, so a tab closing can move a
   switch to its neighbour. Not checked on the desktop yet: apps that report art late or not at all, and an app that
   never answers a button.
-- **Floating player.** No lyrics (they are on the Widgets page and beside the notch's player only), *Playing
+- **Floating player.** No lyrics (they are on the Kits page and beside the notch's player only), *Playing
   Next* queue or motion art, as Droppy's has: the media session Windows shares tells neither of the last two. It stays up over a fullscreen app, and a swipe skips only from a touchpad
   and not over its buttons. Dragged to a monitor of another DPI, it relies on GPUI's DPI-change handling as the
-  basket does; untested. The tray's button shows whether it is out as of the tray's last redraw. Dragging it
+  stash does; untested. The open notch's button shows whether it is out as of the open notch's last redraw. Dragging it
   back onto the notch doesn't put it away; its cross does.
 - **Screenshots.** Only Snipping Tool's captures are told apart from other copied images, by the exe that owns
   the clipboard: Win+PrtScn (saved, not copied), Xbox Game Bar and third-party tools (ShareX, Greenshot) don't
-  reach the shelf. With Snipping Tool's own autosave on, the capture is in Pictures\Screenshots as well. Topsy
+  reach the ledge. With Snipping Tool's own autosave on, the capture is in Pictures\Screenshots as well. Topsy
   sees nothing while another topsy keeps the clipboard history, as in a second worktree's run.
 - **Clipboard history.** If another app holds Ctrl+Alt+V the palette can't open (logged), and the hotkey can't be
   changed. Paste sends Shift+Insert to PuTTY and KiTTY and Ctrl+V to everything else, so a terminal that
@@ -79,7 +79,7 @@ Keep this honest: remove a gap you close, add one you find and leave.
   and swallows Caps Lock or Num Lock still gets a lock HUD for a toggle that never happened, and with Windows set
   to turn Caps Lock off with Shift, Caps Lock pressed while on says Off and Shift turning it off shows nothing. No
   Scroll Lock, keyboard backlight or device HUDs yet.
-- **Live Activities.** Only the Downloads folder is watched, so a download saved elsewhere doesn't show, and a
+- **Glance.** Only the Downloads folder is watched, so a download saved elsewhere doesn't show, and a
   file any app writes there as `.part` or `.crdownload` counts as a download. Earbuds' battery changes are
   followed with a `DeviceWatcher`, and models are recognised by product id; neither is checked with real
   Bluetooth devices yet, and Apple's product ids in the catalog come from public research, not from a device.
@@ -88,17 +88,17 @@ Keep this honest: remove a gap you close, add one you find and leave.
   AirPods and Beats, from their broadcasts, and that parser is checked against the published format, not a
   real pair; other makers' own protocols aren't read. A Bluetooth LE device has no class, so it's shaped by its
   name alone. No timers, calls or coding agents yet.
-- **Shelf widgets.** Weather is untested with Windows' location on (only the *location is off* card was seen
+- **Kits.** Weather is untested with Windows' location on (only the *location is off* card was seen
   live) and shows no town name. The calendar has no events and its month and day names are English. The stats'
-  graphs hold only what was sampled while the Widgets page was up. The Pomodoro's end shows as a Live Activity,
-  so with *Live Activities* off only the chime says so; quitting topsy forgets a running timer. The Widgets
-  page's grid wraps at 700 px whatever the monitor, so all nine on make a tray about 720 px wide. Audio is
+  graphs hold only what was sampled while the Kits page was up. Focus mode's end shows as a glance,
+  so with *Glance* off only the chime says so; quitting topsy forgets a running timer. The Kits
+  page's grid wraps at 700 px whatever the monitor, so all nine on make an open notch about 720 px wide. Audio is
   untested on the live desktop; it shows the default output device only, follows a change of it only when the
-  Widgets page next shows, leaves out system sounds, and its slider stops following a drag that leaves the
-  slider's row. Stay Awake forgets a running stay when topsy quits, and a stay running out, or the droplet
+  Kits page next shows, leaves out system sounds, and its slider stops following a drag that leaves the
+  slider's row. Stay Awake forgets a running stay when topsy quits, and a stay running out, or the kit
   switched off while on, wasn't checked live. Lyrics come from LRCLIB only and follow the position the app
   reports, line by line: LRCLIB seldom times single words, so there is no word-by-word fill, and GPUI can't blur
-  text, so the lines to come fade by opacity alone, and a song looked up while LRCLIB was unreachable is asked again only when the Widgets page next
+  text, so the lines to come fade by opacity alone, and a song looked up while LRCLIB was unreachable is asked again only when the Kits page next
   shows. Notifications show toasts' text and their app's icon, not their pictures or buttons; when several
   arrive at once the notch shows the newest, and while Do not disturb or a Focus session is on it shows
   nothing, even from the apps they allow through. Windows writes its notification database about two seconds
@@ -107,7 +107,7 @@ Keep this honest: remove a gap you close, add one you find and leave.
   price Claude's tokens only, and count days by the PC's current UTC offset; a forked Codex session was never
   seen, so history it copies from its parent may count twice. The first read after topsy starts parses the
   whole month (2 GB took 2 s warm, 19 s from a cold disk).
-- **Tray pages.** Home is only the player: widgets can't be pinned beside it as Droppy allows. With the
+- **Pages.** Home is only the player: kits can't be pinned beside it as Droppy allows. With the
   acrylic fallback (before
   Windows 11) the gap between the notch and its page capsule is glass too and takes clicks, since that glass
   fills the whole window. A swipe turns the page once it has travelled, rather than following the fingers.
@@ -123,7 +123,7 @@ Keep this honest: remove a gap you close, add one you find and leave.
   PDFs of up to a few hundred pages; a PDF of thousands of pictures runs one ImageMagick per picture.
 - **Idle CPU** is ~1–2% of a core on a busy machine, not close to 0%, and the cause was never found; see
   [Measurements](../operations/measurements.md).
-- **Droplets** are compiled into topsy: there is no way to load one someone else built. Unlike Droppy's, none can
+- **Kits** are compiled into topsy: there is no way to load one someone else built. Unlike Droppy's, none can
   show on the lock screen: Windows lets no app draw there. Options are switches and choices only, no text.
 - **Updates.** A nightly trusts what it downloads over HTTPS from the GitHub release, and the `SHA256SUMS` beside
   it comes from the same release: nothing is signed, so a tampered release would be installed. The check thread

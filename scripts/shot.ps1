@@ -1,5 +1,5 @@
 # Capture the top-center strip of the primary screen to a PNG, or the screen rectangle
-# -Rect left,top,width,height (the basket, say).
+# -Rect left,top,width,height (the stash, say).
 # usage: shot.ps1 <out.png> [delayMs] [count] [intervalMs] [-Rect l,t,w,h]
 param(
     [Parameter(Mandatory)][string]$Out,

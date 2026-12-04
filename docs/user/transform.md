@@ -1,11 +1,11 @@
 # Transform
 
 Transform compresses, converts, resizes, trims, turns into a GIF or a PDF, strips metadata from, or cuts the
-background out of the files on the shelf or in the basket.
+background out of the files on the ledge or in the stash.
 
 ## Using it
 
-Choose *Transform…* on a chip's or a basket tile's menu, or the arrows button at the top of the shelf. A panel opens in the
+Choose *Transform…* on a chip's or a stash tile's menu, or the arrows button at the top of the ledge. A panel opens in the
 bottom-right corner of the screen the pointer is on: the files at the top, a tile for each action that suits
 them, the chosen action's options, and one button. Drag its header to move it.
 
@@ -15,7 +15,7 @@ to paste into a mail or a chat. The cards go by themselves six seconds after the
 them. A card's stop button stops the run, deletes what it had made and brings the panel back.
 
 Results are saved beside the originals (`photo (compressed).jpg`, `report (page 2).png`, `Combined.pdf`),
-numbered rather than overwriting, and parked on the shelf. Only *Rename* changes the originals.
+numbered rather than overwriting, and parked on the ledge. Only *Rename* changes the originals.
 
 ## Actions
 

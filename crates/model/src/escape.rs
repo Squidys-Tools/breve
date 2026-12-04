@@ -1,4 +1,4 @@
-//! Which Escape key events the island takes from the app in front while a tray opened to look is
+//! Which Escape key events the island takes from the app in front while a notch opened to look is
 //! up. A press is taken unless something else is in the middle of using Escape; its auto-repeats
 //! and its release go wherever it went. Taking the release of a press that closed a menu would leave Escape
 //! held down for the whole system, and the next drag anywhere would cancel itself.
@@ -33,7 +33,7 @@ mod tests {
     #[test]
     fn a_release_goes_where_its_press_went() {
         let mut escape = EscapeTake::new();
-        // Nothing busy: the press folds the tray, and its release is taken with it.
+        // Nothing busy: the press folds the notch, and its release is taken with it.
         assert!(escape.take(true, false));
         assert!(escape.take(false, false));
         // A press that closed a menu: the release passes too, though the menu is gone by then.
@@ -50,7 +50,7 @@ mod tests {
         assert!(!escape.take(true, true));
         assert!(!escape.take(true, false));
         assert!(!escape.take(false, false));
-        // Held to fold the tray: the repeats are taken with the press.
+        // Held to fold the notch: the repeats are taken with the press.
         assert!(escape.take(true, false));
         assert!(escape.take(true, true));
         assert!(escape.take(false, false));

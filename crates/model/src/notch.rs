@@ -2,13 +2,13 @@
 //! rounded at the bottom, with a small concave flare ("ear") either side where it meets the
 //! edge, as on a MacBook. Pure geometry in logical pixels; no OS calls.
 
-/// How far each ear reaches out from the body, at most (the open tray).
+/// How far each ear reaches out from the body, at most (the open notch).
 pub const EAR: f32 = 16.0;
 /// Droppy's ears reach out about this share of the notch's height.
 const EAR_SHARE: f32 = 0.14;
 /// But never smaller than this, so the closed notch still flares into the edge.
 const MIN_EAR: f32 = 6.0;
-/// The bottom corners never round more than this (the open tray).
+/// The bottom corners never round more than this (the open notch).
 pub const MAX_RADIUS: f32 = 24.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]

@@ -5,14 +5,14 @@ use std::path::PathBuf;
 use gpui::Context;
 
 use super::{copy_as_paths, file_job, names, on_thread, share, show_in_folder, zip};
-use crate::droplets::ShelfAction;
 use crate::island::COLLAPSE_AFTER_LEAVE;
+use crate::kits::LedgeAction;
 use crate::log::LogErr;
 use crate::win32::{self, MenuEntry};
 use crate::{Island, archive, log, new_folder};
 use model::archive::Verb;
+use model::ledge::{Item, Kind};
 use model::selection::common_parent;
-use model::shelf::{Item, Kind};
 
 /// What a chip's right-click menu offers; each is its own menu id.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,7 +23,7 @@ pub(crate) enum Action {
     Remove,
     Transform,
     Share,
-    /// The basket's only: renaming types into the window, and the island never takes the keys.
+    /// The stash's only: renaming types into the window, and the island never takes the keys.
     Rename,
     Extract,
     NewFolder,
@@ -41,19 +41,19 @@ pub(crate) const ACTIONS: [Action; 9] = [
     Action::NewFolder,
 ];
 
-/// The menu ids of the droplets' actions start here, one after another in the order offered.
-pub(crate) const DROPLET_IDS: usize = 100;
+/// The menu ids of the kits' actions start here, one after another in the order offered.
+pub(crate) const KIT_IDS: usize = 100;
 
-/// The droplets' actions as menu lines, after a rule.
-pub(crate) fn droplet_entries(actions: &[(usize, ShelfAction)]) -> Vec<MenuEntry> {
+/// The kits' actions as menu lines, after a rule.
+pub(crate) fn kit_entries(actions: &[(usize, LedgeAction)]) -> Vec<MenuEntry> {
     let lines = (actions.iter().enumerate())
-        .map(|(at, (_, action))| MenuEntry::Item(DROPLET_IDS + at, action.label));
+        .map(|(at, (_, action))| MenuEntry::Item(KIT_IDS + at, action.label));
     let rule = (!actions.is_empty()).then_some(MenuEntry::Separator);
     rule.into_iter().chain(lines).collect()
 }
 
-/// The menu for one chip, or for the selection, with the droplets' actions after its own.
-fn entries(items: &[Item], droplets: &[(usize, ShelfAction)]) -> Vec<MenuEntry> {
+/// The menu for one chip, or for the selection, with the kits' actions after its own.
+fn entries(items: &[Item], kits: &[(usize, LedgeAction)]) -> Vec<MenuEntry> {
     let item = |action: Action, label| MenuEntry::Item(action as usize, label);
     let mut menu = Vec::new();
     // Transform takes files only.
@@ -79,9 +79,9 @@ fn entries(items: &[Item], droplets: &[(usize, ShelfAction)]) -> Vec<MenuEntry> 
             }
         }
     }
-    menu.extend(droplet_entries(droplets));
+    menu.extend(kit_entries(kits));
     menu.push(MenuEntry::Separator);
-    menu.push(item(Action::Remove, "&Remove from shelf"));
+    menu.push(item(Action::Remove, "&Remove from ledge"));
     menu
 }
 
@@ -90,15 +90,15 @@ impl Island {
     /// cursor and carry out the choice.
     ///
     /// The menu runs its own message loop, so it runs on a thread of its own (see
-    /// [`win32::popup_menu`]) and the choice comes back here. The tray stays open meanwhile.
+    /// [`win32::popup_menu`]) and the choice comes back here. The open notch stays open meanwhile.
     pub(super) fn chip_menu(&mut self, index: usize, cx: &mut Context<Self>) {
-        let items = self.shelf.targets(index);
+        let items = self.ledge.targets(index);
         if items.is_empty() || self.chip_menu || self.drag_out {
             return;
         }
         let (tx, rx) = async_channel::bounded(1);
-        let droplets = self.droplets.shelf_actions(&items);
-        let menu = entries(&items, &droplets);
+        let kits = self.kits.ledge_actions(&items);
+        let menu = entries(&items, &kits);
         if !on_thread("topsy-chip-menu", move || {
             tx.send_blocking(win32::popup_menu(&menu)).log_err();
         }) {
@@ -109,20 +109,18 @@ impl Island {
         cx.spawn(async move |this, cx| {
             let choice = rx.recv().await.ok().flatten();
             let action = ACTIONS.into_iter().find(|a| Some(*a as usize) == choice);
-            let droplet = choice
-                .and_then(|id| id.checked_sub(DROPLET_IDS))
-                .and_then(|at| droplets.get(at))
-                .map(|(droplet, action)| (*droplet, action.action));
+            let kit = choice
+                .and_then(|id| id.checked_sub(KIT_IDS))
+                .and_then(|at| kits.get(at))
+                .map(|(kit, action)| (*kit, action.action));
             this.update(cx, |this, cx| {
                 this.chip_menu = false;
                 if let Some(action) = action {
                     this.chip_action(action, items, cx);
-                } else if let Some((droplet, action)) = droplet {
+                } else if let Some((kit, action)) = kit {
                     let paths = items.into_iter().map(|item| item.path).collect();
-                    log(&format!("chip droplet {droplet} action {action}"));
-                    this.update_droplets(cx, |droplets, _, cx| {
-                        droplets.shelf_chosen(droplet, action, paths, cx)
-                    });
+                    log(&format!("chip kit {kit} action {action}"));
+                    this.update_kits(cx, |kits, _, cx| kits.ledge_chosen(kit, action, paths, cx));
                 }
                 this.schedule_collapse(COLLAPSE_AFTER_LEAVE, cx);
             })
@@ -131,7 +129,7 @@ impl Island {
         .detach();
     }
 
-    /// Acts on the chips' paths, not their indexes: the shelf may have changed while the menu
+    /// Acts on the chips' paths, not their indexes: the ledge may have changed while the menu
     /// was up.
     fn chip_action(&mut self, action: Action, items: Vec<Item>, cx: &mut Context<Self>) {
         let name = names(&items);
@@ -171,7 +169,7 @@ impl Island {
                     cx,
                     move |this, folder, cx| {
                         for path in &moved {
-                            this.shelf.remove_path(path);
+                            this.ledge.remove_path(path);
                         }
                         this.add_paths(vec![folder], cx);
                     },
@@ -185,10 +183,10 @@ impl Island {
             Action::Remove => {
                 let mut removed = false;
                 for path in &paths {
-                    removed |= self.shelf.remove_path(path);
+                    removed |= self.ledge.remove_path(path);
                 }
                 if removed {
-                    self.shelf_changed(cx);
+                    self.ledge_changed(cx);
                 }
             }
             Action::Rename => {}

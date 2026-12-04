@@ -1,7 +1,7 @@
 //! Headsets beyond their connection: the catalog that names and shapes them
 //! (`devices/catalog.toml`, rules in `model::headset`), a fake one for screenshots
 //! (`TOPSY_FAKE_DEVICE`), and *Add my headset*, which hands what topsy sees of the user's
-//! devices to a coding agent to add them to the catalog. Their Live Activity is in `activity`.
+//! devices to a coding agent to add them to the catalog. Their glance is in `glance`.
 
 pub mod art;
 pub mod report;

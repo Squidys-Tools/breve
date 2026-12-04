@@ -1,0 +1,138 @@
+//! Why the island is open, what it shows for it, and which events fold it away early.
+//!
+//! Pure model (no OS calls, no clock reads): the island maps hook and drop-target
+//! events onto it, so the rules are unit-testable.
+
+use std::time::Duration;
+
+use crate::pager::Page;
+
+/// What the open notch was opened for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OpenCause {
+    /// A drag up to the edge: a drag is in progress and the open notch is its drop
+    /// target. It folds when the drag ends, or sooner if the payload proves undroppable.
+    Drag,
+    /// A drop landed: open so the file is seen to land.
+    Dropped,
+    /// A click on the notch or the tray icon: opened to look.
+    Opened,
+    /// *Show ledge* from the tray icon's menu: opened to look at the ledge.
+    Ledge,
+    /// *Settings…* from a menu, or a click on the update HUD: opened on the settings.
+    Settings,
+}
+
+impl OpenCause {
+    /// The drop target refused the drag crossing the island, so its payload can
+    /// never land. A notch that opened only to catch that drag has nothing to wait
+    /// for; any other open notch is not about this drag and stays.
+    pub fn closed_by_refusal(self) -> bool {
+        matches!(self, OpenCause::Drag)
+    }
+
+    /// How long the open notch waits before folding on its own; a drag's open notch waits for the drag.
+    pub fn folds_after(self) -> Option<Duration> {
+        match self {
+            OpenCause::Drag => None,
+            OpenCause::Dropped => Some(Duration::from_millis(4000)),
+            // Time for the cursor to arrive.
+            OpenCause::Opened | OpenCause::Ledge | OpenCause::Settings => {
+                Some(Duration::from_millis(5000))
+            }
+        }
+    }
+
+    /// Opened by hand, to look or to change something: Escape folds it. A drag's or a drop's open notch
+    /// is not the user's to dismiss with a key they may be using elsewhere.
+    pub fn escape_folds(self) -> bool {
+        match self {
+            OpenCause::Opened | OpenCause::Ledge | OpenCause::Settings => true,
+            OpenCause::Drag | OpenCause::Dropped => false,
+        }
+    }
+
+    /// The page the notch opens on. A drag or a drop is about the ledge; opened to look, Home
+    /// and its player, as Droppy does.
+    pub fn page(self) -> Page {
+        match self {
+            OpenCause::Opened => Page::Home,
+            OpenCause::Drag | OpenCause::Dropped | OpenCause::Ledge => Page::Ledge,
+            OpenCause::Settings => Page::Settings,
+        }
+    }
+}
+
+/// The held drag, as far as the open notch or the stash is concerned. Once the drop target has refused
+/// it, its payload can never land, so nothing reopens them for it until the button comes up: the
+/// stash opens under the pointer, and would otherwise flash on every jiggle.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct HeldDrag {
+    refused: bool,
+}
+
+impl HeldDrag {
+    pub fn refuse(&mut self) {
+        self.refused = true;
+    }
+
+    pub fn release(&mut self) {
+        self.refused = false;
+    }
+
+    pub fn may_open_tray(self) -> bool {
+        !self.refused
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_drag_opened_tray_folds_when_the_drag_is_refused() {
+        // The hook can't tell what a drag carries; when the drop target
+        // refuses the payload, the open notch that opened to catch it has nothing to
+        // wait for.
+        assert!(OpenCause::Drag.closed_by_refusal());
+        assert_eq!(OpenCause::Drag.folds_after(), None);
+    }
+
+    #[test]
+    fn a_tray_not_opened_for_the_drag_ignores_its_refusal() {
+        // It didn't open for the drag: a click-opened ledge shouldn't vanish
+        // because a text selection happened to cross it.
+        for cause in [
+            OpenCause::Opened,
+            OpenCause::Ledge,
+            OpenCause::Settings,
+            OpenCause::Dropped,
+        ] {
+            assert!(!cause.closed_by_refusal());
+            assert!(cause.folds_after().is_some());
+        }
+    }
+
+    #[test]
+    fn a_drag_or_drop_opens_on_the_ledge_and_a_look_on_home() {
+        assert_eq!(OpenCause::Drag.page(), Page::Ledge);
+        assert_eq!(OpenCause::Dropped.page(), Page::Ledge);
+        assert_eq!(OpenCause::Opened.page(), Page::Home);
+        assert_eq!(
+            OpenCause::Ledge.page(),
+            Page::Ledge,
+            "Show ledge, from the menu"
+        );
+        assert_eq!(OpenCause::Settings.page(), Page::Settings);
+    }
+
+    #[test]
+    fn a_refused_drag_cannot_reopen_the_tray_until_released() {
+        let mut drag = HeldDrag::default();
+        assert!(drag.may_open_tray());
+        drag.refuse();
+        assert!(!drag.may_open_tray(), "a further jiggle of the same drag");
+        drag.release();
+        assert!(drag.may_open_tray(), "the next drag starts fresh");
+    }
+}

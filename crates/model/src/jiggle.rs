@@ -1,4 +1,4 @@
-//! Detects the "jiggle a drag to summon the tray" gesture from raw pointer samples.
+//! Detects the "jiggle a drag to summon the stash" gesture from raw pointer samples.
 //!
 //! Pure logic (no Win32), so it's unit-testable. The mouse hook feeds it moves
 //! and button transitions; it reports when a held-button drag reverses

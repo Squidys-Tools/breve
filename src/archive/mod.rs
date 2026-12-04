@@ -1,4 +1,4 @@
-//! Compress to .zip and extract a .zip: shelf files zipped beside the originals, a zip unpacked
+//! Compress to .zip and extract a .zip: ledge files zipped beside the originals, a zip unpacked
 //! into a folder beside it.
 //!
 //! Reads and writes every byte of it, so run it on a worker thread, never the UI thread: [`job`]

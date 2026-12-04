@@ -1,4 +1,4 @@
-//! Ordinary, focusable windows of the app's own (the clipboard palette, the basket's rename),
+//! Ordinary, focusable windows of the app's own (the clipboard palette, the stash's rename),
 //! unlike the overlay.
 
 use windows::Win32::Foundation::HWND;

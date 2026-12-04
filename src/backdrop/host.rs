@@ -36,7 +36,7 @@ const CLSID_D2D1_COLOR_MATRIX: GUID = GUID::from_u128(0x921f03d6_641c_47df_852d_
 const ALPHA_PREMULTIPLIED: u32 = 1;
 
 /// The UI thread's compositor and the dispatcher queue it needs. A thread can have one queue, so
-/// the island's glass and the basket's share them, for the life of the app.
+/// the island's glass and the stash's share them, for the life of the app.
 struct Shared {
     /// Never read: it only has to live as long as the compositor.
     _queue: DispatcherQueueController,

@@ -1,7 +1,7 @@
-//! The state files, the shelf's and the basket's: where they live, and the writers that keep
+//! The state files, the ledge's and the stash's: where they live, and the writers that keep
 //! them up to date.
 //!
-//! The format (one absolute path per line) belongs to `shelf`; this module only owns
+//! The format (one absolute path per line) belongs to `ledge`; this module only owns
 //! the files. Writes go to a temp sibling renamed over the real file, and happen on a
 //! thread of their own so a slow disk never stalls the UI thread.
 
@@ -9,38 +9,38 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 use crate::log::LogErr;
-use model::shelf::{self, Shelf};
+use model::ledge::{self, Ledge};
 
 /// One saved list, ready at startup: the files as they were saved, and the writer that keeps
 /// the file in step. `writer` is `None` when persistence is off.
 pub struct Persistence {
-    pub shelf: Shelf,
+    pub ledge: Ledge,
     pub writer: Option<Writer>,
 }
 
-/// Resolve the state files, read the shelf and the basket back, and start their writers.
+/// Resolve the state files, read the ledge and the stash back, and start their writers.
 /// `topsy_state` is the `TOPSY_STATE` switch: a path, or empty to turn saving off.
 pub fn start(topsy_state: Option<&OsStr>) -> (Persistence, Persistence) {
-    let shelf = resolve(topsy_state, std::env::var_os("LOCALAPPDATA").as_deref());
-    let basket = shelf.as_deref().map(basket_path);
+    let ledge = resolve(topsy_state, std::env::var_os("LOCALAPPDATA").as_deref());
+    let stash = ledge.as_deref().map(stash_path);
     let open = |path: Option<PathBuf>| Persistence {
-        shelf: path.as_deref().map(load).unwrap_or_default(),
+        ledge: path.as_deref().map(load).unwrap_or_default(),
         writer: path.map(Writer::spawn),
     };
-    (open(shelf), open(basket))
+    (open(ledge), open(stash))
 }
 
-/// The basket's file, beside the shelf's: `basket.txt` next to the default `shelf.txt`, else
-/// the `TOPSY_STATE` file's name with a `.basket` extension.
-fn basket_path(shelf: &Path) -> PathBuf {
-    if shelf.file_name() == Some(OsStr::new("shelf.txt")) {
-        shelf.with_file_name("basket.txt")
+/// The stash's file, beside the ledge's: `basket.txt` next to the default `shelf.txt` (both
+/// saved under their first names), else the `TOPSY_STATE` file's name with a `.stash` extension.
+fn stash_path(ledge: &Path) -> PathBuf {
+    if ledge.file_name() == Some(OsStr::new("shelf.txt")) {
+        ledge.with_file_name("basket.txt")
     } else {
-        shelf.with_extension("basket")
+        ledge.with_extension("stash")
     }
 }
 
-/// Where the shelf lives between runs: `TOPSY_STATE` when set (an empty value turns
+/// Where the ledge lives between runs: `TOPSY_STATE` when set (an empty value turns
 /// saving off, for scripted runs), else `%LOCALAPPDATA%\topsy\shelf.txt`.
 fn resolve(topsy_state: Option<&OsStr>, local_app_data: Option<&OsStr>) -> Option<PathBuf> {
     if let Some(path) = topsy_state {
@@ -50,23 +50,23 @@ fn resolve(topsy_state: Option<&OsStr>, local_app_data: Option<&OsStr>) -> Optio
     Some(PathBuf::from(dir).join("topsy").join("shelf.txt"))
 }
 
-/// Read the state file back into a shelf. No file, an unreadable file or pure noise are
-/// all just an empty shelf. The listed files are not looked at: asking the disk can stall
+/// Read the state file back into a ledge. No file, an unreadable file or pure noise are
+/// all just an empty ledge. The listed files are not looked at: asking the disk can stall
 /// on a dead share, so chips come back `Unknown` and the island settles them once it is
 /// up (`Island::settle_restored`).
-pub fn load(path: &Path) -> Shelf {
-    let mut shelf = Shelf::default();
+pub fn load(path: &Path) -> Ledge {
+    let mut ledge = Ledge::default();
     match std::fs::read_to_string(path) {
         Ok(text) => {
-            shelf.add(shelf::parse(&text));
+            ledge.add(ledge::parse(&text));
         }
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
-        Err(err) => eprintln!("topsy: could not read the shelf state: {err}"),
+        Err(err) => eprintln!("topsy: could not read the ledge state: {err}"),
     }
-    shelf
+    ledge
 }
 
-/// The writer half: `send` a serialized shelf and it lands on disk, in send order.
+/// The writer half: `send` a serialized ledge and it lands on disk, in send order.
 /// Each send replaces the whole file, so the last one always wins.
 pub struct Writer {
     tx: Option<std::sync::mpsc::Sender<String>>,
@@ -82,7 +82,7 @@ impl Writer {
             .spawn(move || {
                 while let Ok(text) = rx.recv() {
                     if let Err(err) = write_file(&path, &text) {
-                        eprintln!("topsy: could not save the shelf: {err}");
+                        eprintln!("topsy: could not save the ledge: {err}");
                     }
                 }
             });
@@ -92,7 +92,7 @@ impl Writer {
                 thread: Some(thread),
             },
             Err(err) => {
-                eprintln!("topsy: could not start the shelf saver: {err}");
+                eprintln!("topsy: could not start the ledge saver: {err}");
                 Self {
                     tx: None,
                     thread: None,
@@ -101,7 +101,7 @@ impl Writer {
         }
     }
 
-    /// Queue the shelf's text to replace the state file. Cheap: the disk hit is the
+    /// Queue the ledge's text to replace the state file. Cheap: the disk hit is the
     /// writer thread's problem, never the caller's.
     pub fn send(&self, text: String) {
         if let Some(tx) = &self.tx {
@@ -171,13 +171,13 @@ mod tests {
         let b = scratch.file("b.txt");
         let c = scratch.file("c.txt");
 
-        let mut shelf = Shelf::default();
-        shelf.add([a, c, b]);
+        let mut ledge = Ledge::default();
+        ledge.add([a, c, b]);
         let file = scratch.path("nested\\shelf.txt");
-        write_file(&file, &shelf::serialize(shelf.items())).unwrap();
+        write_file(&file, &ledge::serialize(ledge.items())).unwrap();
 
         let back = load(&file);
-        assert_eq!(back.items(), shelf.items());
+        assert_eq!(back.items(), ledge.items());
     }
 
     #[test]
@@ -191,11 +191,11 @@ mod tests {
         let back = load(&file);
         assert_eq!(back.len(), 1);
         assert_eq!(back.items()[0].path, gone);
-        assert_eq!(back.items()[0].kind, shelf::Kind::Unknown);
+        assert_eq!(back.items()[0].kind, ledge::Kind::Unknown);
     }
 
     #[test]
-    fn load_returns_an_empty_shelf_for_missing_or_corrupt_files() {
+    fn load_returns_an_empty_ledge_for_missing_or_corrupt_files() {
         let scratch = Scratch::new("corrupt");
         assert!(load(&scratch.path("shelf.txt")).is_empty());
 
@@ -243,14 +243,14 @@ mod tests {
     }
 
     #[test]
-    fn the_basket_saves_beside_the_shelf() {
+    fn the_stash_saves_beside_the_ledge() {
         assert_eq!(
-            basket_path(Path::new(r"C:\Users\me\AppData\Local\topsy\shelf.txt")),
+            stash_path(Path::new(r"C:\Users\me\AppData\Local\topsy\shelf.txt")),
             PathBuf::from(r"C:\Users\me\AppData\Local\topsy\basket.txt")
         );
         assert_eq!(
-            basket_path(Path::new(r"D:\scratch\shelf.state")),
-            PathBuf::from(r"D:\scratch\shelf.basket")
+            stash_path(Path::new(r"D:\scratch\ledge.state")),
+            PathBuf::from(r"D:\scratch\ledge.stash")
         );
     }
 }

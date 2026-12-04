@@ -3,7 +3,7 @@
 use super::float::Rect;
 
 /// How far the open notch can reach, in logical pixels: its Home page (the player over a row of
-/// every widget) with its ears and the spring's overshoot, plus the margin the bevel bends in from
+/// every kit) with its ears and the spring's overshoot, plus the margin the bevel bends in from
 /// outside the edge.
 const REACH: (f32, f32) = (1000.0, 400.0);
 

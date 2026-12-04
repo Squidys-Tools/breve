@@ -17,15 +17,15 @@ pub(super) const ROW: f32 = 26.0;
 pub(super) enum Item {
     Show,
     Clear,
-    Basket,
+    Stash,
     /// Show the floating player, or hide it while it is out.
     Player(bool),
     Clipboard,
     Options,
     Settings,
     Store,
-    /// A droplet's line, by its place in the menu's droplet lines.
-    Droplet(usize),
+    /// A kit's line, by its place in the menu's kit lines.
+    Kit(usize),
     AddHeadset,
     Update(Nightly),
     Quit,
@@ -35,15 +35,15 @@ impl Item {
     /// The label, with `&` before its access key.
     pub(super) fn label(self) -> &'static str {
         match self {
-            Item::Show => "&Show shelf",
-            Item::Clear => "&Clear shelf",
-            Item::Basket => "Show bas&ket",
+            Item::Show => "&Show ledge",
+            Item::Clear => "&Clear ledge",
+            Item::Stash => "Sho&w stash",
             Item::Player(out) => ["Show floating &player", "Hide floating &player"][out as usize],
             Item::Clipboard => "Clipboard &history",
             Item::Options => "&Options",
             Item::Settings => "Se&ttings…",
-            Item::Store => "&Droplet Store…",
-            Item::Droplet(_) => "",
+            Item::Store => "&Kit Store…",
+            Item::Kit(_) => "",
             Item::AddHeadset => "&Add my headset…",
             Item::Update(_) => "&Restart to update",
             Item::Quit => "&Quit topsy",
@@ -78,15 +78,15 @@ pub(super) fn top_of(lines: &[Line], at: usize) -> f32 {
 }
 
 /// The menu's lines; the floating player's only with Now Playing (`player` is whether it is out),
-/// and `droplets` lines of the droplets' after the clipboard.
-pub(super) fn lines(player: Option<bool>, droplets: usize) -> Vec<Line> {
+/// and `kits` lines of the kits' after the clipboard.
+pub(super) fn lines(player: Option<bool>, kits: usize) -> Vec<Line> {
     let mut lines = vec![Line::Header, Line::Gap];
-    lines.extend([Item::Show, Item::Clear, Item::Basket].map(Line::Item));
+    lines.extend([Item::Show, Item::Clear, Item::Stash].map(Line::Item));
     lines.extend(player.map(|out| Line::Item(Item::Player(out))));
     lines.push(Line::Item(Item::Clipboard));
-    if droplets > 0 {
+    if kits > 0 {
         lines.push(Line::Gap);
-        lines.extend((0..droplets).map(|at| Line::Item(Item::Droplet(at))));
+        lines.extend((0..kits).map(|at| Line::Item(Item::Kit(at))));
     }
     lines.extend([
         Line::Gap,

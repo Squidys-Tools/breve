@@ -1,7 +1,7 @@
 //! Starting a run, from the panel or without it. The panel steps aside for the result cards,
 //! and comes back with a failure. A run without the panel opens its cards where the panel would
 //! stand; one that can't run as asked, or fails, opens the panel with its files instead. Either
-//! way the results go on the shelf, and renamed chips follow their files.
+//! way the results go on the ledge, and renamed chips follow their files.
 
 use std::io;
 use std::path::PathBuf;
@@ -16,24 +16,24 @@ use crate::{Island, win32};
 use model::float::Rect;
 use model::transform::{Action, Kind, actions};
 
-/// A finished run's results go on the shelf, and the chips of renamed files follow them, on the
-/// shelf and in the basket.
+/// A finished run's results go on the ledge, and the chips of renamed files follow them, on the
+/// ledge and in the stash.
 fn settle(island: &WeakEntity<Island>, outcome: Outcome, cx: &mut App) {
     let Some(island) = island.upgrade() else {
         return;
     };
     let renamed = outcome.renamed;
-    let basket = island.update(cx, |island, cx| {
+    let stash = island.update(cx, |island, cx| {
         if !renamed.is_empty() {
             island.follow_renames(&renamed, cx);
         }
         island.add_paths(outcome.outputs, cx);
-        island.basket.clone()
+        island.stash.clone()
     });
     if !renamed.is_empty()
-        && let Some(basket) = basket
+        && let Some(stash) = stash
     {
-        basket.update(cx, |basket, cx| basket.follow_renames(&renamed, cx));
+        stash.update(cx, |stash, cx| stash.follow_renames(&renamed, cx));
     }
 }
 

@@ -114,7 +114,7 @@ pub fn clock(d: Duration) -> String {
     }
 }
 
-/// The tray's row: what is playing and which buttons work.
+/// The open notch's row: what is playing and which buttons work.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Card<'a> {
     pub title: &'a str,
@@ -201,7 +201,7 @@ impl NowPlaying {
         })
     }
 
-    /// Shown in the tray while a titled track is playing or paused; stopped shows nothing.
+    /// Shown in the open notch while a titled track is playing or paused; stopped shows nothing.
     pub fn card(&self) -> Option<Card<'_>> {
         let track = self.track.as_ref().filter(|t| !t.title.is_empty())?;
         if self.status == Status::Idle {

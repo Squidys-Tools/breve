@@ -1,4 +1,4 @@
-//! OLE drag and drop: watching drags onto the island and dragging shelf files out.
+//! OLE drag and drop: watching drags onto the island and dragging ledge files out.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -28,7 +28,7 @@ fn registered_drop_target(hwnd: HWND) -> Option<IDropTarget> {
     unsafe { IDropTarget::from_raw_borrowed(&raw.0) }.cloned()
 }
 
-/// What a drag out of the shelf ended as.
+/// What a drag out of the ledge ended as.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DragOutcome {
     /// Released over a target that took the files (copy, move or link).
@@ -39,12 +39,12 @@ pub enum DragOutcome {
 
 /// Takes a window out of OLE drag-and-drop while one of its own items is being dragged.
 ///
-/// GPUI registers every window as a drop target for files. During a drag out of the shelf
+/// GPUI registers every window as a drop target for files. During a drag out of the ledge
 /// the cursor starts over that window, so the system's drag loop would offer the drag to
 /// the window it came from, and GPUI's handler would read the dragged files straight back
 /// out of the shell's data object. That intermittently blocked the UI thread for seconds
 /// while the shell loaded handlers, with the drag loop never returning. Nothing is lost by
-/// pausing it: dropping a chip back on the shelf is not an operation.
+/// pausing it: dropping a chip back on the ledge is not an operation.
 ///
 /// GPUI keeps no reference to its drop target (the registration owns it), so it is read
 /// back from the property OLE stores it in, kept alive across the revoke, and registered
@@ -90,7 +90,7 @@ pub enum DropEvent {
 /// A drop target that forwards everything to GPUI's and reports refusals.
 ///
 /// The jiggle hook can't see what a drag carries, so a jiggle during a text drag
-/// opens the tray for nothing. GPUI's own target refuses such drags silently —
+/// opens the notch for nothing. GPUI's own target refuses such drags silently —
 /// `DROPEFFECT_NONE`, no event — so the island swaps its registered target for this
 /// one and learns the refusal over a channel, the same way the hook and tray icon
 /// report in.
@@ -158,7 +158,7 @@ impl IDropTarget_Impl for WatchingDropTarget_Impl {
 }
 
 /// Swap a window's registered drop target for a [`WatchingDropTarget`], so a refused
-/// drag — the payload a jiggle opened the basket for turning out to be undroppable —
+/// drag — the payload a jiggle opened the stash for turning out to be undroppable —
 /// reaches the app on `tx`. Call once, on the thread the window belongs to, after GPUI
 /// has registered its own target. Without one to wrap, the window is left as it was.
 pub fn watch_drop_refusals(hwnd: HWND, tx: async_channel::Sender<DropEvent>) {

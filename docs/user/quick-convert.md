@@ -24,8 +24,8 @@ the notch, the ring takes the keyboard while it is open, and hands it back to th
 closes.
 
 The work runs as a Transform job: its cards show in the bottom-right corner, the results are saved beside the
-originals and parked on the [shelf](shelf.md). With no Explorer window in front, the shortcut uses the chips you
-have selected on the shelf.
+originals and parked on the [ledge](ledge.md). With no Explorer window in front, the shortcut uses the chips you
+have selected on the ledge.
 
 ## Changing the shortcut
 

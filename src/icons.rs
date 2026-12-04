@@ -29,7 +29,7 @@ macro_rules! icons {
 icons! {
     Add => "add",
     Archive => "archive",
-    Basket => "basket",
+    Stash => "stash",
     Bell => "bell",
     Brightness => "brightness",
     Buds => "buds",
@@ -97,7 +97,7 @@ icons! {
     VolumeLow => "volume-low",
     VolumeMute => "volume-mute",
     VolumeOff => "volume-off",
-    Widgets => "widgets",
+    Kits => "kits",
     Zip => "zip",
 }
 

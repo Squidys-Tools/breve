@@ -1,5 +1,5 @@
 //! The clipboard palette: Ctrl+Alt+V drops a launcher out of the top edge of the screen the
-//! cursor is on, a notch of glass of its own that springs open as the tray does: a search over
+//! cursor is on, a notch of glass of its own that springs open as the notch does: a search over
 //! a list of what was copied (pinned first, then by day) beside a preview of the selected copy.
 //! Unlike the island it takes the focus, since it is typed into: arrows choose, Enter or a
 //! double-click pastes into the app that was in front, typing searches. It closes when it loses
@@ -305,7 +305,7 @@ impl Palette {
     }
 
     /// Give the focus back to the app the palette came from and fold it up into the top edge,
-    /// as the tray folds; the window goes once it is folded. False if it was already folding.
+    /// as the notch folds; the window goes once it is folded. False if it was already folding.
     pub(super) fn fold(&mut self, cx: &mut Context<Self>) -> bool {
         if self.folding {
             return false;

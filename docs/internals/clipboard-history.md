@@ -37,7 +37,7 @@ Decisions behind [clipboard history](../user/clipboard-history.md).
 - **It stays in front of the island.** It hangs where the island does, and the island raises itself over every
   topmost window whenever it appears (see [Notch](notch.md)). While the palette is open, every frame that
   appears is raised to just under it instead (`frame::keep_on_top`), which covers the edge reveal, HUDs and
-  activities alike.
+  glances alike.
 - **A link's preview reads the page itself, so it is asked for only when the link is selected**, and only for a
   link that is safe to open unasked (`model::link_preview::fetchable`): a public https name, and no query, user
   name or token-like path segment, since some links act when opened (a one-time sign-in, a password reset). Its

@@ -169,18 +169,16 @@ impl Menu {
         let gutter = match item {
             Item::Show => Some(glyph(Icon::Tray, icon_color)),
             Item::Clear => Some(glyph(Icon::Close, icon_color)),
-            Item::Basket => Some(glyph(Icon::Inbox, icon_color)),
+            Item::Stash => Some(glyph(Icon::Inbox, icon_color)),
             Item::Player(_) => Some(glyph(Icon::Open, icon_color)),
             Item::Clipboard => Some(glyph(Icon::Copy, icon_color)),
             Item::Update(_) => Some(glyph(Icon::Download, rgb(GREEN))),
-            Item::Droplet(at) => {
-                (self.droplets.get(at)).map(|(_, line)| glyph(line.icon, icon_color))
-            }
+            Item::Kit(at) => (self.kits.get(at)).map(|(_, line)| glyph(line.icon, icon_color)),
             Item::Options | Item::Settings | Item::Store | Item::AddHeadset | Item::Quit => None,
         };
         let right = match item {
-            Item::Show => files(self.counts.shelf).map(|text| detail(text, lit)),
-            Item::Basket => files(self.counts.basket).map(|text| detail(text, lit)),
+            Item::Show => files(self.counts.ledge).map(|text| detail(text, lit)),
+            Item::Stash => files(self.counts.stash).map(|text| detail(text, lit)),
             Item::Clipboard => Some(detail("Ctrl+Alt+V".into(), lit)),
             Item::Options => Some(glyph(Icon::ChevronRight, icon_color)),
             Item::Update(version) => Some(detail(version.short(), lit)),
@@ -188,7 +186,7 @@ impl Menu {
             | Item::Player(_)
             | Item::Settings
             | Item::Store
-            | Item::Droplet(_)
+            | Item::Kit(_)
             | Item::AddHeadset
             | Item::Quit => None,
         };

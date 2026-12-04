@@ -1,9 +1,9 @@
 # End-to-end check of a drag that carries text, not files, on a live desktop:
-#   real OLE text drag -> synthetic jiggle -> the hook opens the basket under the pointer (it
-#   can't tell what is being dragged) -> the drop target refuses the drag -> the empty basket must
+#   real OLE text drag -> synthetic jiggle -> the hook opens the stash under the pointer (it
+#   can't tell what is being dragged) -> the drop target refuses the drag -> the empty stash must
 #   close at once, while the button is still down -> jiggle again: the same refused drag must not
-#   reopen it -> release: nothing lands in the basket or on the shelf.
-# Moves the real cursor for ~4s. All input stays inside the fixture window and the basket.
+#   reopen it -> release: nothing lands in the stash or on the ledge.
+# Moves the real cursor for ~4s. All input stays inside the fixture window and the stash.
 # usage: e2e-textdrag.ps1 [-Exe target\release\topsy.exe]
 param([string]$Exe = "$PSScriptRoot\..\target\release\topsy.exe")
 $ErrorActionPreference = 'Stop'
@@ -22,8 +22,8 @@ public static class Native {
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, int dx, int dy, uint d, UIntPtr e);
   [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr e);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
-  // The basket: the one of topsy's windows not hanging from the top edge, as the notch does.
-  public static IntPtr BasketOf(uint pid) {
+  // The stash: the one of topsy's windows not hanging from the top edge, as the notch does.
+  public static IntPtr StashOf(uint pid) {
     IntPtr found = IntPtr.Zero;
     EnumWindows((h, l) => { uint p; RECT r; GetWindowThreadProcessId(h, out p); if (p == pid && IsWindowVisible(h) && GetWindowRect(h, out r) && r.Top > 0) { found = h; return false; } return true; }, IntPtr.Zero);
     return found;
@@ -40,15 +40,15 @@ $srcLog = Join-Path $work 'source.log'
 $shots = Join-Path (Split-Path $PSScriptRoot) 'shots'
 New-Item -ItemType Directory $shots -Force | Out-Null
 
-function Basket-Height {
-    $h = [Native]::BasketOf($app.Id)
-    if ($h -eq [IntPtr]::Zero) { throw 'the basket has no visible window' }
+function Stash-Height {
+    $h = [Native]::StashOf($app.Id)
+    if ($h -eq [IntPtr]::Zero) { throw 'the stash has no visible window' }
     $r = New-Object Native+RECT; [void][Native]::GetWindowRect($h, [ref]$r); $r.Bottom - $r.Top
 }
-function Is-Open { (Basket-Height) -ge 100 * $scale }
+function Is-Open { (Stash-Height) -ge 100 * $scale }
 $srcX = 300; $srcY = 500
 
-$app = Start-Topsy -Exe $Exe -Env @{ TOPSY_LOG = '1'; TOPSY_STATE = (Join-Path $work 'shelf.state') } -Log $appLog
+$app = Start-Topsy -Exe $Exe -Env @{ TOPSY_LOG = '1'; TOPSY_STATE = (Join-Path $work 'ledge.state') } -Log $appLog
 $src = Start-Process powershell -ArgumentList @('-NoProfile', '-STA', '-File', "$PSScriptRoot\drag-source.ps1", '"topsy selected text"', $srcX, $srcY, $srcLog, '-Text') -PassThru
 $failed = $null
 try {
@@ -67,16 +67,16 @@ try {
         for ($i = 0; $i -lt 6; $i++) { $x += $dir * 14; Move-Cursor $x $py; Start-Sleep -Milliseconds 8 }
     }
     if (-not (Wait-Log $appLog 'hook Jiggle' 1500)) { throw 'jiggle was not detected by the hook' }
-    if (-not (Wait-Log $appLog 'basket at' 1500)) { throw 'the jiggle did not open the basket' }
+    if (-not (Wait-Log $appLog 'stash at' 1500)) { throw 'the jiggle did not open the stash' }
 
-    # The basket opened under the pointer, so the drag is already over it. The button is still
-    # down: the refusal alone must close the empty basket, not the release.
-    if (-not (Wait-Log $appLog 'basket drop-target Refused' 1500)) { throw 'the drop target never reported the text drag as refused' }
+    # The stash opened under the pointer, so the drag is already over it. The button is still
+    # down: the refusal alone must close the empty stash, not the release.
+    if (-not (Wait-Log $appLog 'stash drop-target Refused' 1500)) { throw 'the drop target never reported the text drag as refused' }
     $sw = [Diagnostics.Stopwatch]::StartNew()
-    while (Is-Open) { if ($sw.ElapsedMilliseconds -gt 1000) { throw 'the basket stayed open after the drag was refused' }; Start-Sleep -Milliseconds 30 }
-    if (Select-String -Path $appLog -Pattern 'hook ButtonUp' -Quiet) { throw 'the basket closed only after the button was released' }
+    while (Is-Open) { if ($sw.ElapsedMilliseconds -gt 1000) { throw 'the stash stayed open after the drag was refused' }; Start-Sleep -Milliseconds 30 }
+    if (Select-String -Path $appLog -Pattern 'hook ButtonUp' -Quiet) { throw 'the stash closed only after the button was released' }
 
-    # Jiggling the same refused drag again must not bring the basket back (it would flash each time).
+    # Jiggling the same refused drag again must not bring the stash back (it would flash each time).
     $jiggles = @(Select-String -Path $appLog -Pattern 'hook Jiggle').Count
     for ($stroke = 0; $stroke -lt 7; $stroke++) {
         $dir = if ($stroke % 2 -eq 0) { 1 } else { -1 }
@@ -87,14 +87,14 @@ try {
         if ($sw.ElapsedMilliseconds -gt 1500) { throw 'the second jiggle was not detected by the hook' }; Start-Sleep -Milliseconds 30
     }
     Start-Sleep -Milliseconds 300
-    if (@(Select-String -Path $appLog -Pattern 'basket at').Count -ne 1) { throw 'a jiggle of the refused drag reopened the basket' }
-    if (Is-Open) { throw 'the basket is open again after the second jiggle' }
+    if (@(Select-String -Path $appLog -Pattern 'stash at').Count -ne 1) { throw 'a jiggle of the refused drag reopened the stash' }
+    if (Is-Open) { throw 'the stash is open again after the second jiggle' }
     Start-Sleep -Milliseconds 300
     & "$PSScriptRoot\shot.ps1" -Out (Join-Path $shots 'textdrag-2-folded.png')
 
     [Native]::mouse_event($LEFTUP, 0, 0, 0, [UIntPtr]::Zero)
     Start-Sleep -Milliseconds 600
-    if (Select-String -Path $appLog -Pattern 'drop \[|shelf now|basket \+' -Quiet) { throw 'the refused text drag put something in the basket or on the shelf' }
+    if (Select-String -Path $appLog -Pattern 'drop \[|ledge now|stash \+' -Quiet) { throw 'the refused text drag put something in the stash or on the ledge' }
     Wait-Log $srcLog 'effect=' 2000 | Out-Null
 } catch {
     $failed = $_

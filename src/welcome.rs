@@ -13,7 +13,7 @@ use crate::log::LogErr;
 use crate::{Island, config, frame, hud, log};
 
 const WELCOMED: RegString<'static> = RegString::new(r"Software\topsy", "Welcomed");
-/// Long enough for the launch to settle: the window shaped, the shelf restored, the tray icon up.
+/// Long enough for the launch to settle: the window shaped, the ledge restored, the tray icon up.
 const SETTLE: Duration = Duration::from_secs(2);
 
 /// Whether this launch says where the notch is, given whether `welcomed` has been recorded.
@@ -26,7 +26,7 @@ fn due(welcome: Welcome, welcomed: &RegString) -> bool {
 }
 
 /// Once the launch has settled, show the welcome if it is due. Over a fullscreen app, with the
-/// tray already opened or another HUD (an update's) up, it says nothing and records nothing, so
+/// notch already open or another HUD (an update's) up, it says nothing and records nothing, so
 /// the next launch tries again.
 pub(crate) fn start(cx: &mut App, island: &Entity<Island>) {
     let welcome = config::get().welcome;
@@ -38,7 +38,7 @@ pub(crate) fn start(cx: &mut App, island: &Entity<Island>) {
         cx.background_executor().timer(SETTLE).await;
         island
             .update(cx, |island, cx| {
-                if island.mode == Mode::Tray
+                if island.mode == Mode::Open
                     || island.hud.is_shown()
                     || frame::fullscreen(island.hwnd)
                 {

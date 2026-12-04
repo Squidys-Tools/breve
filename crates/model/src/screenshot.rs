@@ -1,4 +1,4 @@
-//! Screenshots parked on the shelf: telling a capture from any other copied image, naming its
+//! Screenshots parked on the ledge: telling a capture from any other copied image, naming its
 //! file, and choosing which old ones to delete.
 
 use std::path::PathBuf;
@@ -12,7 +12,7 @@ const TOOLS: [&str; 3] = [
     "screensketch.exe",
 ];
 
-/// How long a saved screenshot is kept once it is on neither the shelf nor the basket.
+/// How long a saved screenshot is kept once it is on neither the ledge nor the stash.
 pub const KEEP: Duration = Duration::from_secs(7 * 86_400);
 
 /// Whether an image copied by `exe` (its file name) is a screen capture.
@@ -53,8 +53,8 @@ pub fn file_name(stamp: Stamp, taken: impl Fn(&str) -> bool) -> String {
         .unwrap_or(first)
 }
 
-/// The saved screenshots to delete: older than [`KEEP`] and on neither the shelf nor the
-/// basket. `files` are each file with its age.
+/// The saved screenshots to delete: older than [`KEEP`] and on neither the ledge nor the
+/// stash. `files` are each file with its age.
 pub fn stale(files: Vec<(PathBuf, Duration)>, kept: &[PathBuf]) -> Vec<PathBuf> {
     files
         .into_iter()

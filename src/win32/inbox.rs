@@ -1,5 +1,5 @@
 //! The running topsy's inbox: a message-only window that another topsy, started later, hands its
-//! launch to. Explorer's Send to brings paths for the shelf (as UTF-16 over `WM_COPYDATA`, each
+//! launch to. Explorer's Send to brings paths for the ledge (as UTF-16 over `WM_COPYDATA`, each
 //! ended by a NUL); a plain launch from Start asks to be shown; `--uninstall` asks it to quit.
 
 use std::ffi::OsString;
@@ -28,7 +28,7 @@ const QUIT: usize = 0x7470_7381;
 /// What a later launch hands the running topsy.
 #[derive(Debug, PartialEq)]
 pub enum Delivery {
-    /// Paths from Explorer's Send to, for the shelf.
+    /// Paths from Explorer's Send to, for the ledge.
     Paths(Vec<PathBuf>),
     /// Started again from Start or a launcher: show the island that is already there.
     Show,

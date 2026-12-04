@@ -1,0 +1,49 @@
+# Kits
+
+Droppy's droplets are features you switch on and off one by one. topsy's kits are the same idea, smaller:
+a kit is a type implementing `Kit` (`src/kits/mod.rs`) and one line in its `CATALOG`. The cards on
+the Kits page are the first kits; their own decisions are in [The Kits page](kit-page.md).
+
+- **Compiled in, not loaded.** Droppy loads signed Swift bundles into its process. Rust has no stable ABI and
+  a GPUI element can't cross a DLL boundary, and a WebAssembly runtime is the kind of always-on weight topsy
+  leaves out. So every kit is built into the exe, and adding one is a pull request. A loader for other
+  people's kits is a layer on top of this, if it is ever wanted; nothing here assumes one.
+- **The island owns them, it doesn't host views.** A kit is plain state in `island.kits`, never a GPUI
+  entity of its own, for the reasons in [Features](features.md). All are made when the island starts, on or
+  off, and live as long as it does; what the lineup decides is which ones hear `opened` and show their card.
+  Switching one on in the settings calls `switched_on`, and off `switched_off`, which must stop whatever it
+  started. A kit on at launch hears only `launched`, which most ignore: they start their work when the
+  Kits page first shows (`shown`). One that must listen before that (notifications) starts there. Its own
+  tasks can still reach it afterwards, so each guards them as it would anyway (Focus mode's generation
+  counter).
+- **Surfaces are optional methods.** The trait's methods all have defaults; a kit answers only the moments
+  and surfaces it uses: a tile on the Kits page (`card`), options in a pane of the Store (`OPTIONS` in its
+  catalog line, read back through `configure`), lines in the tray icon's menu (`menu`), a line in the peek
+  (`peek`), a countdown among the Glance (`live`), lines in a file's right-click menu
+  (`ledge_actions`), and a badge after the Home player's title with a pane it opens beside the player (`badge`,
+  `pane`). `step` advances a kit's own motion each frame, as the island's springs are. The island's code for each surface asks every kit that is on, in lineup order, so a
+  kit switched off leaves every surface without being told to. A new kind is a new method with a default of
+  nothing, added with the first kit that needs it.
+- **Glance are pulled.** A kit says what is running now (`live`); after every `update_kits`
+  the island reconciles the countdowns with that answer. Pausing, ending or switching a kit off removes its
+  countdown with no effect of its own, and a countdown can't be left behind.
+- **Options are rules plus one registry value.** What an option can be is `model::kit_options`; the values are
+  saved under `HKCU\Software\topsy\Droplets` (the kits' first name), one string per kit id, holding only what differs from the
+  defaults. An option's key and choice labels are saved names, so they follow the id's rule below.
+- **One way in, effects back.** A kit's listeners and tasks reach it with `update_kit::<D>`, which finds
+  it by type, says whether the Kits page is on screen, and applies the `Effect` it returns. `Effect` is the whole of
+  what a kit may ask of the rest of topsy, so a new ask is a new variant and a compile error until the
+  island handles it.
+- **The id is the saved name.** The lineup is saved as the kits' ids (`model::kits::Lineup`), in the
+  registry value the kits row always used, so a saved row reads the same. An id is never renamed once it
+  ships; a saved id this topsy doesn't know is dropped.
+
+## Adding a kit
+
+1. **Rules** in `crates/model`, with their tests, as for any feature.
+2. **A type** in `src/kits/` implementing `Kit` and `Default`, and `Card` if it shows on the Kits page. Its
+   listeners and tasks go through `update_kit`; its redraws are booked as in [Features](features.md).
+3. **A line in `CATALOG`**: its id, its name, whether a new lineup has it on, and its `about` for the Store
+   (ledge, icon, a line on what it does, and what it reaches beyond topsy for), and `options` if it has any. Its
+   row in the Store, its gear and pane, its tile, the drag that orders it and `TOPSY_NO_KITS` come with it.
+4. **Docs**: a section in `docs/user/`, as for any feature.

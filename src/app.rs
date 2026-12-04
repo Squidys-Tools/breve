@@ -5,33 +5,33 @@ use std::time::{Duration, Instant};
 
 use gpui::{App, Application, Bounds, Context, Entity, point, prelude::*, px, size};
 
-use crate::basket::Basket;
 use crate::config::Lens;
 use crate::frame::{Frame, Glass, PEEK, open_glass};
 use crate::log::LogErr;
 use crate::settings::Setting;
+use crate::stash::Stash;
 use crate::tray::{self, TrayEvent};
 use crate::win32::inbox::Delivery;
 use crate::win32::sendto;
 use crate::{
-    Island, Mode, activity, app_icon, autostart, config, headset, install, log, look, screenshot,
+    Island, Mode, app_icon, autostart, config, glance, headset, install, log, look, screenshot,
     state, update, win32,
 };
 use model::edge::EdgeZone;
 use model::jiggle::JiggleConfig;
-use model::tray_cause::TrayCause;
+use model::open_cause::OpenCause;
 
 impl Island {
     pub(crate) fn on_tray(&mut self, event: TrayEvent, cx: &mut Context<Self>) {
         log(&format!("tray {event:?} (mode {:?})", self.mode));
         match event {
-            TrayEvent::Toggle if self.mode == Mode::Tray => self.fold(cx),
-            TrayEvent::Toggle => self.open_tray(TrayCause::Opened, cx),
-            TrayEvent::Show => self.open_tray(TrayCause::Shelf, cx),
+            TrayEvent::Toggle if self.mode == Mode::Open => self.fold(cx),
+            TrayEvent::Toggle => self.open_tray(OpenCause::Opened, cx),
+            TrayEvent::Show => self.open_tray(OpenCause::Ledge, cx),
             // Out of the island's update: a new window must not be made while it is leased.
             TrayEvent::Menu { at, previous } => {
-                let droplets = self.droplets.menu();
-                cx.defer(move |cx| tray::menu::open(cx, at, previous, droplets))
+                let kits = self.kits.menu();
+                cx.defer(move |cx| tray::menu::open(cx, at, previous, kits))
             }
             TrayEvent::Clipboard(previous) => {
                 cx.defer(move |cx| crate::clipboard::palette::show(cx, previous))
@@ -41,15 +41,15 @@ impl Island {
                 self.settings.reload();
                 cx.notify();
             }
-            TrayEvent::OpenSettings => self.open_tray(TrayCause::Settings, cx),
+            TrayEvent::OpenSettings => self.open_tray(OpenCause::Settings, cx),
             TrayEvent::OpenStore => self.open_store(cx),
-            TrayEvent::Droplet(at, action) => {
-                self.update_droplets(cx, |droplets, _, cx| droplets.chosen(at, action, cx))
+            TrayEvent::Kit(at, action) => {
+                self.update_kits(cx, |kits, _, cx| kits.chosen(at, action, cx))
             }
-            TrayEvent::ClearShelf => self.clear_shelf(cx),
+            TrayEvent::ClearShelf => self.clear_ledge(cx),
             TrayEvent::ShowBasket => {
-                if let Some(basket) = self.basket.clone() {
-                    basket.update(cx, |basket, cx| basket.show(cx));
+                if let Some(stash) = self.stash.clone() {
+                    stash.update(cx, |stash, cx| stash.show(cx));
                 }
             }
             TrayEvent::AddHeadset => headset::report::start(),
@@ -62,7 +62,7 @@ impl Island {
         }
     }
 
-    /// Files renamed on disk (by Transform or the basket): their chips follow, where they were.
+    /// Files renamed on disk (by Transform or the stash): their chips follow, where they were.
     pub(crate) fn follow_renames(
         &mut self,
         renamed: &[(PathBuf, PathBuf)],
@@ -70,7 +70,7 @@ impl Island {
     ) {
         let mut moved = false;
         for (from, to) in renamed {
-            if self.shelf.rename(from, to.clone()) {
+            if self.ledge.rename(from, to.clone()) {
                 if let Some(icon) = self.icons.remove(from) {
                     self.icons.insert(to.clone(), icon);
                 }
@@ -78,7 +78,7 @@ impl Island {
             }
         }
         if moved {
-            self.shelf_changed(cx);
+            self.ledge_changed(cx);
         }
     }
 
@@ -89,8 +89,8 @@ impl Island {
             Setting::Black => {
                 self.frame.set_black(on, cx);
                 cx.notify();
-                if let Some(basket) = self.basket.clone() {
-                    basket.update(cx, |basket, cx| basket.set_black(on, cx));
+                if let Some(stash) = self.stash.clone() {
+                    stash.update(cx, |stash, cx| stash.set_black(on, cx));
                 }
                 self.update_media(cx, |media, _, cx| {
                     media.set_black(on, cx);
@@ -98,11 +98,11 @@ impl Island {
                 });
             }
             Setting::LiveGlass => self.frame.set_live_lens(on),
-            // Switched off, what is on screen goes now; on, the droplets' countdowns come back.
-            Setting::LiveActivities => {
-                let (live, now) = (self.droplets.live(), Instant::now());
-                self.update_activities(cx, |activities| {
-                    (activities.sync_countdowns(live, now)).or(Some(activity::Effect::Changed(now)))
+            // Switched off, what is on screen goes now; on, the kits' countdowns come back.
+            Setting::Glance => {
+                let (live, now) = (self.kits.live(), Instant::now());
+                self.update_glances(cx, |glances| {
+                    (glances.sync_countdowns(live, now)).or(Some(glance::Effect::Changed(now)))
                 })
             }
             Setting::Autostart
@@ -135,18 +135,18 @@ impl Island {
     }
 
     /// Paths sent from Explorer's Send to (or given on the command line): park them and open
-    /// the tray so they are seen to land.
+    /// the open notch so they are seen to land.
     fn on_sent(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
         let added = self.add_paths(paths, cx);
         log(&format!("sent {added}"));
-        self.open_tray(TrayCause::Dropped, cx);
+        self.open_tray(OpenCause::Dropped, cx);
     }
 
     fn on_delivery(&mut self, delivery: Delivery, cx: &mut Context<Self>) {
         log(&format!("inbox {delivery:?}"));
         match delivery {
             Delivery::Paths(paths) => self.on_sent(paths, cx),
-            Delivery::Show => self.open_tray(TrayCause::Opened, cx),
+            Delivery::Show => self.open_tray(OpenCause::Opened, cx),
             Delivery::Quit => cx.quit(),
         }
     }
@@ -157,7 +157,7 @@ fn edge_zone((center_x, top): (i32, i32), scale: f32) -> EdgeZone {
     EdgeZone::centered(center_x, top, (PEEK.0 * scale).round() as i32)
 }
 
-/// Hand each event from a thread's channel to a view (the island, the basket), on the UI
+/// Hand each event from a thread's channel to a view (the island, the stash), on the UI
 /// thread, until either side goes away.
 pub(crate) fn forward<V: 'static, E: 'static>(
     cx: &mut App,
@@ -185,7 +185,7 @@ pub fn run() {
     }
     let config = config::get();
     // An update's restart: the topsy it replaces lets go of the hooks, the tray icon and the
-    // shelf's file first.
+    // ledge's file first.
     if let Some(pid) = config.replaces {
         win32::process::wait_for_exit(pid);
     }
@@ -212,17 +212,17 @@ pub fn run() {
     }
     // Up before GPUI, so a second Send to during startup is buffered rather than missed.
     let inbox = win32::inbox::spawn();
-    // The shelf comes back before the window opens, without touching the disk for its files
+    // The ledge comes back before the window opens, without touching the disk for its files
     // (a dead share would stall launch); `settle_restored` checks them in the background.
-    let (persistence, saved_basket) = state::start(config.state.as_deref());
+    let (persistence, saved_stash) = state::start(config.state.as_deref());
     log(&format!(
-        "restored {} (basket {})",
-        persistence.shelf.len(),
-        saved_basket.shelf.len()
+        "restored {} (stash {})",
+        persistence.ledge.len(),
+        saved_stash.ledge.len()
     ));
     let parked = (persistence.writer.is_some()).then(|| {
-        (persistence.shelf.items().iter())
-            .chain(saved_basket.shelf.items())
+        (persistence.ledge.items().iter())
+            .chain(saved_stash.ledge.items())
             .map(|item| item.path.clone())
             .collect()
     });
@@ -249,7 +249,7 @@ pub fn run() {
         let glass = config.glass.unwrap_or(Glass::Blur);
         // A forced glass (the live checks) wins over the setting.
         let black = config.glass.is_none() && look::is_black();
-        // Refused drags report here, so a tray or basket opened for a payload the island can't
+        // Refused drags report here, so an open notch or stash opened for a payload the island can't
         // take (the hook can't tell text from files) folds it away.
         let (refuse_tx, refuse_rx) = async_channel::bounded(4);
         let window = open_glass(
@@ -295,17 +295,17 @@ pub fn run() {
             return cx.quit();
         };
 
-        // The basket gets its window now, empty and click-through until a jiggle: made later,
+        // The stash gets its window now, empty and click-through until a jiggle: made later,
         // its creation would take the foreground from the app being dragged out of.
-        let (basket_refuse_tx, basket_refuse_rx) = async_channel::bounded(4);
+        let (stash_refuse_tx, stash_refuse_rx) = async_channel::bounded(4);
         let tiny = Bounds::new(display_bounds.origin, size(px(1.0), px(1.0)));
         let weak = island.downgrade();
-        let basket = open_glass(
+        let stash = open_glass(
             cx,
             tiny,
             glass,
             black,
-            Some(basket_refuse_tx),
+            Some(stash_refuse_tx),
             previous_foreground,
             {
                 move |hwnd, glass, backdrop, window, cx| {
@@ -313,55 +313,55 @@ pub fn run() {
                     let frame = Frame::new(hwnd, scale, glass, black, backdrop).floating();
                     cx.new(|cx| {
                         // Moved by its handle: float from where it was put.
-                        cx.observe_window_bounds(window, |basket: &mut Basket, _, cx| {
-                            basket.follow_window(cx)
+                        cx.observe_window_bounds(window, |stash: &mut Stash, _, cx| {
+                            stash.follow_window(cx)
                         })
                         .detach();
                         // Renaming is the one time it holds the keyboard; a click away ends it.
-                        cx.observe_window_activation(window, |basket: &mut Basket, window, cx| {
+                        cx.observe_window_activation(window, |stash: &mut Stash, window, cx| {
                             if !window.is_window_active() {
-                                basket.deactivated(window, cx);
+                                stash.deactivated(window, cx);
                             }
                         })
                         .detach();
-                        Basket::new(hwnd, scale, frame, weak, saved_basket, cx)
+                        Stash::new(hwnd, scale, frame, weak, saved_stash, cx)
                     })
                 }
             },
         )
         .and_then(|window| window.entity(cx));
-        let Some(basket) = basket.log_err() else {
+        let Some(stash) = stash.log_err() else {
             return cx.quit();
         };
-        island.update(cx, |island, _| island.basket = Some(basket.clone()));
-        forward(cx, &basket, basket_refuse_rx, Basket::on_drop_event);
+        island.update(cx, |island, _| island.stash = Some(stash.clone()));
+        forward(cx, &stash, stash_refuse_rx, Stash::on_drop_event);
 
-        // The restored count reaches the tray icon's menu before the first shelf change.
+        // The restored count reaches the tray icon's menu before the first ledge change.
         island.update(cx, |island, cx| {
-            tray::set_shelf_count(island.shelf.len());
-            // A tray it rests in (`TOPSY_IDLE=tray`) starts as one just opened, at its size.
-            if island.mode == Mode::Tray {
+            tray::set_ledge_count(island.ledge.len());
+            // An open notch it rests in (`TOPSY_IDLE=open`) starts as one just opened, at its size.
+            if island.mode == Mode::Open {
                 island.opened(cx);
             }
             island.fit_tray();
             island.settle_restored(cx);
         });
-        basket.update(cx, |basket, cx| basket.settle_restored(cx));
+        stash.update(cx, |stash, cx| stash.settle_restored(cx));
 
-        // However the app ends, the writer threads land the queued shelf and basket saves first,
+        // However the app ends, the writer threads land the queued ledge and stash saves first,
         // and a zip or extraction underway is cancelled and cleaned up.
         {
             let island = island.clone();
             cx.on_app_quit(move |cx| {
                 crate::archive::job::stop_all();
-                let basket = island.update(cx, |island, _| {
+                let stash = island.update(cx, |island, _| {
                     if let Some(writer) = island.writer.take() {
                         writer.drain();
                     }
-                    island.basket.clone()
+                    island.stash.clone()
                 });
-                if let Some(basket) = basket {
-                    basket.update(cx, |basket, _| basket.drain_writer());
+                if let Some(stash) = stash {
+                    stash.update(cx, |stash, _| stash.drain_writer());
                 }
                 async {}
             })
@@ -409,10 +409,10 @@ pub fn run() {
         });
         crate::now_playing::start(cx, &island, glass, black, previous_foreground);
         crate::hud::start(cx, &island);
-        activity::start(cx, &island);
+        glance::start(cx, &island);
         island.update(cx, |island, cx| {
-            island.update_droplets(cx, |droplets, _, cx| {
-                droplets.launched(cx);
+            island.update_kits(cx, |kits, _, cx| {
+                kits.launched(cx);
                 None
             });
         });
@@ -433,7 +433,7 @@ pub fn run() {
             crate::clipboard::palette::listen(cx, events);
         }
         if let Some(saved) = saved {
-            // A screenshot was saved: park it and open the tray, as for Send to.
+            // A screenshot was saved: park it and open the notch, as for Send to.
             forward(cx, &island, saved, |island, path, cx| {
                 log(&format!("screenshot {}", path.display()));
                 island.on_sent(vec![path], cx);
@@ -451,13 +451,13 @@ pub fn run() {
         forward(cx, &island, win32::displays::changes(), |island, (), cx| {
             island.follow_displays(cx)
         });
-        // Both hear the hook: the island the top edge, the basket the jiggle.
-        let (island_hook, basket_hook) = (island.clone(), basket.clone());
+        // Both hear the hook: the island the top edge, the stash the jiggle.
+        let (island_hook, stash_hook) = (island.clone(), stash.clone());
         cx.spawn(async move |cx| {
             while let Ok(event) = events.recv().await {
                 let heard = island_hook.update(cx, |island, cx| island.on_hook(event, cx));
-                let basket = basket_hook.update(cx, |basket, cx| basket.on_hook(event, cx));
-                if heard.is_err() || basket.is_err() {
+                let stash = stash_hook.update(cx, |stash, cx| stash.on_hook(event, cx));
+                if heard.is_err() || stash.is_err() {
                     break;
                 }
             }
@@ -472,7 +472,7 @@ pub fn run() {
                         .timer(Duration::from_millis(2500))
                         .await;
                     let toggled = demo_island.update(cx, |island, cx| {
-                        let mode = if open { Mode::Tray } else { island.rest };
+                        let mode = if open { Mode::Open } else { island.rest };
                         island.set_mode(mode, cx)
                     });
                     if toggled.is_err() {

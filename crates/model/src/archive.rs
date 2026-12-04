@@ -1,4 +1,4 @@
-//! Naming what the shelf's file actions make (a zip, the folder it extracts to, a new folder),
+//! Naming what the ledge's file actions make (a zip, the folder it extracts to, a new folder),
 //! and the entries inside a zip.
 
 use std::ffi::OsStr;

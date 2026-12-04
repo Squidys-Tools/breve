@@ -1,19 +1,19 @@
-//! Placing a floating frame: the basket, the floating player and the tray icon's menu.
+//! Placing a floating frame: the stash, the floating player and the tray icon's menu.
 
 use gpui::App;
 
-use super::{BASKET_FLOOR, Frame, MENU_FLOOR, MENU_RADIUS, Place};
+use super::{Frame, MENU_FLOOR, MENU_RADIUS, Place, STASH_FLOOR};
 use crate::win32;
 
 impl Frame {
-    /// The same glass, floating: the basket's window, placed with [`Frame::float_at`].
+    /// The same glass, floating: the stash's window, placed with [`Frame::float_at`].
     pub fn floating(mut self) -> Self {
         self.anchor = None;
         self.place = Place::Floating {
             center: (0, 0),
             scale: self.scale,
         };
-        self.floor = BASKET_FLOOR;
+        self.floor = STASH_FLOOR;
         self
     }
 
@@ -33,10 +33,10 @@ impl Frame {
         frame
     }
 
-    /// A notch of its own hanging from the top edge, glazed down to the basket's darker floor so
+    /// A notch of its own hanging from the top edge, glazed down to the stash's darker floor so
     /// the text low in it reads over any backdrop: the clipboard palette.
     pub fn hanging(mut self) -> Self {
-        self.floor = BASKET_FLOOR;
+        self.floor = STASH_FLOOR;
         self
     }
 

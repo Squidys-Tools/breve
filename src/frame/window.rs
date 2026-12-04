@@ -1,6 +1,6 @@
 //! A glass window of its own: a bare topmost popup with the notch's glass behind it, floating
 //! as the tray icon's menu does, or hanging from the top edge as the clipboard palette does;
-//! and the windows made at launch (the island's, the basket's, the floating player's).
+//! and the windows made at launch (the island's, the stash's, the floating player's).
 
 use gpui::{
     App, Bounds, Context, Entity, Pixels, TitlebarOptions, Window, WindowBackgroundAppearance,
@@ -158,7 +158,7 @@ pub(crate) fn open_glass<V: 'static + Render>(
             focus: false,
             show: true,
             kind: WindowKind::PopUp,
-            // Only lets a `WindowControlArea::Drag` element be a caption (the basket's handle);
+            // Only lets a `WindowControlArea::Drag` element be a caption (the stash's handle);
             // every other hit test is still Windows' own.
             is_movable: true,
             is_resizable: false,

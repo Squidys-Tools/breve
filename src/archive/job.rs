@@ -1,5 +1,5 @@
 //! Running a zip or an extraction: on a thread of its own, with its progress in the Live
-//! Activities once it takes a moment (clicking it cancels), and its failure on screen. Quitting
+//! Glances once it takes a moment (clicking it cancels), and its failure on screen. Quitting
 //! cancels every job and waits, a moment at most, for each to delete what it half-made.
 
 use std::io;
@@ -11,12 +11,12 @@ use std::time::Duration;
 use gpui::Context;
 
 use super::Watch;
-use crate::activity::{self, Event};
+use crate::glance::{self, Event};
 use crate::island::chip::on_thread;
 use crate::log;
 use crate::log::LogErr;
-use model::activity::{Activity, Key};
 use model::archive::Verb;
+use model::glance::{Glance, Key};
 
 /// How long quitting waits for the jobs to stop and clean up.
 const QUIT_WAIT: Duration = Duration::from_secs(3);
@@ -72,7 +72,7 @@ pub(crate) fn run<T: 'static>(
     .detach();
 }
 
-/// The job itself, telling the activities how far it is and how it ended. A cancelled one just
+/// The job itself, telling the glances how far it is and how it ended. A cancelled one just
 /// goes: it was asked to.
 fn work(
     key: Key,
@@ -86,19 +86,19 @@ fn work(
         let mut tell = |percent| {
             told = true;
             let name = name.clone();
-            let running = Activity::Archiving {
+            let running = Glance::Archiving {
                 verb,
                 name,
                 percent,
             };
-            activity::tell(Event::Set(key.clone(), running));
+            glance::tell(Event::Set(key.clone(), running));
         };
         job(&mut Watch::new(cancel, &mut tell))
     };
     if made.is_err() && !cancel.load(Ordering::Relaxed) {
-        activity::tell(Event::Set(key, Activity::ArchiveFailed { verb, name }));
+        glance::tell(Event::Set(key, Glance::ArchiveFailed { verb, name }));
     } else if told {
-        activity::tell(Event::Remove(key));
+        glance::tell(Event::Remove(key));
     }
     made
 }
