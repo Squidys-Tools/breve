@@ -27,5 +27,24 @@ row here.
 | `TOPSY_REPLACES=<pid>` | Wait for that process to exit before starting. An update's restart sets it on the new topsy; nothing else needs it. |
 | `TOPSY_GLASS=host\|acrylic\|tint\|solid\|clear` | Force a fill and ignore the *Black notch* setting; the default is the notch-shaped live blur, and `host` holds it to the system's host backdrop. See [Glass](../internals/glass.md). |
 
+## Driving a running topsy
+
+`topsy --do <command>` does what a click would in the topsy already running the same exe, through the same
+handler, without moving the cursor or taking the focus. A debug build waits and sets the exit code; a release
+build is a GUI app, so run it with `Start-Process -Wait -PassThru` to read the code: 0 taken, 1 no topsy running
+that exe, 2 no such command. A script or an agent drives the island with it, and so does
+`scripts/e2e-commands.ps1`.
+
+| Command | Same as |
+|---|---|
+| `open [home\|ledge\|kits\|settings]` | Clicking the notch, then the capsule's page. It folds after 5 s unless the cursor is over it; each `open` starts the 5 s again. |
+| `fold` | Escape on the open notch. Nothing if it is not open. |
+| `toggle` | Left click on the tray icon. |
+| `clear-ledge`, `stash`, `player`, `store`, `quit` | *Clear ledge*, *Show stash* (nothing if it is empty), *Show* or *Hide floating player* (it toggles), *Kit Store…*, *Quit Breve* in the tray icon's menu. |
+| `set <setting> on\|off` | The *Options* submenu. Settings: `black`, `live-glass`, `autostart`, `send-to`, `clipboard`, `screenshots`, `quick-convert`, `volume-hud`, `lock-hud`, `glance`, `updates`. |
+
+Files go on the ledge as Explorer's Send to puts them: `topsy <path>...`. A new action a person can take gets a
+name here too (`src/command.rs`).
+
 The developer's own topsy may be running, and other worktrees run theirs. Stop only a PID you started; never
 kill topsy by name (AGENTS.md, The ways to hurt yourself).

@@ -8,6 +8,7 @@ mod autostart;
 mod backdrop;
 mod booking;
 mod clipboard;
+mod command;
 mod config;
 mod frame;
 mod glance;

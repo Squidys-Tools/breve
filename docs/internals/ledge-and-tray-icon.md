@@ -40,9 +40,10 @@ Decisions behind [the ledge](../user/ledge.md) and [the tray icon and settings](
   Run value and the Send to shortcut are repaired if the exe they point at is gone, and only by a nightly: a
   development or scratch build (often run from `%TEMP%`) adopting them would make Windows start a throwaway exe.
 - **A second launch hands over to the running topsy.** Explorer's Send to starts `topsy.exe` with the chosen
-  paths; Start starts it with none; *Uninstall* passes `--uninstall`. Each new process sends its launch
-  (`WM_COPYDATA` to a message-only window, `topsy.inbox`) and exits: the running one parks the paths, opens the
-  notch, or quits. A plain launch or an uninstall only goes to a topsy running the same exe, so a development
+  paths; Start starts it with none; *Uninstall* passes `--uninstall`; a script passes `--do <command>`. Each new
+  process sends its launch (`WM_COPYDATA` to a message-only window, `topsy.inbox`) and exits: the running one
+  parks the paths, opens the notch, quits, or does the command. All but Send to only go to a topsy running the
+  same exe, so a development
   build and the installed nightly run side by side.
 - **Only a nightly registers itself** in Start and Installed apps (`src/install.rs`), rewriting both at every
   launch so they follow the exe. A build without a release stamp never does, so no worktree's build lands in
