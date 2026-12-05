@@ -15,7 +15,7 @@ use crate::win32::http::{self, Streamed};
 pub use model::download::ModelStatus as Status;
 use model::download::{self, Reply, Start, Ticker};
 
-/// One file at a fixed address, with its size and hash, kept under `%LOCALAPPDATA%\topsy`.
+/// One file at a fixed address, with its size and hash, kept under `%LOCALAPPDATA%\breve`.
 /// The tools pin theirs in the source; an update learns its own from the release (`String`).
 pub struct Pinned<S = &'static str> {
     /// What the user is getting, for messages: "the background model", "FFmpeg".
@@ -24,7 +24,7 @@ pub struct Pinned<S = &'static str> {
     pub path: S,
     pub size: u64,
     pub sha256: S,
-    /// Where it is kept, relative to `%LOCALAPPDATA%\topsy`.
+    /// Where it is kept, relative to `%LOCALAPPDATA%\breve`.
     pub file: S,
 }
 
@@ -38,7 +38,7 @@ pub fn root() -> io::Result<PathBuf> {
     let base = std::env::var_os("LOCALAPPDATA").ok_or_else(|| {
         io::Error::new(io::ErrorKind::NotFound, "There's no local app data folder")
     })?;
-    Ok(PathBuf::from(base).join("topsy"))
+    Ok(PathBuf::from(base).join("breve"))
 }
 
 impl<S: AsRef<str>> Pinned<S> {

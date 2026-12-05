@@ -20,8 +20,8 @@ as the build after, back to back on a busy machine. The cause was never found (n
 hook, not the media thread). It is worth a profile.
 
 The open notch's lens keeps a Direct3D device from startup: about 24 MB more private memory and two more threads,
-no idle CPU (`TOPSY_LENS=off` leaves them out). A snapshot (the default) costs nothing while the notch is open.
-With *Live glass* on and the notch open, topsy takes about 0.6% of a core and 2.3% of an integrated GPU's 3D
+no idle CPU (`BREVE_LENS=off` leaves them out). A snapshot (the default) costs nothing while the notch is open.
+With *Live glass* on and the notch open, breve takes about 0.6% of a core and 2.3% of an integrated GPU's 3D
 engine, and DWM 3.4% of it over a still backdrop or 5.9% over one animating every frame.
 
 The floating player's lens, open over a still desktop, measured against the player without it on a busy machine

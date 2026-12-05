@@ -15,12 +15,12 @@ While the notch is open, the lens (below) takes over from the notch's pane.
   (1.45x, Notchy's value for Droppy's look) and a Gaussian blur of our choosing (4 logical px). The host backdrop's
   blur is fixed and heavier than Droppy's; this one lets what is behind stay recognisable. Grey Perlin grain, added
 centred on zero so it lightens nothing, keeps large flat areas from banding, as on acrylic. The visual must be made for
-  a window with live preview turned off, so a cloaked tool window of topsy's own hosts it. Ordinal 164 lost an
+  a window with live preview turned off, so a cloaked tool window of breve's own hosts it. Ordinal 164 lost an
   argument before build 20000, so the path is only tried where the Windows 11 host backdrop attribute is accepted. The copy
   spans every monitor, so it is clipped to the notch plus the blur's reach *before* the blur: blurring it whole cost
   a quarter of an integrated GPU whenever anything on screen moved. Clipped, the open notch over content changing at
   30 fps costs no measurable GPU over the desktop alone, as the host backdrop does.
-- **Host backdrop (the fallback, `TOPSY_GLASS=host`).** Windows.UI.Composition's host backdrop brush (the desktop
+- **Host backdrop (the fallback, `BREVE_GLASS=host`).** Windows.UI.Composition's host backdrop brush (the desktop
   behind, blurred by the system, enabled by `DWMWA_USE_HOSTBACKDROPBRUSH`) through the same saturation, a Direct2D
   colour matrix the compositor runs. Its blur can be added to but never lightened, and Windows.UI.Composition takes
   only some built-in Direct2D effects: no displacement map, so no refraction.
@@ -42,8 +42,8 @@ floating player has a lens of its own (below).
 - **It reads the screen once, as the notch opens.** A GDI copy of the area around the notch, taken before the
   lens shows, becomes a mipmapped texture the shader samples. Nothing runs while the notch stays open, and it
   shows in screenshots and recordings. What is behind does not move while it is open.
-- **Live glass** (the setting, or `TOPSY_LENS=live`) follows the screen. A capture of the screen would see the
-  lens and bend its own drawing, and hiding topsy from captures would hide the open notch from recordings too.
+- **Live glass** (the setting, or `BREVE_LENS=live`) follows the screen. A capture of the screen would see the
+  lens and bend its own drawing, and hiding breve from captures would hide the open notch from recordings too.
   Instead a second live copy (the live glass's shared visual) of just the region behind the notch, with the island
   and the lens left out, is shown in a window parked beside every screen and captured there with
   Windows.Graphics.Capture. A live copy is new on every composition whether or not anything behind changed, so
@@ -71,7 +71,7 @@ floating player has a lens of its own (below).
 The window-wide alternative, `SetWindowCompositionAttribute` with `ACCENT_ENABLE_ACRYLICBLURBEHIND` (what
 GPUI's own `WindowBackgroundAppearance::Blurred` does), blurs the **whole window rectangle** and ignores
 `SetWindowRgn` on the Windows 11 build tested (26300); only DWM's fixed ~8 px corner (`DWMWCP_ROUND`) clips it.
-It is kept as the last fallback, where neither compositor glass starts (before Windows 11), and as `TOPSY_GLASS=acrylic`;
+It is kept as the last fallback, where neither compositor glass starts (before Windows 11), and as `BREVE_GLASS=acrylic`;
 it can't leave the ears' corners clear, so that notch has no ears and DWM's corners.
 
 ## Consequences, and the GPUI details that had to be got right
@@ -102,10 +102,10 @@ it can't leave the ears' corners clear, so that notch has no ears and DWM's corn
 ## Proving the blur
 
 `scripts/check-glass.ps1` proves the blur rather than eyeballing it. It puts 6 px black/white stripes behind
-the open notch (`TOPSY_IDLE=open`) and compares stripe contrast through its glass, below the black top, with
+the open notch (`BREVE_IDLE=open`) and compares stripe contrast through its glass, below the black top, with
 the contrast beside it, in five modes:
 
-| `TOPSY_GLASS` | What it is | Contrast kept |
+| `BREVE_GLASS` | What it is | Contrast kept |
 |---|---|---|
 | `clear` | transparent fill, no blur | 1.00 (control: proves the measurement) |
 | `tint` | the same fill, no blur | 0.49 (what the dark fill alone does) |
@@ -115,7 +115,7 @@ the contrast beside it, in five modes:
 
 It samples the bottom of the open notch, where the fill has faded most, so with the lens it measures the lens: its blur
 matches the live glass's deviation, and what is left of the stripes there is the bevel gathering them. With
-`TOPSY_LENS=off` the live glass keeps 0.14 (28%; the grain is part of it) and the host backdrop 0.04 (8%). The
+`BREVE_LENS=off` the live glass keeps 0.14 (28%; the grain is part of it) and the host backdrop 0.04 (8%). The
 blur is light enough to leave some of the 6 px stripes, so the check proves there is a blur, not how light it is.
 The lens's blur is a Gaussian sampled on a spiral: a grid of taps lined up with the stripes and kept 60% of them.
 The `tint` control matters: the fill is still about half opaque there, so it cuts stripe contrast by itself, and

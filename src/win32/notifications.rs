@@ -1,5 +1,5 @@
 //! Windows' notifications, read through `UserNotificationListener`. Its change event needs
-//! package identity, which topsy doesn't have, so a thread instead waits on the folder holding
+//! package identity, which breve doesn't have, so a thread instead waits on the folder holding
 //! the notification database: Windows writes it whenever a notification arrives or goes. Once a
 //! burst of writes settles, the list is read again. Between changes nothing runs.
 
@@ -44,7 +44,7 @@ pub enum Event {
         icons: HashMap<String, Arc<RenderImage>>,
         now: i64,
     },
-    /// Windows doesn't let topsy read notifications.
+    /// Windows doesn't let breve read notifications.
     Denied,
 }
 
@@ -69,16 +69,16 @@ impl Watch {
         let stop = match unsafe { CreateEventW(None, true, false, None) } {
             Ok(handle) => Arc::new(Signal(handle)),
             Err(err) => {
-                eprintln!("topsy: no notifications: {err}");
+                eprintln!("breve: no notifications: {err}");
                 return None;
             }
         };
         let own = Arc::clone(&stop);
         let spawned = std::thread::Builder::new()
-            .name("topsy-notifications".into())
+            .name("breve-notifications".into())
             .spawn(move || with_com(COINIT_MULTITHREADED, || run(&own, &events)));
         if let Err(err) = spawned {
-            eprintln!("topsy: no notifications: {err}");
+            eprintln!("breve: no notifications: {err}");
             return None;
         }
         Some(Watch(stop))

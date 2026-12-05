@@ -1,10 +1,10 @@
-//! The "Black notch" and "Live glass" settings: values under `HKCU\Software\topsy`, absent for
+//! The "Black notch" and "Live glass" settings: values under `HKCU\Software\breve`, absent for
 //! the default glass.
 
 use crate::autostart::RegString;
 
-const LOOK: RegString<'static> = RegString::new(r"Software\topsy", "Look");
-const LENS: RegString<'static> = RegString::new(r"Software\topsy", "Lens");
+const LOOK: RegString<'static> = RegString::new(r"Software\breve", "Look");
+const LENS: RegString<'static> = RegString::new(r"Software\breve", "Lens");
 
 pub fn is_black() -> bool {
     LOOK.value().as_deref() == Some("black")

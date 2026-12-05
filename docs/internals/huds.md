@@ -2,7 +2,7 @@
 
 Decisions behind [the HUDs](../user/huds.md). None of them polls.
 
-- **topsy takes the volume keys** (the *Volume HUD* setting): a low-level keyboard hook on a thread of its own
+- **breve takes the volume keys** (the *Volume HUD* setting): a low-level keyboard hook on a thread of its own
   swallows VolumeUp, VolumeDown and Mute, so Windows never shows its own volume flyout, and hands them to a thread
   that steps the default output device by its own step (`IAudioEndpointVolume`), as Windows does; up and down
   unmute. Every other key passes straight through. Switched off, the keys are Windows' again, and the hook is

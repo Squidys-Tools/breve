@@ -1,8 +1,8 @@
-//! What Windows knows of an installed topsy: a shortcut in Start, which Start's search and
+//! What Windows knows of an installed breve: a shortcut in Start, which Start's search and
 //! launchers such as Raycast find, and an entry in Settings' Installed apps, whose Uninstall runs
-//! `topsy.exe --uninstall`. Both are the user's own, so no admin rights. Only a nightly registers
+//! `breve.exe --uninstall`. Both are the user's own, so no admin rights. Only a nightly registers
 //! itself, at every launch, so the entries follow the exe if it moves and a development build
-//! never shows up in Start. topsy-setup.exe (`crates/setup`) installs one with `--install`.
+//! never shows up in Start. breve-setup.exe (`crates/setup`) installs one with `--install`.
 
 use std::fs;
 use std::io;
@@ -22,7 +22,7 @@ use crate::{app_icon, update};
 
 const INSTALL: &str = "--install";
 const UNINSTALL: &str = "--uninstall";
-const ENTRY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\topsy";
+const ENTRY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\breve";
 const DESCRIPTION: &str = "A glass island at the top of the screen";
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -58,7 +58,7 @@ pub fn register(exe: &Path) {
         ("Publisher", "Squidys-Tools".to_string()),
         (
             "URLInfoAbout",
-            "https://github.com/Squidys-Tools/topsy".to_string(),
+            "https://github.com/Squidys-Tools/breve".to_string(),
         ),
         ("InstallLocation", dir),
         (
@@ -97,8 +97,8 @@ fn asked(flag: &str) -> bool {
     std::env::args_os().nth(1).is_some_and(|arg| arg == flag)
 }
 
-/// `topsy.exe --install`, which topsy-setup.exe runs on the exe it unpacked: copy this exe to
-/// `%LOCALAPPDATA%\Programs\topsy`, over the topsy there (asked to quit first), and start it
+/// `breve.exe --install`, which breve-setup.exe runs on the exe it unpacked: copy this exe to
+/// `%LOCALAPPDATA%\Programs\breve`, over the breve there (asked to quit first), and start it
 /// there, where it registers itself. A failure is shown here: the setup only waits for this to
 /// end. True if this launch asked for it.
 pub fn install_if_asked() -> bool {
@@ -115,7 +115,7 @@ pub fn install_if_asked() -> bool {
 fn install(from: &Path) -> io::Result<()> {
     let base = std::env::var_os("LOCALAPPDATA")
         .ok_or_else(|| io::Error::other("There's no local app data folder."))?;
-    let dir = PathBuf::from(base).join("Programs").join("topsy");
+    let dir = PathBuf::from(base).join("Programs").join("breve");
     fs::create_dir_all(&dir)?;
     let exe = dir.join(EXE);
     inbox::quit(&exe);
@@ -123,7 +123,7 @@ fn install(from: &Path) -> io::Result<()> {
     Command::new(&exe).current_dir(&dir).spawn().map(drop)
 }
 
-/// `topsy.exe --uninstall`: quit the topsy running this exe, take away each entry that starts
+/// `breve.exe --uninstall`: quit the breve running this exe, take away each entry that starts
 /// this exe, and delete it once this process has gone. The ledge, the clipboard history and the
 /// settings stay, as most uninstallers leave a user's data. True if this launch asked for it.
 pub fn uninstall_if_asked() -> bool {

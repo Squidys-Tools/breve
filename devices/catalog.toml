@@ -1,4 +1,4 @@
-# The headsets topsy knows by model. A device nothing here matches still shows, drawn as the shape its
+# The headsets breve knows by model. A device nothing here matches still shows, drawn as the shape its
 # name and Bluetooth class suggest.
 #
 # Each entry:
@@ -9,7 +9,7 @@
 #                  { usb_vid = 0x054C, pid = 0x0CE0 } USB-IF vendor id and product id
 #                  { name = "WH-1000XM5" }            part of the device's name, any case
 #
-# Product ids win over names. Take them from a real device: topsy's tray menu has "Add my headset…",
+# Product ids win over names. Take them from a real device: breve's tray menu has "Add my headset…",
 # and `cargo devices add` turns what it writes into an entry here. `cargo devices check` (and the
 # tests) check this file. See docs/operations/devices.md.
 #

@@ -1,4 +1,4 @@
-//! Every kit topsy has, as the Store lists it: its id, name and ledge, what it does and
+//! Every kit breve has, as the Store lists it: its id, name and ledge, what it does and
 //! reaches for, and what it can be set to.
 
 use super::{
@@ -8,7 +8,7 @@ use super::{
 use crate::icons::Icon;
 use model::kit_options::Opt;
 
-/// Every kit topsy has, in the order a new lineup offers them and the Store lists them.
+/// Every kit breve has, in the order a new lineup offers them and the Store lists them.
 /// Weather is off at first, since finding where you are asks Windows for your location; Audio and
 /// Stay Awake too, three tiles fill a row; and Lyrics, Notifications and AI stats wait to be asked
 /// for.
@@ -93,7 +93,7 @@ pub(crate) struct Entry {
     pub(crate) icon: Icon,
     /// What it does, in a line under its name in the Store.
     pub(crate) line: &'static str,
-    /// What it reaches beyond topsy for, if anything: said beside the line, before it is on.
+    /// What it reaches beyond breve for, if anything: said beside the line, before it is on.
     pub(crate) needs: Option<&'static str>,
     /// What it can be set to, on its pane in the Store.
     pub(crate) options: &'static [Opt],

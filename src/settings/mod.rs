@@ -23,7 +23,7 @@ pub enum Setting {
     Clipboard,
     /// Park each Win+Shift+S capture on the ledge (`screenshot`).
     Screenshots,
-    /// Take the volume keys and show topsy's HUD for them (`hud`).
+    /// Take the volume keys and show breve's HUD for them (`hud`).
     VolumeHud,
     /// Show a HUD for Caps Lock and Num Lock (`hud`).
     LockHud,
@@ -70,7 +70,7 @@ impl Setting {
         }
     }
 
-    /// Its name in `topsy --do set <id> on|off` (`command`). Scripts rely on it: never rename one.
+    /// Its name in `breve --do set <id> on|off` (`command`). Scripts rely on it: never rename one.
     pub fn id(self) -> &'static str {
         match self {
             Setting::Black => "black",
@@ -136,7 +136,7 @@ impl Setting {
         match self.set(on) {
             Ok(()) => Some(on),
             Err(err) => {
-                eprintln!("topsy: could not change {}: {err}", self.label());
+                eprintln!("breve: could not change {}: {err}", self.label());
                 None
             }
         }

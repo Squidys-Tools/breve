@@ -29,7 +29,7 @@ impl State {
             return None;
         }
         if let Err(err) = options::save(entry, &changed) {
-            eprintln!("topsy: could not change {}'s options: {err}", entry.name);
+            eprintln!("breve: could not change {}'s options: {err}", entry.name);
             return None;
         }
         *values = changed.clone();

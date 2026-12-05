@@ -50,10 +50,10 @@ pub fn arm(hotkey: Option<Hotkey>, pressed: fn()) {
     };
     let (ready, answered) = mpsc::channel();
     let spawned = std::thread::Builder::new()
-        .name("topsy-hotkey".into())
+        .name("breve-hotkey".into())
         .spawn(move || run(hotkey, pressed, ready));
     if let Err(err) = spawned {
-        eprintln!("topsy: no Quick convert shortcut: {err}");
+        eprintln!("breve: no Quick convert shortcut: {err}");
         return;
     }
     if let Ok((thread, registered)) = answered.recv() {
@@ -77,7 +77,7 @@ fn run(hotkey: Hotkey, pressed: fn(), ready: mpsc::Sender<(u32, bool)>) {
     unsafe {
         let registered = RegisterHotKey(None, 1, modifiers, hotkey.key);
         if let Err(err) = &registered {
-            eprintln!("topsy: {hotkey} is taken by another app: {err}");
+            eprintln!("breve: {hotkey} is taken by another app: {err}");
         }
         ready
             .send((GetCurrentThreadId(), registered.is_ok()))
@@ -126,12 +126,12 @@ fn spawn_recorder() -> Option<u32> {
     *RECORDER.lock().unwrap_or_else(|e| e.into_inner()) = Some(Recorder::default());
     let (ready, installed) = mpsc::channel();
     let spawned = std::thread::Builder::new()
-        .name("topsy-record-shortcut".into())
+        .name("breve-record-shortcut".into())
         .spawn(move || unsafe {
             let hook = match SetWindowsHookExW(WH_KEYBOARD_LL, Some(key_proc), None, 0) {
                 Ok(hook) => hook,
                 Err(err) => {
-                    eprintln!("topsy: could not record a shortcut: {err}");
+                    eprintln!("breve: could not record a shortcut: {err}");
                     ready.send(None).log_err();
                     return;
                 }

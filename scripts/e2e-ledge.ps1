@@ -5,10 +5,10 @@
 #   -> the bin -> drop a file from another app onto the island (it must still be a drop target
 #   after being dragged out of).
 # Moves the real cursor for ~30s. Opens (and closes) one Explorer window for the open check.
-# usage: e2e-ledge.ps1 [-Exe target\release\topsy.exe]
-param([string]$Exe = "$PSScriptRoot\..\target\release\topsy.exe")
+# usage: e2e-ledge.ps1 [-Exe target\release\breve.exe]
+param([string]$Exe = "$PSScriptRoot\..\target\release\breve.exe")
 $ErrorActionPreference = 'Stop'
-Import-Module "$PSScriptRoot\lib\Topsy.psm1" -DisableNameChecking
+Import-Module "$PSScriptRoot\lib\Breve.psm1" -DisableNameChecking
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type @"
 using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text;
@@ -40,10 +40,10 @@ public static class Native {
 "@
 $LEFTDOWN = 0x2; $LEFTUP = 0x4; $RIGHTDOWN = 0x8; $RIGHTUP = 0x10
 
-$work = Join-Path $env:TEMP 'topsy-e2e-ledge'
+$work = Join-Path $env:TEMP 'breve-e2e-ledge'
 Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory $work | Out-Null
-$files = 'ledge-a.txt', 'ledge-b.txt', 'ledge-c.txt' | ForEach-Object { $p = Join-Path $work $_; Set-Content $p "topsy $_"; $p }
+$files = 'ledge-a.txt', 'ledge-b.txt', 'ledge-c.txt' | ForEach-Object { $p = Join-Path $work $_; Set-Content $p "breve $_"; $p }
 $dir = Join-Path $work 'ledge-dir'; New-Item -ItemType Directory $dir | Out-Null
 $appLog = Join-Path $work 'app.log'
 $tgtLog = Join-Path $work 'target.log'
@@ -63,17 +63,17 @@ function Menu-Up { @([Native]::VisibleWindowsOfClass('#32768') | Where-Object { 
 function Use-ChipMenu($i, $keys, $expect, $what) {
     Ensure-Open
     $c = Chip-Center $i; Assert-Ours $c[0] $c[1] "chip $i"
-    $before = Log-Count $appLog 'topsy: chip '
+    $before = Log-Count $appLog 'breve: chip '
     Move-Cursor $c[0] $c[1]; Start-Sleep -Milliseconds 120
     [Native]::mouse_event($RIGHTDOWN, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 50
     [Native]::mouse_event($RIGHTUP, 0, 0, 0, [UIntPtr]::Zero)
     if (-not (Wait-Until { Menu-Up } 2500)) { throw "the chip menu did not open ($what)" }
     Start-Sleep -Milliseconds 300
-    if ((Log-Count $appLog 'topsy: chip ') -ne $before) { throw "releasing the right button picked an item ($what)" }
+    if ((Log-Count $appLog 'breve: chip ') -ne $before) { throw "releasing the right button picked an item ($what)" }
     foreach ($k in $keys) { if ($k -is [string]) { & "$PSScriptRoot\shot.ps1" -Out (Join-Path $shots $k) } else { Tap $k } }
     if (-not (Wait-Until { -not (Menu-Up) } 2000)) { throw "the keys did not reach the chip menu ($what)" }
     Start-Sleep -Milliseconds 300
-    $picked = @(Select-String -Path $appLog -Pattern 'topsy: chip ' | Select-Object -Skip $before | ForEach-Object { $_.Line -replace '.*topsy: chip ', '' })
+    $picked = @(Select-String -Path $appLog -Pattern 'breve: chip ' | Select-Object -Skip $before | ForEach-Object { $_.Line -replace '.*breve: chip ', '' })
     if ($expect -eq '' -and $picked.Count -ne 0) { throw "$what picked [$($picked -join ', ')], not nothing" }
     if ($expect -ne '' -and ($picked.Count -ne 1 -or $picked[0] -notmatch $expect)) { throw "$what picked [$($picked -join ', ')], not $expect" }
 }
@@ -92,10 +92,10 @@ function Ensure-Open {
         $sw = [Diagnostics.Stopwatch]::StartNew()
         while (-not (Is-Open)) { if ($sw.ElapsedMilliseconds -gt 3000) { throw 'clicking the pill did not open the tray' }; Start-Sleep -Milliseconds 30 }
         Start-Sleep -Milliseconds 500
-        $turns = Log-Count $appLog 'topsy: page Ledge'
+        $turns = Log-Count $appLog 'breve: page Ledge'
         $r = Pill-Rect
         Click ((($r.Left + $r.Right) / 2) - 21 * $scale) ($r.Bottom - 16 * $scale)
-        if (-not (Wait-Until { (Log-Count $appLog 'topsy: page Ledge') -gt $turns } 2000)) { throw 'the capsule did not turn to the ledge' }
+        if (-not (Wait-Until { (Log-Count $appLog 'breve: page Ledge') -gt $turns } 2000)) { throw 'the capsule did not turn to the ledge' }
         Start-Sleep -Milliseconds 500
     }
 }
@@ -129,15 +129,15 @@ function Drag-Chip($i, [switch]$Escape) {
 }
 
 $tgtX = 300; $tgtY = 500
-$app = Start-Topsy -Exe $Exe -Log $appLog -Env @{
-    TOPSY_LOG = '1'
+$app = Start-Breve -Exe $Exe -Log $appLog -Env @{
+    BREVE_LOG = '1'
     # Keep the notch down at rest, so there is something to click.
-    TOPSY_IDLE = 'peek'
-    TOPSY_SEED = ($files + $dir) -join ';'
-    TOPSY_STATE = Join-Path $work 'ledge.state'
+    BREVE_IDLE = 'peek'
+    BREVE_SEED = ($files + $dir) -join ';'
+    BREVE_STATE = Join-Path $work 'ledge.state'
     # A playing song changes the peek this clicks.
-    TOPSY_NO_MEDIA = '1'
-    TOPSY_NO_KITS = '1'
+    BREVE_NO_MEDIA = '1'
+    BREVE_NO_KITS = '1'
 }
 $tgt = Start-Process powershell -ArgumentList @('-NoProfile', '-STA', '-File', "$PSScriptRoot\drop-target.ps1", $tgtX, $tgtY, $tgtLog) -PassThru
 $failed = $null
@@ -209,7 +209,7 @@ try {
     # 8. The island must still take drops from other apps after its own chips were dragged out
     #    (a drag out pauses its drop target and has to put it back).
     $srcLog = Join-Path $work 'source.log'
-    $payload = Join-Path $work 'ledge-in.txt'; Set-Content $payload 'topsy ledge-in'
+    $payload = Join-Path $work 'ledge-in.txt'; Set-Content $payload 'breve ledge-in'
     $srcX = 700; $srcY = 500
     $src = Start-Process powershell -ArgumentList @('-NoProfile', '-STA', '-File', "$PSScriptRoot\drag-source.ps1", $payload, $srcX, $srcY, $srcLog) -PassThru
     if (-not (Wait-Log $srcLog 'source: ready' 8000)) { throw 'the external drag source never came up' }
@@ -238,11 +238,11 @@ try {
     [Native]::mouse_event($LEFTUP, 0, 0, 0, [UIntPtr]::Zero)
 } finally {
     Start-Sleep -Milliseconds 200
-    Stop-Topsy $app
+    Stop-Breve $app
     Stop-Process -Id $tgt.Id -Force -ErrorAction SilentlyContinue
     if ($src) { Stop-Process -Id $src.Id -Force -ErrorAction SilentlyContinue }
 }
-"--- app log (render lines omitted)"; if (Test-Path $appLog) { Get-Content $appLog | Where-Object { $_ -notmatch 'topsy: render$' } }
+"--- app log (render lines omitted)"; if (Test-Path $appLog) { Get-Content $appLog | Where-Object { $_ -notmatch 'breve: render$' } }
 "--- target log"; if (Test-Path $tgtLog) { Get-Content $tgtLog }
 if ($srcLog -and (Test-Path $srcLog)) { "--- source log"; Get-Content $srcLog }
 if ($failed) { "FAIL: $($failed.Exception.Message)"; exit 1 }

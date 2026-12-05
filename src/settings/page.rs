@@ -172,7 +172,7 @@ impl State {
                 match quick_convert::set_shortcut(hotkey) {
                     Ok(()) => self.shortcut = hotkey,
                     Err(err) => {
-                        eprintln!("topsy: could not change Quick convert's shortcut: {err}")
+                        eprintln!("breve: could not change Quick convert's shortcut: {err}")
                     }
                 }
                 self.taken = quick_convert::taken();
@@ -195,7 +195,7 @@ impl State {
     fn keep(&mut self, days: u32) -> Option<Effect> {
         match clipboard::set_keep_days(days) {
             Ok(()) => self.keep_days = days,
-            Err(err) => eprintln!("topsy: could not change how long history is kept: {err}"),
+            Err(err) => eprintln!("breve: could not change how long history is kept: {err}"),
         }
         Some(Effect::Redraw)
     }
@@ -203,12 +203,12 @@ impl State {
     fn choose_icon(&mut self, icon: Choice) -> Option<Effect> {
         match app_icon::set_choice(icon) {
             Ok(()) => self.icon = icon,
-            Err(err) => eprintln!("topsy: could not change the app icon: {err}"),
+            Err(err) => eprintln!("breve: could not change the app icon: {err}"),
         }
         Some(Effect::Redraw)
     }
 
-    /// Change the lineup and save it. `TOPSY_NO_KITS` keeps it empty and unsaved.
+    /// Change the lineup and save it. `BREVE_NO_KITS` keeps it empty and unsaved.
     pub(super) fn change_lineup(&mut self, change: impl FnOnce(&mut Lineup)) -> Option<Effect> {
         if config::get().no_kits {
             return None;
@@ -216,7 +216,7 @@ impl State {
         let mut lineup = self.lineup.clone();
         change(&mut lineup);
         if let Err(err) = kits::save(&lineup) {
-            eprintln!("topsy: could not change the kits: {err}");
+            eprintln!("breve: could not change the kits: {err}");
             return None;
         }
         self.lineup = lineup.clone();

@@ -94,7 +94,7 @@ pub fn spawn(action: Action, work: Work, inputs: Vec<Input>) -> io::Result<Runni
     let (tx, reports) = async_channel::unbounded();
     let worker_cancel = cancel.clone();
     std::thread::Builder::new()
-        .name("topsy-transform".into())
+        .name("breve-transform".into())
         .spawn(move || {
             let tell = |report: Report| {
                 tx.try_send(report).log_err();
@@ -311,7 +311,7 @@ mod tests {
     use super::*;
 
     fn scratch(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("topsy-rename-{}-{tag}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("breve-rename-{}-{tag}", std::process::id()));
         fs::remove_dir_all(&dir).missing_ok().log_err();
         fs::create_dir_all(&dir).unwrap();
         dir

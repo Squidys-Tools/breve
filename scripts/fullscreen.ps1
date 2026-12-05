@@ -9,7 +9,7 @@ public static class Dpi { [DllImport("user32.dll")] public static extern bool Se
 [void][Dpi]::SetProcessDPIAware()
 
 $f = New-Object System.Windows.Forms.Form
-$f.Text = 'topsy-fullscreen'
+$f.Text = 'breve-fullscreen'
 $f.FormBorderStyle = 'None'; $f.StartPosition = 'Manual'
 $f.Bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $f.BackColor = [System.Drawing.Color]::FromArgb(20, 20, 60)

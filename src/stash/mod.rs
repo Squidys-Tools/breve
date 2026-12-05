@@ -369,7 +369,7 @@ impl Stash {
                 this.press = None;
                 let dropped = matches!(outcome, Ok(DragOutcome::Dropped));
                 if let Err(err) = &outcome {
-                    eprintln!("topsy: drag out failed: {err}");
+                    eprintln!("breve: drag out failed: {err}");
                 }
                 log(&format!(
                     "stash dragout {}",

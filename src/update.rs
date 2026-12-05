@@ -27,15 +27,15 @@ pub const VERSION: &str = match STAMP {
     Some(version) => version,
     None => env!("CARGO_PKG_VERSION"),
 };
-pub(crate) const STAMP: Option<&str> = option_env!("TOPSY_RELEASE_VERSION");
+pub(crate) const STAMP: Option<&str> = option_env!("BREVE_RELEASE_VERSION");
 
 const API: &str = "api.github.com";
-const RELEASES: &str = "/repos/Squidys-Tools/topsy/releases?per_page=20";
+const RELEASES: &str = "/repos/Squidys-Tools/breve/releases?per_page=20";
 /// GitHub's release list, with every asset; a page of 20 is well under this.
 const LIST_LIMIT: usize = 4 << 20;
 const MAX_REDIRECTS: usize = 4;
 const EVERY: Duration = Duration::from_secs(4 * 60 * 60);
-const SETTING: RegString<'static> = RegString::new(r"Software\topsy", "Updates");
+const SETTING: RegString<'static> = RegString::new(r"Software\breve", "Updates");
 
 /// The downloaded, checked nightly waiting to be installed.
 static READY: Mutex<Option<Nightly>> = Mutex::new(None);
@@ -139,7 +139,7 @@ pub fn start(cx: &mut App, island: &Entity<Island>) {
     .detach();
 }
 
-/// Install the downloaded nightly and restart into it. If the install fails topsy keeps
+/// Install the downloaded nightly and restart into it. If the install fails breve keeps
 /// running as it was.
 pub fn restart(cx: &mut App) {
     let Some(version) = ready() else {

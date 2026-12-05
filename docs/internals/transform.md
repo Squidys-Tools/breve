@@ -5,13 +5,13 @@ How [Transform](../user/transform.md) is built, and why.
 - **Mature tools, fetched on first use.** FFmpeg 9.0.2 (Gyan's essentials build, 115 MB) does video and audio;
   ImageMagick 7.1.2 (portable Q16, 12 MB) and oxipng 10.2 do images; pdfium (bblanchon's Chromium build, 4 MB)
   draws PDF pages and lopdf rewrites PDFs. Each is pinned to an immutable release URL with its size and SHA-256
-  (`fetch::Pinned`), downloaded under `%LOCALAPPDATA%\topsy\tools` the first time an action needs it, resumed if
+  (`fetch::Pinned`), downloaded under `%LOCALAPPDATA%\breve\tools` the first time an action needs it, resumed if
   cut off, and checked before it is unpacked. Bump a version by changing the pin, size and hash together. They
   run as processes with no window, below normal priority (`tools::run`); a cancel kills the process. Nothing of
   them is bundled or compiled in.
 - **HEIC is packed in Rust** (`model/heif`). The portable ImageMagick reads HEIC but has no HEVC encoder, so
   ImageMagick draws a PNG, FFmpeg's x265 encodes it as a one-frame MP4 (the alpha as a second, grey one), and
-  topsy moves the coded frames into a HEIF with the colour profile and EXIF. x265 wants even sides in 4:2:0, so
+  breve moves the coded frames into a HEIF with the colour profile and EXIF. x265 wants even sides in 4:2:0, so
   an odd picture is padded and cropped back with `clap`. FFmpeg's default scaler halves the quality before x265
   starts; the colour conversion asks for accurate rounding and Lanczos chroma.
 - **HDR video stays HDR in HEVC,** written 10-bit with its BT.2020 tags. H.264, VP9, GIFs and the filmstrip are

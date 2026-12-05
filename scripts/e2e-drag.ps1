@@ -3,10 +3,10 @@
 #   pointer -> release on it -> GPUI drop target receives the file path -> the stash stays open
 #   holding it -> drag its stack out to a separate app -> the file lands there and the stash closes.
 # Moves the real cursor for ~6s. All input stays inside the fixture windows and the stash.
-# usage: e2e-drag.ps1 [-Exe target\debug\topsy.exe]
-param([string]$Exe = "$PSScriptRoot\..\target\debug\topsy.exe")
+# usage: e2e-drag.ps1 [-Exe target\debug\breve.exe]
+param([string]$Exe = "$PSScriptRoot\..\target\debug\breve.exe")
 $ErrorActionPreference = 'Stop'
-Import-Module "$PSScriptRoot\lib\Topsy.psm1" -DisableNameChecking
+Import-Module "$PSScriptRoot\lib\Breve.psm1" -DisableNameChecking
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type @"
 using System; using System.Runtime.InteropServices;
@@ -23,7 +23,7 @@ public static class Native {
   [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr l);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
-  // The stash: the one of topsy's windows not hanging from the top edge, as the notch does.
+  // The stash: the one of breve's windows not hanging from the top edge, as the notch does.
   public static IntPtr StashOf(uint pid) {
     IntPtr found = IntPtr.Zero;
     EnumWindows((h, l) => { uint p; RECT r; GetWindowThreadProcessId(h, out p); if (p == pid && IsWindowVisible(h) && GetWindowRect(h, out r) && r.Top > 0) { found = h; return false; } return true; }, IntPtr.Zero);
@@ -33,11 +33,11 @@ public static class Native {
 "@
 $LEFTDOWN = 0x2; $LEFTUP = 0x4
 
-$work = Join-Path $env:TEMP 'topsy-e2e'
+$work = Join-Path $env:TEMP 'breve-e2e'
 Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory $work | Out-Null
 $payload = Join-Path $work 'e2e-payload.txt'
-Set-Content $payload 'topsy e2e'
+Set-Content $payload 'breve e2e'
 $appLog = Join-Path $work 'app.log'
 $srcLog = Join-Path $work 'source.log'
 $tgtLog = Join-Path $work 'target.log'
@@ -57,7 +57,7 @@ function Shoot-Stash($name) {
     & "$PSScriptRoot\shot.ps1" -Out (Join-Path $shots $name) -Rect ($r.Left - $pad), ($r.Top - $pad), ($r.Right - $r.Left + 2 * $pad), ($r.Bottom - $r.Top + 2 * $pad)
 }
 
-$app = Start-Topsy -Exe $Exe -Env @{ TOPSY_LOG = '1'; TOPSY_STATE = (Join-Path $work 'ledge.state') } -Log $appLog
+$app = Start-Breve -Exe $Exe -Env @{ BREVE_LOG = '1'; BREVE_STATE = (Join-Path $work 'ledge.state') } -Log $appLog
 $src = Start-Process powershell -ArgumentList @('-NoProfile', '-STA', '-File', "$PSScriptRoot\drag-source.ps1", $payload, $srcX, $srcY, $srcLog) -PassThru
 $failed = $null; $tgt = $null
 try {
@@ -143,7 +143,7 @@ try {
     [Native]::mouse_event($LEFTUP, 0, 0, 0, [UIntPtr]::Zero)
 } finally {
     Start-Sleep -Milliseconds 200
-    Stop-Topsy $app
+    Stop-Breve $app
     Stop-Process -Id $src.Id -Force -ErrorAction SilentlyContinue
     if ($tgt) { Stop-Process -Id $tgt.Id -Force -ErrorAction SilentlyContinue }
 }

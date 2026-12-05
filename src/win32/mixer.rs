@@ -26,7 +26,7 @@ use super::shell::exe_description;
 use crate::log::LogErr;
 use model::mixer::Session;
 
-/// Marks topsy's own volume changes, so their echoes are told apart from other apps'.
+/// Marks breve's own volume changes, so their echoes are told apart from other apps'.
 const OURS: GUID = GUID::from_u128(0x5f1c2b7e_9a43_4d0e_b8a1_3c6e2d7f9a10);
 /// The app icon's side in physical pixels, enough for the row's icon at 200%.
 const ICON: i32 = 40;
@@ -34,7 +34,7 @@ const ICON: i32 = 40;
 pub enum Event {
     /// A session appeared, with its app's icon.
     Added(Session, Option<Arc<RenderImage>>),
-    /// Something other than topsy changed a session's volume.
+    /// Something other than breve changed a session's volume.
     Changed {
         id: String,
         volume: f32,
@@ -74,12 +74,12 @@ impl Watch {
         let (sender, messages) = mpsc::channel();
         let own = sender.clone();
         let spawned = std::thread::Builder::new()
-            .name("topsy-mixer".into())
+            .name("breve-mixer".into())
             .spawn(move || {
                 crate::win32::with_com(COINIT_MULTITHREADED, || run(&own, messages, &events));
             });
         if let Err(err) = spawned {
-            eprintln!("topsy: no audio sessions: {err}");
+            eprintln!("breve: no audio sessions: {err}");
         }
         Self(sender)
     }
@@ -113,7 +113,7 @@ fn run(
     };
     let devices = match devices {
         Ok(devices) => devices,
-        Err(err) => return eprintln!("topsy: no audio sessions: {err}"),
+        Err(err) => return eprintln!("breve: no audio sessions: {err}"),
     };
     let notification: IAudioSessionNotification = Notification(own.clone()).into();
     // SAFETY: COM calls on this thread, which owns every object they touch.

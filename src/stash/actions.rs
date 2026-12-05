@@ -91,7 +91,7 @@ impl Stash {
             .chain(own[last..].iter().cloned())
             .collect();
         let (tx, rx) = async_channel::bounded(1);
-        if !chip::on_thread("topsy-stash-menu", move || {
+        if !chip::on_thread("breve-stash-menu", move || {
             tx.send_blocking(win32::popup_menu(&entries)).log_err();
         }) {
             return;

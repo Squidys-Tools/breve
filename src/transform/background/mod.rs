@@ -32,7 +32,7 @@ pub fn model_status() -> ModelStatus {
 }
 
 /// Fetches the model once over https (resuming a broken download), checks its SHA-256 and puts
-/// it under `%LOCALAPPDATA%\topsy\models`. Nothing else here touches the network.
+/// it under `%LOCALAPPDATA%\breve\models`. Nothing else here touches the network.
 pub fn download(progress: &dyn Fn(f32), cancel: &AtomicBool) -> io::Result<()> {
     store::MODEL.download(progress, cancel).map(drop)
 }

@@ -144,7 +144,7 @@ pub fn open(
                 cards
             })
         })
-        .inspect_err(|err| eprintln!("topsy: could not open the result cards: {err}"))
+        .inspect_err(|err| eprintln!("breve: could not open the result cards: {err}"))
         .ok()?;
     let any = handle.into();
     handle

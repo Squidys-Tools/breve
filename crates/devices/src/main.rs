@@ -1,6 +1,6 @@
-//! `cargo devices`: the headset catalog's tool, for contributors and the coding agents topsy's
+//! `cargo devices`: the headset catalog's tool, for contributors and the coding agents breve's
 //! *Add my headset…* starts (`.github/devices/PLAYBOOK.md`). It reads `devices/catalog.toml`
-//! from this checkout and the `context.json` topsy writes, and builds without topsy.
+//! from this checkout and the `context.json` breve writes, and builds without breve.
 //!
 //!   cargo devices match <context.json>
 //!   cargo devices add <context.json> --device <name> --slug <slug> [--name <model>] [--form <form>]
@@ -19,19 +19,19 @@ use model::headset::{Dump, Dumped, Form};
 
 const USAGE: &str = "usage:
   cargo devices match <context.json>
-      which catalog entry each device in topsy's context.json matches, and why
+      which catalog entry each device in breve's context.json matches, and why
   cargo devices add <context.json> --device <name> --slug <slug> [--name <model>] [--form <form>]
       add the device's product ids to devices/catalog.toml: to the entry with that slug, or as
       a new model, which needs its name; form: stem-buds | buds | over-ear | speaker (default:
-      the shape topsy guesses)
+      the shape breve guesses)
   cargo devices check
       check devices/catalog.toml, as the tests do
   cargo devices render <folder>
-      export <folder>/model.blend with Blender into the <folder>/model.glb topsy draws
+      export <folder>/model.blend with Blender into the <folder>/model.glb breve draws
   cargo devices generic [shape]
       the same for each generic shape, or only one, from its module in devices/generic
   cargo devices preview <model.glb> <out.png> [size]
-      draw the turn as topsy does, without Blender, in one sheet (default 112 px a frame)";
+      draw the turn as breve does, without Blender, in one sheet (default 112 px a frame)";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();

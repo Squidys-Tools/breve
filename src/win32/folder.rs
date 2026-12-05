@@ -31,7 +31,7 @@ pub fn downloads() -> Option<PathBuf> {
 /// Report the files added, removed, renamed or resized directly in `dir` (not below it).
 pub fn watch(dir: PathBuf, report: impl FnMut(Change) + Send + 'static) {
     let spawned = std::thread::Builder::new()
-        .name("topsy-folder".into())
+        .name("breve-folder".into())
         .spawn(move || {
             // SAFETY: the handle and buffer live for the thread.
             if let Err(err) = unsafe { run(&dir, report) } {
@@ -39,7 +39,7 @@ pub fn watch(dir: PathBuf, report: impl FnMut(Change) + Send + 'static) {
             }
         });
     if let Err(err) = spawned {
-        eprintln!("topsy: no folder watch: {err}");
+        eprintln!("breve: no folder watch: {err}");
     }
 }
 

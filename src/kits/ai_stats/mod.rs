@@ -74,7 +74,7 @@ impl State {
         let generation = self.generation;
         let (sender, receiver) = async_channel::bounded(1);
         let spawned = std::thread::Builder::new()
-            .name("topsy-ai-stats".into())
+            .name("breve-ai-stats".into())
             .spawn(move || {
                 let started = Instant::now();
                 let receipt = scanner.scan();
@@ -82,7 +82,7 @@ impl State {
                 sender.send_blocking((scanner, receipt)).log_err();
             });
         if let Err(err) = spawned {
-            eprintln!("topsy: no AI stats thread: {err}");
+            eprintln!("breve: no AI stats thread: {err}");
             self.scanner = Some(Scanner::new(clock::utc_offset()));
             return;
         }

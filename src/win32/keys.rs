@@ -69,12 +69,12 @@ fn refresh() {
 fn spawn_hook() -> Option<u32> {
     let (ready, installed) = mpsc::channel();
     let spawned = std::thread::Builder::new()
-        .name("topsy-keys".into())
+        .name("breve-keys".into())
         .spawn(move || unsafe {
             let hook = match SetWindowsHookExW(WH_KEYBOARD_LL, Some(key_proc), None, 0) {
                 Ok(hook) => hook,
                 Err(err) => {
-                    eprintln!("topsy: no keyboard hook: {err}");
+                    eprintln!("breve: no keyboard hook: {err}");
                     ready.send(None).log_err();
                     return;
                 }

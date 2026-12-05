@@ -4,7 +4,7 @@ use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
 use std::path::PathBuf;
 
-use windows::Win32::Foundation::{CloseHandle, HWND};
+use windows::Win32::Foundation::{CloseHandle, HWND, WAIT_OBJECT_0};
 use windows::Win32::System::Threading::{
     INFINITE, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
     PROCESS_SYNCHRONIZE, QueryFullProcessImageNameW, WaitForSingleObject,
@@ -16,12 +16,19 @@ use crate::log::LogErr;
 
 /// Block until process `pid` has exited. A process already gone returns at once.
 pub fn wait_for_exit(pid: u32) {
+    wait_for_exit_within(pid, INFINITE);
+}
+
+/// Block until process `pid` has exited or `ms` passes; true if it exited. A migration waits
+/// on a process that never asked to leave, so it gives up rather than block a launch.
+pub fn wait_for_exit_within(pid: u32, ms: u32) -> bool {
     let Ok(process) = (unsafe { OpenProcess(PROCESS_SYNCHRONIZE, false, pid) }) else {
-        return;
+        return true;
     };
     unsafe {
-        WaitForSingleObject(process, INFINITE);
+        let exited = WaitForSingleObject(process, ms) == WAIT_OBJECT_0;
         CloseHandle(process).log_err();
+        exited
     }
 }
 

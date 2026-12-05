@@ -1,5 +1,5 @@
 //! Every operation through the real tools. Ignored: the first run downloads ImageMagick, oxipng
-//! and pdfium into `%LOCALAPPDATA%\topsy\tools`. Run with `cargo test -- --ignored tools::`.
+//! and pdfium into `%LOCALAPPDATA%\breve\tools`. Run with `cargo test -- --ignored tools::`.
 
 use std::io;
 use std::sync::atomic::AtomicBool;

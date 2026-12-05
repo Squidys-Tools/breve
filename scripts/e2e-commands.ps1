@@ -1,13 +1,13 @@
-# End-to-end check of `topsy --do` on a live desktop, driving the island by command only, never the cursor:
+# End-to-end check of `breve --do` on a live desktop, driving the island by command only, never the cursor:
 #   open -> open kits / home / ledge turns the pages -> fold -> clear-ledge empties a seeded ledge ->
 #   stash with an empty stash puts up nothing ->
 #   set black on / off saves the look and reaches the island -> an unknown command exits 2 and changes nothing ->
-#   quit exits the app -> with no topsy running, a command exits 1. The foreground window never changes.
-# Shows the island for ~15s and moves nothing. Briefly edits HKCU\Software\topsy\Look (the black notch); restored.
-# usage: e2e-commands.ps1 [-Exe target\release\topsy.exe]
-param([string]$Exe = "$PSScriptRoot\..\target\release\topsy.exe")
+#   quit exits the app -> with no breve running, a command exits 1. The foreground window never changes.
+# Shows the island for ~15s and moves nothing. Briefly edits HKCU\Software\breve\Look (the black notch); restored.
+# usage: e2e-commands.ps1 [-Exe target\release\breve.exe]
+param([string]$Exe = "$PSScriptRoot\..\target\release\breve.exe")
 $ErrorActionPreference = 'Stop'
-Import-Module "$PSScriptRoot\lib\Topsy.psm1" -DisableNameChecking
+Import-Module "$PSScriptRoot\lib\Breve.psm1" -DisableNameChecking
 $Exe = (Resolve-Path $Exe).Path
 Add-Type @"
 using System; using System.Runtime.InteropServices; using System.Text;
@@ -25,31 +25,31 @@ public static class Commands {
     int height = -1;
     EnumWindows((h, l) => {
       uint p; GetWindowThreadProcessId(h, out p); if (p != pid || !IsWindowVisible(h)) return true;
-      var s = new StringBuilder(256); GetClassName(h, s, 256); if (s.ToString() == "topsy-tray") return true;
+      var s = new StringBuilder(256); GetClassName(h, s, 256); if (s.ToString() == "breve-tray") return true;
       RECT r; GetWindowRect(h, out r); height = r.Bottom - r.Top; return false; }, IntPtr.Zero);
     return height;
   }
 }
 "@
 
-$work = Join-Path ([IO.Path]::GetTempPath()) "topsy-commands-$PID"
+$work = Join-Path ([IO.Path]::GetTempPath()) "breve-commands-$PID"
 New-Item -ItemType Directory -Force $work | Out-Null
 $files = foreach ($name in 'command-a.txt', 'command-b.txt') {
     $path = Join-Path $work $name; Set-Content -Path $path -Value $name; $path
 }
 $appLog = Join-Path $work 'app.log'
 
-$LookKey = 'HKCU:\Software\topsy'
+$LookKey = 'HKCU:\Software\breve'
 function Look-Value { (Get-ItemProperty -Path $LookKey -Name Look -ErrorAction SilentlyContinue).Look }
 $savedLook = Look-Value
 
-# The exit code of `topsy --do <words>`; a release build is a GUI app, so it is waited for.
+# The exit code of `breve --do <words>`; a release build is a GUI app, so it is waited for.
 function Send-Command([string[]]$words) {
     (Start-Process -FilePath $Exe -ArgumentList (@('--do') + $words) -Wait -PassThru -NoNewWindow).ExitCode
 }
 function Expect-Command([string[]]$words, [int]$code) {
     $got = Send-Command $words
-    if ($got -ne $code) { throw "topsy --do $($words -join ' ') exited $got, not $code" }
+    if ($got -ne $code) { throw "breve --do $($words -join ' ') exited $got, not $code" }
 }
 function Wait-Height([scriptblock]$cond, [string]$what) {
     if (-not (Wait-Until { & $cond ([Commands]::IslandHeight([uint32]$app.Id)) } 3000)) {
@@ -57,15 +57,15 @@ function Wait-Height([scriptblock]$cond, [string]$what) {
     }
 }
 
-$topsyEnv = @{
-    TOPSY_LOG = '1'
-    TOPSY_SEED = $files -join ';'
-    TOPSY_STATE = Join-Path $work 'ledge.state'
-    TOPSY_NO_MEDIA = '1'
-    TOPSY_NO_KITS = '1'
-    TOPSY_WELCOME = '0'
+$breveEnv = @{
+    BREVE_LOG = '1'
+    BREVE_SEED = $files -join ';'
+    BREVE_STATE = Join-Path $work 'ledge.state'
+    BREVE_NO_MEDIA = '1'
+    BREVE_NO_KITS = '1'
+    BREVE_WELCOME = '0'
 }
-$app = Start-Topsy -Exe $Exe -Env $topsyEnv -Log $appLog
+$app = Start-Breve -Exe $Exe -Env $breveEnv -Log $appLog
 $failed = $null
 try {
     if (-not (Wait-Log $appLog 'seeded 2' 8000)) { throw 'the ledge was never seeded' }
@@ -117,7 +117,7 @@ try {
 } catch {
     $failed = $_
 } finally {
-    Stop-Topsy $app
+    Stop-Breve $app
     if ($null -eq $savedLook) {
         Remove-ItemProperty -Path $LookKey -Name Look -ErrorAction SilentlyContinue
     } else {

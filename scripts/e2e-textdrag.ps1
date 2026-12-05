@@ -4,10 +4,10 @@
 #   close at once, while the button is still down -> jiggle again: the same refused drag must not
 #   reopen it -> release: nothing lands in the stash or on the ledge.
 # Moves the real cursor for ~4s. All input stays inside the fixture window and the stash.
-# usage: e2e-textdrag.ps1 [-Exe target\release\topsy.exe]
-param([string]$Exe = "$PSScriptRoot\..\target\release\topsy.exe")
+# usage: e2e-textdrag.ps1 [-Exe target\release\breve.exe]
+param([string]$Exe = "$PSScriptRoot\..\target\release\breve.exe")
 $ErrorActionPreference = 'Stop'
-Import-Module "$PSScriptRoot\lib\Topsy.psm1" -DisableNameChecking
+Import-Module "$PSScriptRoot\lib\Breve.psm1" -DisableNameChecking
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type @"
 using System; using System.Runtime.InteropServices;
@@ -22,7 +22,7 @@ public static class Native {
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, int dx, int dy, uint d, UIntPtr e);
   [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr e);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
-  // The stash: the one of topsy's windows not hanging from the top edge, as the notch does.
+  // The stash: the one of breve's windows not hanging from the top edge, as the notch does.
   public static IntPtr StashOf(uint pid) {
     IntPtr found = IntPtr.Zero;
     EnumWindows((h, l) => { uint p; RECT r; GetWindowThreadProcessId(h, out p); if (p == pid && IsWindowVisible(h) && GetWindowRect(h, out r) && r.Top > 0) { found = h; return false; } return true; }, IntPtr.Zero);
@@ -32,7 +32,7 @@ public static class Native {
 "@
 $LEFTDOWN = 0x2; $LEFTUP = 0x4
 
-$work = Join-Path $env:TEMP 'topsy-e2e-textdrag'
+$work = Join-Path $env:TEMP 'breve-e2e-textdrag'
 Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory $work | Out-Null
 $appLog = Join-Path $work 'app.log'
@@ -48,8 +48,8 @@ function Stash-Height {
 function Is-Open { (Stash-Height) -ge 100 * $scale }
 $srcX = 300; $srcY = 500
 
-$app = Start-Topsy -Exe $Exe -Env @{ TOPSY_LOG = '1'; TOPSY_STATE = (Join-Path $work 'ledge.state') } -Log $appLog
-$src = Start-Process powershell -ArgumentList @('-NoProfile', '-STA', '-File', "$PSScriptRoot\drag-source.ps1", '"topsy selected text"', $srcX, $srcY, $srcLog, '-Text') -PassThru
+$app = Start-Breve -Exe $Exe -Env @{ BREVE_LOG = '1'; BREVE_STATE = (Join-Path $work 'ledge.state') } -Log $appLog
+$src = Start-Process powershell -ArgumentList @('-NoProfile', '-STA', '-File', "$PSScriptRoot\drag-source.ps1", '"breve selected text"', $srcX, $srcY, $srcLog, '-Text') -PassThru
 $failed = $null
 try {
     if (-not (Wait-Log $srcLog 'source: ready' 8000)) { throw 'drag source never came up' }
@@ -102,10 +102,10 @@ try {
     [Native]::mouse_event($LEFTUP, 0, 0, 0, [UIntPtr]::Zero)
 } finally {
     Start-Sleep -Milliseconds 200
-    Stop-Topsy $app
+    Stop-Breve $app
     Stop-Process -Id $src.Id -Force -ErrorAction SilentlyContinue
 }
-"--- app log (render lines omitted)"; if (Test-Path $appLog) { Get-Content $appLog | Where-Object { $_ -notmatch 'topsy: render$' } }
+"--- app log (render lines omitted)"; if (Test-Path $appLog) { Get-Content $appLog | Where-Object { $_ -notmatch 'breve: render$' } }
 "--- source log"; if (Test-Path $srcLog) { Get-Content $srcLog }
 if ($failed) { "FAIL: $($failed.Exception.Message)"; exit 1 }
 "PASS"

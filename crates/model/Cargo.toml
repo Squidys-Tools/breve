@@ -1,8 +1,8 @@
 [package]
-name = "topsy-model"
+name = "breve-model"
 version = "0.1.0"
 edition = "2024"
-description = "topsy's rules: no Win32, no GPUI, no clock and no environment"
+description = "breve's rules: no Win32, no GPUI, no clock and no environment"
 license = "MIT"
 publish = false
 
@@ -23,5 +23,5 @@ toml = { version = "1.1.8", default-features = false, features = ["parse", "serd
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 
 [features]
-# Helpers and labels only tests use, for topsy's own tests too.
+# Helpers and labels only tests use, for breve's own tests too.
 test-support = []

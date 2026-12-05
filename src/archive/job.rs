@@ -43,7 +43,7 @@ pub(crate) fn run<T: 'static>(
     }
     let (tx, rx) = async_channel::bounded(1);
     let shown = name.clone();
-    if !on_thread("topsy-archive", move || {
+    if !on_thread("breve-archive", move || {
         let made = work(Key::Archive(id), verb, shown, &cancel, job);
         end(id);
         tx.send_blocking(made).log_err();
@@ -64,7 +64,7 @@ pub(crate) fn run<T: 'static>(
             }
             Err(err) => {
                 log(&format!("{verb:?} failed {name}: {err}"));
-                eprintln!("topsy: {} {name}: {err}", verb.failure());
+                eprintln!("breve: {} {name}: {err}", verb.failure());
             }
         })
         .ok();

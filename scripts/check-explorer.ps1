@@ -1,21 +1,21 @@
-# Live check of what topsy reads from Explorer's selection (`topsy --check-selection`), on real
+# Live check of what breve reads from Explorer's selection (`breve --check-selection`), on real
 # Explorer windows it opens on scratch folders:
 #   one PNG -> its path and the image ring -> one zip -> Extract -> three files -> all three and
 #   Zip -> nothing selected -> a second tab, read from whichever tab is showing, both ways ->
 #   a second window in front wins over the first -> a file selected on the desktop.
-# Selections are made through Shell automation and read back by topsy through its own calls. A
+# Selections are made through Shell automation and read back by breve through its own calls. A
 # window is brought to the front by minimising and restoring it, which the foreground lock allows.
 # Tabs are opened and switched with real Ctrl+T, Alt+D and Ctrl+Tab keystrokes (Windows 11 only).
 # Puts windows on screen for ~30s; keep your hands off the keyboard and mouse. Closes only the
 # Explorer windows it opened. The desktop case puts a scratch file on your real Desktop and
 # removes it in a finally.
-# usage: check-explorer.ps1 [-Exe target\release\topsy.exe] [-Only basic,tabs,window,desktop]
+# usage: check-explorer.ps1 [-Exe target\release\breve.exe] [-Only basic,tabs,window,desktop]
 param(
-    [string]$Exe = "$PSScriptRoot\..\target\release\topsy.exe",
+    [string]$Exe = "$PSScriptRoot\..\target\release\breve.exe",
     [string[]]$Only = @('basic', 'tabs', 'window', 'desktop')
 )
 $ErrorActionPreference = 'Stop'
-Import-Module "$PSScriptRoot\lib\Topsy.psm1" -DisableNameChecking
+Import-Module "$PSScriptRoot\lib\Breve.psm1" -DisableNameChecking
 $Exe = (Resolve-Path $Exe).Path
 # powershell -File passes "basic,tabs" as one string.
 $Only = @($Only | ForEach-Object { $_ -split ',' } | Where-Object { $_ } | ForEach-Object { $_.Trim() })
@@ -76,11 +76,11 @@ function Select-Exact($entry, [string[]]$names) {
 }
 function Read-Selection($hwnd, $case) {
     if ((Front) -ne $hwnd) { throw "$case`: the front window moved; rerun with the desktop idle" }
-    $out = Join-Path $env:TEMP "topsy-check-selection-$PID.txt"
+    $out = Join-Path $env:TEMP "breve-check-selection-$PID.txt"
     $run = Start-Process -FilePath $Exe -ArgumentList '--check-selection' -NoNewWindow -Wait -PassThru -RedirectStandardOutput $out
     $text = Get-Content -Raw $out
     Remove-Item $out
-    if ($run.ExitCode -ne 0) { throw "$case`: topsy --check-selection exited $($run.ExitCode):`n$text" }
+    if ($run.ExitCode -ne 0) { throw "$case`: breve --check-selection exited $($run.ExitCode):`n$text" }
     $text
 }
 function Files-In($text) {
@@ -97,8 +97,8 @@ function Expect-Line($text, $line, $case) {
     if ($text.Contains($line)) { Pass "$case $line" } else { Fail "$case wants <$line>:`n$text" }
 }
 
-$dir1 = Join-Path $env:TEMP "topsy-explorer-$PID-a"
-$dir2 = Join-Path $env:TEMP "topsy-explorer-$PID-b"
+$dir1 = Join-Path $env:TEMP "breve-explorer-$PID-a"
+$dir2 = Join-Path $env:TEMP "breve-explorer-$PID-b"
 New-Item -ItemType Directory -Force -Path $dir1, $dir2 | Out-Null
 foreach ($file in 'photo.png', 'notes.txt', 'archive.zip') { Set-Content -NoNewline -Path (Join-Path $dir1 $file) -Value $file }
 foreach ($file in 'tab.txt', 'other.png') { Set-Content -NoNewline -Path (Join-Path $dir2 $file) -Value $file }
@@ -166,7 +166,7 @@ try {
     if ($Only -contains 'desktop') {
         Write-Host 'the desktop'
         $desktop = [Environment]::GetFolderPath('DesktopDirectory')
-        $name = "topsy-check-explorer-$PID.txt"
+        $name = "breve-check-explorer-$PID.txt"
         $path = Join-Path $desktop $name
         Set-Content -NoNewline -Path $path -Value 'scratch'
         try {

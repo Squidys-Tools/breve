@@ -33,14 +33,14 @@ pub fn locate() -> Result<(f64, f64), Error> {
         let access = Geolocator::RequestAccessAsync()
             .and_then(|operation| operation.join())
             .map_err(|err| {
-                eprintln!("topsy: location access: {err}");
+                eprintln!("breve: location access: {err}");
                 Error::Unavailable
             })?;
         if access != GeolocationAccessStatus::Allowed {
             return Err(Error::Off);
         }
         position().map_err(|err| {
-            eprintln!("topsy: no position: {err}");
+            eprintln!("breve: no position: {err}");
             if err.code() == E_ACCESSDENIED {
                 Error::Off
             } else {

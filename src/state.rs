@@ -19,9 +19,9 @@ pub struct Persistence {
 }
 
 /// Resolve the state files, read the ledge and the stash back, and start their writers.
-/// `topsy_state` is the `TOPSY_STATE` switch: a path, or empty to turn saving off.
-pub fn start(topsy_state: Option<&OsStr>) -> (Persistence, Persistence) {
-    let ledge = resolve(topsy_state, std::env::var_os("LOCALAPPDATA").as_deref());
+/// `breve_state` is the `BREVE_STATE` switch: a path, or empty to turn saving off.
+pub fn start(breve_state: Option<&OsStr>) -> (Persistence, Persistence) {
+    let ledge = resolve(breve_state, std::env::var_os("LOCALAPPDATA").as_deref());
     let stash = ledge.as_deref().map(stash_path);
     let open = |path: Option<PathBuf>| Persistence {
         ledge: path.as_deref().map(load).unwrap_or_default(),
@@ -31,7 +31,7 @@ pub fn start(topsy_state: Option<&OsStr>) -> (Persistence, Persistence) {
 }
 
 /// The stash's file, beside the ledge's: `basket.txt` next to the default `shelf.txt` (both
-/// saved under their first names), else the `TOPSY_STATE` file's name with a `.basket` extension.
+/// saved under their first names), else the `BREVE_STATE` file's name with a `.basket` extension.
 fn stash_path(ledge: &Path) -> PathBuf {
     if ledge.file_name() == Some(OsStr::new("shelf.txt")) {
         ledge.with_file_name("basket.txt")
@@ -40,14 +40,14 @@ fn stash_path(ledge: &Path) -> PathBuf {
     }
 }
 
-/// Where the ledge lives between runs: `TOPSY_STATE` when set (an empty value turns
-/// saving off, for scripted runs), else `%LOCALAPPDATA%\topsy\shelf.txt`.
-fn resolve(topsy_state: Option<&OsStr>, local_app_data: Option<&OsStr>) -> Option<PathBuf> {
-    if let Some(path) = topsy_state {
+/// Where the ledge lives between runs: `BREVE_STATE` when set (an empty value turns
+/// saving off, for scripted runs), else `%LOCALAPPDATA%\breve\shelf.txt`.
+fn resolve(breve_state: Option<&OsStr>, local_app_data: Option<&OsStr>) -> Option<PathBuf> {
+    if let Some(path) = breve_state {
         return (!path.is_empty()).then_some(PathBuf::from(path));
     }
     let dir = local_app_data?;
-    Some(PathBuf::from(dir).join("topsy").join("shelf.txt"))
+    Some(PathBuf::from(dir).join("breve").join("shelf.txt"))
 }
 
 /// Read the state file back into a ledge. No file, an unreadable file or pure noise are
@@ -61,7 +61,7 @@ pub fn load(path: &Path) -> Ledge {
             ledge.add(ledge::parse(&text));
         }
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
-        Err(err) => eprintln!("topsy: could not read the ledge state: {err}"),
+        Err(err) => eprintln!("breve: could not read the ledge state: {err}"),
     }
     ledge
 }
@@ -78,11 +78,11 @@ impl Writer {
     pub fn spawn(path: PathBuf) -> Self {
         let (tx, rx) = std::sync::mpsc::channel::<String>();
         let thread = std::thread::Builder::new()
-            .name("topsy-state".into())
+            .name("breve-state".into())
             .spawn(move || {
                 while let Ok(text) = rx.recv() {
                     if let Err(err) = write_file(&path, &text) {
-                        eprintln!("topsy: could not save the ledge: {err}");
+                        eprintln!("breve: could not save the ledge: {err}");
                     }
                 }
             });
@@ -92,7 +92,7 @@ impl Writer {
                 thread: Some(thread),
             },
             Err(err) => {
-                eprintln!("topsy: could not start the ledge saver: {err}");
+                eprintln!("breve: could not start the ledge saver: {err}");
                 Self {
                     tx: None,
                     thread: None,
@@ -141,7 +141,7 @@ mod tests {
 
     impl Scratch {
         fn new(tag: &str) -> Self {
-            let dir = std::env::temp_dir().join(format!("topsy-test-{}-{tag}", std::process::id()));
+            let dir = std::env::temp_dir().join(format!("breve-test-{}-{tag}", std::process::id()));
             std::fs::remove_dir_all(&dir).missing_ok().log_err();
             std::fs::create_dir_all(&dir).unwrap();
             Self(dir)
@@ -153,7 +153,7 @@ mod tests {
 
         fn file(&self, name: &str) -> PathBuf {
             let path = self.path(name);
-            std::fs::write(&path, "topsy test").unwrap();
+            std::fs::write(&path, "breve test").unwrap();
             path
         }
     }
@@ -237,7 +237,7 @@ mod tests {
         assert_eq!(resolve(Some(OsStr::new("")), Some(local)), None);
         assert_eq!(
             resolve(None, Some(local)),
-            Some(PathBuf::from(r"C:\Users\me\AppData\Local\topsy\shelf.txt"))
+            Some(PathBuf::from(r"C:\Users\me\AppData\Local\breve\shelf.txt"))
         );
         assert_eq!(resolve(None, None), None);
     }
@@ -245,8 +245,8 @@ mod tests {
     #[test]
     fn the_stash_saves_beside_the_ledge() {
         assert_eq!(
-            stash_path(Path::new(r"C:\Users\me\AppData\Local\topsy\shelf.txt")),
-            PathBuf::from(r"C:\Users\me\AppData\Local\topsy\basket.txt")
+            stash_path(Path::new(r"C:\Users\me\AppData\Local\breve\shelf.txt")),
+            PathBuf::from(r"C:\Users\me\AppData\Local\breve\basket.txt")
         );
         assert_eq!(
             stash_path(Path::new(r"D:\scratch\ledge.state")),

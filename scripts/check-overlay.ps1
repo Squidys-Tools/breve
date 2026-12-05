@@ -8,10 +8,10 @@
 #   5. With a fullscreen window in front (scripts/fullscreen.ps1), the top edge does nothing.
 # Moves the real cursor along the top of the screen and covers it for a few seconds.
 # Use a release build. A debug build is a console app, and its console window takes focus.
-# usage: check-overlay.ps1 [-Exe target\release\topsy.exe]
-param([string]$Exe = "$PSScriptRoot\..\target\release\topsy.exe")
+# usage: check-overlay.ps1 [-Exe target\release\breve.exe]
+param([string]$Exe = "$PSScriptRoot\..\target\release\breve.exe")
 $ErrorActionPreference = 'Stop'
-Import-Module "$PSScriptRoot\lib\Topsy.psm1" -DisableNameChecking
+Import-Module "$PSScriptRoot\lib\Breve.psm1" -DisableNameChecking
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type @"
 using System; using System.Runtime.InteropServices;
@@ -39,19 +39,19 @@ $notchY = 16 * $scale   # the middle of the 32 px peek
 $away = @($cx, (300 * $scale))
 Move-Cursor $away[0] $away[1]
 $fgBefore = [N]::GetForegroundWindow()
-$appLog = Join-Path $env:TEMP 'topsy-overlay.log'
-$app = Start-Topsy -Exe $Exe -Env @{ TOPSY_STATE = (Join-Path $env:TEMP 'topsy-overlay-state.txt'); TOPSY_LOG = '1' } -Log $appLog
+$appLog = Join-Path $env:TEMP 'breve-overlay.log'
+$app = Start-Breve -Exe $Exe -Env @{ BREVE_STATE = (Join-Path $env:TEMP 'breve-overlay-state.txt'); BREVE_LOG = '1' } -Log $appLog
 $failures = @()
 try {
     $mine = $app.Id
     # A hidden notch can't be hit-tested, so wait for it to draw its first frame.
-    if (-not (Wait-For { (Test-Path $appLog) -and (Select-String -Path $appLog -Pattern 'topsy: render' -SimpleMatch -Quiet) } 15000)) {
+    if (-not (Wait-For { (Test-Path $appLog) -and (Select-String -Path $appLog -Pattern 'breve: render' -SimpleMatch -Quiet) } 15000)) {
         throw 'the island never rendered'
     }
     Start-Sleep -Milliseconds 1000
 
     $hiddenAt = @((Pid-At $cx 0), (Pid-At $cx $notchY))
-    "hidden: pid at top edge $($hiddenAt[0]), at notch $($hiddenAt[1]) (topsy = $mine)"
+    "hidden: pid at top edge $($hiddenAt[0]), at notch $($hiddenAt[1]) (breve = $mine)"
     if ($hiddenAt -contains $mine) { $failures += 'the hidden notch is still on screen and takes clicks' }
 
     # Rest on the top edge above the notch.
@@ -87,7 +87,7 @@ try {
         Move-Cursor $away[0] $away[1]
     }
 } finally {
-    Stop-Topsy $app
+    Stop-Breve $app
     if ($full) { Stop-Process -Id $full.Id -Force -ErrorAction SilentlyContinue }
 }
 if ($failures) { "FAIL: " + ($failures -join '; '); exit 1 }

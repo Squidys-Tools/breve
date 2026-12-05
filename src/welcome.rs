@@ -1,5 +1,5 @@
-//! The first-run hint: on topsy's first launch the notch drops down once with the welcome HUD,
-//! so a new user sees that it is running and where. `Welcomed` under `HKCU\Software\topsy`
+//! The first-run hint: on breve's first launch the notch drops down once with the welcome HUD,
+//! so a new user sees that it is running and where. `Welcomed` under `HKCU\Software\breve`
 //! records that it has been said.
 
 use std::time::Duration;
@@ -12,7 +12,7 @@ use crate::frame::Mode;
 use crate::log::LogErr;
 use crate::{Island, config, frame, hud, log};
 
-const WELCOMED: RegString<'static> = RegString::new(r"Software\topsy", "Welcomed");
+const WELCOMED: RegString<'static> = RegString::new(r"Software\breve", "Welcomed");
 /// Long enough for the launch to settle: the window shaped, the ledge restored, the tray icon up.
 const SETTLE: Duration = Duration::from_secs(2);
 
@@ -62,7 +62,7 @@ mod tests {
 
     #[test]
     fn a_first_run_is_due_until_welcomed_is_recorded() {
-        let key = format!("Software\\topsy-test-{}-welcome", std::process::id());
+        let key = format!("Software\\breve-test-{}-welcome", std::process::id());
         let welcomed = RegString::new(&key, "Welcomed");
         welcomed.remove().unwrap();
         assert!(due(Welcome::FirstRun, &welcomed));

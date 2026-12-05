@@ -33,7 +33,7 @@ fn main() {
     if windows && env == "msvc" {
         // A cargo outside rustup (a standalone MSVC install first on PATH) ignores
         // rust-toolchain.toml; it would build without the icon instead of failing.
-        panic!("topsy builds with the GNU toolchain only: put rustup's cargo first on PATH");
+        panic!("breve builds with the GNU toolchain only: put rustup's cargo first on PATH");
     }
     if !windows || env != "gnu" {
         return;
@@ -59,7 +59,7 @@ fn main() {
 
     let mut res = res::icons();
     res::version(&mut res, "Breve");
-    res::link(&out_dir, "topsy", &res);
+    res::link(&out_dir, "breve", &res);
 }
 
 /// Ask the system gcc where it keeps `lib`. `gcc -print-file-name` echoes the bare name back

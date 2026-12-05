@@ -15,7 +15,7 @@ use crate::win32::inbox::Delivery;
 use crate::win32::sendto;
 use crate::{
     Island, Mode, app_icon, autostart, command, config, glance, headset, install, log, look,
-    screenshot, state, update, win32,
+    migrate, screenshot, state, update, win32,
 };
 use model::edge::EdgeZone;
 use model::jiggle::JiggleConfig;
@@ -185,7 +185,7 @@ pub fn run() {
         return;
     }
     let config = config::get();
-    // An update's restart: the topsy it replaces lets go of the hooks, the tray icon and the
+    // An update's restart: the breve it replaces lets go of the hooks, the tray icon and the
     // ledge's file first.
     if let Some(pid) = config.replaces {
         win32::process::wait_for_exit(pid);
@@ -196,7 +196,11 @@ pub fn run() {
         Some(arg) if arg == "--do" => std::process::exit(command::run(std::env::args_os().skip(2))),
         Some(_) | None => {}
     }
-    // Explorer's Send to starts topsy with the selected paths: a topsy already running takes
+    // A topsy install's settings, state and place move to Breve before anything reads them.
+    if !migrate::run() {
+        return;
+    }
+    // Explorer's Send to starts breve with the selected paths: a breve already running takes
     // them, and this one is done.
     let sent: Vec<PathBuf> = std::env::args_os()
         .skip(1)
@@ -341,7 +345,7 @@ pub fn run() {
         // The restored count reaches the tray icon's menu before the first ledge change.
         island.update(cx, |island, cx| {
             tray::set_ledge_count(island.ledge.len());
-            // An open notch it rests in (`TOPSY_IDLE=open`) starts as one just opened, at its size.
+            // An open notch it rests in (`BREVE_IDLE=open`) starts as one just opened, at its size.
             if island.mode == Mode::Open {
                 island.opened(cx);
             }

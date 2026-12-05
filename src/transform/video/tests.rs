@@ -10,7 +10,7 @@ use model::video::{
 };
 
 fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("topsy-video-{}-{name}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("breve-video-{}-{name}", std::process::id()));
     fs::remove_dir_all(&dir).missing_ok().log_err();
     fs::create_dir_all(&dir).unwrap();
     dir

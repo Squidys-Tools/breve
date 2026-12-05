@@ -29,6 +29,7 @@ pub mod paste;
 mod picker;
 pub mod power;
 pub mod process;
+pub mod registry;
 pub mod sendto;
 pub mod share;
 mod shell;

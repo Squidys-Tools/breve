@@ -412,7 +412,7 @@ fn number(value: i32) -> VARIANT {
     }
 }
 
-/// `topsy --check-selection`: prints what the window in front has selected and the ring it would
+/// `breve --check-selection`: prints what the window in front has selected and the ring it would
 /// get, then exits, for `scripts/check-explorer.ps1`.
 pub fn check() {
     let mut trace = |line: &str| println!("trace: {line}");

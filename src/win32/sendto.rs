@@ -1,6 +1,6 @@
 //! "Send to > Breve" in Explorer's right-click menu: a shortcut to the exe in the user's SendTo
 //! folder, which needs no admin rights. Explorer starts the exe with the selected paths; the
-//! running topsy takes them (`win32::inbox`). Off until switched on, like start-with-Windows.
+//! running breve takes them (`win32::inbox`). Off until switched on, like start-with-Windows.
 
 use std::path::{Path, PathBuf};
 
@@ -59,7 +59,7 @@ pub fn refresh(exe: &Path) {
         && (!target.exists() || renamed && same_path(&target, exe))
         && let Err(err) = shortcut::write(&link, exe, DESCRIPTION, app_icon::resource())
     {
-        eprintln!("topsy: could not update the Send to entry: {err}");
+        eprintln!("breve: could not update the Send to entry: {err}");
     }
 }
 
@@ -70,6 +70,6 @@ pub fn show_icon(exe: &Path, icon: u16) {
         && shortcut::icon(&link) != Some(icon)
         && let Err(err) = shortcut::write(&link, exe, DESCRIPTION, icon)
     {
-        eprintln!("topsy: could not update the Send to entry's icon: {err}");
+        eprintln!("breve: could not update the Send to entry's icon: {err}");
     }
 }

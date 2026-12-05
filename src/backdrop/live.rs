@@ -5,7 +5,7 @@
 //! as they change. It goes in a non-topmost DirectComposition target under GPUI's topmost one,
 //! shifted so the part behind the window lines up with it. Unlike the host backdrop, its blur is
 //! ours to choose. A faint fixed grain over it, as on acrylic, keeps large flat areas from
-//! banding and reads as material. DWM does the work; topsy only moves the visual when the window
+//! banding and reads as material. DWM does the work; breve only moves the visual when the window
 //! moves, or when the displays change and the virtual screen with them.
 
 use std::cell::{Cell, RefCell};
@@ -178,14 +178,14 @@ fn shared(hwnd: HWND, cx: &mut gpui::App) -> windows::core::Result<Shared> {
         let class = WNDCLASSW {
             lpfnWndProc: Some(host_proc),
             hInstance: module.into(),
-            lpszClassName: w!("topsy-glass"),
+            lpszClassName: w!("breve-glass"),
             ..Default::default()
         };
         RegisterClassW(&class);
         let host = CreateWindowExW(
             WS_EX_TOOLWINDOW,
-            w!("topsy-glass"),
-            w!("topsy glass"),
+            w!("breve-glass"),
+            w!("breve glass"),
             WINDOW_STYLE(0),
             0,
             0,

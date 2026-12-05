@@ -1,4 +1,4 @@
-//! The volume keys, taken from Windows so only topsy's HUD shows. The keyboard hook (`keys`)
+//! The volume keys, taken from Windows so only breve's HUD shows. The keyboard hook (`keys`)
 //! swallows VolumeUp, VolumeDown and Mute and hands them to a thread here, which changes the
 //! default output device's volume by the device's own step, as Windows does, and reports where
 //! it got to.
@@ -31,7 +31,7 @@ static KEYS: OnceLock<mpsc::Sender<Key>> = OnceLock::new();
 pub fn start(report: impl Fn(f32, bool) + Send + 'static) {
     let (tx, rx) = mpsc::channel();
     let spawned = std::thread::Builder::new()
-        .name("topsy-volume".into())
+        .name("breve-volume".into())
         .spawn(move || {
             // SAFETY: COM for this thread only.
             let devices = unsafe {
@@ -40,7 +40,7 @@ pub fn start(report: impl Fn(f32, bool) + Send + 'static) {
             };
             let devices = match devices {
                 Ok(devices) => devices,
-                Err(err) => return eprintln!("topsy: no volume control: {err}"),
+                Err(err) => return eprintln!("breve: no volume control: {err}"),
             };
             // Only now does the hook take the keys; without a volume control Windows keeps them.
             KEYS.set(tx).log_err();
@@ -53,7 +53,7 @@ pub fn start(report: impl Fn(f32, bool) + Send + 'static) {
             }
         });
     if let Err(err) = spawned {
-        eprintln!("topsy: no volume control: {err}");
+        eprintln!("breve: no volume control: {err}");
     }
 }
 

@@ -35,7 +35,7 @@ pub const HELD: Duration = Duration::from_secs(24 * 3600);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Key {
     Download(u64),
-    /// A zip or an extraction of topsy's own.
+    /// A zip or an extraction of breve's own.
     Archive(u64),
     /// An audio device, by its container id, so its several endpoints count once.
     Device(String),

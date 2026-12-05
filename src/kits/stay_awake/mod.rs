@@ -2,7 +2,7 @@
 //! wheel of lengths in steps of ten minutes. Once started, a ring of ticks sweeps in around the
 //! mug and the chosen length becomes the countdown, with Pause and Stop. The rules are in
 //! `model::stay_awake`; the keeping is a power request (`win32::power`), held while it is on and
-//! dropped when it pauses or goes off, so quitting topsy lets the computer sleep again. A timed
+//! dropped when it pauses or goes off, so quitting breve lets the computer sleep again. A timed
 //! stay books one timer for its end; the countdown and its ticks are redrawn only while the card is
 //! drawn, and the motion only while it moves.
 

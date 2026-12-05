@@ -51,7 +51,7 @@ pub fn load(cache: &Path, host: &str) -> Option<Arc<RenderImage>> {
                     std::fs::write(&tmp, &png).and_then(|()| std::fs::rename(&tmp, cache))
                 });
             if let Err(err) = saved {
-                eprintln!("topsy: could not keep {host}'s icon: {err}");
+                eprintln!("breve: could not keep {host}'s icon: {err}");
             }
             png
         }

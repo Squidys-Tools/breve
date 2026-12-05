@@ -1,4 +1,4 @@
-//! Win32 resources for the build scripts of `topsy.exe` and `topsy-setup.exe`: written as a binary
+//! Win32 resources for the build scripts of `breve.exe` and `breve-setup.exe`: written as a binary
 //! `.res`, turned into an object by MinGW's `windres` and linked in. No `.rc` script, so no
 //! preprocessor.
 
@@ -14,8 +14,8 @@ const RT_GROUP_ICON: u16 = 14;
 /// A `.res` holding the build's icons (`app_icon::resources`): a release's dark and light, or a
 /// development build's blue one.
 pub fn icons() -> Vec<u8> {
-    println!("cargo:rerun-if-env-changed=TOPSY_RELEASE_VERSION");
-    let release = std::env::var_os("TOPSY_RELEASE_VERSION").is_some();
+    println!("cargo:rerun-if-env-changed=BREVE_RELEASE_VERSION");
+    let release = std::env::var_os("BREVE_RELEASE_VERSION").is_some();
     let mut out = Vec::new();
     resource(&mut out, 0, 0, &[]);
     for (group_id, style) in crate::app_icon::resources(release) {
@@ -62,7 +62,7 @@ pub fn version(out: &mut Vec<u8>, description: &str) {
         let bytes: Vec<u8> = value.iter().flat_map(|unit| unit.to_le_bytes()).collect();
         block(key, &bytes, value.len() as u16, 1, &[])
     };
-    let shown = std::env::var("TOPSY_RELEASE_VERSION").unwrap_or(env!("CARGO_PKG_VERSION").into());
+    let shown = std::env::var("BREVE_RELEASE_VERSION").unwrap_or(env!("CARGO_PKG_VERSION").into());
     // .NET, and so PowerShell, reads none of the strings without a FileVersion.
     let strings = [
         text("FileDescription", description),

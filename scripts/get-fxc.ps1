@@ -4,7 +4,7 @@
 param([switch]$Force)
 $ErrorActionPreference = 'Stop'
 $version = '10.0.28000.2957'
-$dest = Join-Path $env:LOCALAPPDATA 'topsy-build\fxc'
+$dest = Join-Path $env:LOCALAPPDATA 'breve-build\fxc'
 $fxc = Join-Path $dest 'fxc.exe'
 
 if (-not $Force) {
@@ -14,7 +14,7 @@ if (-not $Force) {
     if ($found) { "fxc.exe is already there: $found"; return }
 }
 
-$work = Join-Path $env:TEMP "topsy-fxc-$PID"
+$work = Join-Path $env:TEMP "breve-fxc-$PID"
 New-Item -ItemType Directory -Force $work | Out-Null
 try {
     $package = Join-Path $work 'sdk.zip'

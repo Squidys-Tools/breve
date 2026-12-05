@@ -214,11 +214,11 @@ impl Power {
     }
 }
 
-/// Everything topsy can tell about the Bluetooth devices on this machine, for a contributor
-/// adding one to the catalog. Written by topsy, read by `cargo devices`.
+/// Everything breve can tell about the Bluetooth devices on this machine, for a contributor
+/// adding one to the catalog. Written by breve, read by `cargo devices`.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Dump {
-    pub topsy: String,
+    pub breve: String,
     pub windows: String,
     pub devices: Vec<Dumped>,
 }
@@ -318,7 +318,7 @@ mod tests {
             ids: vec![r"BTHENUM\DEV_XXXXXXXXXXXX\7&1&BLUETOOTHDEVICE_XXXXXXXXXXXX".into(); 4],
         };
         let mut dump = Dump {
-            topsy: "0.1.0".into(),
+            breve: "0.1.0".into(),
             windows: "26100".into(),
             devices: vec![device("Bob’s Buds", true)],
         };

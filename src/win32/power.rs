@@ -24,7 +24,7 @@ impl KeepAwake {
             Flags: POWER_REQUEST_CONTEXT_SIMPLE_STRING,
             Reason: REASON_CONTEXT_0 {
                 // Windows only reads the reason, and copies it.
-                SimpleReasonString: PWSTR(w!("topsy: Stay Awake").as_ptr().cast_mut()),
+                SimpleReasonString: PWSTR(w!("breve: Stay Awake").as_ptr().cast_mut()),
             },
         };
         // SAFETY: `context` and its static string outlive the call.

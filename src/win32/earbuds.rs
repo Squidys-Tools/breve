@@ -116,7 +116,7 @@ impl IMMNotificationClient_Impl for Client_Impl {
 
 pub fn watch(report: impl Fn(Seen) + Send + 'static) {
     let spawned = std::thread::Builder::new()
-        .name("topsy-earbuds".into())
+        .name("breve-earbuds".into())
         .spawn(move || {
             let (tx, rx) = mpsc::channel();
             // SAFETY: COM for this thread; the client stays registered for the thread's life.
@@ -131,7 +131,7 @@ pub fn watch(report: impl Fn(Seen) + Send + 'static) {
             };
             let (devices, _client) = match devices {
                 Ok(devices) => devices,
-                Err(err) => return eprintln!("topsy: no audio device events: {err}"),
+                Err(err) => return eprintln!("breve: no audio device events: {err}"),
             };
             let mut watched: HashMap<String, Watched> = HashMap::new();
             let mut scanner: Option<BluetoothLEAdvertisementWatcher> = None;
@@ -249,7 +249,7 @@ pub fn watch(report: impl Fn(Seen) + Send + 'static) {
             }
         });
     if let Err(err) = spawned {
-        eprintln!("topsy: no audio device events: {err}");
+        eprintln!("breve: no audio device events: {err}");
     }
 }
 

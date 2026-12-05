@@ -1,17 +1,17 @@
 [package]
-name = "topsy"
+name = "breve"
 version = "0.1.0"
 edition = "2024"
 description = "A Droppy-style notch/island for Windows: jiggle a drag to get a file tray"
 license = "MIT"
-repository = "https://github.com/Squidys-Tools/topsy"
+repository = "https://github.com/Squidys-Tools/breve"
 
 [lints]
 workspace = true
 
 [dependencies]
 # The rules: pure, so they build and test without GPUI or Win32.
-model = { package = "topsy-model", path = "crates/model" }
+model = { package = "breve-model", path = "crates/model" }
 async-channel = "2"
 gpui = "0.2.2"
 # Background removal runs BiRefNet on the CPU: matrix products through gemm (pure Rust SIMD), spread with rayon.
@@ -38,7 +38,7 @@ zip = { version = "9", default-features = false, features = ["deflate-flate2-zli
 
 
 [dev-dependencies]
-model = { package = "topsy-model", path = "crates/model", features = ["test-support"] }
+model = { package = "breve-model", path = "crates/model", features = ["test-support"] }
 
 [workspace]
 members = ["crates/model", "crates/devices", "crates/setup"]

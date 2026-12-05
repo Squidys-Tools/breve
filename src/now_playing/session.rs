@@ -62,16 +62,16 @@ pub fn spawn(art_size: ArtSizes) -> async_channel::Receiver<Update> {
         return rx;
     }
     let spawned = std::thread::Builder::new()
-        .name("topsy-media".into())
+        .name("breve-media".into())
         .spawn(move || {
             win32::with_com(COINIT_MULTITHREADED, || {
                 if let Err(err) = run(&tx, &wake, &woken, art_size) {
-                    eprintln!("topsy: no media controls: {err}");
+                    eprintln!("breve: no media controls: {err}");
                 }
             })
         });
     if let Err(err) = spawned {
-        eprintln!("topsy: could not start media controls: {err}");
+        eprintln!("breve: could not start media controls: {err}");
     }
     rx
 }

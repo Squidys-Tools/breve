@@ -1,18 +1,18 @@
 # End-to-end check of the tray icon, its menu and start-with-Windows on a live desktop:
 #   the icon is registered in the notification area -> left click toggles the ledge -> right click
-#   opens the menu (a glass window of topsy's own) and its Options submenu of settings -> "Start with Windows" writes and then removes the real HKCU Run value ->
+#   opens the menu (a glass window of breve's own) and its Options submenu of settings -> "Start with Windows" writes and then removes the real HKCU Run value ->
 #   "Black notch" saves the look and turns it back -> "Show in Send to" writes and removes the
 #   SendTo shortcut -> Show ledge / Clear ledge -> right-clicking the notch opens the same menu ->
 #   Quit exits the app and takes the icon out of the notification area -> without a tray icon
-#   (TOPSY_NO_TRAY) right-clicking the notch quits instead, as there is no other way out.
-# Moves the real cursor for ~40s. Briefly edits HKCU\...\Run\topsy (start with Windows),
-# HKCU\Software\topsy\Look (the black notch), the SendTo folder's Breve.lnk and the shell's own "show this icon" flag for topsy under
+#   (BREVE_NO_TRAY) right-clicking the notch quits instead, as there is no other way out.
+# Moves the real cursor for ~40s. Briefly edits HKCU\...\Run\breve (start with Windows),
+# HKCU\Software\breve\Look (the black notch), the SendTo folder's Breve.lnk and the shell's own "show this icon" flag for breve under
 # HKCU\Control Panel\NotifyIconSettings; all are restored.
 # Works with an auto-hidden taskbar: the cursor is parked on the screen edge to bring it up.
-# usage: e2e-tray.ps1 [-Exe target\release\topsy.exe]
-param([string]$Exe = "$PSScriptRoot\..\target\release\topsy.exe")
+# usage: e2e-tray.ps1 [-Exe target\release\breve.exe]
+param([string]$Exe = "$PSScriptRoot\..\target\release\breve.exe")
 $ErrorActionPreference = 'Stop'
-Import-Module "$PSScriptRoot\lib\Topsy.psm1" -DisableNameChecking
+Import-Module "$PSScriptRoot\lib\Breve.psm1" -DisableNameChecking
 $Exe = (Resolve-Path $Exe).Path
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type @"
@@ -54,7 +54,7 @@ public static class Native {
     EnumWindows((h, l) => {
       uint p; GetWindowThreadProcessId(h, out p); if (p != pid || !IsWindowVisible(h)) return true;
       var s = new StringBuilder(256); GetClassName(h, s, 256);
-      if (s.ToString() == "topsy-tray") return true;
+      if (s.ToString() == "breve-tray") return true;
       var t = new StringBuilder(256); GetWindowText(h, t, 256);
       if (t.ToString() == "Breve menu" || t.ToString() == "Breve submenu") return true;
       found = h; return false; }, IntPtr.Zero);
@@ -64,10 +64,10 @@ public static class Native {
 "@
 $RunKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 
-$work = Join-Path $env:TEMP 'topsy-e2e-tray'
+$work = Join-Path $env:TEMP 'breve-e2e-tray'
 Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory $work | Out-Null
-$files = 'tray-a.txt', 'tray-b.txt' | ForEach-Object { $p = Join-Path $work $_; Set-Content $p "topsy $_"; $p }
+$files = 'tray-a.txt', 'tray-b.txt' | ForEach-Object { $p = Join-Path $work $_; Set-Content $p "breve $_"; $p }
 $appLog = Join-Path $work 'app.log'
 $shots = Join-Path (Split-Path $PSScriptRoot) 'shots'
 New-Item -ItemType Directory $shots -Force | Out-Null
@@ -84,11 +84,11 @@ function Island-Rect {
 function Island-Open { $r = Island-Rect; $r.Bottom - $r.Top -ge 100 * $scale }
 function Menu-Visible { [Native]::Titled($app.Id, 'Breve menu') -ne [IntPtr]::Zero }
 function Submenu-Visible { [Native]::Titled($app.Id, 'Breve submenu') -ne [IntPtr]::Zero }
-function Run-Value { (Get-ItemProperty -Path $RunKey -Name topsy -ErrorAction SilentlyContinue).topsy }
+function Run-Value { (Get-ItemProperty -Path $RunKey -Name breve -ErrorAction SilentlyContinue).breve }
 
 # Where the notification-area icon is, as the shell reports it; throws if it was never added.
 function Icon-Rect {
-    $tray = [Native]::WindowOf($app.Id, 'topsy-tray', $false)
+    $tray = [Native]::WindowOf($app.Id, 'breve-tray', $false)
     if ($tray -eq [IntPtr]::Zero) { throw 'the tray window does not exist' }
     $id = New-Object Native+NOTIFYICONIDENTIFIER
     $id.cbSize = [Runtime.InteropServices.Marshal]::SizeOf([type][Native+NOTIFYICONIDENTIFIER])
@@ -174,8 +174,8 @@ $IconMenu = { Icon-Click -Right }
 
 $hadRun = $null -ne (Run-Value)
 $savedRun = Run-Value
-Remove-ItemProperty -Path $RunKey -Name topsy -ErrorAction SilentlyContinue
-$LookKey = 'HKCU:\Software\topsy'
+Remove-ItemProperty -Path $RunKey -Name breve -ErrorAction SilentlyContinue
+$LookKey = 'HKCU:\Software\breve'
 function Look-Value { (Get-ItemProperty -Path $LookKey -Name Look -ErrorAction SilentlyContinue).Look }
 $savedLook = Look-Value
 Remove-ItemProperty -Path $LookKey -Name Look -ErrorAction SilentlyContinue
@@ -183,17 +183,17 @@ $SendToLink = Join-Path ([Environment]::GetFolderPath('SendTo')) 'Breve.lnk'
 $savedLink = if (Test-Path $SendToLink) { [IO.File]::ReadAllBytes($SendToLink) }
 Remove-Item $SendToLink -ErrorAction SilentlyContinue
 
-$topsyEnv = @{
-    TOPSY_LOG = '1'
+$breveEnv = @{
+    BREVE_LOG = '1'
     # Keep the notch down at rest, so there is something to right-click.
-    TOPSY_IDLE = 'peek'
-    TOPSY_SEED = $files -join ';'
-    TOPSY_STATE = Join-Path $work 'ledge.state'
+    BREVE_IDLE = 'peek'
+    BREVE_SEED = $files -join ';'
+    BREVE_STATE = Join-Path $work 'ledge.state'
     # A playing song adds a row to the open notch and moves what this clicks.
-    TOPSY_NO_MEDIA = '1'
-    TOPSY_NO_KITS = '1'
+    BREVE_NO_MEDIA = '1'
+    BREVE_NO_KITS = '1'
 }
-$app = Start-Topsy -Exe $Exe -Env $topsyEnv -Log $appLog
+$app = Start-Breve -Exe $Exe -Env $breveEnv -Log $appLog
 $failed = $null
 try {
     if (-not (Wait-Log $appLog 'seeded 2' 8000)) { throw 'the ledge was never seeded' }
@@ -285,10 +285,10 @@ try {
     if ($left -gt 3) { throw "the icon is still in the notification area after Quit ($left blue pixels)" }
 
     # 7. With no tray there is no menu, so right-clicking the notch quits: the only way out.
-    $app = Start-Topsy -Exe $Exe -Env ($topsyEnv + @{ TOPSY_NO_TRAY = '1' }) -Log (Join-Path $work 'notray.log')
+    $app = Start-Breve -Exe $Exe -Env ($breveEnv + @{ BREVE_NO_TRAY = '1' }) -Log (Join-Path $work 'notray.log')
     if (-not (Wait-Until { [Native]::IslandOf($app.Id) -ne [IntPtr]::Zero } 8000)) { throw 'the tray-less island never appeared' }
     Start-Sleep -Milliseconds 800
-    if ([Native]::WindowOf($app.Id, 'topsy-tray', $false) -ne [IntPtr]::Zero) { throw 'TOPSY_NO_TRAY still made a tray window' }
+    if ([Native]::WindowOf($app.Id, 'breve-tray', $false) -ne [IntPtr]::Zero) { throw 'BREVE_NO_TRAY still made a tray window' }
     $r = Island-Rect
     Click (($r.Left + $r.Right) / 2) (($r.Top + $r.Bottom) / 2) -Right
     if (-not (Wait-Until { $app.HasExited } 4000)) { throw 'right-clicking the notch of a tray-less app did not quit it' }
@@ -298,15 +298,15 @@ try {
     [Native]::keybd_event(0x1B, 0, 0, [UIntPtr]::Zero); [Native]::keybd_event(0x1B, 0, 2, [UIntPtr]::Zero)
 } finally {
     Start-Sleep -Milliseconds 200
-    Stop-Topsy $app
+    Stop-Breve $app
     # Leave the shell's icon flag and start-with-Windows exactly as they were found.
     if ($promoteKey) { if ($null -ne $hadPromoted) { Set-ItemProperty -Path $promoteKey -Name IsPromoted -Value $hadPromoted -Type DWord } else { Remove-ItemProperty -Path $promoteKey -Name IsPromoted -ErrorAction SilentlyContinue } }
     Move-Cursor ($screen.Width / 2) ($screen.Height / 2)
-    if ($hadRun) { Set-ItemProperty -Path $RunKey -Name topsy -Value $savedRun } else { Remove-ItemProperty -Path $RunKey -Name topsy -ErrorAction SilentlyContinue }
+    if ($hadRun) { Set-ItemProperty -Path $RunKey -Name breve -Value $savedRun } else { Remove-ItemProperty -Path $RunKey -Name breve -ErrorAction SilentlyContinue }
     if ($null -ne $savedLook) { Set-ItemProperty -Path $LookKey -Name Look -Value $savedLook } else { Remove-ItemProperty -Path $LookKey -Name Look -ErrorAction SilentlyContinue }
     if ($null -ne $savedLink) { [IO.File]::WriteAllBytes($SendToLink, $savedLink) } else { Remove-Item $SendToLink -ErrorAction SilentlyContinue }
 }
-"--- app log (render lines omitted)"; if (Test-Path $appLog) { Get-Content $appLog | Where-Object { $_ -notmatch 'topsy: render$' } }
+"--- app log (render lines omitted)"; if (Test-Path $appLog) { Get-Content $appLog | Where-Object { $_ -notmatch 'breve: render$' } }
 "--- Run value now: " + $(if ($null -eq (Run-Value)) { '(absent)' } else { Run-Value })
 "--- Look value now: " + $(if ($null -eq (Look-Value)) { '(absent)' } else { Look-Value })
 "--- Send to shortcut now: " + $(if (Test-Path $SendToLink) { 'present' } else { '(absent)' })

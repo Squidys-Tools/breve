@@ -1,5 +1,5 @@
 name: Add a headset
-description: Ask for a headset, earbuds or speaker to be recognised, with what topsy saw of it.
+description: Ask for a headset, earbuds or speaker to be recognised, with what breve saw of it.
 title: "Add a headset"
 labels: ["devices"]
 body:
@@ -23,9 +23,9 @@ body:
   - type: textarea
     id: dump
     attributes:
-      label: What topsy saw
+      label: What breve saw
       description: >-
-        Filled in by topsy's "Add my headset…". Bluetooth addresses are already blanked; remove any device here
+        Filled in by breve's "Add my headset…". Bluetooth addresses are already blanked; remove any device here
         that isn't the one you are asking for.
       render: json
     validations:

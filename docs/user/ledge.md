@@ -43,14 +43,14 @@ the ones already moved go back and the folder is removed.
 
 A screenshot taken with **Win+Shift+S** (or Print Screen, when it opens Snipping Tool) lands on the ledge as
 well as on the clipboard, and the notch opens to show it. Drag it straight into a chat, a mail or a folder. It is
-saved as a PNG in `%LOCALAPPDATA%\topsy\screenshots`, named as Snipping Tool names its own. A screenshot that
+saved as a PNG in `%LOCALAPPDATA%\breve\screenshots`, named as Snipping Tool names its own. A screenshot that
 has been on neither the ledge nor the [stash](stash.md) for a week is deleted when Breve starts, so save one
 you want to keep somewhere of your own. Turn it off with *Screenshots to the ledge* in
-[settings](settings.md) (`HKCU\Software\topsy\Screenshots`).
+[settings](settings.md) (`HKCU\Software\breve\Screenshots`).
 
 ## Good to know
 
-- The ledge is saved to `%LOCALAPPDATA%\topsy\shelf.txt` on every change and comes back on the next start.
+- The ledge is saved to `%LOCALAPPDATA%\breve\shelf.txt` on every change and comes back on the next start.
   Files moved or deleted since they were parked drop off the ledge.
 - There is no rename on the ledge: the notch never takes the keyboard. Rename a file from the
   [stash](stash.md).

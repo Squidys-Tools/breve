@@ -1,6 +1,6 @@
 //! Commands: what a person does from the tray icon, its menu and the open notch's capsule,
-//! by name, so a script or an agent can do it too. `topsy --do <command>` hands one to the
-//! running topsy through its inbox (`win32::inbox`), which does what the same click does.
+//! by name, so a script or an agent can do it too. `breve --do <command>` hands one to the
+//! running breve through its inbox (`win32::inbox`), which does what the same click does.
 
 use std::ffi::OsString;
 
@@ -94,18 +94,18 @@ fn page_name(page: Page) -> &'static str {
     }
 }
 
-/// `topsy --do <command>`: hand the command in `args` to the topsy running this exe. The exit
+/// `breve --do <command>`: hand the command in `args` to the breve running this exe. The exit
 /// code says whether it was taken.
 pub(crate) fn run(args: impl Iterator<Item = OsString>) -> i32 {
     let words: Vec<String> = args.map(|arg| arg.to_string_lossy().into_owned()).collect();
     if Command::parse(&words).is_none() {
-        eprintln!("topsy: no such command: {}", words.join(" "));
+        eprintln!("breve: no such command: {}", words.join(" "));
         return UNKNOWN;
     }
     if win32::inbox::command(&words) {
         DONE
     } else {
-        eprintln!("topsy: no topsy running this exe took the command");
+        eprintln!("breve: no breve running this exe took the command");
         NOT_RUNNING
     }
 }

@@ -1,6 +1,6 @@
 # GNU toolchain and `build.rs`
 
-topsy builds with the GNU toolchain (`x86_64-pc-windows-gnu`), pinned in `rust-toolchain.toml`, never MSVC.
+breve builds with the GNU toolchain (`x86_64-pc-windows-gnu`), pinned in `rust-toolchain.toml`, never MSVC.
 The binary imports `msvcrt.dll`, with no VCRUNTIME or MSVCP to install. How to set it up is in
 [Building](../operations/building.md); this page is why `build.rs` looks the way it does.
 
@@ -11,14 +11,14 @@ The binary imports `msvcrt.dll`, with no VCRUNTIME or MSVCP to install. How to s
 - **The icons are drawn in code and linked as a `.res`.** `build.rs` draws them (`crates/model/src/app_icon.rs`),
   writes them as a binary `.res`, and the same MinGW's `windres` turns it into an object linked into the exe, so no
   `.rc` script and no preprocessor are involved. Resource 1 is what Explorer shows for the exe and what GPUI's
-  windows load: dark in a release, blue in any other build (`TOPSY_RELEASE_VERSION` decides, and CI sets it for
+  windows load: dark in a release, blue in any other build (`BREVE_RELEASE_VERSION` decides, and CI sets it for
   every step, so the gates and the exe agree). A release also carries its light icon as 2, which the tray icon,
   the Start shortcut and Installed apps name by id when it is chosen. They are linked into every link, tests
-  included, so a test can check the icon made it in. `build/res.rs` does this for `topsy.exe` and
-  `topsy-setup.exe` both.
-- **`topsy-setup.exe` carries a manifest asking for `asInvoker`.** Without one, Windows takes an exe named like an
-  installer for one that needs an administrator, and asks for one. It embeds the `topsy.exe` named by
-  `TOPSY_SETUP_PAYLOAD` at build time, so it is built after topsy, as CI does; without the variable it carries
+  included, so a test can check the icon made it in. `build/res.rs` does this for `breve.exe` and
+  `breve-setup.exe` both.
+- **`breve-setup.exe` carries a manifest asking for `asInvoker`.** Without one, Windows takes an exe named like an
+  installer for one that needs an administrator, and asks for one. It embeds the `breve.exe` named by
+  `BREVE_SETUP_PAYLOAD` at build time, so it is built after breve, as CI does; without the variable it carries
   nothing and says so when run.
 - **`build.rs` stops an MSVC build.** A standalone Rust install (such as an MSVC one) ignores
   `rust-toolchain.toml`; `build.rs` fails it rather than let it through without the icon.

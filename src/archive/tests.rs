@@ -16,7 +16,7 @@ struct Scratch(PathBuf);
 
 impl Scratch {
     fn new(tag: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!("topsy-zip-{}-{tag}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("breve-zip-{}-{tag}", std::process::id()));
         fs::remove_dir_all(&dir).missing_ok().log_err();
         fs::create_dir_all(&dir).unwrap();
         Self(dir)

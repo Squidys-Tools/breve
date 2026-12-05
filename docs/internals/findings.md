@@ -9,7 +9,7 @@ take the foreground (AGENTS.md, rule 2 of what we never compromise on), and thes
   and `SetForegroundWindow` back to whatever had focus. After that nothing activates the island, including
   expanding the open notch mid-drag (checked in the e2e). The stash's window is made at launch for the same reason:
   made on the first jiggle, its creation would take the foreground from the app being dragged out of.
-- **`WS_EX_NOACTIVATE` only keeps a click from taking the foreground from another app.** While topsy holds the
+- **`WS_EX_NOACTIVATE` only keeps a click from taking the foreground from another app.** While breve holds the
   foreground itself (its clipboard palette is in front), a click on the island still made it the active window,
   as GPUI leaves `WM_MOUSEACTIVATE` to `DefWindowProc`. The island's window is subclassed to answer
   `MA_NOACTIVATE`.

@@ -6,7 +6,7 @@ session it shows an idle card of the same size, so the open notch doesn't jump w
 - **Event-driven only.** `src/now_playing/session.rs` subscribes to `SessionsChanged`, `CurrentSessionChanged` and
   every session's `PlaybackInfoChanged` (`model::sessions` picks the one shown from them), and the shown session's
   `MediaPropertiesChanged` and `TimelinePropertiesChanged`. WinRT raises them on thread-pool threads, whose handlers
-  only wake one `topsy-media` thread; it reads the session (and decodes the art, scaled down by WIC) and sends the
+  only wake one `breve-media` thread; it reads the session (and decodes the art, scaled down by WIC) and sends the
   result to the UI thread over a channel. Between events nothing runs (but for the progress bar and the level
   bars while they are on screen, below), and a change while the notch is hidden doesn't render.
 - **The progress bar** is carried forward from the app's last report of its position, which apps send rarely
@@ -29,7 +29,7 @@ session it shows an idle card of the same size, so the open notch doesn't jump w
 ## Floating player
 
 - **Its own window, made at launch**, hidden as a 1 px window with an empty region, for the stash's reason: made
-  later, its creation would take the foreground. `TOPSY_NO_MEDIA` makes none.
+  later, its creation would take the foreground. `BREVE_NO_MEDIA` makes none.
 - **Its own copy of what is playing.** `Media::apply` hands every update from the media thread to the player
   too, art included (`Update` is cheap to clone; the art is shared). The island never reads the player's entity
   in its render: GPUI redraws every window that read an entity whenever that entity notifies, so the island would
@@ -48,6 +48,6 @@ session it shows an idle card of the same size, so the open notch doesn't jump w
 - **The cover** is decoded once per track at a second, larger size beside the notch's art (the same thumbnail,
   two WIC transforms): the notch's small art would blur at the cover's size, and the cover is more texture
   than the notch needs.
-- **Saved** as `HKCU\Software\topsy\Player` (`x,y,size,open|closed`, `model::player`) when it opens, closes,
-  changes size, or stays put after a move. A run with `TOPSY_STATE` or `TOPSY_PLAYER` set neither reads nor
+- **Saved** as `HKCU\Software\breve\Player` (`x,y,size,open|closed`, `model::player`) when it opens, closes,
+  changes size, or stays put after a move. A run with `BREVE_STATE` or `BREVE_PLAYER` set neither reads nor
   writes it, so a live check never meets the developer's own player.

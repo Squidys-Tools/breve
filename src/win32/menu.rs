@@ -40,15 +40,15 @@ pub fn popup(entries: &[Entry]) -> Option<usize> {
         let class = WNDCLASSW {
             lpfnWndProc: Some(wndproc),
             hInstance: module.into(),
-            lpszClassName: w!("topsy-menu"),
+            lpszClassName: w!("breve-menu"),
             ..Default::default()
         };
         // Fails harmlessly once the class exists, from an earlier menu.
         RegisterClassW(&class);
         let owner = CreateWindowExW(
             WS_EX_TOOLWINDOW,
-            w!("topsy-menu"),
-            w!("topsy"),
+            w!("breve-menu"),
+            w!("breve"),
             WS_POPUP,
             0,
             0,

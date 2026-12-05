@@ -1,12 +1,12 @@
 # Building
 
-topsy builds with the **GNU toolchain** (`x86_64-pc-windows-gnu`), pinned in `rust-toolchain.toml`. No MSVC.
+breve builds with the **GNU toolchain** (`x86_64-pc-windows-gnu`), pinned in `rust-toolchain.toml`. No MSVC.
 Why `build.rs` does what it does is in [GNU toolchain and build.rs](../internals/toolchain.md).
 
 ```powershell
 cargo run                  # then hold the left mouse button on a file and jiggle it side to side
 cargo test <name>          # the tests for what you changed
-cargo test -p topsy-model  # just the rules, in seconds: no GPUI to build
+cargo test -p breve-model  # just the rules, in seconds: no GPUI to build
 scripts/check.ps1          # fmt, clippy, the full test suite and structure: the gates CI runs
 ```
 
@@ -35,9 +35,9 @@ Use a release build (`cargo build --release`) to judge anything about focus or f
 console app, and the console window it opens takes foreground focus at launch. Release builds use the GUI
 subsystem.
 
-To build the installer too, build topsy first, then `topsy-setup.exe` around it:
+To build the installer too, build breve first, then `breve-setup.exe` around it:
 
 ```powershell
 cargo build --release
-$env:TOPSY_SETUP_PAYLOAD = "$PWD\target\release\topsy.exe"; cargo build --release -p topsy-setup
+$env:BREVE_SETUP_PAYLOAD = "$PWD\target\release\breve.exe"; cargo build --release -p breve-setup
 ```

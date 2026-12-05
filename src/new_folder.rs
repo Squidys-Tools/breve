@@ -53,7 +53,7 @@ mod tests {
     impl Scratch {
         fn new(tag: &str) -> Self {
             let dir =
-                std::env::temp_dir().join(format!("topsy-gather-{}-{tag}", std::process::id()));
+                std::env::temp_dir().join(format!("breve-gather-{}-{tag}", std::process::id()));
             fs::remove_dir_all(&dir).missing_ok().log_err();
             fs::create_dir_all(&dir).unwrap();
             Self(dir)

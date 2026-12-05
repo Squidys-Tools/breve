@@ -60,7 +60,7 @@ pub fn watch(report: impl Fn(Reading) + Send + Sync + 'static) {
             )
         };
         if result != ERROR_SUCCESS {
-            eprintln!("topsy: no battery notifications for {setting:?}: {result:?}");
+            eprintln!("breve: no battery notifications for {setting:?}: {result:?}");
         }
     }
 }

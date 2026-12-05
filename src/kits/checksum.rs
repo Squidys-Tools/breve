@@ -37,12 +37,12 @@ impl Kit for State {
     ) -> Option<Effect> {
         let (sender, receiver) = async_channel::bounded(1);
         let spawned = std::thread::Builder::new()
-            .name("topsy-checksum".into())
+            .name("breve-checksum".into())
             .spawn(move || {
                 sender.send_blocking(sums(&paths)).log_err();
             });
         if let Err(err) = spawned {
-            eprintln!("topsy: no checksum thread: {err}");
+            eprintln!("breve: no checksum thread: {err}");
             return None;
         }
         cx.spawn(async move |_, cx| match receiver.recv().await {
@@ -89,7 +89,7 @@ mod tests {
 
     #[test]
     fn one_file_is_its_digest_and_several_are_sha256sum_lines() {
-        let dir = std::env::temp_dir().join(format!("topsy-checksum-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("breve-checksum-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let (abc, empty) = (dir.join("abc.txt"), dir.join("empty"));
         std::fs::write(&abc, "abc").unwrap();

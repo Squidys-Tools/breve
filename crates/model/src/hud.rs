@@ -1,5 +1,5 @@
 //! The HUDs that grow out of the notch when the volume, brightness or battery changes, a lock
-//! key is pressed, an update is ready, topsy starts for the first time or a zip failed: what each
+//! key is pressed, an update is ready, breve starts for the first time or a zip failed: what each
 //! one shows, and which battery changes and key presses are worth showing.
 
 use std::time::{Duration, Instant};
@@ -26,7 +26,7 @@ pub enum Hud {
     Battery(Battery),
     /// A newer nightly is downloaded; clicking the HUD opens the settings to restart into it.
     Update(Nightly),
-    /// topsy's first launch says where the notch is; clicking it opens the notch.
+    /// breve's first launch says where the notch is; clicking it opens the notch.
     Welcome,
     /// Caps Lock or Num Lock was just pressed.
     Lock(Lock),
@@ -104,7 +104,7 @@ pub struct Power {
 
 /// Follows the battery's and the saver's readings and says when one is worth a HUD: plugging
 /// in, falling below a low mark (or unplugging below it), reaching full on the charger, and the
-/// saver turning on or off. The first reading of each only sets the baseline, so starting topsy
+/// saver turning on or off. The first reading of each only sets the baseline, so starting breve
 /// shows nothing. A saver change that comes with a battery HUD joins it instead of following it.
 #[derive(Default)]
 pub struct BatteryWatch {

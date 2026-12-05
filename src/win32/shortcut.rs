@@ -108,10 +108,10 @@ mod tests {
 
     #[test]
     fn a_shortcut_round_trips_its_target() {
-        let dir = std::env::temp_dir().join(format!("topsy-test-{}-shortcut", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("breve-test-{}-shortcut", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let link = dir.join("topsy.lnk");
-        let exe = dir.join("topsy.exe");
+        let link = dir.join("breve.lnk");
+        let exe = dir.join("breve.exe");
         write(&link, &exe, "test", 1).unwrap();
         let read = target(&link);
         assert_eq!(icon(&link), Some(1));
@@ -125,9 +125,9 @@ mod tests {
 
     #[test]
     fn a_rename_never_overwrites_a_shortcut() {
-        let dir = std::env::temp_dir().join(format!("topsy-test-{}-rename", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("breve-test-{}-rename", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let (first, link) = (dir.join("topsy.lnk"), dir.join("Breve.lnk"));
+        let (first, link) = (dir.join("legacy.lnk"), dir.join("current.lnk"));
         std::fs::write(&first, "first").unwrap();
         let moved = rename(&first, &link).unwrap()
             && !first.exists()

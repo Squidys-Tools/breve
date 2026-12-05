@@ -140,7 +140,7 @@ pub(crate) fn stash_count() -> usize {
     STASH_COUNT.load(Ordering::Relaxed)
 }
 
-/// Make the hidden window foreground, so topsy keeps the right to bring a window of its own to
+/// Make the hidden window foreground, so breve keeps the right to bring a window of its own to
 /// the front (the clipboard strip) once the menu has closed.
 fn hold_foreground() {
     if let Some(hwnd) = window() {
@@ -183,7 +183,7 @@ pub fn spawn() -> async_channel::Receiver<TrayEvent> {
         return rx;
     }
     std::thread::Builder::new()
-        .name("topsy-tray".into())
+        .name("breve-tray".into())
         .spawn(|| unsafe { run() })
         .log_err();
     rx
@@ -197,7 +197,7 @@ unsafe fn run() {
         let class = WNDCLASSW {
             lpfnWndProc: Some(wndproc),
             hInstance: module.into(),
-            lpszClassName: w!("topsy-tray"),
+            lpszClassName: w!("breve-tray"),
             ..Default::default()
         };
         RegisterClassW(&class);
@@ -205,8 +205,8 @@ unsafe fn run() {
         // top-level windows get the "TaskbarCreated" broadcast.
         let Ok(hwnd) = CreateWindowExW(
             WS_EX_TOOLWINDOW,
-            w!("topsy-tray"),
-            w!("topsy"),
+            w!("breve-tray"),
+            w!("breve"),
             WS_POPUP,
             0,
             0,
@@ -217,7 +217,7 @@ unsafe fn run() {
             Some(module.into()),
             None,
         ) else {
-            eprintln!("topsy: could not create the tray window");
+            eprintln!("breve: could not create the tray window");
             return;
         };
         TASKBAR_CREATED.store(
@@ -268,7 +268,7 @@ unsafe fn add_icon(hwnd: HWND) {
         if !Shell_NotifyIconW(NIM_ADD, &data).as_bool() {
             // Explorer isn't up yet (we may have started at logon). It broadcasts
             // "TaskbarCreated" when it is, and the window procedure adds the icon then.
-            eprintln!("topsy: could not add the tray icon (yet)");
+            eprintln!("breve: could not add the tray icon (yet)");
             return;
         }
         // Version 4 reports the click position and keyboard activation properly.
@@ -327,7 +327,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
     }
 }
 
-/// Ask the UI thread for the menu at `at`. The click on the icon (or the notch) lets topsy
+/// Ask the UI thread for the menu at `at`. The click on the icon (or the notch) lets breve
 /// take the foreground now, so the hidden window takes it, for the menu to take from it.
 unsafe fn open_menu(hwnd: HWND, at: POINT) {
     let previous = crate::win32::foreground_window();

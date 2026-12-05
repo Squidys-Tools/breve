@@ -1,18 +1,18 @@
 # Headsets and the device catalog
 
-topsy recognises a headset by model through [`devices/catalog.toml`](../../devices/catalog.toml): each entry
+breve recognises a headset by model through [`devices/catalog.toml`](../../devices/catalog.toml): each entry
 gives a model its name, its shape and the rules that match it. A device no entry matches still shows, drawn as
 the shape its name and Bluetooth class suggest. The rules are in `crates/model/src/headset/`.
 
 ## Adding a headset
 
-The usual way is topsy's own: the tray icon's menu has *Add my headset…*, and so does `topsy.exe
---add-headset`. It writes `%LOCALAPPDATA%\topsy\add-headset\context.json` (the user's Bluetooth audio devices:
+The usual way is breve's own: the tray icon's menu has *Add my headset…*, and so does `breve.exe
+--add-headset`. It writes `%LOCALAPPDATA%\breve\add-headset\context.json` (the user's Bluetooth audio devices:
 names, product ids, class, battery and device ids, with Bluetooth addresses blanked) beside
 [`PLAYBOOK.md`](../../.github/devices/PLAYBOOK.md), then opens a console running the first of `claude`,
 `codex` or `agy` on `PATH`, told to follow the playbook. Without one, it opens a prefilled
 [*Add a headset*](../../.github/ISSUE_TEMPLATE/add-headset.yml) issue instead. The playbook is compiled into
-topsy and tells the agent to prefer the copy on `main`, so improving it helps old installs too.
+breve and tells the agent to prefer the copy on `main`, so improving it helps old installs too.
 
 By hand, with a `context.json` from that menu:
 
@@ -26,7 +26,7 @@ cargo devices check                     the catalog's checks, as the tests run t
 `cargo devices` is its own crate (`crates/devices`), depending only on `crates/model`, so it builds in seconds
 without GPUI.
 
-Then preview it: `TOPSY_FAKE_DEVICE=<slug>:80` (or `:L80,R75,C40` for earbuds that report each bud) shows the
+Then preview it: `BREVE_FAKE_DEVICE=<slug>:80` (or `:L80,R75,C40` for earbuds that report each bud) shows the
 entry connecting at startup, card and all, on a build with the new catalog ([Running](running.md)).
 
 ## What makes a good entry
@@ -41,13 +41,13 @@ entry connecting at startup, card and all, on a build with the new catalog ([Run
 
 ## Pictures
 
-A headset's card plays a turntable: 24 views a full turn apart, starting from a three-quarter view. topsy draws
+A headset's card plays a turntable: 24 views a full turn apart, starting from a three-quarter view. breve draws
 them itself, on the CPU, from the model's `model.glb` (`crates/model/src/headset/render/`), once per shape and
 display scale, in a background thread as the card first shows; the spin starts when they are ready. It draws in
 the studio Cycles uses (`devices/studio.py`: the camera, the five area lights and a dark world to reflect), so
 a model judged in Blender looks the same in the notch, at the card's real size on any display.
 
-What the glTF carries is all topsy draws: the final meshes, each material's Principled BSDF base colour,
+What the glTF carries is all breve draws: the final meshes, each material's Principled BSDF base colour,
 metallic and roughness *values*, and ambient occlusion `devices/export.py` bakes into the vertex colours.
 Procedural detail plugged into a material shows in Cycles only, so a part's look has to hold with its plain
 values; set them to its average look. The export brings the model under 24,000 triangles.
@@ -56,17 +56,17 @@ values; set them to its average look. The export brings the model under 24,000 t
   each a `build()`. The headphones and the speaker are modelled at real size with the helpers in `shapes.py`
   (lofted shells, swept parts). Both earbud shapes show their charging case, imported from a CC BY model kept
   as published in the shape's folder (`source.glb`, credited in its `LICENSE`), with logos and printing left
-  out and the finish set in code. Their `model.glb` is compiled into topsy, so every headset has a picture.
+  out and the finish set in code. Their `model.glb` is compiled into breve, so every headset has a picture.
   `cargo devices generic` exports all four, or one.
 - **A model of its own** goes in `devices/<slug>/model.blend`; `cargo devices render devices/<slug>` exports
   it. It must be the contributor's own work or CC0/CC-BY, with a `LICENSE` beside it; never a maker's
-  marketing render or CAD file. topsy doesn't download per-model pictures yet, so for now every headset shows
+  marketing render or CAD file. breve doesn't download per-model pictures yet, so for now every headset shows
   its shape's.
-- **What ships, without Blender:** `cargo devices preview <model.glb> <out.png> [size]` draws the turn as topsy
+- **What ships, without Blender:** `cargo devices preview <model.glb> <out.png> [size]` draws the turn as breve
   does, all 24 frames in one sheet.
 
 `cargo devices render` and `generic` need [Blender](https://www.blender.org) (`BLENDER=<path to blender.exe>`,
-or it is found on `PATH` or in its installer's folder). Blender is a contributor's tool: topsy never runs,
+or it is found on `PATH` or in its installer's folder). Blender is a contributor's tool: breve never runs,
 downloads or ships it, only the models it exported.
 
 ### Modelling loop

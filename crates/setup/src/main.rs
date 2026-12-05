@@ -1,5 +1,5 @@
-//! topsy-setup.exe, the nightly's download: it carries the release's topsy.exe, unpacks it into a
-//! folder of its own in %TEMP% and runs `topsy.exe --install`, which puts topsy in place for this
+//! breve-setup.exe, the nightly's download: it carries the release's breve.exe, unpacks it into a
+//! folder of its own in %TEMP% and runs `breve.exe --install`, which puts breve in place for this
 //! user and starts it (`src/install.rs`). Nothing to answer and no admin rights; only a failure
 //! shows anything.
 
@@ -11,8 +11,8 @@ use std::process::{Command, ExitCode};
 use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW};
 use windows::core::{HSTRING, w};
 
-/// The topsy.exe named by `TOPSY_SETUP_PAYLOAD` when this was built; empty without it.
-static TOPSY: &[u8] = include_bytes!(env!("TOPSY_PAYLOAD"));
+/// The breve.exe named by `BREVE_SETUP_PAYLOAD` when this was built; empty without it.
+static BREVE: &[u8] = include_bytes!(env!("BREVE_PAYLOAD"));
 
 fn main() -> ExitCode {
     match install() {
@@ -26,24 +26,24 @@ fn main() -> ExitCode {
 }
 
 fn install() -> io::Result<()> {
-    if TOPSY.is_empty() {
+    if BREVE.is_empty() {
         return Err(io::Error::other(
-            "This setup was built without topsy.exe in it.",
+            "This setup was built without breve.exe in it.",
         ));
     }
-    let dir = std::env::temp_dir().join(format!("topsy-setup-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("breve-setup-{}", std::process::id()));
     std::fs::create_dir_all(&dir)?;
-    let exe = dir.join("topsy.exe");
+    let exe = dir.join("breve.exe");
     let installed =
-        std::fs::write(&exe, TOPSY).and_then(|()| Command::new(&exe).arg("--install").status());
+        std::fs::write(&exe, BREVE).and_then(|()| Command::new(&exe).arg("--install").status());
     // A folder that can't go yet stays in %TEMP%, which Windows' own cleanup empties.
     drop(std::fs::remove_dir_all(&dir));
-    // topsy shows its own failures and still ends with 0, so anything else is a crash.
+    // breve shows its own failures and still ends with 0, so anything else is a crash.
     let status = installed?;
     if status.success() {
         return Ok(());
     }
     Err(io::Error::other(format!(
-        "topsy.exe --install ended with {status}."
+        "breve.exe --install ended with {status}."
     )))
 }

@@ -1,4 +1,4 @@
-//! The running topsy's inbox: a message-only window that another topsy, started later, hands its
+//! The running breve's inbox: a message-only window that another breve, started later, hands its
 //! launch to. Explorer's Send to brings paths for the ledge (as UTF-16 over `WM_COPYDATA`, each
 //! ended by a NUL); a plain launch from Start asks to be shown; `--uninstall` asks it to quit;
 //! `--do` brings a command's words (`command`), encoded as paths are.
@@ -21,14 +21,16 @@ use windows::core::{PCWSTR, w};
 use crate::command::Command;
 use crate::win32::process;
 
-const CLASS: PCWSTR = w!("topsy.inbox");
-/// Mark topsy's own messages, in case anything else sends the window `WM_COPYDATA`.
+const CLASS: PCWSTR = w!("breve.inbox");
+/// The class a topsy install's inbox answers to, from before the app was Breve.
+const LEGACY_CLASS: PCWSTR = w!("topsy.inbox");
+/// Mark breve's own messages, in case anything else sends the window `WM_COPYDATA`.
 const PATHS: usize = 0x7470_7379;
 const SHOW: usize = 0x7470_7380;
 const QUIT: usize = 0x7470_7381;
 const COMMAND: usize = 0x7470_7382;
 
-/// What a later launch hands the running topsy.
+/// What a later launch hands the running breve.
 #[derive(Debug, PartialEq)]
 pub enum Delivery {
     /// Paths from Explorer's Send to, for the ledge.
@@ -43,13 +45,13 @@ pub enum Delivery {
 
 static INBOX: OnceLock<async_channel::Sender<Delivery>> = OnceLock::new();
 
-/// A running topsy's inbox and its process. With `exe`, only a topsy running that exe, so a
+/// A running breve's inbox and its process. With `exe`, only a breve running that exe, so a
 /// development build never hands its launch to the installed one, or the other way round.
-fn find(exe: Option<&Path>) -> Option<(HWND, u32)> {
+fn find(class: PCWSTR, exe: Option<&Path>) -> Option<(HWND, u32)> {
     let mut after = None;
     loop {
         let hwnd =
-            unsafe { FindWindowExW(Some(HWND_MESSAGE), after, CLASS, PCWSTR::null()) }.ok()?;
+            unsafe { FindWindowExW(Some(HWND_MESSAGE), after, class, PCWSTR::null()) }.ok()?;
         let mut pid = 0;
         unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
         let matches = exe.is_none_or(|exe| {
@@ -83,18 +85,18 @@ fn send(hwnd: HWND, marker: usize, data: &[u16]) -> bool {
     sent.0 != 0 && taken == 1
 }
 
-/// Give `paths` to a topsy already running. False if there is none, or it didn't take them.
+/// Give `paths` to a breve already running. False if there is none, or it didn't take them.
 pub fn hand_off(paths: &[PathBuf]) -> bool {
     let data = encode(paths.iter().map(|path| path.as_os_str()));
-    find(None).is_some_and(|(hwnd, _)| send(hwnd, PATHS, &data))
+    find(CLASS, None).is_some_and(|(hwnd, _)| send(hwnd, PATHS, &data))
 }
 
-/// Show a topsy already running this exe. False if there is none, or it didn't answer.
+/// Show a breve already running this exe. False if there is none, or it didn't answer.
 pub fn show() -> bool {
     to_this_exe(SHOW, &[])
 }
 
-/// Hand a command's `words` to a topsy running this exe. False if there is none, or it didn't
+/// Hand a command's `words` to a breve running this exe. False if there is none, or it didn't
 /// take them.
 pub fn command(words: &[String]) -> bool {
     to_this_exe(COMMAND, &encode(words.iter().map(OsStr::new)))
@@ -103,16 +105,26 @@ pub fn command(words: &[String]) -> bool {
 fn to_this_exe(marker: usize, data: &[u16]) -> bool {
     std::env::current_exe()
         .ok()
-        .and_then(|exe| find(Some(&exe)))
+        .and_then(|exe| find(CLASS, Some(&exe)))
         .is_some_and(|(hwnd, _)| send(hwnd, marker, data))
 }
 
-/// Ask a topsy running `exe` to quit, and wait until it has.
+/// Ask a breve running `exe` to quit, and wait until it has.
 pub fn quit(exe: &Path) {
-    if let Some((hwnd, pid)) = find(Some(exe))
+    quit_in(CLASS, exe);
+}
+
+/// Ask a topsy running `exe` to quit: its inbox answers to the class from before the app was
+/// Breve. The install migration (`migrate`) is the only caller.
+pub fn quit_legacy(exe: &Path) {
+    quit_in(LEGACY_CLASS, exe);
+}
+
+fn quit_in(class: PCWSTR, exe: &Path) {
+    if let Some((hwnd, pid)) = find(class, Some(exe))
         && send(hwnd, QUIT, &[])
     {
-        process::wait_for_exit(pid);
+        process::wait_for_exit_within(pid, 10_000);
     }
 }
 
@@ -123,10 +135,10 @@ pub fn spawn() -> async_channel::Receiver<Delivery> {
         return rx;
     }
     let spawned = std::thread::Builder::new()
-        .name("topsy-inbox".into())
+        .name("breve-inbox".into())
         .spawn(|| unsafe { run() });
     if let Err(err) = spawned {
-        eprintln!("topsy: no inbox for Send to: {err}");
+        eprintln!("breve: no inbox for Send to: {err}");
     }
     rx
 }
@@ -158,7 +170,7 @@ unsafe fn run() {
             None,
         );
         if let Err(err) = created {
-            eprintln!("topsy: no inbox for Send to: {err}");
+            eprintln!("breve: no inbox for Send to: {err}");
             return;
         }
         let mut msg = MSG::default();

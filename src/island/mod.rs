@@ -283,7 +283,7 @@ impl Render for Island {
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(|_, _: &MouseDownEvent, _window, cx| {
-                    // Without a tray icon (TOPSY_NO_TRAY, or it could not start) there is no menu,
+                    // Without a tray icon (BREVE_NO_TRAY, or it could not start) there is no menu,
                     // and this would otherwise leave no way to quit.
                     if !tray::show_menu() {
                         cx.quit();

@@ -29,7 +29,7 @@ use model::spring::{Spring, SpringConfig};
 
 pub(crate) use view::COVER;
 
-const SAVED: RegString<'static> = RegString::new(r"Software\topsy", "Player");
+const SAVED: RegString<'static> = RegString::new(r"Software\breve", "Player");
 /// Where it springs out from, as a share of its size.
 const FLY_IN_FROM: f32 = 0.82;
 /// A move is saved once the player has stayed put this long.

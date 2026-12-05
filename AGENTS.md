@@ -1,6 +1,6 @@
-# topsy
+# breve
 
-topsy is a free, open-source take on [Droppy](https://getdroppy.app) for Windows: a glass island at the top of
+breve is a free, open-source take on [Droppy](https://getdroppy.app) for Windows: a glass island at the top of
 the screen that holds files, shows what is playing and keeps the clipboard. Native Rust on
 [GPUI](https://crates.io/crates/gpui), with raw Win32 through the `windows` crate. The docs are indexed in
 [docs/README.md](docs/README.md); read the internals pages that touch your change before you change it, and
@@ -16,8 +16,8 @@ the screen that holds files, shows what is playing and keeps the clipboard. Nati
 3. **Native feel.** Real acrylic, spring motion, behaviour that matches Explorer (drag out, open, copy/move as
    the target decides). If it looks or acts like a web page in a window, it is wrong.
 4. **Open.** MIT, permissive dependencies only. Check a new crate's license before adding it. The exception is
-   a mature tool topsy downloads on first use (FFmpeg, ImageMagick, pdfium): it may carry another licence, since
-   it is fetched from its own release, never bundled, and nothing of it is compiled into topsy.
+   a mature tool breve downloads on first use (FFmpeg, ImageMagick, pdfium): it may carry another licence, since
+   it is fetched from its own release, never bundled, and nothing of it is compiled into breve.
 
 ## Taste
 
@@ -31,10 +31,12 @@ unsurprising. Measure twice, cut once, and YAGNI. Honor the developer's intent m
 
 ## Glossary
 
-- **you**: the agent reading this file. **we**: the developer and the agents working on topsy. **user**: someone
-  running topsy.
-- **Breve**: the app's name wherever a user reads it. It stays **topsy** in the code, the exe, the `TOPSY_*`
-  switches, the repository, window classes and saved state (`Software\topsy`, `%LOCALAPPDATA%\topsy`).
+- **you**: the agent reading this file. **we**: the developer and the agents working on breve. **user**: someone
+  running breve.
+- **Breve**: the app's name, spelled `breve` in the code, the exe, the `BREVE_*` switches,
+  the repository, window classes and saved state (`Software\breve`, `%LOCALAPPDATA%\breve`). It
+  was topsy before; what a topsy install kept moves over at the first launch of a Breve one
+  (`src/migrate.rs`).
 - **island**: the whole app window at the top of the screen. The OS window *is* the notch
   ([Notch](docs/internals/notch.md)).
 - **notch**: the island's shape, hanging from the top edge. **hidden**: folded away, the resting state. **peek**: the
@@ -49,7 +51,7 @@ unsurprising. Measure twice, cut once, and YAGNI. Honor the developer's intent m
   ([Kits](docs/internals/kits.md)). The cards on the Kits page are the first kits.
 - **glance**: a live status in the notch (downloads, headsets, timers), after Droppy's Live Activities
   (`src/glance/`).
-- Feature names are topsy's own, not Droppy's. Persisted names (registry values, saved files, kit ids) keep
+- Feature names are breve's own, not Droppy's. Persisted names (registry values, saved files, kit ids) keep
   their first spelling, so a rename never loses a setting.
 
 ## Hard constraints
@@ -60,18 +62,18 @@ unsurprising. Measure twice, cut once, and YAGNI. Honor the developer's intent m
 - **GNU toolchain** (`x86_64-pc-windows-gnu`, pinned in `rust-toolchain.toml`). Never switch to MSVC or add
   MSVC-only steps. `build.rs` exists because of this; read [GNU toolchain](docs/internals/toolchain.md) before
   touching it.
-- The developer often tests from a machine without admin rights, using the CI artifact `topsy-windows-gnu`
+- The developer often tests from a machine without admin rights, using the CI artifact `breve-windows-gnu`
   (uploaded for `main` and for runs started by hand, not for PRs). CI is part of the product: keep it green and
   keep the artifact working.
 
 ## The ways to hurt yourself
 
-1. **Killing by name.** Never `Stop-Process -Name topsy`, `taskkill /im topsy.exe`, or kill a PID found by
-   matching a name or path. The developer's own topsy may be running (it can start with Windows), and other
+1. **Killing by name.** Never `Stop-Process -Name breve`, `taskkill /im breve.exe`, or kill a PID found by
+   matching a name or path. The developer's own breve may be running (it can start with Windows), and other
    worktrees run theirs. Stop only a PID you captured when you started it, as the scripts do.
-2. **Touching real user state.** `HKCU\...\CurrentVersion\Run\topsy`, `HKCU\Software\topsy` and the shell's
+2. **Touching real user state.** `HKCU\...\CurrentVersion\Run\breve`, `HKCU\Software\breve` and the shell's
    `NotifyIconSettings` are the developer's live settings. Unit tests use a scratch key
-   (`Software\topsy-test-<pid>-<tag>`, see `src/autostart.rs`); a live check that has to touch the real value
+   (`Software\breve-test-<pid>-<tag>`, see `src/autostart.rs`); a live check that has to touch the real value
    must restore it in a `finally`.
 3. **Pumping messages inside a GPUI handler.** Anything that runs a message loop (`DoDragDrop`, `ShellExecute`,
    modal dialogs, `TrackPopupMenu`) re-enters GPUI while the app is borrowed and aborts the process. Run it from
@@ -95,13 +97,13 @@ calling work done, walk this list and say which entries applied:
   shared statics are atomics, `OnceLock` or a `Mutex`, never `static mut`.
 - **Displays.** Multi-monitor and non-100% DPI are real. Use the scale factor; never hard-code pixels as
   physical.
-- **Test switches.** The `TOPSY_*` env vars must keep working; a new one is a field in `src/config.rs` and a row
+- **Test switches.** The `BREVE_*` env vars must keep working; a new one is a field in `src/config.rs` and a row
   in [Running](docs/operations/running.md).
 - **Docs.** Check whether the change makes a doc wrong (see Documentation).
 
 ## How it works
 
-Win32 delivers the outside world on threads of topsy's own: the low-level mouse and keyboard hooks, the tray
+Win32 delivers the outside world on threads of breve's own: the low-level mouse and keyboard hooks, the tray
 icon's hidden window, the media session, the clipboard listener, power and WMI events. Each thread does only its
 Win32 part and sends a plain event to the UI thread over an `async_channel`. There a foreground task hands it to
 the pure rules in `crates/model` (the jiggle detector, the edge, the ledge, the spring), and the view renders what
@@ -111,12 +113,12 @@ they decide. Work that blocks or pumps messages goes back out to a `cx.spawn` ta
 
 - `crates/model`: the rules, a crate of their own (`model::` in the app). Pure and unit tested: no `windows`,
   `gpui`, clock or environment. A feature's logic starts here with its tests; the glue that feeds it events and
-  draws its result stays thin. `cargo test -p topsy-model` runs them in seconds, without building GPUI. A helper
+  draws its result stays thin. `cargo test -p breve-model` runs them in seconds, without building GPUI. A helper
   only tests use is `#[cfg(any(test, feature = "test-support"))]`, so the app's tests can reach it too.
 - `src/win32/`: Win32 glue GPUI doesn't expose, a file per job (`window`, `dragdrop`, `hook`, `shell`, `menu`,
   `clipboard`, …).
 - `src/island/`: the island view, its modes and springs, the ledge's chips, the open notch's layout and pages, and the
-  entry points features reach it through. `src/app.rs`: the app's wiring. `src/config.rs`: every `TOPSY_*` switch.
+  entry points features reach it through. `src/app.rs`: the app's wiring. `src/config.rs`: every `BREVE_*` switch.
 - One file or folder per feature beside them: `glance/`, `stash/`, `clipboard/`, `now_playing/`, `settings/`,
   `transform/`, `kits/`, `hud.rs`, `tray/` (the tray icon). Each module's doc comment says what it owns. A
   feature keeps its logic on its own types and never adds methods to `Island`; how a feature is wired in, and every
