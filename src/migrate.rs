@@ -14,6 +14,8 @@ use windows::Win32::System::Registry::{
 };
 use windows::core::{PCWSTR, PWSTR, Result};
 
+use model::clipboard::{Content, Entry};
+
 use crate::autostart::{self, RUN_KEY, RegString};
 use crate::log::{LogErr, MissingOk};
 use crate::win32::registry::{Key, check};
@@ -111,7 +113,68 @@ fn move_state() {
     if state.exists() || !legacy.exists() {
         return;
     }
-    fs::rename(&legacy, &state).log_err();
+    if fs::rename(&legacy, &state).log_err().is_some() {
+        rebase_state_paths(&legacy, &state);
+    }
+}
+
+/// The persisted state holds absolute paths (a parked screenshot is the common one), which the
+/// rename just moved. Rewrite them, or restoration prunes them as missing and the screenshot
+/// sweep deletes the captures they meant.
+fn rebase_state_paths(legacy: &Path, state: &Path) {
+    for file in ["shelf.txt", "basket.txt"] {
+        rebase_lines(&state.join(file), legacy, state).log_err();
+    }
+    let clipboard = state.join("clipboard");
+    if let Ok(files) = fs::read_dir(clipboard) {
+        for file in files.filter_map(std::result::Result::ok) {
+            rebase_entry(&file.path(), legacy, state).log_err();
+        }
+    }
+}
+
+/// The paths in `file`, one per line as the ledge and the stash keep them, rebased from
+/// `legacy` to `state`. The full absolute start of the legacy dir can't appear inside another
+/// path, so matching it with its separator after it never touches a sibling (`topsy-backup`).
+fn rebase_lines(file: &Path, legacy: &Path, state: &Path) -> std::io::Result<()> {
+    let text = match fs::read_to_string(file) {
+        Ok(text) => text,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(err) => return Err(err),
+    };
+    let (from, to) = (
+        format!("{}\\", legacy.display()),
+        format!("{}\\", state.display()),
+    );
+    if !text.contains(&from) {
+        return Ok(());
+    }
+    fs::write(file, text.replace(&from, &to))
+}
+
+/// A clipboard entry's files rebased the same way, in place, if it keeps any.
+fn rebase_entry(file: &Path, legacy: &Path, state: &Path) -> std::io::Result<()> {
+    if file.extension().is_none_or(|ext| ext != "json") {
+        return Ok(());
+    }
+    let Ok(mut entry) = serde_json::from_slice::<Entry>(&fs::read(file)?) else {
+        return Ok(());
+    };
+    let Content::Files(paths) = &mut entry.content else {
+        return Ok(());
+    };
+    let mut moved = false;
+    for path in paths.iter_mut() {
+        if let Ok(rest) = path.strip_prefix(legacy) {
+            *path = state.join(rest);
+            moved = true;
+        }
+    }
+    if !moved {
+        return Ok(());
+    }
+    let json = serde_json::to_vec(&entry).map_err(std::io::Error::other)?;
+    fs::write(file, json)
 }
 
 fn move_start_with_windows() {
@@ -315,5 +378,63 @@ mod tests {
         move_value(&legacy, &current);
         assert_eq!(current.value().as_deref(), Some(r#""C:\new\breve.exe""#));
         assert_eq!(legacy.value(), None);
+    }
+    #[test]
+    fn persisted_paths_rebase_to_the_new_state_dir() {
+        let dir = std::env::temp_dir().join(format!("breve-test-{}-rebase", std::process::id()));
+        let legacy = dir.join("topsy");
+        let state = dir.join("breve");
+        fs::create_dir_all(&state).unwrap();
+        let shelf = state.join("shelf.txt");
+        let shot = legacy.join("screenshots").join("shot.png");
+        let outside = Path::new(r"D:\elsewhere\file.txt");
+        let sibling = legacy.parent().unwrap().join("topsy-backup").join("x.txt");
+        let text = format!(
+            "{}\n{}\n{}\n",
+            shot.display(),
+            outside.display(),
+            sibling.display()
+        );
+        fs::write(&shelf, &text).unwrap();
+
+        rebase_lines(&shelf, &legacy, &state).unwrap();
+
+        let back = fs::read_to_string(&shelf).unwrap();
+        let mut lines = back.lines();
+        let rebased = state.join("screenshots").join("shot.png");
+        assert_eq!(lines.next(), Some(rebased.to_str().unwrap()));
+        assert_eq!(lines.next(), Some(outside.to_str().unwrap()));
+        assert_eq!(lines.next(), Some(sibling.to_str().unwrap()));
+        fs::remove_dir_all(&dir).missing_ok().log_err();
+    }
+
+    #[test]
+    fn a_clipboard_entrys_files_rebase_too() {
+        let dir = std::env::temp_dir().join(format!("breve-test-{}-entry", std::process::id()));
+        let legacy = dir.join("topsy");
+        let state = dir.join("breve");
+        fs::create_dir_all(&state).unwrap();
+        let file = state.join("1.json");
+        let entry = Entry {
+            id: 1,
+            content: Content::Files(vec![
+                legacy.join("screenshots").join("shot.png"),
+                PathBuf::from(r"D:\elsewhere\file.txt"),
+            ]),
+            app: None,
+            copied: 1,
+            pinned: false,
+        };
+        fs::write(&file, serde_json::to_vec(&entry).unwrap()).unwrap();
+
+        rebase_entry(&file, &legacy, &state).unwrap();
+
+        let back: Entry = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+        let Content::Files(paths) = &back.content else {
+            panic!("files stayed files");
+        };
+        assert_eq!(paths[0], state.join("screenshots").join("shot.png"));
+        assert_eq!(paths[1], PathBuf::from(r"D:\elsewhere\file.txt"));
+        fs::remove_dir_all(&dir).missing_ok().log_err();
     }
 }
