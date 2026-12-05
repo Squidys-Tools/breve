@@ -12,7 +12,7 @@ public static class Dpi { [DllImport("user32.dll")] public static extern bool Se
 [void][Dpi]::SetProcessDPIAware()
 
 $f = New-Object System.Windows.Forms.Form
-$f.Text = 'topsy-glass-backdrop'
+$f.Text = 'breve-glass-backdrop'
 $f.FormBorderStyle = 'None'; $f.StartPosition = 'Manual'; $f.ShowInTaskbar = $false
 $f.TopMost = $true
 $f.Location = New-Object System.Drawing.Point(($CenterX - 400), $Top)

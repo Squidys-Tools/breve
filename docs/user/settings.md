@@ -23,59 +23,59 @@ on the page, and the other way round.
 
 ## Settings
 
-- **Black notch** draws the notch plain black instead of glass. Saved in `HKCU\Software\topsy\Look`.
+- **Black notch** draws the notch plain black instead of glass. Saved in `HKCU\Software\breve\Look`.
 - **Live glass** keeps what the open notch bends up to date as the screen behind it changes. Without it the glass
   shows what was there when the notch opened. It uses a little graphics power while the notch is open. The floating
   player's glass always follows the screen, more slowly while the pointer is away from it. Saved in
-  `HKCU\Software\topsy\Lens`.
+  `HKCU\Software\breve\Lens`.
 - **Start with Windows** starts Breve when you sign in. It is off until you turn it on, needs no admin rights,
-  and writes `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\topsy`. If you move `topsy.exe`, the entry
+  and writes `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\breve`. If you move `breve.exe`, the entry
   follows it the next time you start it.
 - **Show in Send to** adds Breve to Explorer's *Send to* menu (a `Breve.lnk` in
   `%APPDATA%\Microsoft\Windows\SendTo`). Sending files to Breve parks them on the [ledge](ledge.md) and opens
   the notch, whether Breve is running or not. Off until you turn it on.
 - **Clipboard history** and how long it is kept; see [Clipboard history](clipboard-history.md).
 - **Screenshots to the ledge** parks each Win+Shift+S capture on the ledge; see [Screenshots](ledge.md#screenshots).
-  On until you turn it off. Saved in `HKCU\Software\topsy\Screenshots`.
+  On until you turn it off. Saved in `HKCU\Software\breve\Screenshots`.
 - **Quick convert** opens a ring of conversions for the files selected in Explorer when you press its shortcut,
   Alt+F unless you change it beside the switch; see [Quick convert](quick-convert.md). Off until you turn it on.
 - **Volume HUD** lets Breve take the volume keys; see [HUDs](huds.md).
 - **Caps Lock HUD** shows Caps Lock and Num Lock going on or off; see [HUDs](huds.md).
 - **Glance** shows downloads, Bluetooth audio and running timers in the notch; see [Glance](glance.md).
 - **Check for updates** keeps a nightly build up to date; see below. On until you turn it off. Saved in
-  `HKCU\Software\topsy\Updates`.
+  `HKCU\Software\breve\Updates`.
 - **App icon** is *Dark*, *Light* or *Auto*, which matches the taskbar and changes with it. It sets the icon in
-  the notification area, in Start and in Installed apps; Explorer shows `topsy.exe` itself dark either way. A
+  the notification area, in Start and in Installed apps; Explorer shows `breve.exe` itself dark either way. A
   build from source or from CI is always blue, so you can tell it from a nightly. Saved in
-  `HKCU\Software\topsy\Icon`.
+  `HKCU\Software\breve\Icon`.
 
 ## Updates
 
 A nightly build looks for a newer nightly when it starts and every 4 hours, and downloads it quietly into
-`%LOCALAPPDATA%\topsy\update`. When one is ready the notch shows *Update ready* for a few seconds; click it for
+`%LOCALAPPDATA%\breve\update`. When one is ready the notch shows *Update ready* for a few seconds; click it for
 the settings page's About, then *Restart to update*. The tray icon's menu has *Restart to update* too. Breve swaps
-its own `topsy.exe` and starts again; *Start with Windows* keeps working. An update you don't restart into is
+its own `breve.exe` and starts again; *Start with Windows* keeps working. An update you don't restart into is
 installed the next time Breve starts.
 
 Only nightlies update. A build from source or from CI never does.
 
 ## Start and uninstalling
 
-`topsy-setup.exe` installs Breve in `%LOCALAPPDATA%\Programs\topsy` and starts it; a Breve already running from
+`breve-setup.exe` installs Breve in `%LOCALAPPDATA%\Programs\breve` and starts it; a Breve already running from
 there quits first, and the new one starts in its place. A nightly puts itself in Start (a `Breve.lnk` in
 `%APPDATA%\Microsoft\Windows\Start Menu\Programs`) and in *Settings > Apps > Installed apps* the first time it
-runs, so Start's search and launchers such as Raycast find it. Starting it again while it runs opens the ledge. If you move `topsy.exe`, both follow it the next time you
+runs, so Start's search and launchers such as Raycast find it. Starting it again while it runs opens the ledge. If you move `breve.exe`, both follow it the next time you
 start it.
 
-*Uninstall* in Installed apps quits Breve, removes it from Start, startup and *Send to*, and deletes `topsy.exe`.
-Your ledge, clipboard history and settings stay in `%LOCALAPPDATA%\topsy` and `HKCU\Software\topsy`; delete
-them by hand if you want them gone. Breve was first called topsy, and its exe, folders and settings keep that
-name.
+*Uninstall* in Installed apps quits Breve, removes it from Start, startup and *Send to*, and deletes `breve.exe`.
+Your ledge, clipboard history and settings stay in `%LOCALAPPDATA%\breve` and `HKCU\Software\breve`; delete
+them by hand if you want them gone. Breve was first called topsy: a topsy install, its settings and its state
+move over on the first launch of a Breve one.
 
 ## From a script
 
-Most of the tray icon's menu can be done from a script or a launcher: `topsy.exe --do open ledge`,
-`--do fold`, `--do set black on`. Breve does it as if you had clicked, and never takes the focus. The full list is in [Running](../operations/running.md#driving-a-running-topsy).
+Most of the tray icon's menu can be done from a script or a launcher: `breve.exe --do open ledge`,
+`--do fold`, `--do set black on`. Breve does it as if you had clicked, and never takes the focus. The full list is in [Running](../operations/running.md#driving-a-running-breve).
 
 ## Quitting
 

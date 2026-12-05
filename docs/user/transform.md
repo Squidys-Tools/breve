@@ -33,7 +33,7 @@ numbered rather than overwriting, and parked on the ledge. Only *Rename* changes
 ## Tools downloaded on first use
 
 The work is done by mature tools that Breve downloads the first time an action needs them, into
-`%LOCALAPPDATA%\topsy\tools`: FFmpeg (video, audio and HEIC, about 115 MB), ImageMagick and oxipng (images),
+`%LOCALAPPDATA%\breve\tools`: FFmpeg (video, audio and HEIC, about 115 MB), ImageMagick and oxipng (images),
 pdfium (PDF pages) and a background-removal model (about 178 MB). The card says *Getting FFmpeg…* while it
 downloads. Everything runs on this PC; nothing is uploaded.
 

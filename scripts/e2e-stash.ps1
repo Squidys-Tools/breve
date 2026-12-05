@@ -6,10 +6,10 @@
 #   Share opens Windows' share sheet for the file, which is then closed.
 # Moves the real cursor and types into the stash for ~20s. Use a release build: a debug build's
 # console takes the focus.
-# usage: e2e-stash.ps1 [-Exe target\release\topsy.exe]
-param([string]$Exe = "$PSScriptRoot\..\target\release\topsy.exe")
+# usage: e2e-stash.ps1 [-Exe target\release\breve.exe]
+param([string]$Exe = "$PSScriptRoot\..\target\release\breve.exe")
 $ErrorActionPreference = 'Stop'
-Import-Module "$PSScriptRoot\lib\Topsy.psm1" -DisableNameChecking
+Import-Module "$PSScriptRoot\lib\Breve.psm1" -DisableNameChecking
 $Exe = (Resolve-Path $Exe).Path
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type @"
@@ -68,7 +68,7 @@ public static class Native {
       uint p; RECT r; GetWindowThreadProcessId(h, out p);
       if (p != pid || !IsWindowVisible(h) || !GetWindowRect(h, out r)) return true;
       var s = new StringBuilder(256); GetClassName(h, s, 256);
-      if (s.ToString() == "#32768" || s.ToString() == "topsy-tray") return true;
+      if (s.ToString() == "#32768" || s.ToString() == "breve-tray") return true;
       var t = new StringBuilder(256); GetWindowText(h, t, 256);
       if (t.ToString() == "Breve menu" || t.ToString() == "Breve submenu") return true;
       if (island ? (r.Top == 0 && r.Right - r.Left > 20) : r.Top > 0) { found = h; return false; }
@@ -77,14 +77,14 @@ public static class Native {
   }
 }
 "@
-$work = Join-Path $env:TEMP 'topsy-e2e-stash'
+$work = Join-Path $env:TEMP 'breve-e2e-stash'
 Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory $work | Out-Null
 $first = Join-Path $work 'IMG_0042.txt'
 $second = Join-Path $work 'notes.txt'
 $renamed = Join-Path $work 'beach.txt'
 $gone = Join-Path $work 'gone-meanwhile.txt'
-Set-Content $first 'topsy stash a'; Set-Content $second 'topsy stash b'
+Set-Content $first 'breve stash a'; Set-Content $second 'breve stash b'
 $state = Join-Path $work 'ledge.state'
 $stashState = Join-Path $work 'ledge.basket'
 Set-Content $stashState "$first`n$gone`n$second" -Encoding utf8NoBOM
@@ -114,7 +114,7 @@ function Use-Menu([scriptblock]$open, [byte]$key, $what) {
     Tap-Key $key
     if (-not (Wait-Until { [Native]::WindowOf($app.Id, '#32768') -eq [IntPtr]::Zero } 2000)) { throw "the menu did not close ($what)" }
 }
-# The tray icon's menu (here from the notch): a window of topsy's own, not a Win32 menu.
+# The tray icon's menu (here from the notch): a window of breve's own, not a Win32 menu.
 function Use-TrayMenu([scriptblock]$open, [byte]$key, $what) {
     & $open
     if (-not (Wait-Until { [Native]::Titled($app.Id, 'Breve menu') -ne [IntPtr]::Zero } 2500)) { throw "the menu did not open ($what)" }
@@ -123,12 +123,12 @@ function Use-TrayMenu([scriptblock]$open, [byte]$key, $what) {
     if (-not (Wait-Until { [Native]::Titled($app.Id, 'Breve menu') -eq [IntPtr]::Zero } 2000)) { throw "the menu did not close ($what)" }
 }
 function Start-App {
-    $script:app = Start-Topsy -Exe $Exe -Env $topsyEnv -Log $appLog
+    $script:app = Start-Breve -Exe $Exe -Env $breveEnv -Log $appLog
     if (-not (Wait-Log $appLog 'restored' 8000)) { throw 'the app never started' }
     Start-Sleep -Milliseconds 800
 }
 
-$topsyEnv = @{ TOPSY_LOG = '1'; TOPSY_STATE = $state; TOPSY_IDLE = 'peek'; TOPSY_NO_MEDIA = '1'; TOPSY_NO_KITS = '1' }
+$breveEnv = @{ BREVE_LOG = '1'; BREVE_STATE = $state; BREVE_IDLE = 'peek'; BREVE_NO_MEDIA = '1'; BREVE_NO_KITS = '1' }
 if ([Native]::ShareSheet()) { throw 'a share sheet is already on screen; close it first' }
 $failed = $null; $app = $null
 $log = ''
@@ -180,7 +180,7 @@ try {
     Start-Sleep -Milliseconds 1500
     & "$PSScriptRoot\shot.ps1" -Out (Join-Path $shots 'stash-5-share.png') -Rect $screen.X, $screen.Y, $screen.Width, $screen.Height
     if (Select-String -Path $appLog -Pattern 'could not (open the share sheet|share)' -Quiet) { throw 'the share sheet failed' }
-    # Close it as its own close button would; the sheet outlives topsy otherwise.
+    # Close it as its own close button would; the sheet outlives breve otherwise.
     [void][Native]::PostMessage([Native]::Sheet(), 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
     if (-not (Wait-Until { -not [Native]::ShareSheet() } 2000)) { throw 'the share sheet would not close' }
 
@@ -196,7 +196,7 @@ try {
     if ([Native]::ShareSheet()) { [void][Native]::PostMessage([Native]::Sheet(), 0x10, [IntPtr]::Zero, [IntPtr]::Zero) }
 } finally {
     Start-Sleep -Milliseconds 200
-    if ($app) { Stop-Topsy $app }
+    if ($app) { Stop-Breve $app }
 }
 "--- app log"; $log; if (Test-Path $appLog) { Get-Content $appLog }
 if ($failed) { "FAIL: $($failed.Exception.Message) (line $($failed.InvocationInfo.ScriptLineNumber))"; exit 1 }

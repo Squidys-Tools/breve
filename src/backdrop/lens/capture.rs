@@ -89,7 +89,7 @@ pub fn snapshot(rect: Rect) -> windows::core::Result<Vec<u8>> {
 
 /// A second live copy of what is behind the notch, shown in a window of its own beside every
 /// screen and captured there. The copy leaves the island and the lens out, so nothing of
-/// topsy's has to be hidden from screenshots or recordings, as a capture of the screen would
+/// breve's has to be hidden from screenshots or recordings, as a capture of the screen would
 /// need.
 pub struct Mirror {
     window: HWND,
@@ -105,7 +105,7 @@ impl Mirror {
             let window = CreateWindowExW(
                 WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP | WS_EX_TRANSPARENT,
                 w!("STATIC"),
-                w!("topsy mirror"),
+                w!("breve mirror"),
                 WS_POPUP,
                 0,
                 0,

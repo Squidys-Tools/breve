@@ -62,7 +62,7 @@ impl PausedDropTarget {
                 unsafe { RevokeDragDrop(hwnd) }.log_err();
             }
             None => eprintln!(
-                "topsy: the island's drop target was not found, so a drag out may stall (is OleDropTargetInterface gone?)"
+                "breve: the island's drop target was not found, so a drag out may stall (is OleDropTargetInterface gone?)"
             ),
         }
         Self { hwnd, target }
@@ -74,7 +74,7 @@ impl Drop for PausedDropTarget {
         if let Some(target) = &self.target
             && let Err(err) = unsafe { RegisterDragDrop(self.hwnd, target) }
         {
-            eprintln!("topsy: could not restore the island as a drop target: {err}");
+            eprintln!("breve: could not restore the island as a drop target: {err}");
         }
     }
 }
@@ -163,7 +163,7 @@ impl IDropTarget_Impl for WatchingDropTarget_Impl {
 /// has registered its own target. Without one to wrap, the window is left as it was.
 pub fn watch_drop_refusals(hwnd: HWND, tx: async_channel::Sender<DropEvent>) {
     let Some(inner) = registered_drop_target(hwnd) else {
-        eprintln!("topsy: no drop target to watch (is OleDropTargetInterface gone?)");
+        eprintln!("breve: no drop target to watch (is OleDropTargetInterface gone?)");
         return;
     };
     unsafe { RevokeDragDrop(hwnd) }.log_err();
@@ -174,7 +174,7 @@ pub fn watch_drop_refusals(hwnd: HWND, tx: async_channel::Sender<DropEvent>) {
     }
     .into();
     if let Err(err) = unsafe { RegisterDragDrop(hwnd, &watcher) } {
-        eprintln!("topsy: could not watch the drop target: {err}");
+        eprintln!("breve: could not watch the drop target: {err}");
         // Leave the island as plain a drop target as before: put GPUI's back.
         unsafe { RegisterDragDrop(hwnd, &inner) }.log_err();
     }

@@ -89,12 +89,12 @@ impl State {
         let (sender, receiver) = async_channel::bounded(1);
         let asked = song.clone();
         let spawned = std::thread::Builder::new()
-            .name("topsy-lyrics".into())
+            .name("breve-lyrics".into())
             .spawn(move || {
                 sender.send_blocking(search(&asked, length)).log_err();
             });
         if let Err(err) = spawned {
-            eprintln!("topsy: no lyrics thread: {err}");
+            eprintln!("breve: no lyrics thread: {err}");
         }
         cx.spawn(async move |this, cx| {
             let lookup = receiver.recv().await.unwrap_or(Lookup::Failed);

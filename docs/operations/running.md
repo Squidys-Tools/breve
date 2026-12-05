@@ -1,37 +1,37 @@
 # Running with test switches
 
-Every `TOPSY_*` switch is a field in `src/config.rs`, read once at startup. A new switch is a field there and a
+Every `BREVE_*` switch is a field in `src/config.rs`, read once at startup. A new switch is a field there and a
 row here.
 
 | Switch | What it does |
 |---|---|
-| `TOPSY_DEMO=1` | Expand and collapse the island by itself. |
-| `TOPSY_LOG=1` | Event trace on stderr. |
-| `TOPSY_EXIT_AFTER_MS=<n>` | Quit after `n` ms. |
-| `TOPSY_NO_HOOK=1` | Don't install the mouse hook. The notch then rests peeking, as nothing could reveal it. |
-| `TOPSY_NO_TRAY=1` | No tray icon and no menu, so right-clicking the notch quits. Start with Windows is left alone. |
-| `TOPSY_NO_MEDIA=1` | Don't watch the system's media session: no Now Playing and no floating player. |
-| `TOPSY_PLAYER=mini\|player\|expanded` | Open the floating player at launch at this size, in the middle of the screen. Its saved place is neither read nor written. |
-| `TOPSY_NO_KITS=1` | An empty Kits page that can't be edited, whatever the settings say. |
-| `TOPSY_NO_KEYS=1` | Leave the volume keys to Windows, whatever the *Volume HUD* setting says. |
-| `TOPSY_NO_QUICK_CONVERT=1` | Never register Quick convert's shortcut, whatever the setting says. |
-| `TOPSY_NO_LOCK_HUD=1` | No Caps Lock or Num Lock HUD, whatever the *Caps Lock HUD* setting says. With `TOPSY_NO_KEYS` too, the HUDs install no keyboard hook. |
-| `TOPSY_IDLE=peek\|open` | What the notch rests as, instead of hidden. The live checks use it. |
-| `TOPSY_SEED=<path;path>` | Start with these files on the ledge. |
-| `TOPSY_TRANSFORM=<path;path>` | Open the Transform panel on these files at launch. |
-| `TOPSY_STATE=<path>` | The ledge's save file, `%LOCALAPPDATA%\topsy\shelf.txt` by default (the stash's sits beside it). Set empty to not save. A run with it set also leaves the floating player's saved place alone. |
-| `TOPSY_CLIPBOARD=<dir>` | Where clipboard history is kept, `%LOCALAPPDATA%\topsy\clipboard` by default. Set empty for none. A run with `TOPSY_STATE` set keeps none unless this says where, so a live check never touches the real history. Screenshots for the ledge are saved in a `screenshots` folder beside it, and only while it is set. |
-| `TOPSY_LENS=off\|snapshot\|live` | The open notch's lens: none, the screen read once as it opens, or following the screen, whatever the *Live glass* setting says. `off` takes the floating player's lens away too. See [Glass](../internals/glass.md). |
-| `TOPSY_FAKE_DEVICE=<slug>[:<power>]` | Show a headset connecting at startup, for screenshots without the device. The slug is a catalog entry's (`airpods-pro-2`) or a shape's (`stem-buds`, `buds`, `over-ear`, `speaker`); the power is `80`, or `L80,R75,C40` for each bud and the case. See [Devices](devices.md). |
-| `TOPSY_WELCOME=1\|0` | Drop the notch down shortly after launch to say where it is (the first-run hint) on every launch, recording nothing, or never. Unset, only a first launch says it, and never an update's restart or a run with `TOPSY_STATE` set. |
-| `TOPSY_REPLACES=<pid>` | Wait for that process to exit before starting. An update's restart sets it on the new topsy; nothing else needs it. |
-| `TOPSY_GLASS=host\|acrylic\|tint\|solid\|clear` | Force a fill and ignore the *Black notch* setting; the default is the notch-shaped live blur, and `host` holds it to the system's host backdrop. See [Glass](../internals/glass.md). |
+| `BREVE_DEMO=1` | Expand and collapse the island by itself. |
+| `BREVE_LOG=1` | Event trace on stderr. |
+| `BREVE_EXIT_AFTER_MS=<n>` | Quit after `n` ms. |
+| `BREVE_NO_HOOK=1` | Don't install the mouse hook. The notch then rests peeking, as nothing could reveal it. |
+| `BREVE_NO_TRAY=1` | No tray icon and no menu, so right-clicking the notch quits. Start with Windows is left alone. |
+| `BREVE_NO_MEDIA=1` | Don't watch the system's media session: no Now Playing and no floating player. |
+| `BREVE_PLAYER=mini\|player\|expanded` | Open the floating player at launch at this size, in the middle of the screen. Its saved place is neither read nor written. |
+| `BREVE_NO_KITS=1` | An empty Kits page that can't be edited, whatever the settings say. |
+| `BREVE_NO_KEYS=1` | Leave the volume keys to Windows, whatever the *Volume HUD* setting says. |
+| `BREVE_NO_QUICK_CONVERT=1` | Never register Quick convert's shortcut, whatever the setting says. |
+| `BREVE_NO_LOCK_HUD=1` | No Caps Lock or Num Lock HUD, whatever the *Caps Lock HUD* setting says. With `BREVE_NO_KEYS` too, the HUDs install no keyboard hook. |
+| `BREVE_IDLE=peek\|open` | What the notch rests as, instead of hidden. The live checks use it. |
+| `BREVE_SEED=<path;path>` | Start with these files on the ledge. |
+| `BREVE_TRANSFORM=<path;path>` | Open the Transform panel on these files at launch. |
+| `BREVE_STATE=<path>` | The ledge's save file, `%LOCALAPPDATA%\breve\shelf.txt` by default (the stash's sits beside it). Set empty to not save. A run with it set also leaves the floating player's saved place alone. |
+| `BREVE_CLIPBOARD=<dir>` | Where clipboard history is kept, `%LOCALAPPDATA%\breve\clipboard` by default. Set empty for none. A run with `BREVE_STATE` set keeps none unless this says where, so a live check never touches the real history. Screenshots for the ledge are saved in a `screenshots` folder beside it, and only while it is set. |
+| `BREVE_LENS=off\|snapshot\|live` | The open notch's lens: none, the screen read once as it opens, or following the screen, whatever the *Live glass* setting says. `off` takes the floating player's lens away too. See [Glass](../internals/glass.md). |
+| `BREVE_FAKE_DEVICE=<slug>[:<power>]` | Show a headset connecting at startup, for screenshots without the device. The slug is a catalog entry's (`airpods-pro-2`) or a shape's (`stem-buds`, `buds`, `over-ear`, `speaker`); the power is `80`, or `L80,R75,C40` for each bud and the case. See [Devices](devices.md). |
+| `BREVE_WELCOME=1\|0` | Drop the notch down shortly after launch to say where it is (the first-run hint) on every launch, recording nothing, or never. Unset, only a first launch says it, and never an update's restart or a run with `BREVE_STATE` set. |
+| `BREVE_REPLACES=<pid>` | Wait for that process to exit before starting. An update's restart sets it on the new breve; nothing else needs it. |
+| `BREVE_GLASS=host\|acrylic\|tint\|solid\|clear` | Force a fill and ignore the *Black notch* setting; the default is the notch-shaped live blur, and `host` holds it to the system's host backdrop. See [Glass](../internals/glass.md). |
 
-## Driving a running topsy
+## Driving a running breve
 
-`topsy --do <command>` does what a click would in the topsy already running the same exe, through the same
+`breve --do <command>` does what a click would in the breve already running the same exe, through the same
 handler, without moving the cursor or taking the focus. A debug build waits and sets the exit code; a release
-build is a GUI app, so run it with `Start-Process -Wait -PassThru` to read the code: 0 taken, 1 no topsy running
+build is a GUI app, so run it with `Start-Process -Wait -PassThru` to read the code: 0 taken, 1 no breve running
 that exe, 2 no such command. A script or an agent drives the island with it, and so does
 `scripts/e2e-commands.ps1`.
 
@@ -43,8 +43,8 @@ that exe, 2 no such command. A script or an agent drives the island with it, and
 | `clear-ledge`, `stash`, `player`, `store`, `quit` | *Clear ledge*, *Show stash* (nothing if it is empty), *Show* or *Hide floating player* (it toggles), *Kit Store…*, *Quit Breve* in the tray icon's menu. |
 | `set <setting> on\|off` | The *Options* submenu. Settings: `black`, `live-glass`, `autostart`, `send-to`, `clipboard`, `screenshots`, `quick-convert`, `volume-hud`, `lock-hud`, `glance`, `updates`. |
 
-Files go on the ledge as Explorer's Send to puts them: `topsy <path>...`. A new action a person can take gets a
+Files go on the ledge as Explorer's Send to puts them: `breve <path>...`. A new action a person can take gets a
 name here too (`src/command.rs`).
 
-The developer's own topsy may be running, and other worktrees run theirs. Stop only a PID you started; never
-kill topsy by name (AGENTS.md, The ways to hurt yourself).
+The developer's own breve may be running, and other worktrees run theirs. Stop only a PID you started; never
+kill breve by name (AGENTS.md, The ways to hurt yourself).

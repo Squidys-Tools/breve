@@ -177,7 +177,7 @@ impl Stash {
                         }
                     }
                     Err(err) => {
-                        eprintln!("topsy: could not rename {}: {err}", from.display());
+                        eprintln!("breve: could not rename {}: {err}", from.display());
                         match this.rename.as_mut().filter(|_| still && keep) {
                             Some(rename) => {
                                 rename.busy = false;

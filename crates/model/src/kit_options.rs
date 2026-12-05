@@ -1,6 +1,6 @@
 //! A kit's options: what it declares it can be set to (switches and choices), and the values
 //! picked, kept as one value per kit, `key=value` pairs split by `;`. A value saved by another
-//! topsy that this one doesn't know, or a choice it no longer offers, reads as the default.
+//! breve that this one doesn't know, or a choice it no longer offers, reads as the default.
 
 /// One option, as the kit declares it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -175,7 +175,7 @@ mod tests {
     }
 
     #[test]
-    fn what_this_topsy_does_not_know_reads_as_the_default() {
+    fn what_this_breve_does_not_know_reads_as_the_default() {
         let values = Values::parse("units=Kelvin; chime = off ;colour=red;junk", OPTIONS);
         assert_eq!(values.get("units"), 0);
         assert!(!values.is_on("chime"));

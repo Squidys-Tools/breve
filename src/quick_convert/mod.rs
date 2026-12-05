@@ -26,8 +26,8 @@ use model::hotkey::{DEFAULT, Hotkey};
 use model::ring_menu::Pick;
 use model::transform::Action;
 
-const ENABLED: RegString<'static> = RegString::new(r"Software\topsy", "QuickConvert");
-const SHORTCUT: RegString<'static> = RegString::new(r"Software\topsy", "QuickConvertShortcut");
+const ENABLED: RegString<'static> = RegString::new(r"Software\breve", "QuickConvert");
+const SHORTCUT: RegString<'static> = RegString::new(r"Software\breve", "QuickConvertShortcut");
 
 /// A press of the shortcut, read on its thread.
 struct Pressed {
@@ -92,7 +92,7 @@ fn pressed() {
     }
 }
 
-/// Listen for the shortcut, registered while the setting is on; `TOPSY_NO_QUICK_CONVERT` never
+/// Listen for the shortcut, registered while the setting is on; `BREVE_NO_QUICK_CONVERT` never
 /// registers it.
 pub fn start(cx: &mut App, island: &Entity<Island>) {
     let (tx, rx) = async_channel::unbounded();

@@ -21,7 +21,7 @@ Decisions behind [Glance](../user/glance.md). Nothing polls.
   frames: a timer would wait two of Windows' 15.6 ms ticks. It has a frame for each of a 60 Hz display's, drawn on
   the CPU in the spin's order, a dozen at a time, on all but two cores so the UI thread and the compositor keep
   theirs. The spin starts once the first dozen are in (about 0.1 s) and the rest stay ahead of it. The frames are
-  released, GPU textures too, when the card goes, so an idle topsy holds none. See
+  released, GPU textures too, when the card goes, so an idle breve holds none. See
   [Headsets and the device catalog](../operations/devices.md).
 - **AirPods and Beats** report each bud and the case only in Apple's Bluetooth LE broadcasts (manufacturer
   data, proximity pairing); Windows gives one battery at most. A passive scan listens for 8 s as an Apple

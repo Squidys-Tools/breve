@@ -31,7 +31,7 @@ pub fn changes() -> async_channel::Receiver<()> {
         return rx;
     }
     std::thread::Builder::new()
-        .name("topsy-displays".into())
+        .name("breve-displays".into())
         .spawn(|| unsafe { listen() })
         .log_err();
     rx
@@ -45,14 +45,14 @@ unsafe fn listen() {
         let class = WNDCLASSW {
             lpfnWndProc: Some(wndproc),
             hInstance: module.into(),
-            lpszClassName: w!("topsy-displays"),
+            lpszClassName: w!("breve-displays"),
             ..Default::default()
         };
         RegisterClassW(&class);
         if CreateWindowExW(
             WS_EX_TOOLWINDOW,
-            w!("topsy-displays"),
-            w!("topsy"),
+            w!("breve-displays"),
+            w!("breve"),
             WS_POPUP,
             0,
             0,

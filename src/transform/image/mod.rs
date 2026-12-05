@@ -407,7 +407,7 @@ impl Scratch {
     pub fn new(extension: &str) -> Self {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let n = NEXT.fetch_add(1, Ordering::Relaxed);
-        let name = format!("topsy-{}-{n}.{extension}", std::process::id());
+        let name = format!("breve-{}-{n}.{extension}", std::process::id());
         Self(std::env::temp_dir().join(name))
     }
 }

@@ -55,7 +55,7 @@ fn one_line(text: &str) -> String {
 pub struct Inbox {
     list: Vec<Notice>,
     seen: HashSet<u32>,
-    /// The first read only fills the list: what was there before topsy looked isn't arriving.
+    /// The first read only fills the list: what was there before breve looked isn't arriving.
     read_once: bool,
 }
 

@@ -1,4 +1,4 @@
-//! HEIC written by topsy: FFmpeg's x265 encodes the picture (and its alpha plane) as one-frame
+//! HEIC written by breve: FFmpeg's x265 encodes the picture (and its alpha plane) as one-frame
 //! MP4s, and the coded frames move into a HEIF container built here. The portable ImageMagick
 //! reads HEIC but has no HEVC encoder.
 

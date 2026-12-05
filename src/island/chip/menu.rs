@@ -99,7 +99,7 @@ impl Island {
         let (tx, rx) = async_channel::bounded(1);
         let kits = self.kits.ledge_actions(&items);
         let menu = entries(&items, &kits);
-        if !on_thread("topsy-chip-menu", move || {
+        if !on_thread("breve-chip-menu", move || {
             tx.send_blocking(win32::popup_menu(&menu)).log_err();
         }) {
             return;

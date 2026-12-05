@@ -2,8 +2,9 @@
 
 A free, open-source take on [Droppy](https://getdroppy.app) for Windows: a glass notch at the top of the screen
 that holds your files, shows what is playing and keeps your clipboard. Native Rust on
-[GPUI](https://crates.io/crates/gpui), with real acrylic glass, no webview and no background polling. Breve was
-first called topsy, which the code, the exe and the repository still are.
+[GPUI](https://crates.io/crates/gpui), with real acrylic glass, no webview and no background polling. It was
+first called topsy: an install of that moves itself, its settings and its state over on the first launch of
+this one.
 
 ## What it does
 
@@ -36,9 +37,9 @@ first called topsy, which the code, the exe and the repository still are.
 
 Breve has no stable release yet. A nightly build of `main` comes out every 8 hours when something has changed:
 
-1. Download `topsy-setup.exe` from the newest **Nightly** on the
-   [releases page](https://github.com/Squidys-Tools/topsy/releases).
-2. Run it. It installs Breve in `%LOCALAPPDATA%\Programs\topsy` and starts it, with nothing to answer and no
+1. Download `breve-setup.exe` from the newest **Nightly** on the
+   [releases page](https://github.com/Squidys-Tools/breve/releases).
+2. Run it. It installs Breve in `%LOCALAPPDATA%\Programs\breve` and starts it, with nothing to answer and no
    admin rights. Running it again reinstalls over the Breve already there.
 3. Breve is not code-signed, so Windows SmartScreen warns the first time: choose **More info**, then **Run
    anyway**.

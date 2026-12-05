@@ -1,6 +1,6 @@
-# Exports a headset as the model.glb topsy renders its turntable from: the final, smoothed meshes,
+# Exports a headset as the model.glb breve renders its turntable from: the final, smoothed meshes,
 # each material reduced to its Principled BSDF's base colour, metallic and roughness values, and
-# ambient occlusion baked into the vertex colours, which topsy reads as occlusion, not colour.
+# ambient occlusion baked into the vertex colours, which breve reads as occlusion, not colour.
 # usage: blender --background --factory-startup --python devices/export.py -- <source> <model.glb>
 #   source: a model.blend or a generic shape's module (devices/generic/over_ear.py)
 #   (or `cargo devices generic` / `cargo devices render <folder>`)

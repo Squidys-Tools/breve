@@ -1,14 +1,14 @@
 # Helpers shared by the live checks in scripts/: waiting on a condition or a log line, injected
-# cursor moves and clicks, the DPI scale, and starting and stopping topsy by its own PID.
+# cursor moves and clicks, the DPI scale, and starting and stopping breve by its own PID.
 # Importing it makes the script DPI aware and sets $scale (DPI / 96) and $screen (the primary
 # display's bounds, in physical pixels).
-# usage: Import-Module "$PSScriptRoot\lib\Topsy.psm1" -DisableNameChecking
+# usage: Import-Module "$PSScriptRoot\lib\Breve.psm1" -DisableNameChecking
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
-if (-not ('TopsyLive.Input' -as [type])) {
+if (-not ('BreveLive.Input' -as [type])) {
     Add-Type @"
 using System; using System.Runtime.InteropServices;
-namespace TopsyLive {
+namespace BreveLive {
   public static class Input {
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] public static extern uint GetDpiForSystem();
@@ -17,8 +17,8 @@ namespace TopsyLive {
 }
 "@
 }
-[void][TopsyLive.Input]::SetProcessDPIAware()
-$scale = [TopsyLive.Input]::GetDpiForSystem() / 96.0
+[void][BreveLive.Input]::SetProcessDPIAware()
+$scale = [BreveLive.Input]::GetDpiForSystem() / 96.0
 $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $LEFTDOWN = 0x2; $LEFTUP = 0x4; $RIGHTDOWN = 0x8; $RIGHTUP = 0x10
 
@@ -43,34 +43,34 @@ function Log-Count($path, $pattern) { if (Test-Path $path) { @(Select-String -Pa
 function Move-Cursor($x, $y) {
     $nx = [int]([math]::Round($x * 65535 / ($screen.Width - 1)))
     $ny = [int]([math]::Round($y * 65535 / ($screen.Height - 1)))
-    [TopsyLive.Input]::mouse_event(0x8001, $nx, $ny, 0, [UIntPtr]::Zero)   # MOVE | ABSOLUTE
+    [BreveLive.Input]::mouse_event(0x8001, $nx, $ny, 0, [UIntPtr]::Zero)   # MOVE | ABSOLUTE
 }
 function Click($x, $y, [switch]$Right) {
     Move-Cursor $x $y; Start-Sleep -Milliseconds 150
     $down, $up = if ($Right) { $RIGHTDOWN, $RIGHTUP } else { $LEFTDOWN, $LEFTUP }
-    [TopsyLive.Input]::mouse_event($down, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 50
-    [TopsyLive.Input]::mouse_event($up, 0, 0, 0, [UIntPtr]::Zero)
+    [BreveLive.Input]::mouse_event($down, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 50
+    [BreveLive.Input]::mouse_event($up, 0, 0, 0, [UIntPtr]::Zero)
 }
 
-# Sets the TOPSY_* variables in -Env and starts the app with them; Stop-Topsy removes them again.
+# Sets the BREVE_* variables in -Env and starts the app with them; Stop-Breve removes them again.
 # No -WindowStyle Hidden: it hides the first window the process shows, i.e. the island.
-function Start-Topsy([string]$Exe, [hashtable]$Env, [string]$Log) {
+function Start-Breve([string]$Exe, [hashtable]$Env, [string]$Log) {
     foreach ($name in $Env.Keys) { Set-Item -Path "Env:$name" -Value $Env[$name] }
     $start = @{ FilePath = $Exe; PassThru = $true }
     if ($Log) { $start.RedirectStandardError = $Log }
-    try { $app = Start-Process @start } catch { Remove-TopsyEnv @($Env.Keys); throw }
+    try { $app = Start-Process @start } catch { Remove-BreveEnv @($Env.Keys); throw }
     # Cache the handle, or HasExited and ExitCode can't be read once the process is gone.
     [void]$app.Handle
-    $app | Add-Member -NotePropertyName TopsyEnv -NotePropertyValue @($Env.Keys)
+    $app | Add-Member -NotePropertyName BreveEnv -NotePropertyValue @($Env.Keys)
     $app
 }
 # Stops only this process, by the PID captured at start; never by name (AGENTS.md).
-function Stop-Topsy($app) {
+function Stop-Breve($app) {
     if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue }
-    Remove-TopsyEnv $app.TopsyEnv
+    Remove-BreveEnv $app.BreveEnv
 }
-function Remove-TopsyEnv([string[]]$names) {
+function Remove-BreveEnv([string[]]$names) {
     foreach ($name in $names) { Remove-Item -Path "Env:$name" -ErrorAction SilentlyContinue }
 }
 
-Export-ModuleMember -Function Wait-Until, Wait-Log, Log-Count, Move-Cursor, Click, Start-Topsy, Stop-Topsy -Variable scale, screen
+Export-ModuleMember -Function Wait-Until, Wait-Log, Log-Count, Move-Cursor, Click, Start-Breve, Stop-Breve -Variable scale, screen

@@ -16,7 +16,7 @@ use crate::{install, tray, update};
 
 type CachedIcons = Mutex<HashMap<(u16, u32), Arc<RenderImage>>>;
 
-const CHOICE: RegString<'static> = RegString::new(r"Software\topsy", "Icon");
+const CHOICE: RegString<'static> = RegString::new(r"Software\breve", "Icon");
 const PERSONALIZE: &str = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
 
 pub fn choice() -> Choice {

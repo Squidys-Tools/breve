@@ -1,6 +1,6 @@
 //! The mature tools Transform runs instead of reimplementing them (FFmpeg, ImageMagick, ...):
 //! each is a pinned release archive, downloaded on first use (see `fetch`), unpacked under
-//! `%LOCALAPPDATA%\topsy\tools`, and run as a process of its own, without a window.
+//! `%LOCALAPPDATA%\breve\tools`, and run as a process of its own, without a window.
 
 use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, Read};
@@ -312,7 +312,7 @@ mod tests {
     }
 
     fn scratch(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("topsy-tools-{}-{tag}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("breve-tools-{}-{tag}", std::process::id()));
         fs::remove_dir_all(&dir).missing_ok().log_err();
         fs::create_dir_all(&dir).unwrap();
         dir

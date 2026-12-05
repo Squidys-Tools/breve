@@ -1,4 +1,4 @@
-//! Glance, after Droppy's: while a browser download, a zip of topsy's or a kit's
+//! Glance, after Droppy's: while a browser download, a zip of breve's or a kit's
 //! countdown runs, or for a moment when Bluetooth audio connects or leaves, the notch stays down a
 //! little wider and shows it. The rules are in `model::glance`; this hears the watchers, follows
 //! what the kits say runs, and keeps the notch down while any last. With them off, a failed
@@ -26,7 +26,7 @@ use model::glance::{Glance, Glances, Key};
 use model::headset::{Form, Power};
 
 /// Saved under Glance's first name.
-const SETTING: RegString<'static> = RegString::new(r"Software\topsy", "LiveActivities");
+const SETTING: RegString<'static> = RegString::new(r"Software\breve", "LiveActivities");
 static ENABLED: AtomicBool = AtomicBool::new(true);
 static EVENTS: OnceLock<async_channel::Sender<Event>> = OnceLock::new();
 
@@ -168,7 +168,7 @@ impl State {
         (self.list.sync_countdowns(live, now)).then_some(Effect::Changed(now))
     }
 
-    /// Show a glance of topsy's own, as if a watcher had heard it.
+    /// Show a glance of breve's own, as if a watcher had heard it.
     pub(crate) fn show(&mut self, key: Key, glance: Glance, now: Instant) -> Option<Effect> {
         self.hear(Event::Set(key, glance), now)
     }

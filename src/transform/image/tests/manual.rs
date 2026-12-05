@@ -7,13 +7,13 @@ use model::image_geometry::{LargestSide, Resize, Rotation};
 use model::image_ops::{CompressBy, CompressOptions, ConvertOptions, Format};
 use model::jpeg;
 
-/// Every operation on real photos, timed. `TOPSY_PHOTOS` names a folder of them; the outputs go
+/// Every operation on real photos, timed. `BREVE_PHOTOS` names a folder of them; the outputs go
 /// to its `out` folder for a look.
 #[test]
 #[ignore = "runs on photos you point it at"]
 fn manual_run_on_real_photos() {
     use std::time::Instant;
-    let dir = PathBuf::from(std::env::var("TOPSY_PHOTOS").expect("TOPSY_PHOTOS"));
+    let dir = PathBuf::from(std::env::var("BREVE_PHOTOS").expect("BREVE_PHOTOS"));
     let out = dir.join("out");
     std::fs::create_dir_all(&out).unwrap();
     let report = |what: &str, t: Instant, path: &Path| {

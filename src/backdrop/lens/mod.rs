@@ -6,7 +6,7 @@
 //! The open notch's lens reads the screen once as the notch opens, and with the *Live glass*
 //! setting then follows a live copy of what is behind. The floating player's always follows it,
 //! slowly until the pointer is over it, since a window that moves can't keep a reading. The copy
-//! leaves topsy out, so both show in screenshots and recordings.
+//! leaves breve out, so both show in screenshots and recordings.
 
 mod capture;
 mod draw;

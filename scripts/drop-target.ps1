@@ -14,7 +14,7 @@ public static class Dpi { [DllImport("user32.dll")] public static extern bool Se
 [void][Dpi]::SetProcessDPIAware()
 
 $form = New-Object System.Windows.Forms.Form
-$form.Text = 'topsy-drop-target'
+$form.Text = 'breve-drop-target'
 $form.StartPosition = 'Manual'
 $form.Location = New-Object System.Drawing.Point($X, $Y)
 $form.Size = New-Object System.Drawing.Size(320, 200)

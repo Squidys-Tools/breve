@@ -106,7 +106,7 @@ fn keep(cache: &Path, kept: &Kept, picture: Option<&[u8]>) {
         .and_then(|()| serde_json::to_vec(kept).map_err(std::io::Error::other))
         .and_then(|json| write(&cache.with_extension("json"), &json));
     if let Err(err) = saved {
-        eprintln!("topsy: could not keep a link's preview: {err}");
+        eprintln!("breve: could not keep a link's preview: {err}");
     }
 }
 

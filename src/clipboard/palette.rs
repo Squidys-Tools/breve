@@ -169,7 +169,7 @@ fn toggle(cx: &mut App, previous: usize) {
     );
     match opened {
         Ok(handle) => cx.set_global(Open(handle)),
-        Err(err) => eprintln!("topsy: could not open the clipboard palette: {err}"),
+        Err(err) => eprintln!("breve: could not open the clipboard palette: {err}"),
     }
 }
 
@@ -360,7 +360,7 @@ impl Palette {
                 }
             } else {
                 if !put {
-                    eprintln!("topsy: could not put clipboard entry {} back", entry.id);
+                    eprintln!("breve: could not put clipboard entry {} back", entry.id);
                 }
                 win32::restore_foreground(previous);
             }

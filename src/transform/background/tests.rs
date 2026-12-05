@@ -18,7 +18,7 @@ fn ensure_model() {
 }
 
 fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("topsy-background-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("breve-background-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     dir.join(name)
 }
@@ -93,11 +93,11 @@ fn a_set_cancel_flag_stops_the_run() {
     assert_eq!(err.kind(), io::ErrorKind::Interrupted);
 }
 
-/// Cuts every image in `TOPSY_BG_PHOTOS` (a folder) to `<name>.cut.png` beside it.
+/// Cuts every image in `BREVE_BG_PHOTOS` (a folder) to `<name>.cut.png` beside it.
 #[test]
 #[ignore = "runs on photos you point it at"]
 fn cut_photos() {
-    let Some(dir) = std::env::var_os("TOPSY_BG_PHOTOS") else {
+    let Some(dir) = std::env::var_os("BREVE_BG_PHOTOS") else {
         return;
     };
     ensure_model();

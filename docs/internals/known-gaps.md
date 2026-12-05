@@ -18,7 +18,7 @@ Keep this honest: remove a gap you close, add one you find and leave.
 - **Glass.** The fill, ears and rim are matched to Droppy's screenshots by sampling them, and compared over a
   vivid blue and a purple backdrop, not side by side with Droppy itself. The live glass rests on undocumented dwmapi
   ordinals, tested on build 26300 only: another build could accept them and draw nothing (one other project reports
-  that), and nothing detects it; `TOPSY_GLASS=host` is the way out. No luminosity layer. The lens (the open notch's
+  that), and nothing detects it; `BREVE_GLASS=host` is the way out. No luminosity layer. The lens (the open notch's
   refraction) shows what was behind the notch as it opened unless *Live glass* is on, which costs a few percent
   of GPU for as long as the notch is open, even over a still desktop. The floating player's lens always follows
   the screen, so a player left out costs about 2% of a core at rest even over a still desktop, and for a moment
@@ -26,7 +26,7 @@ Keep this honest: remove a gap you close, add one you find and leave.
   than 100%. Not verified: Windows 10
   (falls back to acrylic with square corners), behaviour with "Transparency effects" turned off, and light
   backdrops.
-- **Commands.** `topsy --do` reaches the tray icon's menu, the notch's pages and the settings, not yet a kit's own
+- **Commands.** `breve --do` reaches the tray icon's menu, the notch's pages and the settings, not yet a kit's own
   menu lines and cards, a chip's right-click menu, the stash's tiles or putting it away, Transform, *Clipboard
   history* (a picker that takes the foreground, for a person to choose from), *Add my headset…* or *Restart to
   update*. It says only whether the command was taken, not what the island shows.
@@ -61,8 +61,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   back onto the notch doesn't put it away; its cross does.
 - **Screenshots.** Only Snipping Tool's captures are told apart from other copied images, by the exe that owns
   the clipboard: Win+PrtScn (saved, not copied), Xbox Game Bar and third-party tools (ShareX, Greenshot) don't
-  reach the ledge. With Snipping Tool's own autosave on, the capture is in Pictures\Screenshots as well. Topsy
-  sees nothing while another topsy keeps the clipboard history, as in a second worktree's run.
+  reach the ledge. With Snipping Tool's own autosave on, the capture is in Pictures\Screenshots as well. Breve
+  sees nothing while another breve keeps the clipboard history, as in a second worktree's run.
 - **Clipboard history.** If another app holds Ctrl+Alt+V the palette can't open (logged), and the hotkey can't be
   changed. Paste sends Shift+Insert to PuTTY and KiTTY and Ctrl+V to everything else, so a terminal that
   pastes only on Ctrl+Shift+V gets nothing (the entry is still on the clipboard). Rich text and HTML are kept as
@@ -76,10 +76,10 @@ Keep this honest: remove a gap you close, add one you find and leave.
   WinHTTP's own lookup; and *Clear unpinned* leaves the kept icons, which name the sites copied.
 - **HUDs.** Brightness shows only for displays whose driver reports to WMI (a laptop's own panel, not an external
   monitor), and next to Windows' own brightness flyout. Volume keys that a keyboard's own software handles
-  without sending the standard key codes don't reach topsy, and with no output device a volume key does nothing.
+  without sending the standard key codes don't reach breve, and with no output device a volume key does nothing.
   The volume HUD shows over a fullscreen video or game, since the key was taken from Windows, and so does the lock
   HUD. The Energy Saver HUD is untested before Windows 11 24H2 (where Battery Saver stands in), and a low battery
-  and Energy Saver coming on more than a second apart show as two HUDs. A remapper whose hook runs after topsy's
+  and Energy Saver coming on more than a second apart show as two HUDs. A remapper whose hook runs after breve's
   and swallows Caps Lock or Num Lock still gets a lock HUD for a toggle that never happened, and with Windows set
   to turn Caps Lock off with Shift, Caps Lock pressed while on says Off and Shift turning it off shows nothing. No
   Scroll Lock, keyboard backlight or device HUDs yet.
@@ -87,7 +87,7 @@ Keep this honest: remove a gap you close, add one you find and leave.
   file any app writes there as `.part` or `.crdownload` counts as a download. Earbuds' battery changes are
   followed with a `DeviceWatcher`, and models are recognised by product id; neither is checked with real
   Bluetooth devices yet, and Apple's product ids in the catalog come from public research, not from a device.
-  Every headset shows its shape's generic picture: no model has one of its own yet, and topsy doesn't download
+  Every headset shows its shape's generic picture: no model has one of its own yet, and breve doesn't download
   per-model pictures. Each bud's battery is read only for
   AirPods and Beats, from their broadcasts, and that parser is checked against the published format, not a
   real pair; other makers' own protocols aren't read. A Bluetooth LE device has no class, so it's shaped by its
@@ -95,11 +95,11 @@ Keep this honest: remove a gap you close, add one you find and leave.
 - **Kits.** Weather is untested with Windows' location on (only the *location is off* card was seen
   live) and shows no town name. The calendar has no events and its month and day names are English. The stats'
   graphs hold only what was sampled while the Kits page was up. Focus mode's end shows as a glance,
-  so with *Glance* off only the chime says so; quitting topsy forgets a running timer. The Kits
+  so with *Glance* off only the chime says so; quitting breve forgets a running timer. The Kits
   page's grid wraps at 700 px whatever the monitor, so all nine on make an open notch about 720 px wide. Audio is
   untested on the live desktop; it shows the default output device only, follows a change of it only when the
   Kits page next shows, leaves out system sounds, and its slider stops following a drag that leaves the
-  slider's row. Stay Awake forgets a running stay when topsy quits, and a stay running out, or the kit
+  slider's row. Stay Awake forgets a running stay when breve quits, and a stay running out, or the kit
   switched off while on, wasn't checked live. Lyrics come from LRCLIB only and follow the position the app
   reports, line by line: LRCLIB seldom times single words, so there is no word-by-word fill, and GPUI can't blur
   text, so the lines to come fade by opacity alone, and a song looked up while LRCLIB was unreachable is asked again only when the Kits page next
@@ -109,7 +109,7 @@ Keep this honest: remove a gap you close, add one you find and leave.
   after a notification arrives, so the notch shows it that much after Windows' own banner. Asking for access
   the first time (on a PC that never answered) wasn't checked live. AI stats know Claude Code and Codex only,
   price Claude's tokens only, and count days by the PC's current UTC offset; a forked Codex session was never
-  seen, so history it copies from its parent may count twice. The first read after topsy starts parses the
+  seen, so history it copies from its parent may count twice. The first read after breve starts parses the
   whole month (2 GB took 2 s warm, 19 s from a cold disk).
 - **Pages.** Home is only the player: kits can't be pinned beside it as Droppy allows. With the
   acrylic fallback (before
@@ -122,16 +122,16 @@ Keep this honest: remove a gap you close, add one you find and leave.
 - **Compress PDF** leaves alone the pictures it can't re-encode without changing them: black-and-white scans
   (CCITT, JBIG2), JPEG 2000, CMYK that isn't an Adobe-style JPEG, pictures under 8 bits a component, image
   masks, and pictures with a colour-key mask. A PDF that is mostly text or vector art only has its structure
-  packed (about a fifth smaller). A picture drawn through a shading or pattern, or from a content stream topsy
+  packed (about a fifth smaller). A picture drawn through a shading or pattern, or from a content stream breve
   can't parse, is sized as if it filled the page, so it keeps more resolution than it needs. Only measured on
   PDFs of up to a few hundred pages; a PDF of thousands of pictures runs one ImageMagick per picture.
 - **Idle CPU** is ~1–2% of a core on a busy machine, not close to 0%, and the cause was never found; see
   [Measurements](../operations/measurements.md).
-- **Kits** are compiled into topsy: there is no way to load one someone else built. Unlike Droppy's, none can
+- **Kits** are compiled into breve: there is no way to load one someone else built. Unlike Droppy's, none can
   show on the lock screen: Windows lets no app draw there. Options are switches and choices only, no text.
 - **Updates.** A nightly trusts what it downloads over HTTPS from the GitHub release, and the `SHA256SUMS` beside
   it comes from the same release: nothing is signed, so a tampered release would be installed. The check thread
   sleeps 4 hours at a time, so after the PC sleeps the next check can come late.
-- **The setup installs to one place**, `%LOCALAPPDATA%\Programs\topsy`, and only replaces a topsy there. One put
+- **The setup installs to one place**, `%LOCALAPPDATA%\Programs\breve`, and only replaces a breve there. One put
   elsewhere by hand keeps running and keeps *Start with Windows* pointed at it, while Start and Installed apps
   move to the new one.

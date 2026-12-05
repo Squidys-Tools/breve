@@ -165,7 +165,7 @@ pub fn apply_focus_styles(hwnd: HWND) {
 }
 
 /// `WS_EX_NOACTIVATE` keeps a click from making the island the foreground window, but while
-/// topsy already holds the foreground (its clipboard palette is in front) the default answer to
+/// breve already holds the foreground (its clipboard palette is in front) the default answer to
 /// `WM_MOUSEACTIVATE`, which GPUI leaves to `DefWindowProc`, still makes it the active window.
 unsafe extern "system" fn no_mouse_activate(
     hwnd: HWND,
@@ -238,7 +238,7 @@ pub fn set_acrylic(hwnd: HWND, tint: Option<u32>) {
             size: std::mem::size_of::<AccentPolicy>(),
         };
         if set_attr(hwnd, &mut data) == 0 {
-            eprintln!("topsy: SetWindowCompositionAttribute failed; no glass blur");
+            eprintln!("breve: SetWindowCompositionAttribute failed; no glass blur");
         }
     }
 }
@@ -287,7 +287,7 @@ pub fn move_window(hwnd: HWND, x: i32, y: i32, w: i32, h: i32, raise: bool) {
 }
 
 /// [`move_window`], raised to just under `above` rather than above everything: a window of
-/// topsy's that must stay in front of it.
+/// breve's that must stay in front of it.
 pub fn move_window_under(hwnd: HWND, x: i32, y: i32, w: i32, h: i32, above: HWND) {
     place_window(hwnd, x, y, w, h, Some(above));
 }

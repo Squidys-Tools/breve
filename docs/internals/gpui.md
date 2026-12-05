@@ -1,6 +1,6 @@
 # GPUI traps
 
-The mistakes that keep biting in topsy's GPUI code. Each one compiles; most abort or hang only at runtime.
+The mistakes that keep biting in breve's GPUI code. Each one compiles; most abort or hang only at runtime.
 
 - **Inside a closure, use the closure's own `cx`.** `entity.update(cx, |this, cx| ...)`, `cx.listener(...)` and
   `cx.spawn(async move |this, cx| ...)` hand the closure its own context. Reaching for the outer `cx` from inside
@@ -18,7 +18,7 @@ The mistakes that keep biting in topsy's GPUI code. Each one compiles; most abor
   from freezing the island.
 - **Never resize or move the window inside `render`.** The move is synchronous, `WM_SIZE` reaches GPUI mid-draw,
   and GPUI never learns the new size. Do it from a foreground task. See [Glass](glass.md).
-- **Call `cx.notify()` only when what is drawn changed.** Every notify is a render; topsy should render nothing
+- **Call `cx.notify()` only when what is drawn changed.** Every notify is a render; breve should render nothing
   at idle (`scripts/count-renders.ps1`).
 - **gpui 0.2.2 ignores `WindowOptions::focus` on Windows** and `show: false` never paints; see
   [Findings](findings.md).

@@ -35,5 +35,5 @@ Win, and a letter, a digit or F1 to F24. Escape keeps the old one. Pressing Alt+
 Alt+F is also the key for the *File* menu in many apps, so while Quick convert is on, those apps no longer get it.
 If another app already holds the shortcut, the settings page says so; record another one.
 
-The setting is saved in `HKCU\Software\topsy\QuickConvert`, and a changed shortcut in
-`HKCU\Software\topsy\QuickConvertShortcut`.
+The setting is saved in `HKCU\Software\breve\QuickConvert`, and a changed shortcut in
+`HKCU\Software\breve\QuickConvertShortcut`.

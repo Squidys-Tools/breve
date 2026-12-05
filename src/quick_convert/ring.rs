@@ -154,7 +154,7 @@ pub(super) fn open(cx: &mut App, island: WeakEntity<Island>, files: Vec<PathBuf>
     );
     match opened {
         Ok(handle) => cx.set_global(Open(handle)),
-        Err(err) => eprintln!("topsy: could not open Quick convert's ring: {err}"),
+        Err(err) => eprintln!("breve: could not open Quick convert's ring: {err}"),
     }
 }
 

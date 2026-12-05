@@ -1,5 +1,5 @@
 //! Screenshots to the ledge: an image a capture tool copies (Win+Shift+S) is saved as a PNG in
-//! topsy's `screenshots` folder and parked, ready to drag out. The clipboard watcher spots the
+//! breve's `screenshots` folder and parked, ready to drag out. The clipboard watcher spots the
 //! captures; a thread of this module's own encodes and saves them, and clears out old ones once
 //! at startup. The rules are in `model::screenshot`.
 
@@ -14,7 +14,7 @@ use crate::win32::clipboard::SCREENSHOTS;
 use model::dib::Rgba;
 use model::screenshot::{Stamp, file_name, stale};
 
-const ENABLED: RegString<'static> = RegString::new(r"Software\topsy", "Screenshots");
+const ENABLED: RegString<'static> = RegString::new(r"Software\breve", "Screenshots");
 
 /// On unless switched off (`Screenshots` = `off`).
 pub fn is_enabled() -> bool {
@@ -44,7 +44,7 @@ pub fn start(
     let (shots, taken) = async_channel::unbounded::<Rgba>();
     let (saved, heard) = async_channel::unbounded();
     let spawned = std::thread::Builder::new()
-        .name("topsy-screenshots".into())
+        .name("breve-screenshots".into())
         .spawn(move || {
             if let Some(kept) = kept {
                 sweep(&dir, &kept);
@@ -54,12 +54,12 @@ pub fn start(
                     Ok(path) => {
                         saved.send_blocking(path).log_err();
                     }
-                    Err(err) => eprintln!("topsy: could not save a screenshot: {err}"),
+                    Err(err) => eprintln!("breve: could not save a screenshot: {err}"),
                 }
             }
         });
     if let Err(err) = spawned {
-        eprintln!("topsy: screenshots won't reach the ledge: {err}");
+        eprintln!("breve: screenshots won't reach the ledge: {err}");
     }
     (shots, heard)
 }

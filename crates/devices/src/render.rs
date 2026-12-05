@@ -1,5 +1,5 @@
-//! Turning a model into the `model.glb` topsy draws its turntable from (Blender runs
-//! `devices/export.py`), and previewing that turntable as topsy draws it.
+//! Turning a model into the `model.glb` breve draws its turntable from (Blender runs
+//! `devices/export.py`), and previewing that turntable as breve draws it.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -56,7 +56,7 @@ fn run_blender(script: &Path, args: &[&Path]) -> Result<(), String> {
     Ok(())
 }
 
-/// `folder/model.blend` into the `folder/model.glb` topsy draws.
+/// `folder/model.blend` into the `folder/model.glb` breve draws.
 pub fn render(folder: &Path) -> Result<(), String> {
     let model = folder.join("model.blend");
     if !model.is_file() {
@@ -73,7 +73,7 @@ fn export(source: &Path, out: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// `model` drawn as topsy draws it, the whole turn in one sheet, `size` px a frame.
+/// `model` drawn as breve draws it, the whole turn in one sheet, `size` px a frame.
 pub fn preview(model: &Path, out: &Path, size: Option<&String>) -> Result<(), String> {
     let size = match size {
         Some(size) => size

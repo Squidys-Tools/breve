@@ -87,7 +87,7 @@ pub(crate) enum Effect {
     PulledOut,
 }
 
-/// Start watching the system's media session, unless `TOPSY_NO_MEDIA` is set, and make the
+/// Start watching the system's media session, unless `BREVE_NO_MEDIA` is set, and make the
 /// floating player's window, glazed with `glass`, handing the foreground back to `previous`.
 pub fn start(cx: &mut App, island: &Entity<Island>, glass: Glass, black: bool, previous: HWND) {
     if crate::config::get().no_media {

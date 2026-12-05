@@ -208,7 +208,7 @@ pub fn open(cx: &mut App, island: &Entity<Island>, paths: Vec<PathBuf>) {
     });
     match opened {
         Ok(handle) => cx.set_global(Open(handle)),
-        Err(err) => eprintln!("topsy: could not open Transform: {err}"),
+        Err(err) => eprintln!("breve: could not open Transform: {err}"),
     }
 }
 
@@ -331,7 +331,7 @@ impl Panel {
         }
         let (tx, rx) = async_channel::bounded(1);
         let spawned = std::thread::Builder::new()
-            .name("topsy-transform-menu".into())
+            .name("breve-transform-menu".into())
             .spawn(move || {
                 let entries: Vec<MenuEntry> = (choices.iter().enumerate())
                     .map(|(i, &(label, enabled))| MenuEntry::Choice {
@@ -423,7 +423,7 @@ impl Panel {
     pub fn browse(&mut self, cx: &mut Context<Self>) {
         let (tx, rx) = async_channel::bounded(1);
         let spawned = std::thread::Builder::new()
-            .name("topsy-transform-add".into())
+            .name("breve-transform-add".into())
             .spawn(move || {
                 tx.send_blocking(win32::pick_files()).log_err();
             });

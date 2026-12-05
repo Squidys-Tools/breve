@@ -13,14 +13,14 @@ and re-centred every frame as the spring moves (see [Glass](glass.md)). User-fac
 - **Escape needs a keyboard hook.** The island has no focus to hear Escape, so a low-level keyboard hook
   (`src/win32/escape.rs`) is installed only while a notch opened by a click or the tray icon is open. It takes
   Escape from the app in front unless a mouse button is down (Escape then cancels a drag), a menu is up, or a
-  window of topsy's is in front (the Transform panel and the clipboard palette take Escape themselves).
+  window of breve's is in front (the Transform panel and the clipboard palette take Escape themselves).
 - **Fullscreen is checked, not tracked.** Whether the foreground window fills the monitor under the cursor is
   asked when the edge, a drag to it or a jiggle happens, so it costs nothing in between. Games drag the mouse
   about freely, hence the rule. A maximized window doesn't count (with an auto-hidden taskbar it overhangs the
   monitor too), nor does the desktop.
 - **It hangs from the primary monitor, and follows it.** When the displays change, the notch and the edge that
   reveals it move to the primary monitor's top centre, at its scale. GPUI's windows keep the display broadcasts to
-  themselves, so a hidden window of topsy's own hears them; a scale change reaches only the windows on that
+  themselves, so a hidden window of breve's own hears them; a scale change reaches only the windows on that
   monitor, so it is heard as the island's own resize.
 - **Hidden is a 1 px window with an empty region.** GPUI can't draw into an empty window, and keeping the window
   avoids recreating it and the activation that brings (see [Findings](findings.md)).

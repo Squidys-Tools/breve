@@ -1,16 +1,16 @@
-# Checks the notch follows a display change without a restart: with topsy running, the primary
+# Checks the notch follows a display change without a restart: with breve running, the primary
 # monitor's resolution is changed for a few seconds (not saved; put back in a finally), and the
 # top edge above the new centre must bring the notch down there.
 # Changes the real display mode and moves the real cursor along the top of the screen.
 # Use a release build. A debug build is a console app, and its console window takes focus.
-# usage: check-displays.ps1 [-Exe target\release\topsy.exe]
-param([string]$Exe = "$PSScriptRoot\..\target\release\topsy.exe")
+# usage: check-displays.ps1 [-Exe target\release\breve.exe]
+param([string]$Exe = "$PSScriptRoot\..\target\release\breve.exe")
 $ErrorActionPreference = 'Stop'
-Import-Module "$PSScriptRoot\lib\Topsy.psm1" -DisableNameChecking
-if (-not ('TopsyLive.Display' -as [type])) {
+Import-Module "$PSScriptRoot\lib\Breve.psm1" -DisableNameChecking
+if (-not ('BreveLive.Display' -as [type])) {
     Add-Type @"
 using System; using System.Runtime.InteropServices;
-namespace TopsyLive {
+namespace BreveLive {
   public static class Display {
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     public struct DEVMODE {
@@ -37,15 +37,15 @@ namespace TopsyLive {
 }
 "@
 }
-function New-DevMode { $dm = New-Object TopsyLive.Display+DEVMODE; $dm.dmSize = [Runtime.InteropServices.Marshal]::SizeOf($dm); $dm }
+function New-DevMode { $dm = New-Object BreveLive.Display+DEVMODE; $dm.dmSize = [Runtime.InteropServices.Marshal]::SizeOf($dm); $dm }
 function Pid-At($x, $y) {
-    $pt = New-Object TopsyLive.Display+POINT; $pt.X = [int]$x; $pt.Y = [int]$y
-    $p = 0; [void][TopsyLive.Display]::GetWindowThreadProcessId([TopsyLive.Display]::WindowFromPoint($pt), [ref]$p); $p
+    $pt = New-Object BreveLive.Display+POINT; $pt.X = [int]$x; $pt.Y = [int]$y
+    $p = 0; [void][BreveLive.Display]::GetWindowThreadProcessId([BreveLive.Display]::WindowFromPoint($pt), [ref]$p); $p
 }
 # Move-Cursor scales by the screen size it was imported with; after the change it is another.
 function Move-To($x, $y, $width, $height) {
     $nx = [int]([math]::Round($x * 65535 / ($width - 1))); $ny = [int]([math]::Round($y * 65535 / ($height - 1)))
-    [TopsyLive.Input]::mouse_event(0x8001, $nx, $ny, 0, [UIntPtr]::Zero)
+    [BreveLive.Input]::mouse_event(0x8001, $nx, $ny, 0, [UIntPtr]::Zero)
 }
 function Reveals-At($x, $width, $height, $mine) {
     Move-To $x (300 * $scale) $width $height; Start-Sleep -Milliseconds 600
@@ -57,11 +57,11 @@ function Reveals-At($x, $width, $height, $mine) {
 
 $device = [System.Windows.Forms.Screen]::PrimaryScreen.DeviceName
 $current = New-DevMode
-if (-not [TopsyLive.Display]::EnumDisplaySettings($device, -1, [ref]$current)) { throw 'could not read the display mode' }
+if (-not [BreveLive.Display]::EnumDisplaySettings($device, -1, [ref]$current)) { throw 'could not read the display mode' }
 # The widest mode narrower than now, at the same height, depth and refresh where there is one.
 $modes = for ($i = 0; ; $i++) {
     $dm = New-DevMode
-    if (-not [TopsyLive.Display]::EnumDisplaySettings($device, $i, [ref]$dm)) { break }
+    if (-not [BreveLive.Display]::EnumDisplaySettings($device, $i, [ref]$dm)) { break }
     if ($dm.dmPelsWidth -lt $current.dmPelsWidth - 200 -and $dm.dmBitsPerPel -eq $current.dmBitsPerPel) { $dm }
 }
 $target = $modes | Sort-Object { $_.dmPelsHeight -ne $current.dmPelsHeight }, { $_.dmDisplayFrequency -ne $current.dmDisplayFrequency }, { - $_.dmPelsWidth } | Select-Object -First 1
@@ -70,19 +70,19 @@ $target.dmFields = 0x80000 -bor 0x100000 -bor 0x40000 -bor 0x400000   # PELSWIDT
 $old = @($current.dmPelsWidth, $current.dmPelsHeight)
 $new = @($target.dmPelsWidth, $target.dmPelsHeight)
 
-$appLog = Join-Path $env:TEMP 'topsy-displays.log'
-$app = Start-Topsy -Exe $Exe -Env @{ TOPSY_STATE = (Join-Path $env:TEMP 'topsy-displays-state.txt'); TOPSY_LOG = '1'; TOPSY_NO_MEDIA = '1' } -Log $appLog
+$appLog = Join-Path $env:TEMP 'breve-displays.log'
+$app = Start-Breve -Exe $Exe -Env @{ BREVE_STATE = (Join-Path $env:TEMP 'breve-displays-state.txt'); BREVE_LOG = '1'; BREVE_NO_MEDIA = '1' } -Log $appLog
 $failures = @()
 $changed = $false
 try {
     $mine = $app.Id
-    if (-not (Wait-Log $appLog 'topsy: render' 15000)) { throw 'the island never rendered' }
+    if (-not (Wait-Log $appLog 'breve: render' 15000)) { throw 'the island never rendered' }
     Start-Sleep -Milliseconds 1000
     $before = Reveals-At ($old[0] / 2) $old[0] $old[1] $mine
     "at $($old -join 'x'): reveals at the centre: $before"
     if (-not $before) { throw 'the notch did not reveal before the change; nothing to compare' }
 
-    $result = [TopsyLive.Display]::ChangeDisplaySettingsEx($device, [ref]$target, [IntPtr]::Zero, 0, [IntPtr]::Zero)
+    $result = [BreveLive.Display]::ChangeDisplaySettingsEx($device, [ref]$target, [IntPtr]::Zero, 0, [IntPtr]::Zero)
     if ($result -ne 0) { throw "could not switch to $($new -join 'x') (code $result)" }
     $changed = $true
     Start-Sleep -Milliseconds 2500
@@ -91,15 +91,15 @@ try {
     "at $($new -join 'x'): heard the change: $heard; reveals at the new centre: $after"
     if (-not $after) { $failures += "the notch did not follow the change to $($new -join 'x')" }
 
-    [void][TopsyLive.Display]::ChangeDisplaySettingsEx($device, [IntPtr]::Zero, [IntPtr]::Zero, 0, [IntPtr]::Zero)
+    [void][BreveLive.Display]::ChangeDisplaySettingsEx($device, [IntPtr]::Zero, [IntPtr]::Zero, 0, [IntPtr]::Zero)
     $changed = $false
     Start-Sleep -Milliseconds 2500
     $back = Reveals-At ($old[0] / 2) $old[0] $old[1] $mine
     "back at $($old -join 'x'): reveals at the centre: $back"
     if (-not $back) { $failures += 'the notch did not follow the mode back' }
 } finally {
-    if ($changed) { [void][TopsyLive.Display]::ChangeDisplaySettingsEx($device, [IntPtr]::Zero, [IntPtr]::Zero, 0, [IntPtr]::Zero) }
-    Stop-Topsy $app
+    if ($changed) { [void][BreveLive.Display]::ChangeDisplaySettingsEx($device, [IntPtr]::Zero, [IntPtr]::Zero, 0, [IntPtr]::Zero) }
+    Stop-Breve $app
 }
 if ($failures) { "FAIL: " + ($failures -join '; '); exit 1 }
 "PASS"

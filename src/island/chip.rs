@@ -60,7 +60,7 @@ pub(crate) fn on_thread(name: &str, work: impl FnOnce() + Send + 'static) -> boo
     match std::thread::Builder::new().name(name.into()).spawn(work) {
         Ok(_) => true,
         Err(err) => {
-            eprintln!("topsy: could not start {name}: {err}");
+            eprintln!("breve: could not start {name}: {err}");
             false
         }
     }
@@ -304,7 +304,7 @@ impl Island {
         self.press = None;
         let moved = matches!(outcome, Ok(DragOutcome::Dropped));
         if let Err(err) = &outcome {
-            eprintln!("topsy: drag out failed: {err}");
+            eprintln!("breve: drag out failed: {err}");
         }
         log(&format!(
             "dragout done {} ({})",
@@ -329,7 +329,7 @@ impl Island {
 /// reaching GPUI from inside the click handler that got us here finds the app already
 /// borrowed and aborts the process.
 pub(crate) fn open(item: Item) {
-    on_thread("topsy-open", move || {
+    on_thread("breve-open", move || {
         let opened = win32::open_path(&item.path);
         log(&format!(
             "open {} ({})",
@@ -337,16 +337,16 @@ pub(crate) fn open(item: Item) {
             if opened { "ok" } else { "failed" }
         ));
         if !opened {
-            eprintln!("topsy: could not open {}", item.path.display());
+            eprintln!("breve: could not open {}", item.path.display());
         }
     });
 }
 
 /// Explorer, opened on the file's folder with it selected.
 pub(crate) fn show_in_folder(path: PathBuf) {
-    on_thread("topsy-reveal", move || {
+    on_thread("breve-reveal", move || {
         if !win32::show_in_folder(&path) {
-            eprintln!("topsy: could not show {} in its folder", path.display());
+            eprintln!("breve: could not show {} in its folder", path.display());
         }
     });
 }
@@ -369,7 +369,7 @@ pub(crate) fn share<T: 'static>(hwnd: Option<HWND>, paths: Vec<PathBuf>, cx: &mu
     cx.spawn(async move |_, _| {
         log(&format!("share {title}"));
         if let Err(err) = win32::share::share(HWND(raw as *mut _), title, paths) {
-            eprintln!("topsy: could not open the share sheet: {err}");
+            eprintln!("breve: could not open the share sheet: {err}");
         }
     })
     .detach();
@@ -414,7 +414,7 @@ fn file_job<T: 'static>(
     done: impl FnOnce(&mut T, PathBuf, &mut Context<T>) + 'static,
 ) {
     let (tx, rx) = async_channel::bounded(1);
-    if !on_thread("topsy-file-job", move || {
+    if !on_thread("breve-file-job", move || {
         tx.send_blocking(job()).log_err();
     }) {
         return;
@@ -430,7 +430,7 @@ fn file_job<T: 'static>(
             }
             Err(err) => {
                 log(&format!("{what} failed {name}"));
-                eprintln!("topsy: could not {what} {name}: {err}");
+                eprintln!("breve: could not {what} {name}: {err}");
             }
         })
         .ok();

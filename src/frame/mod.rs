@@ -72,7 +72,7 @@ pub(crate) fn release_top(hwnd: HWND) {
         .ok();
 }
 
-/// How the notch is filled. `TOPSY_GLASS` can force one, for A/B comparison and for the
+/// How the notch is filled. `BREVE_GLASS` can force one, for A/B comparison and for the
 /// automated blur check (`tint` and `clear` are its controls).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Glass {

@@ -61,7 +61,7 @@ struct Exchange {
 unsafe fn send(host: &str, path: &str, headers: Option<&str>, timeout: i32) -> Option<Exchange> {
     unsafe {
         let session = open(WinHttpOpen(
-            w!("topsy"),
+            w!("breve"),
             WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
             PCWSTR::null(),
             PCWSTR::null(),

@@ -1,5 +1,5 @@
 //! Clipboard history on disk. One thread owns the history and its folder
-//! (`%LOCALAPPDATA%\topsy\clipboard`): each entry is `<id>.json`, an image's pixels
+//! (`%LOCALAPPDATA%\breve\clipboard`): each entry is `<id>.json`, an image's pixels
 //! `<id>.png` beside it, a link's site icon `icons\<host>.png` and its page's preview
 //! `previews\<hash>.json` and `.png`. Copies arrive from the
 //! clipboard watcher and changes from the palette; the thread wakes otherwise only when the
@@ -35,8 +35,8 @@ use model::dib::{self, Rgba};
 /// The folder beside the history where links' previews are kept.
 const PREVIEWS: &str = "previews";
 
-const ENABLED: RegString<'static> = RegString::new(r"Software\topsy", "Clipboard");
-const KEEP_DAYS: RegString<'static> = RegString::new(r"Software\topsy", "ClipboardDays");
+const ENABLED: RegString<'static> = RegString::new(r"Software\breve", "Clipboard");
+const KEEP_DAYS: RegString<'static> = RegString::new(r"Software\breve", "ClipboardDays");
 /// How long history is kept when the user hasn't chosen.
 pub const DEFAULT_DAYS: u32 = 7;
 /// The choices the settings page offers; 0 is forever.
@@ -185,7 +185,7 @@ pub fn start(
 ) -> Option<async_channel::Receiver<Event>> {
     let dir = dir?;
     if !watcher::claim(&dir) {
-        eprintln!("topsy: another topsy keeps this clipboard history; this one keeps none");
+        eprintln!("breve: another breve keeps this clipboard history; this one keeps none");
         return None;
     }
     watcher::WATCHING.store(is_enabled(), Ordering::Relaxed);
@@ -193,18 +193,18 @@ pub fn start(
     let (events, heard) = async_channel::unbounded();
     let changed = events.clone();
     let spawned = std::thread::Builder::new()
-        .name("topsy-clipboard-store".into())
+        .name("breve-clipboard-store".into())
         .spawn({
             let dir = dir.clone();
             move || run(&dir, &rx, &changed)
         });
     if let Err(err) = spawned {
-        eprintln!("topsy: no clipboard history: {err}");
+        eprintln!("breve: no clipboard history: {err}");
         return None;
     }
     let copies = tx.clone();
     if STORE.set(Store { dir, commands: tx }).is_err() {
-        eprintln!("topsy: clipboard history started twice");
+        eprintln!("breve: clipboard history started twice");
     }
     watcher::SCREENSHOTS.store(crate::screenshot::is_enabled(), Ordering::Relaxed);
     // Snipping Tool announces each capture twice.
@@ -352,7 +352,7 @@ fn save(dir: &Path, entry: Option<&Entry>) {
         .and_then(|()| serde_json::to_vec(entry).map_err(std::io::Error::other))
         .and_then(|json| write(&path, &json));
     if let Err(err) = written {
-        eprintln!("topsy: could not save a clipboard entry: {err}");
+        eprintln!("breve: could not save a clipboard entry: {err}");
     }
 }
 
@@ -367,7 +367,7 @@ fn save_png(dir: &Path, id: u64, image: Rgba) {
         .and_then(|()| std::fs::create_dir_all(dir))
         .and_then(|()| write(&dir.join(format!("{id}.png")), &png));
     if let Err(err) = written {
-        eprintln!("topsy: could not save a copied image: {err}");
+        eprintln!("breve: could not save a copied image: {err}");
     }
 }
 

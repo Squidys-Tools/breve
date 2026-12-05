@@ -94,12 +94,12 @@ pub fn spawn_mouse_hook(
         tx,
     });
     std::thread::Builder::new()
-        .name("topsy-mouse-hook".into())
+        .name("breve-mouse-hook".into())
         .spawn(|| unsafe {
             let hook: HHOOK = match SetWindowsHookExW(WH_MOUSE_LL, Some(mouse_proc), None, 0) {
                 Ok(h) => h,
                 Err(err) => {
-                    eprintln!("topsy: could not install mouse hook: {err}");
+                    eprintln!("breve: could not install mouse hook: {err}");
                     return;
                 }
             };

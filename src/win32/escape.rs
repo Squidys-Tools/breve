@@ -1,7 +1,7 @@
 //! Escape folds the notch opened to look. The island never has the focus, so the key is read by a
 //! low-level keyboard hook, installed only while such an open notch is open. It takes Escape from the
 //! app in front, unless a mouse button is down (Escape cancels a drag), a menu is up (Escape
-//! closes it) or a window of topsy's is in front (the Transform panel and the clipboard strip
+//! closes it) or a window of breve's is in front (the Transform panel and the clipboard strip
 //! take Escape themselves); every other key passes straight through. Its repeats and release go
 //! where the press went ([`EscapeTake`]).
 
@@ -54,13 +54,13 @@ pub fn take(on: bool) {
 fn spawn_hook() -> Option<u32> {
     let (ready, installed) = mpsc::channel();
     let spawned = std::thread::Builder::new()
-        .name("topsy-escape".into())
+        .name("breve-escape".into())
         .spawn(move || unsafe {
             *TAKE.lock().unwrap_or_else(|e| e.into_inner()) = EscapeTake::new();
             let hook = match SetWindowsHookExW(WH_KEYBOARD_LL, Some(key_proc), None, 0) {
                 Ok(hook) => hook,
                 Err(err) => {
-                    eprintln!("topsy: could not watch for Escape: {err}");
+                    eprintln!("breve: could not watch for Escape: {err}");
                     ready.send(None).log_err();
                     return;
                 }

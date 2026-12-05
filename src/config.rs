@@ -1,4 +1,4 @@
-//! The `TOPSY_*` switches (docs/operations/running.md), read once at startup. The rest of the app
+//! The `BREVE_*` switches (docs/operations/running.md), read once at startup. The rest of the app
 //! asks [`get`] and never the environment, so a new switch is one field here and one row there.
 
 use std::ffi::OsString;
@@ -9,7 +9,7 @@ use std::time::Duration;
 use crate::frame::{Glass, Mode};
 use model::player::Size;
 
-/// The open notch's lens glass, as `TOPSY_LENS` asks.
+/// The open notch's lens glass, as `BREVE_LENS` asks.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Lens {
     /// As the *Live glass* setting says.
@@ -19,7 +19,7 @@ pub enum Lens {
     Live,
 }
 
-/// Whether the notch says where it is at launch, as `TOPSY_WELCOME` asks.
+/// Whether the notch says where it is at launch, as `BREVE_WELCOME` asks.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Welcome {
     /// Only on a first launch, until it has been said once.
@@ -30,71 +30,74 @@ pub enum Welcome {
 }
 
 pub struct Config {
-    /// `TOPSY_LOG`: trace events to stderr, for the live checks.
+    /// `BREVE_LOG`: trace events to stderr, for the live checks.
     pub log: bool,
-    /// `TOPSY_GLASS=host|acrylic|tint|solid|clear`: force a fill. Any value also overrides the
+    /// `BREVE_GLASS=host|acrylic|tint|solid|clear`: force a fill. Any value also overrides the
     /// *Black notch* setting; an unknown one forces the default blur.
     pub glass: Option<Glass>,
-    /// `TOPSY_LENS=off|snapshot|live`: the open notch's lens glass, off, or forced to read the
+    /// `BREVE_LENS=off|snapshot|live`: the open notch's lens glass, off, or forced to read the
     /// screen once or to follow it whatever the *Live glass* setting says. `off` also leaves the
     /// floating player without one.
     pub lens: Lens,
-    /// What the island folds back to: `TOPSY_IDLE=peek|open` keeps it down for the live checks,
+    /// What the island folds back to: `BREVE_IDLE=peek|open` keeps it down for the live checks,
     /// and without the mouse hook nothing could reveal it, so it peeks.
     pub rest: Mode,
-    /// `TOPSY_NO_HOOK`: no global mouse hook, to measure idle cost without hook traffic.
+    /// `BREVE_NO_HOOK`: no global mouse hook, to measure idle cost without hook traffic.
     pub no_hook: bool,
-    /// `TOPSY_NO_TRAY`: no notification-area icon.
+    /// `BREVE_NO_TRAY`: no notification-area icon.
     pub no_tray: bool,
-    /// `TOPSY_NO_MEDIA`: don't watch the system's media session (Now Playing).
+    /// `BREVE_NO_MEDIA`: don't watch the system's media session (Now Playing).
     pub no_media: bool,
-    /// `TOPSY_NO_KEYS`: leave the volume keys to Windows, whatever the setting says.
+    /// `BREVE_NO_KEYS`: leave the volume keys to Windows, whatever the setting says.
     pub no_keys: bool,
-    /// `TOPSY_NO_LOCK_HUD`: no Caps Lock or Num Lock HUD, whatever the setting says.
+    /// `BREVE_NO_LOCK_HUD`: no Caps Lock or Num Lock HUD, whatever the setting says.
     pub no_lock_hud: bool,
-    /// `TOPSY_NO_KITS`: no kits in the open notch, whatever the lineup says, so the live
+    /// `BREVE_NO_KITS`: no kits in the open notch, whatever the lineup says, so the live
     /// checks find the ledge where they expect it.
     pub no_kits: bool,
-    /// `TOPSY_NO_QUICK_CONVERT`: never register Quick convert's shortcut, whatever the setting says.
+    /// `BREVE_NO_QUICK_CONVERT`: never register Quick convert's shortcut, whatever the setting says.
     pub no_quick_convert: bool,
-    /// `TOPSY_PLAYER=mini|player|expanded`: open the floating player at startup at this size,
+    /// `BREVE_PLAYER=mini|player|expanded`: open the floating player at startup at this size,
     /// in the middle of the screen, leaving the saved one alone.
     pub player: Option<Size>,
-    /// `TOPSY_DEMO`: open and fold on a timer, to watch the motion without a mouse.
+    /// `BREVE_DEMO`: open and fold on a timer, to watch the motion without a mouse.
     pub demo: bool,
-    /// `TOPSY_SEED=path;path`: files put on the ledge at startup.
+    /// `BREVE_SEED=path;path`: files put on the ledge at startup.
     pub seed: Option<Vec<PathBuf>>,
-    /// `TOPSY_TRANSFORM=path;path`: open the Transform panel with these files at startup.
+    /// `BREVE_TRANSFORM=path;path`: open the Transform panel with these files at startup.
     pub transform: Option<Vec<PathBuf>>,
-    /// `TOPSY_EXIT_AFTER_MS`: quit after this long.
+    /// `BREVE_EXIT_AFTER_MS`: quit after this long.
     pub exit_after: Option<Duration>,
-    /// `TOPSY_STATE`: where the ledge is saved (the stash goes beside it); empty turns saving off.
+    /// `BREVE_STATE`: where the ledge is saved (the stash goes beside it); empty turns saving off.
     pub state: Option<OsString>,
-    /// Where clipboard history is kept: `TOPSY_CLIPBOARD` (empty: nowhere), else
-    /// `%LOCALAPPDATA%\topsy\clipboard`. A run with `TOPSY_STATE` set is scripted and keeps
-    /// none unless `TOPSY_CLIPBOARD` says where, so a live check never writes the real history.
+    /// Where clipboard history is kept: `BREVE_CLIPBOARD` (empty: nowhere), else
+    /// `%LOCALAPPDATA%\breve\clipboard`. A run with `BREVE_STATE` set is scripted and keeps
+    /// none unless `BREVE_CLIPBOARD` says where, so a live check never writes the real history.
     pub clipboard: Option<PathBuf>,
-    /// `TOPSY_FAKE_DEVICE=slug[:power]`: show a headset connecting at startup, a catalog entry
+    /// `BREVE_FAKE_DEVICE=slug[:power]`: show a headset connecting at startup, a catalog entry
     /// or a shape, with `80` or `L80,R75,C40` for its batteries.
     pub fake_device: Option<String>,
-    /// `TOPSY_REPLACES=<pid>`: set by an update's restart. This topsy waits for that one to exit
+    /// `BREVE_REPLACES=<pid>`: set by an update's restart. This breve waits for that one to exit
     /// before it starts.
     pub replaces: Option<u32>,
-    /// `TOPSY_WELCOME=1|0`: say where the notch is at launch, every time, or never. Unset, only
-    /// a first launch says it, and never an update's restart or a run with `TOPSY_STATE` set,
+    /// `BREVE_WELCOME=1|0`: say where the notch is at launch, every time, or never. Unset, only
+    /// a first launch says it, and never an update's restart or a run with `BREVE_STATE` set,
     /// so a live check never meets it.
     pub welcome: Welcome,
 }
 
-pub const REPLACES: &str = "TOPSY_REPLACES";
+pub const REPLACES: &str = "BREVE_REPLACES";
+/// An update's restart from before the app was Breve sets this instead; a topsy updating itself
+/// into a Breve hands its pid over with it.
+const LEGACY_REPLACES: &str = "TOPSY_REPLACES";
 
 impl Config {
     fn parse(var: impl Fn(&str) -> Option<OsString>) -> Self {
         let text = |name| var(name).and_then(|v| v.into_string().ok());
-        let no_hook = var("TOPSY_NO_HOOK").is_some();
+        let no_hook = var("BREVE_NO_HOOK").is_some();
         Self {
-            log: var("TOPSY_LOG").is_some(),
-            glass: text("TOPSY_GLASS").map(|v| match v.as_str() {
+            log: var("BREVE_LOG").is_some(),
+            glass: text("BREVE_GLASS").map(|v| match v.as_str() {
                 "host" => Glass::HostBlur,
                 "acrylic" => Glass::Acrylic,
                 "tint" => Glass::Tint,
@@ -102,44 +105,51 @@ impl Config {
                 "clear" => Glass::Clear,
                 _ => Glass::Blur,
             }),
-            lens: match text("TOPSY_LENS").as_deref() {
+            lens: match text("BREVE_LENS").as_deref() {
                 Some("off") => Lens::Off,
                 Some("snapshot") => Lens::Snapshot,
                 Some("live") => Lens::Live,
                 _ => Lens::Setting,
             },
-            rest: match text("TOPSY_IDLE").as_deref() {
+            rest: match text("BREVE_IDLE").as_deref() {
                 Some("peek") => Mode::Peek,
                 Some("open") => Mode::Open,
                 _ if no_hook => Mode::Peek,
                 _ => Mode::Hidden,
             },
             no_hook,
-            no_tray: var("TOPSY_NO_TRAY").is_some(),
-            no_media: var("TOPSY_NO_MEDIA").is_some(),
-            no_keys: var("TOPSY_NO_KEYS").is_some(),
-            no_lock_hud: var("TOPSY_NO_LOCK_HUD").is_some(),
-            no_kits: var("TOPSY_NO_KITS").is_some(),
-            no_quick_convert: var("TOPSY_NO_QUICK_CONVERT").is_some(),
-            player: text("TOPSY_PLAYER").and_then(|v| Size::parse(&v)),
-            demo: var("TOPSY_DEMO").is_some(),
-            seed: var("TOPSY_SEED").map(|s| std::env::split_paths(&s).collect()),
-            transform: var("TOPSY_TRANSFORM").map(|s| std::env::split_paths(&s).collect()),
-            exit_after: text("TOPSY_EXIT_AFTER_MS")
+            no_tray: var("BREVE_NO_TRAY").is_some(),
+            no_media: var("BREVE_NO_MEDIA").is_some(),
+            no_keys: var("BREVE_NO_KEYS").is_some(),
+            no_lock_hud: var("BREVE_NO_LOCK_HUD").is_some(),
+            no_kits: var("BREVE_NO_KITS").is_some(),
+            no_quick_convert: var("BREVE_NO_QUICK_CONVERT").is_some(),
+            player: text("BREVE_PLAYER").and_then(|v| Size::parse(&v)),
+            demo: var("BREVE_DEMO").is_some(),
+            seed: var("BREVE_SEED").map(|s| std::env::split_paths(&s).collect()),
+            transform: var("BREVE_TRANSFORM").map(|s| std::env::split_paths(&s).collect()),
+            exit_after: text("BREVE_EXIT_AFTER_MS")
                 .and_then(|v| v.parse().ok())
                 .map(Duration::from_millis),
-            clipboard: match var("TOPSY_CLIPBOARD") {
+            clipboard: match var("BREVE_CLIPBOARD") {
                 Some(dir) => (!dir.is_empty()).then(|| dir.into()),
-                None if var("TOPSY_STATE").is_some() => None,
-                None => var("LOCALAPPDATA").map(|d| PathBuf::from(d).join(r"topsy\clipboard")),
+                None if var("BREVE_STATE").is_some() => None,
+                None => var("LOCALAPPDATA").map(|d| PathBuf::from(d).join(r"breve\clipboard")),
             },
-            state: var("TOPSY_STATE"),
-            fake_device: text("TOPSY_FAKE_DEVICE").filter(|v| !v.is_empty()),
-            replaces: text(REPLACES).and_then(|v| v.parse().ok()),
-            welcome: match text("TOPSY_WELCOME").as_deref() {
+            state: var("BREVE_STATE"),
+            fake_device: text("BREVE_FAKE_DEVICE").filter(|v| !v.is_empty()),
+            replaces: text(REPLACES)
+                .or_else(|| text(LEGACY_REPLACES))
+                .and_then(|v| v.parse().ok()),
+            welcome: match text("BREVE_WELCOME").as_deref() {
                 Some("1") => Welcome::Forced,
                 Some("0") => Welcome::Never,
-                _ if var("TOPSY_STATE").is_some() || var(REPLACES).is_some() => Welcome::Never,
+                _ if var("BREVE_STATE").is_some()
+                    || var(REPLACES).is_some()
+                    || var(LEGACY_REPLACES).is_some() =>
+                {
+                    Welcome::Never
+                }
                 _ => Welcome::FirstRun,
             },
         }
@@ -169,22 +179,23 @@ mod tests {
         assert_eq!(c.rest, Mode::Hidden);
         assert_eq!(c.glass, None);
         assert!(!c.no_hook && !c.no_tray && !c.no_media && !c.no_keys && !c.demo && !c.log);
-        assert!(!c.no_kits && config(&[("TOPSY_NO_KITS", "1")]).no_kits);
-        assert!(config(&[("TOPSY_NO_MEDIA", "1")]).no_media);
-        assert!(!c.no_quick_convert && config(&[("TOPSY_NO_QUICK_CONVERT", "1")]).no_quick_convert);
-        assert!(!c.no_lock_hud && config(&[("TOPSY_NO_LOCK_HUD", "1")]).no_lock_hud);
+        assert!(!c.no_kits && config(&[("BREVE_NO_KITS", "1")]).no_kits);
+        assert!(config(&[("BREVE_NO_MEDIA", "1")]).no_media);
+        assert!(!c.no_quick_convert && config(&[("BREVE_NO_QUICK_CONVERT", "1")]).no_quick_convert);
+        assert!(!c.no_lock_hud && config(&[("BREVE_NO_LOCK_HUD", "1")]).no_lock_hud);
         assert!(c.seed.is_none() && c.exit_after.is_none() && c.state.is_none());
         assert!(c.transform.is_none() && c.replaces.is_none() && c.fake_device.is_none());
         assert!(c.player.is_none());
-        let fake = config(&[("TOPSY_FAKE_DEVICE", "buds:L80,R75")]).fake_device;
+        let fake = config(&[("BREVE_FAKE_DEVICE", "buds:L80,R75")]).fake_device;
         assert_eq!(fake.as_deref(), Some("buds:L80,R75"));
-        assert_eq!(config(&[("TOPSY_PLAYER", "mini")]).player, Some(Size::Mini));
-        assert_eq!(config(&[("TOPSY_PLAYER", "huge")]).player, None);
+        assert_eq!(config(&[("BREVE_PLAYER", "mini")]).player, Some(Size::Mini));
+        assert_eq!(config(&[("BREVE_PLAYER", "huge")]).player, None);
+        assert_eq!(config(&[("BREVE_REPLACES", "4242")]).replaces, Some(4242));
         assert_eq!(config(&[("TOPSY_REPLACES", "4242")]).replaces, Some(4242));
         assert_eq!(c.lens, Lens::Setting);
-        assert_eq!(config(&[("TOPSY_LENS", "off")]).lens, Lens::Off);
-        assert_eq!(config(&[("TOPSY_LENS", "live")]).lens, Lens::Live);
-        assert_eq!(config(&[("TOPSY_LENS", "bogus")]).lens, Lens::Setting);
+        assert_eq!(config(&[("BREVE_LENS", "off")]).lens, Lens::Off);
+        assert_eq!(config(&[("BREVE_LENS", "live")]).lens, Lens::Live);
+        assert_eq!(config(&[("BREVE_LENS", "bogus")]).lens, Lens::Setting);
     }
 
     #[test]
@@ -192,12 +203,12 @@ mod tests {
         let home = ("LOCALAPPDATA", r"C:\Users\me\AppData\Local");
         assert_eq!(
             config(&[home]).clipboard,
-            Some(PathBuf::from(r"C:\Users\me\AppData\Local\topsy\clipboard"))
+            Some(PathBuf::from(r"C:\Users\me\AppData\Local\breve\clipboard"))
         );
-        assert_eq!(config(&[home, ("TOPSY_STATE", "")]).clipboard, None);
-        assert_eq!(config(&[home, ("TOPSY_CLIPBOARD", "")]).clipboard, None);
+        assert_eq!(config(&[home, ("BREVE_STATE", "")]).clipboard, None);
+        assert_eq!(config(&[home, ("BREVE_CLIPBOARD", "")]).clipboard, None);
         assert_eq!(
-            config(&[home, ("TOPSY_STATE", "x"), ("TOPSY_CLIPBOARD", r"C:\t")]).clipboard,
+            config(&[home, ("BREVE_STATE", "x"), ("BREVE_CLIPBOARD", r"C:\t")]).clipboard,
             Some(PathBuf::from(r"C:\t"))
         );
     }
@@ -206,44 +217,44 @@ mod tests {
     fn only_a_real_first_launch_says_where_the_notch_is() {
         assert_eq!(config(&[]).welcome, Welcome::FirstRun);
         assert_eq!(
-            config(&[("TOPSY_REPLACES", "4242")]).welcome,
+            config(&[("BREVE_REPLACES", "4242")]).welcome,
             Welcome::Never
         );
-        assert_eq!(config(&[("TOPSY_STATE", "")]).welcome, Welcome::Never);
-        assert_eq!(config(&[("TOPSY_WELCOME", "0")]).welcome, Welcome::Never);
-        let forced = config(&[("TOPSY_STATE", "x"), ("TOPSY_WELCOME", "1")]);
+        assert_eq!(config(&[("BREVE_STATE", "")]).welcome, Welcome::Never);
+        assert_eq!(config(&[("BREVE_WELCOME", "0")]).welcome, Welcome::Never);
+        let forced = config(&[("BREVE_STATE", "x"), ("BREVE_WELCOME", "1")]);
         assert_eq!(forced.welcome, Welcome::Forced);
     }
 
     #[test]
     fn without_the_hook_the_notch_rests_at_peek_unless_told_otherwise() {
-        assert_eq!(config(&[("TOPSY_NO_HOOK", "1")]).rest, Mode::Peek);
+        assert_eq!(config(&[("BREVE_NO_HOOK", "1")]).rest, Mode::Peek);
         assert_eq!(
-            config(&[("TOPSY_NO_HOOK", "1"), ("TOPSY_IDLE", "open")]).rest,
+            config(&[("BREVE_NO_HOOK", "1"), ("BREVE_IDLE", "open")]).rest,
             Mode::Open
         );
-        assert_eq!(config(&[("TOPSY_IDLE", "bogus")]).rest, Mode::Hidden);
+        assert_eq!(config(&[("BREVE_IDLE", "bogus")]).rest, Mode::Hidden);
     }
 
     #[test]
     fn any_glass_value_forces_a_fill() {
-        assert_eq!(config(&[("TOPSY_GLASS", "tint")]).glass, Some(Glass::Tint));
-        assert_eq!(config(&[("TOPSY_GLASS", "blur")]).glass, Some(Glass::Blur));
+        assert_eq!(config(&[("BREVE_GLASS", "tint")]).glass, Some(Glass::Tint));
+        assert_eq!(config(&[("BREVE_GLASS", "blur")]).glass, Some(Glass::Blur));
         assert_eq!(
-            config(&[("TOPSY_GLASS", "host")]).glass,
+            config(&[("BREVE_GLASS", "host")]).glass,
             Some(Glass::HostBlur)
         );
-        assert_eq!(config(&[("TOPSY_GLASS", "")]).glass, Some(Glass::Blur));
+        assert_eq!(config(&[("BREVE_GLASS", "")]).glass, Some(Glass::Blur));
     }
 
     #[test]
     fn exit_after_ignores_junk_and_seed_splits_paths() {
         assert_eq!(
-            config(&[("TOPSY_EXIT_AFTER_MS", "250")]).exit_after,
+            config(&[("BREVE_EXIT_AFTER_MS", "250")]).exit_after,
             Some(Duration::from_millis(250))
         );
-        assert_eq!(config(&[("TOPSY_EXIT_AFTER_MS", "soon")]).exit_after, None);
-        let seed = config(&[("TOPSY_SEED", r"C:\a.txt;C:\b")]).seed.unwrap();
+        assert_eq!(config(&[("BREVE_EXIT_AFTER_MS", "soon")]).exit_after, None);
+        let seed = config(&[("BREVE_SEED", r"C:\a.txt;C:\b")]).seed.unwrap();
         assert_eq!(seed, [PathBuf::from(r"C:\a.txt"), PathBuf::from(r"C:\b")]);
     }
 }

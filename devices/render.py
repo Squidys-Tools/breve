@@ -1,6 +1,6 @@
 # Renders a headset in Cycles while modelling it: FRAMES views a full turn apart, starting from
-# the hero angle, on a transparent background, in the studio topsy draws in too (studio.py).
-# topsy itself draws the turn from the exported model.glb (`cargo devices preview` shows it).
+# the hero angle, on a transparent background, in the studio breve draws in too (studio.py).
+# breve itself draws the turn from the exported model.glb (`cargo devices preview` shows it).
 # usage: blender --background --factory-startup --python devices/render.py -- <source> <out dir> [preview]
 #   source: a model.glb or model.blend, or a generic shape's module (devices/generic/over_ear.py)
 #   preview: render the hero frame alone

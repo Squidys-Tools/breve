@@ -17,8 +17,8 @@ use model::archive::Verb;
 use model::hud::{Battery, BatteryWatch, Hud, Lock, LockKey, Power, SEGMENTS, Saver, lit};
 use model::update::Nightly;
 
-const VOLUME_KEYS: RegString<'static> = RegString::new(r"Software\topsy", "VolumeKeys");
-const LOCK_KEYS: RegString<'static> = RegString::new(r"Software\topsy", "LockKeys");
+const VOLUME_KEYS: RegString<'static> = RegString::new(r"Software\breve", "VolumeKeys");
+const LOCK_KEYS: RegString<'static> = RegString::new(r"Software\breve", "LockKeys");
 /// How long a HUD stays after the last change.
 const LINGER: Duration = Duration::from_millis(1500);
 /// An update, the welcome or a failure says so once: it stays long enough to read and click.
@@ -80,7 +80,7 @@ pub enum Event {
     ArchiveFailed(Verb),
 }
 
-/// topsy has the volume keys unless switched off (`VolumeKeys` = `off`).
+/// breve has the volume keys unless switched off (`VolumeKeys` = `off`).
 pub fn takes_volume_keys() -> bool {
     VOLUME_KEYS.value().as_deref() != Some("off")
 }

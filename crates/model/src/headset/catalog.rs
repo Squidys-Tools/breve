@@ -6,7 +6,7 @@ use serde::Deserialize;
 
 use super::{Form, Identity, Power, Product, VidSource};
 
-/// The catalog topsy ships, checked by this crate's tests and `cargo devices check`.
+/// The catalog breve ships, checked by this crate's tests and `cargo devices check`.
 pub const BUILTIN: &str = include_str!("../../../../devices/catalog.toml");
 
 #[derive(Debug, Default, Deserialize)]
@@ -74,7 +74,7 @@ pub struct Look<'a> {
     pub form: Form,
 }
 
-/// What `TOPSY_FAKE_DEVICE` asks to show.
+/// What `BREVE_FAKE_DEVICE` asks to show.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Fake {
     pub name: String,

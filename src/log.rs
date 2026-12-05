@@ -1,4 +1,4 @@
-//! What topsy says on stderr: the event trace the live checks read, and failures nobody else
+//! What breve says on stderr: the event trace the live checks read, and failures nobody else
 //! hears about.
 
 use std::fmt::Debug;
@@ -7,10 +7,10 @@ use std::panic::Location;
 
 use crate::config;
 
-/// Event trace for scripted tests; silent unless TOPSY_LOG is set.
+/// Event trace for scripted tests; silent unless BREVE_LOG is set.
 pub fn log(message: &str) {
     if config::get().log {
-        eprintln!("topsy: {message}");
+        eprintln!("breve: {message}");
     }
 }
 
@@ -27,7 +27,7 @@ impl<T, E: Debug> LogErr<T> for Result<T, E> {
             Ok(value) => Some(value),
             Err(err) => {
                 let at = Location::caller();
-                eprintln!("topsy: {}:{}: {err:?}", at.file(), at.line());
+                eprintln!("breve: {}:{}: {err:?}", at.file(), at.line());
                 None
             }
         }

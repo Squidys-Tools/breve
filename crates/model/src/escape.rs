@@ -14,7 +14,7 @@ impl EscapeTake {
         Self { held: None }
     }
 
-    /// Whether to take this Escape event. `busy`: a drag, a menu or a window of topsy's own wants
+    /// Whether to take this Escape event. `busy`: a drag, a menu or a window of breve's own wants
     /// Escape, so a new press goes to it. Repeats and the release ignore `busy`: the menu the
     /// press closed is gone by then.
     pub fn take(&mut self, down: bool, busy: bool) -> bool {

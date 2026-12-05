@@ -6,7 +6,7 @@ use std::fmt;
 use serde::Deserialize;
 
 /// The exe a nightly carries, and the checksums beside it (`.github/workflows/nightly.yml`).
-pub const EXE: &str = "topsy.exe";
+pub const EXE: &str = "breve.exe";
 pub const SUMS: &str = "SHA256SUMS";
 
 /// A nightly's version, `0.1.1-nightly.20261121.12`, ordered as nightlies come out.
@@ -37,11 +37,11 @@ impl Nightly {
 
     /// Where a downloaded copy is kept until it is installed.
     pub fn file_name(self) -> String {
-        format!("topsy-{self}.exe")
+        format!("breve-{self}.exe")
     }
 
     pub fn from_file_name(name: &str) -> Option<Self> {
-        Self::parse(name.strip_prefix("topsy-")?.strip_suffix(".exe")?)
+        Self::parse(name.strip_prefix("breve-")?.strip_suffix(".exe")?)
     }
 
     /// Short enough for the HUD: `0.1.1 #12`.
@@ -158,10 +158,10 @@ mod tests {
     #[test]
     fn a_nightly_round_trips_through_its_file_name() {
         let version = nightly("0.1.1-nightly.20261121.12");
-        assert_eq!(version.file_name(), "topsy-0.1.1-nightly.20261121.12.exe");
+        assert_eq!(version.file_name(), "breve-0.1.1-nightly.20261121.12.exe");
         assert_eq!(Nightly::from_file_name(&version.file_name()), Some(version));
         assert_eq!(
-            Nightly::from_file_name("topsy-0.1.1-nightly.20261121.12.exe.part"),
+            Nightly::from_file_name("breve-0.1.1-nightly.20261121.12.exe.part"),
             None
         );
         assert_eq!(version.short(), "0.1.1 #12");
@@ -199,7 +199,7 @@ mod tests {
             offer.exe,
             Asset {
                 url:
-                    "https://github.com/o/r/releases/download/v0.1.1-nightly.20261121.12/topsy.exe"
+                    "https://github.com/o/r/releases/download/v0.1.1-nightly.20261121.12/breve.exe"
                         .into(),
                 size: 7
             }
@@ -223,14 +223,14 @@ mod tests {
         let hash = "73CB3858A687A8494CA3323053016282F3DAD39D42CF62CA4E79DDA2AAC7D9AC";
         let lower = hash.to_ascii_lowercase();
         assert_eq!(
-            sha256_of(&format!("{hash}  topsy.exe\n"), EXE),
+            sha256_of(&format!("{hash}  breve.exe\n"), EXE),
             Some(lower.clone())
         );
         assert_eq!(
-            sha256_of(&format!("{hash} *topsy.exe\r\n"), EXE),
+            sha256_of(&format!("{hash} *breve.exe\r\n"), EXE),
             Some(lower)
         );
         assert_eq!(sha256_of(&format!("{hash}  other.exe\n"), EXE), None);
-        assert_eq!(sha256_of("abc  topsy.exe\n", EXE), None);
+        assert_eq!(sha256_of("abc  breve.exe\n", EXE), None);
     }
 }

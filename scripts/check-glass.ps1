@@ -5,24 +5,24 @@
 # beside it. A blur flattens fine stripes; a tint or a transparent notch does not.
 # Runs the open notch four ways against the same backdrop:
 #
-#   TOPSY_GLASS=clear    control: transparent, no blur   -> ratio ~1, proves the measurement
-#   TOPSY_GLASS=tint     control: the fill, no blur      -> ratio set by the fill's opacity alone
-#   TOPSY_GLASS=blur     the live compositor glass       -> must beat the tint control
-#   TOPSY_GLASS=host     the host backdrop, its fallback -> must beat the tint control too
-#   TOPSY_GLASS=acrylic  the fallback                    -> must beat the tint control too
+#   BREVE_GLASS=clear    control: transparent, no blur   -> ratio ~1, proves the measurement
+#   BREVE_GLASS=tint     control: the fill, no blur      -> ratio set by the fill's opacity alone
+#   BREVE_GLASS=blur     the live compositor glass       -> must beat the tint control
+#   BREVE_GLASS=host     the host backdrop, its fallback -> must beat the tint control too
+#   BREVE_GLASS=acrylic  the fallback                    -> must beat the tint control too
 #
 # The tint control is what makes the verdict about the blur and not about the dark fill, which
 # would cut stripe contrast by itself.
 #
 # Shows a stripe window at the top of the screen for about 50 seconds.
-# usage: check-glass.ps1 [-Exe target\debug\topsy.exe] [-MaxBlurShare 0.5]
+# usage: check-glass.ps1 [-Exe target\debug\breve.exe] [-MaxBlurShare 0.5]
 param(
-    [string]$Exe = "$PSScriptRoot\..\target\debug\topsy.exe",
+    [string]$Exe = "$PSScriptRoot\..\target\debug\breve.exe",
     # The blurred ratio must be at most this fraction of the tint-only ratio.
     [double]$MaxBlurShare = 0.5
 )
 $ErrorActionPreference = 'Stop'
-Import-Module "$PSScriptRoot\lib\Topsy.psm1" -DisableNameChecking
+Import-Module "$PSScriptRoot\lib\Breve.psm1" -DisableNameChecking
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type @"
 using System; using System.Runtime.InteropServices;
@@ -58,15 +58,15 @@ function Amplitude($left, $top, $width, $height) {
 
 # Run the pill in one glass mode and return inside/beside stripe amplitude.
 function Measure-Mode($mode) {
-    $app = Start-Topsy -Exe $Exe -Env @{
-        TOPSY_GLASS = $mode
+    $app = Start-Breve -Exe $Exe -Env @{
+        BREVE_GLASS = $mode
         # The notch is solid black where it meets the screen edge; the glass is the open notch's
         # lower part, so keep the notch open.
-        TOPSY_IDLE = 'open'
-        TOPSY_STATE = Join-Path $env:TEMP 'topsy-glass-state.txt'
+        BREVE_IDLE = 'open'
+        BREVE_STATE = Join-Path $env:TEMP 'breve-glass-state.txt'
         # A playing song puts its row where the glass is measured.
-        TOPSY_NO_MEDIA = '1'
-        TOPSY_NO_KITS = '1'
+        BREVE_NO_MEDIA = '1'
+        BREVE_NO_KITS = '1'
     }
     try {
         # Wait for the pill: its window answers hit-tests at the pill's centre.
@@ -105,7 +105,7 @@ function Measure-Mode($mode) {
         Write-Host ("mode={0,-7}  stripe amplitude inside pill={1,3:N0}  beside pill={2,3:N0}  ratio={3:N2}" -f $mode, $inside, $beside, $ratio)
         $ratio
     } finally {
-        Stop-Topsy $app
+        Stop-Breve $app
         $app.WaitForExit(3000) | Out-Null
     }
 }

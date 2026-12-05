@@ -1,11 +1,11 @@
 # Kits
 
-Droppy's droplets are features you switch on and off one by one. topsy's kits are the same idea, smaller:
+Droppy's droplets are features you switch on and off one by one. breve's kits are the same idea, smaller:
 a kit is a type implementing `Kit` (`src/kits/mod.rs`) and one line in its `CATALOG`. The cards on
 the Kits page are the first kits; their own decisions are in [The Kits page](kit-page.md).
 
 - **Compiled in, not loaded.** Droppy loads signed Swift bundles into its process. Rust has no stable ABI and
-  a GPUI element can't cross a DLL boundary, and a WebAssembly runtime is the kind of always-on weight topsy
+  a GPUI element can't cross a DLL boundary, and a WebAssembly runtime is the kind of always-on weight breve
   leaves out. So every kit is built into the exe, and adding one is a pull request. A loader for other
   people's kits is a layer on top of this, if it is ever wanted; nothing here assumes one.
 - **The island owns them, it doesn't host views.** A kit is plain state in `island.kits`, never a GPUI
@@ -28,15 +28,15 @@ the Kits page are the first kits; their own decisions are in [The Kits page](kit
   the island reconciles the countdowns with that answer. Pausing, ending or switching a kit off removes its
   countdown with no effect of its own, and a countdown can't be left behind.
 - **Options are rules plus one registry value.** What an option can be is `model::kit_options`; the values are
-  saved under `HKCU\Software\topsy\Droplets` (the kits' first name), one string per kit id, holding only what differs from the
+  saved under `HKCU\Software\breve\Droplets` (the kits' first name), one string per kit id, holding only what differs from the
   defaults. An option's key and choice labels are saved names, so they follow the id's rule below.
 - **One way in, effects back.** A kit's listeners and tasks reach it with `update_kit::<D>`, which finds
   it by type, says whether the Kits page is on screen, and applies the `Effect` it returns. `Effect` is the whole of
-  what a kit may ask of the rest of topsy, so a new ask is a new variant and a compile error until the
+  what a kit may ask of the rest of breve, so a new ask is a new variant and a compile error until the
   island handles it.
 - **The id is the saved name.** The lineup is saved as the kits' ids (`model::kits::Lineup`), in the
   registry value the kits row always used, so a saved row reads the same. An id is never renamed once it
-  ships; a saved id this topsy doesn't know is dropped.
+  ships; a saved id this breve doesn't know is dropped.
 
 ## Adding a kit
 
@@ -44,6 +44,6 @@ the Kits page are the first kits; their own decisions are in [The Kits page](kit
 2. **A type** in `src/kits/` implementing `Kit` and `Default`, and `Card` if it shows on the Kits page. Its
    listeners and tasks go through `update_kit`; its redraws are booked as in [Features](features.md).
 3. **A line in `CATALOG`**: its id, its name, whether a new lineup has it on, and its `about` for the Store
-   (ledge, icon, a line on what it does, and what it reaches beyond topsy for), and `options` if it has any. Its
-   row in the Store, its gear and pane, its tile, the drag that orders it and `TOPSY_NO_KITS` come with it.
+   (ledge, icon, a line on what it does, and what it reaches beyond breve for), and `options` if it has any. Its
+   row in the Store, its gear and pane, its tile, the drag that orders it and `BREVE_NO_KITS` come with it.
 4. **Docs**: a section in `docs/user/`, as for any feature.

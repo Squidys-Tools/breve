@@ -1,5 +1,5 @@
-//! The Kit Store, a section of the settings page, after Droppy's: every kit topsy has,
-//! on ledges, each with a line on what it does, what it reaches beyond topsy for, and a switch.
+//! The Kit Store, a section of the settings page, after Droppy's: every kit breve has,
+//! on ledges, each with a line on what it does, what it reaches beyond breve for, and a switch.
 //! A click anywhere on its row flips it; switched on, it joins the end of the Kits page's
 //! lineup. A kit with options has a gear that opens its pane (`pane`). The list glides under
 //! the wheel, its rows come in one after another, a pane slides in, and a switch's knob springs

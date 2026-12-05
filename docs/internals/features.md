@@ -24,7 +24,7 @@ island, and every place a new one touches.
 A small feature that is switched on and off by itself and shows as a tile on the Kits page is a
 [kit](kits.md), which has a shorter list. Otherwise, walk every entry; say in the PR which applied.
 
-1. **Rules** in `crates/model`, with their tests (`cargo test -p topsy-model`). No clock reads: take `now`.
+1. **Rules** in `crates/model`, with their tests (`cargo test -p breve-model`). No clock reads: take `now`.
 2. **Glue** for the Win32 or WinRT source on a thread of its own, sending plain events over an `async_channel`
    (`app::forward`), in `src/win32/` or the feature's folder.
 3. **State and view** in the feature's own module, with its entry point and `Effect` in `open_view.rs`.
@@ -34,6 +34,6 @@ A small feature that is switched on and off by itself and shows as a tile on the
    (`src/booking.rs`), which keeps one timer however often the render runs, and redraws only while the
    feature shows. Check the idle with `scripts/count-renders.ps1`.
 6. **A switch to turn it off.** A `Setting` variant (`src/settings/mod.rs`) reaches the tray icon's menu and the
-   settings page (an arm in `Setting::section` and `description`); a `TOPSY_NO_*` field in `src/config.rs` and a row in
+   settings page (an arm in `Setting::section` and `description`); a `BREVE_NO_*` field in `src/config.rs` and a row in
    [Running](../operations/running.md), and the live checks that click the open notch turn it off.
 7. **Docs**: a section in `docs/user/`, and an internals page only for a decision the code can't show.

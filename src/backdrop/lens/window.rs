@@ -39,7 +39,7 @@ unsafe extern "system" fn lens_proc(
 pub fn create(parent: Option<HWND>) -> windows::core::Result<HWND> {
     unsafe {
         let instance = GetModuleHandleW(None)?;
-        let class = w!("topsy lens");
+        let class = w!("breve lens");
         // Fails harmlessly for the second lens: the class is already there.
         RegisterClassW(&WNDCLASSW {
             lpfnWndProc: Some(lens_proc),
@@ -57,7 +57,7 @@ pub fn create(parent: Option<HWND>) -> windows::core::Result<HWND> {
         CreateWindowExW(
             ex_style,
             class,
-            w!("topsy lens"),
+            w!("breve lens"),
             style,
             0,
             0,

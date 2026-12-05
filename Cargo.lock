@@ -696,6 +696,59 @@ dependencies = [
 ]
 
 [[package]]
+name = "breve"
+version = "0.1.0"
+dependencies = [
+ "async-channel 2.5.0",
+ "breve-model",
+ "flate2",
+ "gemm",
+ "gpui",
+ "image",
+ "lopdf",
+ "pdfium-render",
+ "raw-window-handle",
+ "rayon",
+ "serde",
+ "serde_json",
+ "sevenz-rust2",
+ "sha2 0.10.9",
+ "tar",
+ "windows 0.62.2",
+ "windows-collections 0.3.2",
+ "windows-core 0.62.2",
+ "windows-numerics 0.3.1",
+ "zip",
+]
+
+[[package]]
+name = "breve-devices"
+version = "0.1.0"
+dependencies = [
+ "breve-model",
+ "image",
+ "serde_json",
+]
+
+[[package]]
+name = "breve-model"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "rayon",
+ "serde",
+ "serde_json",
+ "toml 1.1.8+spec-1.1.0",
+]
+
+[[package]]
+name = "breve-setup"
+version = "0.1.0"
+dependencies = [
+ "windows 0.62.2",
+]
+
+[[package]]
 name = "brotli-decompressor"
 version = "5.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6038,59 +6091,6 @@ name = "toml_writer"
 version = "1.1.3+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "06bdbd8cfc056b8d2e2e85f29b56a3bdbecb527cef81eb39e3e7b98af4652770"
-
-[[package]]
-name = "topsy"
-version = "0.1.0"
-dependencies = [
- "async-channel 2.5.0",
- "flate2",
- "gemm",
- "gpui",
- "image",
- "lopdf",
- "pdfium-render",
- "raw-window-handle",
- "rayon",
- "serde",
- "serde_json",
- "sevenz-rust2",
- "sha2 0.10.9",
- "tar",
- "topsy-model",
- "windows 0.62.2",
- "windows-collections 0.3.2",
- "windows-core 0.62.2",
- "windows-numerics 0.3.1",
- "zip",
-]
-
-[[package]]
-name = "topsy-devices"
-version = "0.1.0"
-dependencies = [
- "image",
- "serde_json",
- "topsy-model",
-]
-
-[[package]]
-name = "topsy-model"
-version = "0.1.0"
-dependencies = [
- "image",
- "rayon",
- "serde",
- "serde_json",
- "toml 1.1.8+spec-1.1.0",
-]
-
-[[package]]
-name = "topsy-setup"
-version = "0.1.0"
-dependencies = [
- "windows 0.62.2",
-]
 
 [[package]]
 name = "tower"

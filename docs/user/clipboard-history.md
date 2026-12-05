@@ -24,7 +24,7 @@ History is kept 7 days by default. Choose 1, 7 or 30 days or forever under Clipb
 whose *Clear* empties it but for the pins; pinned entries never expire. Turn history off there or from the tray
 icon's menu (see [Tray icon and settings](settings.md)).
 
-History is kept in `%LOCALAPPDATA%\topsy\clipboard`.
+History is kept in `%LOCALAPPDATA%\breve\clipboard`.
 
 ## Good to know
 

@@ -33,7 +33,7 @@ after another as the page turns.
 Click **Edit** at the top of the Kits page. The kits dim and stop taking clicks: drag one onto another to
 move it there, click the **−** in its corner to take it out, and click a dashed tile at the end to add that
 kit. **Done**, or turning the page, ends editing. With every kit off the page says so and offers **Add
-kits**. Calendar, Focus mode and System stats are on to begin with. Saved in `HKCU\Software\topsy\Widgets`.
+kits**. Calendar, Focus mode and System stats are on to begin with. Saved in `HKCU\Software\breve\Widgets`.
 
 ## The Kit Store
 

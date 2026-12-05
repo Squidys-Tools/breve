@@ -33,7 +33,7 @@ const HOVER: u32 = 0xffffff12;
 pub struct State {
     inbox: Inbox,
     icons: HashMap<String, Arc<RenderImage>>,
-    /// Windows won't let topsy read them.
+    /// Windows won't let breve read them.
     denied: bool,
     listening: Option<Listening>,
 }

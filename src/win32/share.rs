@@ -61,11 +61,11 @@ fn on_request(request: DataRequest) -> Result<()> {
     };
     let deferral = request.GetDeferral()?;
     std::thread::Builder::new()
-        .name("topsy-share".into())
+        .name("breve-share".into())
         .spawn(move || {
             with_com(COINIT_MULTITHREADED, || {
                 if let Err(err) = fill(&request, &title, &paths) {
-                    eprintln!("topsy: could not share: {err}");
+                    eprintln!("breve: could not share: {err}");
                     request
                         .FailWithDisplayText(&HSTRING::from(err.message()))
                         .log_err();

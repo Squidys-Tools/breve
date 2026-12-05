@@ -6,9 +6,9 @@ runs the same gates as `scripts/check.ps1` (`scripts/check-structure.ps1`, `carg
 When it fails, read its log (`gh run view <id> --log-failed`) and fix the cause. `main` is kept green, so a
 failure on a branch is that branch's.
 
-## The `topsy-windows-gnu` artifact
+## The `breve-windows-gnu` artifact
 
-CI builds the release exe, then `topsy-setup.exe` carrying it, and uploads both as the `topsy-windows-gnu` artifact for every push to `main` and for a
+CI builds the release exe, then `breve-setup.exe` carrying it, and uploads both as the `breve-windows-gnu` artifact for every push to `main` and for a
 run started by hand, not for pull requests:
 
 ```powershell
@@ -31,12 +31,12 @@ stops the scheduled runs.
 
 It calls `build.yml`, so a nightly passes the same gates as every PR. The tag is
 `v<next patch>-nightly.<UTC date>.<run number>`, as T3 Code's nightlies are. The release carries
-`topsy-setup.exe`, which people download; `topsy.exe` under that same name, which a nightly updates itself to (so
+`breve-setup.exe`, which people download; `breve.exe` under that same name, which a nightly updates itself to (so
 replacing it keeps *Start with Windows* pointing at it); and their `SHA256SUMS`. A
 nightly is never marked latest, so a stable release later takes `releases/latest` without a change here.
 
-The build stamps `TOPSY_RELEASE_VERSION` into the exe, which the settings page's About shows in place of the crate
-version. It is a build-time variable, not a `TOPSY_*` run switch.
+The build stamps `BREVE_RELEASE_VERSION` into the exe, which the settings page's About shows in place of the crate
+version. It is a build-time variable, not a `BREVE_*` run switch.
 
 The exe is unsigned, so SmartScreen warns on first run. Signing needs a paid certificate; until then the release
 notes tell people how to get past the warning.

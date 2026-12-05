@@ -21,6 +21,7 @@ mod island;
 mod kits;
 mod log;
 mod look;
+mod migrate;
 mod new_folder;
 mod now_playing;
 mod quick_convert;

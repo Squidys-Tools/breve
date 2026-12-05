@@ -1,8 +1,8 @@
 [package]
-name = "topsy-setup"
+name = "breve-setup"
 version = "0.1.0"
 edition = "2024"
-description = "topsy-setup.exe: installs the topsy.exe it carries for this user, without asking, and starts it"
+description = "breve-setup.exe: installs the breve.exe it carries for this user, without asking, and starts it"
 license = "MIT"
 publish = false
 

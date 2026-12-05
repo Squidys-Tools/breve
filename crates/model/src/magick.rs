@@ -119,7 +119,7 @@ fn magick_format(f: Format) -> &'static str {
         Format::Bmp => "BMP",
         Format::Gif => "GIF",
         // Its ICO writer stores every size as an uncompressed bitmap, so ImageMagick only draws
-        // the square and topsy packs the sizes as PNGs.
+        // the square and breve packs the sizes as PNGs.
         Format::Ico => "PNG32",
         // HEVC is encoded by FFmpeg from this, and packed by `model::heif`.
         Format::Heic => "PNG32",

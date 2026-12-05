@@ -2,7 +2,7 @@
 //! of each copy (`AddClipboardFormatListener`), so nothing polls. Each copy is read there,
 //! files before text before an image, and handed on with the exe of the app that made it.
 //! Copies marked private (password managers) are never read. The same window owns the
-//! clipboard palette's hotkey and what topsy puts on the clipboard to paste.
+//! clipboard palette's hotkey and what breve puts on the clipboard to paste.
 
 use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
@@ -58,7 +58,7 @@ struct Handlers {
 }
 
 static HANDLERS: OnceLock<Handlers> = OnceLock::new();
-/// The watcher's window, which owns what topsy puts on the clipboard.
+/// The watcher's window, which owns what breve puts on the clipboard.
 pub(super) static WINDOW: AtomicUsize = AtomicUsize::new(0);
 /// Ctrl+Alt+V.
 const HOTKEY: (HOT_KEY_MODIFIERS, u32) = (
@@ -85,7 +85,7 @@ pub fn claim(dir: &Path) -> bool {
             }
         })
         .collect();
-    let name: Vec<u16> = format!(r"Local\topsy-clipboard-{name}")
+    let name: Vec<u16> = format!(r"Local\breve-clipboard-{name}")
         .encode_utf16()
         .chain([0])
         .collect();
@@ -111,10 +111,10 @@ pub fn spawn(
         return;
     }
     let spawned = std::thread::Builder::new()
-        .name("topsy-clipboard".into())
+        .name("breve-clipboard".into())
         .spawn(|| unsafe { run() });
     if let Err(err) = spawned {
-        eprintln!("topsy: no clipboard history: {err}");
+        eprintln!("breve: no clipboard history: {err}");
     }
 }
 
@@ -123,7 +123,7 @@ unsafe fn run() {
         let Ok(module) = GetModuleHandleW(None) else {
             return;
         };
-        let class = w!("topsy.clipboard");
+        let class = w!("breve.clipboard");
         RegisterClassW(&WNDCLASSW {
             lpfnWndProc: Some(proc),
             hInstance: module.into(),
@@ -148,12 +148,12 @@ unsafe fn run() {
             return;
         };
         if let Err(err) = AddClipboardFormatListener(hwnd) {
-            eprintln!("topsy: no clipboard history: {err}");
+            eprintln!("breve: no clipboard history: {err}");
             return;
         }
         WINDOW.store(hwnd.0 as usize, Ordering::Relaxed);
         if let Err(err) = RegisterHotKey(Some(hwnd), 1, HOTKEY.0, HOTKEY.1) {
-            eprintln!("topsy: Ctrl+Alt+V is taken by another app: {err}");
+            eprintln!("breve: Ctrl+Alt+V is taken by another app: {err}");
         }
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
@@ -315,7 +315,7 @@ unsafe fn owner_exe() -> Option<PathBuf> {
             .ok()
             .filter(|h| !h.is_invalid())
             .unwrap_or_else(|| GetForegroundWindow());
-        // topsy pasting an entry back: the entry keeps the app that copied it.
+        // breve pasting an entry back: the entry keeps the app that copied it.
         if window.0 as usize == WINDOW.load(Ordering::Relaxed) {
             return None;
         }

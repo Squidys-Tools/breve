@@ -1,8 +1,8 @@
 [package]
-name = "topsy-devices"
+name = "breve-devices"
 version = "0.1.0"
 edition = "2024"
-description = "`cargo devices`: match, add and check topsy's headset catalog, without building topsy"
+description = "`cargo devices`: match, add and check breve's headset catalog, without building breve"
 license = "MIT"
 publish = false
 
@@ -14,6 +14,6 @@ name = "devices"
 path = "src/main.rs"
 
 [dependencies]
-model = { package = "topsy-model", path = "../model" }
+model = { package = "breve-model", path = "../model" }
 serde_json = "1"
 image = { version = "0.25", default-features = false, features = ["png"] }

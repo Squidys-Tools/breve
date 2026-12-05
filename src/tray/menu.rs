@@ -37,7 +37,7 @@ pub(super) struct Counts {
 enum Hand {
     /// Back to the window that had it, for a choice that opens nothing.
     Back,
-    /// Kept by topsy, for a window of its own that is about to come to the front.
+    /// Kept by breve, for a window of its own that is about to come to the front.
     Keep,
     /// Left alone: the user clicked somewhere else.
     Leave,
@@ -151,7 +151,7 @@ pub(crate) fn open(cx: &mut App, at: (i32, i32), previous: usize, kits: Vec<(usi
             cx.set_global(Open(handle));
         }
         Err(err) => {
-            eprintln!("topsy: could not open the menu: {err}");
+            eprintln!("breve: could not open the menu: {err}");
             win32::restore_foreground(HWND(previous as *mut _));
         }
     }
@@ -338,7 +338,7 @@ impl Menu {
                             .ok();
                     }
                 }
-                Err(err) => eprintln!("topsy: could not open the submenu: {err}"),
+                Err(err) => eprintln!("breve: could not open the submenu: {err}"),
             }
         });
     }

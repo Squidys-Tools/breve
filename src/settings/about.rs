@@ -80,7 +80,7 @@ pub(super) fn about() -> Div {
 
 /// `ShellExecute` pumps messages: off the UI thread.
 fn open_url(url: &'static str) {
-    on_thread("topsy-open-url", move || {
+    on_thread("breve-open-url", move || {
         if !win32::open_path(Path::new(url)) {
             log(&format!("open {url} failed"));
         }

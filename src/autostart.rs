@@ -2,19 +2,18 @@
 
 use std::path::{Path, PathBuf};
 
-use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, WIN32_ERROR};
+use windows::Win32::Foundation::ERROR_FILE_NOT_FOUND;
 use windows::Win32::System::Registry::{
-    HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_EXPAND_SZ,
-    REG_OPTION_NON_VOLATILE, REG_SZ, REG_VALUE_TYPE, RegCloseKey, RegCreateKeyExW, RegDeleteKeyW,
-    RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW,
+    HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_EXPAND_SZ, REG_SZ, REG_VALUE_TYPE,
+    RegDeleteKeyW, RegDeleteValueW, RegQueryValueExW, RegSetValueExW,
 };
 use windows::core::{PCWSTR, Result};
 
-use crate::log::LogErr;
+use crate::win32::registry::{Key, check};
 use crate::win32::{same_path, wide};
 
-const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-const VALUE_NAME: &str = "topsy";
+pub(crate) const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+const VALUE_NAME: &str = "breve";
 
 /// A string value under `HKEY_CURRENT_USER`. Startup goes through [`SYSTEM`]; the tests use a
 /// scratch key so they never touch the real startup list.
@@ -33,61 +32,6 @@ pub const SYSTEM: RegString<'static> = RegString {
     key: RUN_KEY,
     name: VALUE_NAME,
 };
-
-fn check(status: WIN32_ERROR) -> Result<()> {
-    if status == ERROR_SUCCESS {
-        Ok(())
-    } else {
-        Err(status.into())
-    }
-}
-
-/// An open registry key, closed on drop.
-struct Key(HKEY);
-
-impl Key {
-    fn open(path: &str, access: windows::Win32::System::Registry::REG_SAM_FLAGS) -> Result<Self> {
-        let path = wide(path);
-        let mut key = HKEY::default();
-        check(unsafe {
-            RegOpenKeyExW(
-                HKEY_CURRENT_USER,
-                PCWSTR(path.as_ptr()),
-                None,
-                access,
-                &mut key,
-            )
-        })?;
-        Ok(Self(key))
-    }
-
-    fn create(path: &str) -> Result<Self> {
-        let path = wide(path);
-        let mut key = HKEY::default();
-        check(unsafe {
-            RegCreateKeyExW(
-                HKEY_CURRENT_USER,
-                PCWSTR(path.as_ptr()),
-                None,
-                PCWSTR::null(),
-                REG_OPTION_NON_VOLATILE,
-                KEY_SET_VALUE,
-                None,
-                &mut key,
-                None,
-            )
-        })?;
-        Ok(Self(key))
-    }
-}
-
-impl Drop for Key {
-    fn drop(&mut self) {
-        unsafe {
-            RegCloseKey(self.0).ok().log_err();
-        }
-    }
-}
 
 impl RegString<'_> {
     /// The stored command line, if the value exists.
@@ -126,7 +70,7 @@ impl RegString<'_> {
     }
 
     pub fn set(&self, command: &str) -> Result<()> {
-        let key = Key::create(self.key)?;
+        let key = Key::create(self.key, KEY_SET_VALUE)?;
         let name = wide(self.name);
         let data: Vec<u8> = wide(command).iter().flat_map(|c| c.to_le_bytes()).collect();
         check(unsafe { RegSetValueExW(key.0, PCWSTR(name.as_ptr()), None, REG_SZ, Some(&data)) })
@@ -196,20 +140,21 @@ pub fn refresh(exe: &Path) {
         && !exe_in(&stored).exists()
         && let Err(err) = enable(exe)
     {
-        eprintln!("topsy: could not update the start-with-Windows entry: {err}");
+        eprintln!("breve: could not update the start-with-Windows entry: {err}");
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::log::LogErr;
 
     /// A one-level scratch key, so deleting it afterwards leaves nothing behind.
     struct Scratch(String);
 
     impl Scratch {
         fn new(tag: &str) -> Self {
-            Self(format!("Software\\topsy-test-{}-{tag}", std::process::id()))
+            Self(format!("Software\\breve-test-{}-{tag}", std::process::id()))
         }
 
         fn entry(&self) -> RegString<'_> {
@@ -232,14 +177,14 @@ mod tests {
         let entry = scratch.entry();
         assert_eq!(entry.value(), None);
 
-        entry.set(r#""C:\Program Files\topsy\topsy.exe""#).unwrap();
+        entry.set(r#""C:\Program Files\breve\breve.exe""#).unwrap();
         assert_eq!(
             entry.value().as_deref(),
-            Some(r#""C:\Program Files\topsy\topsy.exe""#)
+            Some(r#""C:\Program Files\breve\breve.exe""#)
         );
 
-        entry.set(r#""D:\new\topsy.exe""#).unwrap();
-        assert_eq!(entry.value().as_deref(), Some(r#""D:\new\topsy.exe""#));
+        entry.set(r#""D:\new\breve.exe""#).unwrap();
+        assert_eq!(entry.value().as_deref(), Some(r#""D:\new\breve.exe""#));
 
         entry.remove().unwrap();
         assert_eq!(entry.value(), None);
@@ -262,20 +207,20 @@ mod tests {
     fn unicode_paths_survive() {
         let scratch = Scratch::new("unicode");
         let entry = scratch.entry();
-        entry.set("\"C:\\Users\\Zoë\\日本語\\topsy.exe\"").unwrap();
+        entry.set("\"C:\\Users\\Zoë\\日本語\\breve.exe\"").unwrap();
         assert_eq!(
             entry.value().as_deref(),
-            Some("\"C:\\Users\\Zoë\\日本語\\topsy.exe\"")
+            Some("\"C:\\Users\\Zoë\\日本語\\breve.exe\"")
         );
     }
 
     #[test]
     fn command_is_quoted_and_parses_back() {
-        let exe = Path::new(r"C:\Program Files\topsy\topsy.exe");
+        let exe = Path::new(r"C:\Program Files\breve\breve.exe");
         let command = command_for(exe);
-        assert_eq!(command, r#""C:\Program Files\topsy\topsy.exe""#);
+        assert_eq!(command, r#""C:\Program Files\breve\breve.exe""#);
         assert_eq!(exe_in(&command), exe);
         // An unquoted value (written by hand) is taken whole.
-        assert_eq!(exe_in(r"C:\topsy.exe"), Path::new(r"C:\topsy.exe"));
+        assert_eq!(exe_in(r"C:\breve.exe"), Path::new(r"C:\breve.exe"));
     }
 }

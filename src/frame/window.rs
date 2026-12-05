@@ -130,7 +130,7 @@ pub(crate) fn open_window<V: 'static + Render>(
     })
 }
 
-/// Open one of topsy's glass windows: transparent, never activated, click-through until it is
+/// Open one of breve's glass windows: transparent, never activated, click-through until it is
 /// given a shape, with the compositor's blur behind it (or acrylic where that can't start), and
 /// a drop target that reports refused drags on `refusals`, if given. `build` makes its view.
 pub(crate) fn open_glass<V: 'static + Render>(

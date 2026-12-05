@@ -18,8 +18,8 @@ impl Lineup {
         Lineup(lineup)
     }
 
-    /// Read a saved lineup against `known`, every kit this topsy has. Unknown ids (from a
-    /// newer topsy) and repeats are skipped; an empty value is a lineup with every kit off.
+    /// Read a saved lineup against `known`, every kit this breve has. Unknown ids (from a
+    /// newer breve) and repeats are skipped; an empty value is a lineup with every kit off.
     pub fn parse(saved: &str, known: &[&'static str]) -> Self {
         let ids = saved.split(',').map(str::trim);
         Lineup::new(ids.filter_map(|id| known.iter().copied().find(|k| *k == id)))

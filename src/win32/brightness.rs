@@ -22,7 +22,7 @@ const AUTHZ_NONE: u32 = 0;
 /// Report each change of brightness, in percent, to `report`.
 pub fn watch(report: impl Fn(u8) + Send + 'static) {
     let spawned = std::thread::Builder::new()
-        .name("topsy-brightness".into())
+        .name("breve-brightness".into())
         .spawn(move || {
             let events = match unsafe { subscribe() } {
                 Ok(events) => events,
@@ -37,7 +37,7 @@ pub fn watch(report: impl Fn(u8) + Send + 'static) {
                 // SAFETY: `found` and `returned` outlive the call.
                 let waited = unsafe { events.Next(WBEM_INFINITE, &mut found, &mut returned) };
                 if waited.is_err() {
-                    eprintln!("topsy: brightness events stopped: {waited:?}");
+                    eprintln!("breve: brightness events stopped: {waited:?}");
                     return;
                 }
                 if let Some(percent) = found[0].as_ref().and_then(brightness) {
@@ -46,7 +46,7 @@ pub fn watch(report: impl Fn(u8) + Send + 'static) {
             }
         });
     if let Err(err) = spawned {
-        eprintln!("topsy: no brightness watcher: {err}");
+        eprintln!("breve: no brightness watcher: {err}");
     }
 }
 

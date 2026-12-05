@@ -51,7 +51,7 @@ pub(crate) trait Kit: Any {
     /// Switched on. One that is on at launch isn't told; it waits for `shown`.
     fn switched_on(&mut self, _cx: &mut Context<Island>) {}
 
-    /// Topsy started with it on: for one that must listen before the open notch first opens.
+    /// Breve started with it on: for one that must listen before the open notch first opens.
     fn launched(&mut self, _cx: &mut Context<Island>) {}
 
     /// Switched off: stop its threads, timers and listeners, and forget what they found.
@@ -160,7 +160,7 @@ pub(crate) enum Effect {
 }
 
 /// Saved under the kits' first name.
-const SETTING: RegString<'static> = RegString::new(r"Software\topsy", "Widgets");
+const SETTING: RegString<'static> = RegString::new(r"Software\breve", "Widgets");
 /// Every card's height; each has a width of its own.
 pub const CARD: f32 = 104.0;
 
@@ -300,7 +300,7 @@ impl State {
         self.kits.get_mut(at)?.chosen(action, cx)
     }
 
-    /// Topsy started.
+    /// Breve started.
     pub(crate) fn launched(&mut self, cx: &mut Context<Island>) {
         for (entry, kit) in CATALOG.iter().zip(&mut self.kits) {
             if self.lineup.contains(entry.id) {
@@ -347,7 +347,7 @@ impl State {
         Some(Effect::Refit)
     }
 
-    /// Change the lineup from the page and save it. `TOPSY_NO_KITS` keeps it empty and unsaved.
+    /// Change the lineup from the page and save it. `BREVE_NO_KITS` keeps it empty and unsaved.
     fn change_lineup(
         &mut self,
         change: impl FnOnce(&mut Lineup),
@@ -362,7 +362,7 @@ impl State {
             return None;
         }
         if let Err(err) = save(&lineup) {
-            eprintln!("topsy: could not change the kits: {err}");
+            eprintln!("breve: could not change the kits: {err}");
             return None;
         }
         self.set_lineup(lineup, true, cx)

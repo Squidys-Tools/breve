@@ -77,7 +77,7 @@ impl Downloads {
                 final_name(&file)?;
                 Some(self.start(file, now))
             }
-            // A partial already growing when topsy started is picked up here.
+            // A partial already growing when breve started is picked up here.
             Change::Modified(file) => {
                 final_name(&file)?;
                 let Some(running) = self.running.get_mut(&file) else {

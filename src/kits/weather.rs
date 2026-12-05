@@ -96,12 +96,12 @@ impl State {
         let unit = self.unit;
         let (sender, receiver) = async_channel::bounded(1);
         let spawned = std::thread::Builder::new()
-            .name("topsy-weather".into())
+            .name("breve-weather".into())
             .spawn(move || {
                 sender.send_blocking(fetch(unit)).log_err();
             });
         if let Err(err) = spawned {
-            eprintln!("topsy: no weather thread: {err}");
+            eprintln!("breve: no weather thread: {err}");
         }
         cx.spawn(async move |this, cx| {
             let result = receiver.recv().await.unwrap_or(Err(Problem::Failed));
@@ -185,7 +185,7 @@ fn fetch(unit: Option<Unit>) -> Result<Forecast, Problem> {
     });
     match http::get(HOST, &weather::path(latitude, longitude, unit), LIMIT) {
         Response::Body(body) => weather::parse(&body).map_err(|err| {
-            eprintln!("topsy: unreadable forecast: {err}");
+            eprintln!("breve: unreadable forecast: {err}");
             Problem::Failed
         }),
         Response::Redirect(_) | Response::Missing | Response::Failed => Err(Problem::Failed),
