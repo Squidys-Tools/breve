@@ -3,16 +3,19 @@
 
 mod ledge_view;
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use gpui::{AnyElement, Context, Div, ScrollWheelEvent, Window, div, prelude::*, px};
 
 use crate::island::PEEK_LINGER;
 use crate::kits::{self, Effect, Kit};
-use crate::{Island, Mode, frame, glance, hud, now_playing, settings, win32};
+use crate::{Island, Mode, frame, glance, hud, now_playing, settings, update, win32};
 use model::media;
 use model::open_cause::OpenCause;
 use model::pager::Page;
+
+/// Long enough for the settings page's widest close to settle before the update starts.
+const UPDATE_CLOSE: Duration = Duration::from_millis(650);
 
 impl Island {
     /// Open the notch for `cause`, or, already open, turn to the page a drag or a drop is about.
@@ -138,6 +141,17 @@ impl Island {
         } else if self.mode != Mode::Open {
             self.open_tray(OpenCause::Opened, cx);
         }
+    }
+
+    /// Close the notch first, then install the waiting update. The install itself is off the UI
+    /// thread; the wait is so the close isn't cut short by the restart.
+    pub(crate) fn restart_into_update(&mut self, cx: &mut Context<Self>) {
+        self.fold(cx);
+        cx.spawn(async move |_, cx| {
+            cx.background_executor().timer(UPDATE_CLOSE).await;
+            cx.update(update::restart).ok();
+        })
+        .detach();
     }
 
     /// The one way into the HUD from its listeners and tasks: `update` changes its state, told
@@ -399,6 +413,29 @@ fn holds_open(shown: bool, mode: Mode, big: bool, peek_is_big: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use model::spring::{Spring, SpringConfig};
+
+    fn settled_after(delta: f32) -> Duration {
+        let mut spring = Spring::new(delta, SpringConfig::ISLAND);
+        spring.set_target(0.0);
+        let frame = 1.0 / 120.0;
+        let mut elapsed = 0.0;
+        while spring.step(frame) {
+            elapsed += frame;
+        }
+        Duration::from_secs_f32(elapsed)
+    }
+
+    #[test]
+    fn the_update_restart_waits_for_the_settings_close() {
+        let width = settings::WIDTH - Mode::Hidden.size().0;
+        let height = Mode::Open.size().1 - Mode::Hidden.size().1;
+        let close = settled_after(width).max(settled_after(height));
+        assert!(
+            UPDATE_CLOSE >= close,
+            "{UPDATE_CLOSE:?} is shorter than the close: {close:?}"
+        );
+    }
 
     #[test]
     fn the_pages_show_while_open_and_folding_but_never_in_a_card() {

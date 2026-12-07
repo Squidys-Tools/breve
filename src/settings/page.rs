@@ -229,7 +229,7 @@ impl State {
             Section::Notch | Section::General => self.switch_grid(cx),
             Section::Store => self.store(cx),
             Section::Clipboard => self.clipboard(cx),
-            Section::About => about(),
+            Section::About => about(cx),
         };
         div()
             .w_full()
