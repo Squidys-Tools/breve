@@ -40,6 +40,7 @@ const SETTING: RegString<'static> = RegString::new(r"Software\breve", "Updates")
 /// The downloaded, checked nightly waiting to be installed.
 static READY: Mutex<Option<Nightly>> = Mutex::new(None);
 static RESTARTING: AtomicBool = AtomicBool::new(false);
+static INSTALLING: AtomicBool = AtomicBool::new(false);
 
 fn running() -> Option<Nightly> {
     STAMP.and_then(Nightly::parse)
@@ -139,17 +140,33 @@ pub fn start(cx: &mut App, island: &Entity<Island>) {
     .detach();
 }
 
-/// Install the downloaded nightly and restart into it. If the install fails breve keeps
-/// running as it was.
+/// Install the downloaded nightly and restart into it, with the install off the UI thread.
+/// If it fails breve keeps running as it was.
 pub fn restart(cx: &mut App) {
     let Some(version) = ready() else {
         return;
     };
-    let installed = dir().and_then(|dir| install(&dir.join(version.file_name())));
-    if installed.log_err().is_some() {
-        RESTARTING.store(true, Ordering::Relaxed);
-        cx.quit();
+    if INSTALLING.swap(true, Ordering::Relaxed) {
+        return;
     }
+    let path = dir().map(|dir| dir.join(version.file_name()));
+    let Some(path) = path.log_err() else {
+        INSTALLING.store(false, Ordering::Relaxed);
+        return;
+    };
+    let installing = cx
+        .background_executor()
+        .spawn(async move { install(&path) });
+    cx.spawn(async move |cx| {
+        let installed = installing.await;
+        if installed.log_err().is_some() {
+            RESTARTING.store(true, Ordering::Relaxed);
+            cx.update(|cx| cx.quit()).ok();
+        } else {
+            INSTALLING.store(false, Ordering::Relaxed);
+        }
+    })
+    .detach();
 }
 
 /// The newest nightly newer than `current`, downloaded and checked, if there is one.

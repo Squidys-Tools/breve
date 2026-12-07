@@ -57,7 +57,7 @@ impl Island {
                 media.toggle_floating(cx);
                 None
             }),
-            TrayEvent::Update => update::restart(cx),
+            TrayEvent::Update => self.restart_into_update(cx),
             TrayEvent::Quit => cx.quit(),
         }
     }
