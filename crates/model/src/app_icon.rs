@@ -54,23 +54,15 @@ fn in_b(x: f32, y: f32) -> bool {
     stem || bowl
 }
 
-/// The breve above the bowl: a crescent between two arcs that meet at round tips.
+/// The breve above the bowl, in the mark's proportions: a deep half-ellipse with a shallow one cut
+/// from it, ending in flat tips.
 fn in_breve(x: f32, y: f32) -> bool {
-    const LEFT: f32 = 118.0;
-    const WIDTH: f32 = 72.0;
-    const TOP: f32 = 56.0;
-    const HALF: f32 = 5.0;
-    if in_disc(x, y, (LEFT, TOP), HALF) || in_disc(x, y, (LEFT + WIDTH, TOP), HALF) {
-        return true;
-    }
-    if !(LEFT..=LEFT + WIDTH).contains(&x) {
-        return false;
-    }
-    let bend = {
-        let t = (x - LEFT) / WIDTH;
-        t * (1.0 - t)
+    const CENTRE: f32 = 154.0;
+    const TOP: f32 = 50.0;
+    let within = |(width, depth): (f32, f32)| {
+        ((x - CENTRE) / width).powi(2) + ((y - TOP) / depth).powi(2) <= 1.0
     };
-    (TOP + 44.0 * bend - HALF..=TOP + 108.0 * bend + HALF).contains(&y)
+    y >= TOP && within((36.0, 38.0)) && !within((28.0, 15.5))
 }
 
 fn in_glyph(x: f32, y: f32) -> bool {
@@ -229,7 +221,7 @@ mod tests {
 
     /// The stem, the breve, and plain tile, at every size.
     const STEM: (f32, f32) = (0.32, 0.31);
-    const BREVE: (f32, f32) = (0.6, 0.29);
+    const BREVE: (f32, f32) = (0.6, 0.3);
     const TILE_ONLY: (f32, f32) = (0.8, 0.8);
 
     #[test]
