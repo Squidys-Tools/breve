@@ -167,6 +167,7 @@ impl Menu {
             Item::Stash => Some(glyph(Icon::Inbox, icon_color)),
             Item::Player(_) => Some(glyph(Icon::Open, icon_color)),
             Item::Clipboard => Some(glyph(Icon::Copy, icon_color)),
+            Item::Launcher => Some(glyph(Icon::Search, icon_color)),
             Item::Update(_) => Some(glyph(Icon::Download, rgb(GREEN))),
             Item::Kit(at) => (self.kits.get(at)).map(|(_, line)| glyph(line.icon, icon_color)),
             Item::Options | Item::Settings | Item::Store | Item::AddHeadset | Item::Quit => None,
@@ -175,6 +176,7 @@ impl Menu {
             Item::Show => files(self.counts.ledge).map(|text| detail(text, lit)),
             Item::Stash => files(self.counts.stash).map(|text| detail(text, lit)),
             Item::Clipboard => Some(detail("Ctrl+Alt+V".into(), lit)),
+            Item::Launcher => self.counts.launcher.clone().map(|text| detail(text, lit)),
             Item::Options => Some(glyph(Icon::ChevronRight, icon_color)),
             Item::Update(version) => Some(detail(version.short(), lit)),
             Item::Clear

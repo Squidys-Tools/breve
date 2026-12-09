@@ -26,7 +26,6 @@ use model::hotkey::{Heard, Hotkey, Recorder};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Slot {
     QuickConvert,
-    #[expect(dead_code, reason = "the launcher's window uses this slot next")]
     Launcher,
 }
 

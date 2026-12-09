@@ -3,13 +3,13 @@
 //! palette's sibling. The rules are in `model::launcher`.
 
 mod cache;
-#[expect(dead_code, reason = "the launcher's window uses these next")]
-mod commands;
+pub(crate) mod commands;
 #[expect(dead_code, reason = "the launcher's window uses these next")]
 mod icons;
-#[expect(dead_code, reason = "the launcher's window uses these next")]
-mod index;
+pub(crate) mod index;
 #[expect(dead_code, reason = "the launcher's window uses these next")]
 mod launch;
-#[expect(dead_code, reason = "the launcher's window uses these next")]
 pub(crate) mod palette;
+mod shortcut;
+
+pub(crate) use shortcut::{activate, deactivate, set_shortcut, shortcut, taken};

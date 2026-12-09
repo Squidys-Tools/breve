@@ -23,13 +23,15 @@ use crate::{app_icon, clipboard, log, win32};
 use model::menu;
 
 /// What the menu shows, read once as it opens.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(super) struct Counts {
     pub ledge: usize,
     pub stash: usize,
     pub clipboard: bool,
     /// Whether the floating player is out; none without Now Playing.
     pub player: Option<bool>,
+    /// The launcher's shortcut while its kit is on; none while it is off.
+    pub launcher: Option<String>,
 }
 
 /// What foreground does as the menu closes.
@@ -80,7 +82,13 @@ pub struct Submenu {
 
 /// Open the menu at `at` (physical screen pixels), in place of one already up, with the lines the
 /// kits that are on add.
-pub(crate) fn open(cx: &mut App, at: (i32, i32), previous: usize, kits: Vec<(usize, MenuItem)>) {
+pub(crate) fn open(
+    cx: &mut App,
+    at: (i32, i32),
+    previous: usize,
+    kits: Vec<(usize, MenuItem)>,
+    launcher_on: bool,
+) {
     if let Some(handle) = cx.try_global::<Open>().map(|open| open.0) {
         handle
             .update(cx, |menu, _, cx| menu.close(Hand::Leave, cx))
@@ -94,9 +102,10 @@ pub(crate) fn open(cx: &mut App, at: (i32, i32), previous: usize, kits: Vec<(usi
         stash: super::stash_count(),
         clipboard: clipboard::is_enabled(),
         player: super::player(),
+        launcher: launcher_on.then(|| crate::launcher::shortcut().to_string()),
     };
     let icon = app_icon::render_image((HEADER_ICON * scale).ceil() as u32);
-    let lines = lines(counts.player, kits.len());
+    let lines = lines(counts.player, kits.len(), counts.launcher.is_some());
     let size_px = (WIDTH, height(&lines));
     let to_px = |v: f32| (v * scale).round() as i32;
     let origin = menu::place(at, (to_px(size_px.0), to_px(size_px.1)), work);
@@ -174,6 +183,7 @@ impl Menu {
             | Item::Stash
             | Item::Player(_)
             | Item::Clipboard
+            | Item::Launcher
             | Item::Options
             | Item::Settings
             | Item::Store
@@ -188,6 +198,7 @@ impl Menu {
             Item::Clear => self.counts.ledge > 0,
             Item::Stash => self.counts.stash > 0,
             Item::Clipboard => self.counts.clipboard,
+            Item::Launcher => self.counts.launcher.is_some(),
             Item::Show
             | Item::Player(_)
             | Item::Options
@@ -371,6 +382,7 @@ impl Menu {
             Item::Stash => (Hand::Back, TrayEvent::ShowStash),
             Item::Player(_) => (Hand::Back, TrayEvent::Player),
             Item::Clipboard => (Hand::Keep, TrayEvent::Clipboard(previous)),
+            Item::Launcher => (Hand::Keep, TrayEvent::Launcher(previous)),
             Item::Options => {
                 self.highlight = self.lines.iter().position(|l| *l == Line::Item(item));
                 self.in_sub = true;

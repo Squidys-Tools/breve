@@ -10,6 +10,7 @@ mod booking;
 mod clipboard;
 mod command;
 mod config;
+mod forward;
 mod frame;
 mod glance;
 mod headset;
