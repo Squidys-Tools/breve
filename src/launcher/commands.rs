@@ -6,9 +6,7 @@ use crate::Island;
 use crate::command::Command;
 use model::launcher::{Entry, Kind};
 
-struct IslandHandle(
-    #[expect(dead_code, reason = "the launcher's window runs these next")] WeakEntity<Island>,
-);
+struct IslandHandle(WeakEntity<Island>);
 
 impl Global for IslandHandle {}
 
@@ -18,10 +16,6 @@ pub(crate) fn set_island(cx: &mut App, island: &Entity<Island>) {
 }
 
 /// The commands the launcher lists, each `Kind::Command` with the id `breve:<--do words>`.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the launcher's window uses these next")
-)]
 pub(crate) fn entries() -> Vec<Entry> {
     [
         ("open ledge", "Show Ledge"),
@@ -45,7 +39,6 @@ pub(crate) fn entries() -> Vec<Entry> {
 
 /// Run the command with this id, as its `--do` does. Call after the launcher has closed, from a
 /// deferred or spawned task, never from inside the launcher window's own update.
-#[expect(dead_code, reason = "the launcher's window uses these next")]
 pub(crate) fn run(id: &str, cx: &mut App) {
     let Some(words) = id.strip_prefix("breve:") else {
         return;

@@ -1,6 +1,7 @@
 //! The app launcher's rules: what it lists, how a query matches and ranks it, which entries are
 //! favorites and how often each was launched. The index itself is read by `src/launcher`.
 
+pub mod actions;
 pub mod cache;
 pub mod favorites;
 pub mod frecency;
