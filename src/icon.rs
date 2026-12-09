@@ -17,7 +17,8 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::System::Com::COINIT_MULTITHREADED;
 use windows::Win32::UI::Shell::{
-    IShellItemImageFactory, SHCreateItemFromParsingName, SIIGBF_BIGGERSIZEOK,
+    IShellItemImageFactory, SHCreateItemFromParsingName, SIIGBF, SIIGBF_BIGGERSIZEOK,
+    SIIGBF_ICONONLY,
 };
 use windows::core::HSTRING;
 
@@ -52,6 +53,13 @@ pub fn resolve(paths: Vec<PathBuf>, size: i32) -> async_channel::Receiver<Resolv
 /// [`crate::win32::with_com`].
 pub fn load(path: &Path, size: i32) -> Option<Arc<RenderImage>> {
     pixels(path, size).map(render)
+}
+
+/// The shell's icon for a parsing name (an AppsFolder id among them), about `size` physical
+/// pixels square. Call inside [`crate::win32::with_com`].
+pub fn load_parsing_name(parsing_name: &str, size: i32) -> Option<Arc<RenderImage>> {
+    let parsing_name = HSTRING::from(parsing_name);
+    shell_pixels(&parsing_name, size, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK).map(render)
 }
 
 /// Like [`load`], cropped to `aspect` (width over height) about its centre, and blurred by
@@ -89,7 +97,12 @@ fn pixels(path: &Path, size: i32) -> Option<RgbaImage> {
     {
         return Some(page);
     }
-    let (width, height, mut pixels) = unsafe { shell_bitmap(path, size) }?;
+    let parsing_name = HSTRING::from(path.as_os_str());
+    shell_pixels(&parsing_name, size, SIIGBF_BIGGERSIZEOK)
+}
+
+fn shell_pixels(parsing_name: &HSTRING, size: i32, flags: SIIGBF) -> Option<RgbaImage> {
+    let (width, height, mut pixels) = unsafe { shell_bitmap(parsing_name, size, flags) }?;
     straighten(&mut pixels);
     // GPUI's images are BGRA with straight alpha, whatever the buffer's type says.
     RgbaImage::from_raw(width, height, pixels)
@@ -111,11 +124,14 @@ pub fn forget(icons: Vec<Arc<RenderImage>>, cx: &mut App) {
     }
 }
 
-unsafe fn shell_bitmap(path: &Path, size: i32) -> Option<(u32, u32, Vec<u8>)> {
+unsafe fn shell_bitmap(
+    parsing_name: &HSTRING,
+    size: i32,
+    flags: SIIGBF,
+) -> Option<(u32, u32, Vec<u8>)> {
     let factory: IShellItemImageFactory =
-        unsafe { SHCreateItemFromParsingName(&HSTRING::from(path.as_os_str()), None) }.ok()?;
-    let bitmap =
-        unsafe { factory.GetImage(SIZE { cx: size, cy: size }, SIIGBF_BIGGERSIZEOK) }.ok()?;
+        unsafe { SHCreateItemFromParsingName(parsing_name, None) }.ok()?;
+    let bitmap = unsafe { factory.GetImage(SIZE { cx: size, cy: size }, flags) }.ok()?;
     let pixels = unsafe { bitmap_pixels(bitmap) };
     unsafe { DeleteObject(bitmap.into()) }.ok().log_err();
     pixels

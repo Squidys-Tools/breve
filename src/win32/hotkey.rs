@@ -1,8 +1,8 @@
-//! Quick convert's shortcut. Registered on a thread of its own while the feature is on, so off
-//! leaves nothing running; Windows posts each press to that thread's queue. Recording a new one
-//! is a low-level keyboard hook, installed only while the settings page waits for the keys: the
-//! island never has the keyboard, so the keys are read on their way to the app in front and kept
-//! from it (`model::hotkey::Recorder`).
+//! Global shortcuts. Each slot is registered on a thread of its own while its feature is on,
+//! so off leaves nothing running; Windows posts each press to that thread's queue. Recording a
+//! new one is a low-level keyboard hook, installed only while the settings page waits for the
+//! keys: the island never has the keyboard, so the keys are read on their way to the app in
+//! front and kept from it (`model::hotkey::Recorder`).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock, mpsc};
@@ -22,43 +22,74 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use crate::log::LogErr;
 use model::hotkey::{Heard, Hotkey, Recorder};
 
-/// The registering thread's id, while there is one.
-static ARMED: Mutex<Option<u32>> = Mutex::new(None);
-/// The last registration was refused: another app has the keys.
-static TAKEN: AtomicBool = AtomicBool::new(false);
+/// A global shortcut one feature owns.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Slot {
+    QuickConvert,
+    #[expect(dead_code, reason = "the launcher's window uses this slot next")]
+    Launcher,
+}
+
+impl Slot {
+    fn at(self) -> usize {
+        match self {
+            Slot::QuickConvert => 0,
+            Slot::Launcher => 1,
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Slot::QuickConvert => "Quick convert",
+            Slot::Launcher => "launcher",
+        }
+    }
+
+    fn thread(self) -> &'static str {
+        match self {
+            Slot::QuickConvert => "breve-quick-convert-hotkey",
+            Slot::Launcher => "breve-launcher-hotkey",
+        }
+    }
+}
+
+/// Each slot's registering thread's id, while there is one.
+static ARMED: Mutex<[Option<u32>; 2]> = Mutex::new([None, None]);
+/// Each slot's last registration was refused: another app has the keys.
+static TAKEN: [AtomicBool; 2] = [AtomicBool::new(false), AtomicBool::new(false)];
 /// The recording hook's thread, its recorder, and where what it hears goes.
 static RECORDING: Mutex<Option<u32>> = Mutex::new(None);
 static RECORDER: Mutex<Option<Recorder>> = Mutex::new(None);
 static HEARD: OnceLock<async_channel::Sender<Heard>> = OnceLock::new();
 
-/// Whether the shortcut asked for last was refused because another app has it.
-pub fn taken() -> bool {
-    TAKEN.load(Ordering::Relaxed)
+/// Whether the shortcut asked for last in `slot` was refused because another app has it.
+pub fn taken(slot: Slot) -> bool {
+    TAKEN[slot.at()].load(Ordering::Relaxed)
 }
 
-/// Register `hotkey` on a thread of its own, calling `pressed` there on each press, in place of
-/// one registered before; `None` unregisters it and ends the thread. Returns once Windows has
-/// answered, so [`taken`] is up to date.
-pub fn arm(hotkey: Option<Hotkey>, pressed: fn()) {
+/// Register `hotkey` for `slot` on a thread of its own, calling `pressed` there on each press,
+/// in place of one registered before; `None` unregisters it and ends the thread. Returns once
+/// Windows has answered, so [`taken`] is up to date.
+pub fn arm(slot: Slot, hotkey: Option<Hotkey>, pressed: fn()) {
     let mut armed = ARMED.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(thread) = armed.take() {
+    if let Some(thread) = armed[slot.at()].take() {
         quit(thread);
     }
-    TAKEN.store(false, Ordering::Relaxed);
+    TAKEN[slot.at()].store(false, Ordering::Relaxed);
     let Some(hotkey) = hotkey else {
         return;
     };
     let (ready, answered) = mpsc::channel();
     let spawned = std::thread::Builder::new()
-        .name("breve-hotkey".into())
+        .name(slot.thread().into())
         .spawn(move || run(hotkey, pressed, ready));
     if let Err(err) = spawned {
-        eprintln!("breve: no Quick convert shortcut: {err}");
+        eprintln!("breve: no {} shortcut: {err}", slot.name());
         return;
     }
     if let Ok((thread, registered)) = answered.recv() {
-        TAKEN.store(!registered, Ordering::Relaxed);
-        *armed = registered.then_some(thread);
+        TAKEN[slot.at()].store(!registered, Ordering::Relaxed);
+        armed[slot.at()] = registered.then_some(thread);
     }
 }
 
