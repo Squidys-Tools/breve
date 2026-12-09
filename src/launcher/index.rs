@@ -11,7 +11,15 @@ use model::launcher::{Entry, cache as stored};
 
 static ENTRIES: OnceLock<Mutex<Arc<[Entry]>>> = OnceLock::new();
 static LOADED: AtomicBool = AtomicBool::new(false);
-static REFRESHING: AtomicBool = AtomicBool::new(false);
+static REFRESH: Mutex<Refresh> = Mutex::new(Refresh {
+    running: false,
+    waiting: Vec::new(),
+});
+
+struct Refresh {
+    running: bool,
+    waiting: Vec<async_channel::Sender<()>>,
+}
 
 fn entries() -> &'static Mutex<Arc<[Entry]>> {
     ENTRIES.get_or_init(|| Mutex::new(Arc::from(Vec::<Entry>::new())))
@@ -36,14 +44,16 @@ pub(crate) fn load() {
 
 /// Re-enumerate on a worker thread. When the result differs from [`current`], swap it in,
 /// write the cache and send `()` on the returned channel; otherwise the channel just closes.
-/// A call while a refresh runs does nothing.
+/// A call while a refresh runs waits for that refresh's result.
 pub(crate) fn refresh() -> async_channel::Receiver<()> {
     let (send, received) = async_channel::bounded(1);
-    if REFRESHING
-        .compare_exchange(false, true, Ordering::Relaxed, Ordering::Relaxed)
-        .is_err()
     {
-        return received;
+        let mut refresh = REFRESH.lock().unwrap_or_else(|err| err.into_inner());
+        if refresh.running {
+            refresh.waiting.push(send);
+            return received;
+        }
+        refresh.running = true;
     }
     let spawned = std::thread::Builder::new()
         .name("breve-launcher-index".into())
@@ -58,19 +68,27 @@ pub(crate) fn refresh() -> async_channel::Receiver<()> {
                     true
                 }
             };
-            if changed {
-                if let Some(file) = cache_file() {
-                    let entries = current();
-                    if let Err(err) = write_cache(&file, &entries) {
-                        eprintln!("breve: could not save the launcher's app index: {err}");
-                    }
+            if changed && let Some(file) = cache_file() {
+                let entries = current();
+                if let Err(err) = write_cache(&file, &entries) {
+                    eprintln!("breve: could not save the launcher's app index: {err}");
                 }
-                send.send_blocking(()).log_err();
             }
-            REFRESHING.store(false, Ordering::Relaxed);
+            let waiting = {
+                let mut refresh = REFRESH.lock().unwrap_or_else(|err| err.into_inner());
+                refresh.running = false;
+                std::mem::take(&mut refresh.waiting)
+            };
+            if changed {
+                for sender in std::iter::once(send).chain(waiting) {
+                    sender.send_blocking(()).log_err();
+                }
+            }
         });
     if let Err(err) = spawned {
-        REFRESHING.store(false, Ordering::Relaxed);
+        let mut refresh = REFRESH.lock().unwrap_or_else(|err| err.into_inner());
+        refresh.running = false;
+        refresh.waiting.clear();
         eprintln!("breve: could not refresh the launcher's app index: {err}");
     }
     received

@@ -46,6 +46,7 @@ impl Shortcuts {
     fn reload(&mut self) {
         self.quick_convert = quick_convert::shortcut();
         self.launcher = launcher::shortcut();
+        self.problem = None;
     }
 
     fn shortcut(&self, slot: Slot) -> Hotkey {
@@ -128,6 +129,11 @@ impl Shortcuts {
                 Some((at, problem)) if at == slot => problem.message(),
                 Some(_) | None => "Press the new shortcut, or Esc",
             };
+        }
+        if let Some((at, Problem::Conflict(message))) = self.problem
+            && at == slot
+        {
+            return message;
         }
         if on && taken(slot) {
             return "Another app has this shortcut";
@@ -219,5 +225,27 @@ mod tests {
         );
         assert_eq!(conflict(Slot::Launcher, launcher, quick, launcher), None);
         assert_eq!(conflict(Slot::QuickConvert, quick, quick, launcher), None);
+    }
+
+    #[test]
+    fn a_conflict_stays_visible_after_recording_ends() {
+        let quick = Hotkey::parse("Alt+F").unwrap();
+        let launcher = Hotkey::parse("Alt+Space").unwrap();
+        let mut shortcuts = Shortcuts {
+            quick_convert: quick,
+            launcher,
+            recording: Some(Slot::Launcher),
+            problem: None,
+        };
+        shortcuts.heard(Heard {
+            keep: true,
+            refused: None,
+            recorded: Some(Recorded::Hotkey(quick)),
+        });
+        assert!(!shortcuts.recording(Slot::Launcher));
+        assert_eq!(
+            shortcuts.line(Slot::Launcher, true),
+            "Quick convert has this shortcut"
+        );
     }
 }

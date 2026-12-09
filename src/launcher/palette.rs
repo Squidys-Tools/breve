@@ -62,7 +62,7 @@ pub(crate) struct Palette {
     pub(super) selected: usize,
     pub(super) query: String,
     /// The window in front when the launcher opened, which Esc gives the focus back to.
-    previous: usize,
+    pub(super) previous: usize,
     hwnd: Option<HWND>,
     pub(super) scale: f32,
     pub(super) icons: Icons,
@@ -79,10 +79,8 @@ pub(crate) fn toggle(cx: &mut App, previous: usize) {
     let open = cx.try_global::<Open>().map(|open| open.0);
     if let Some(handle) = open
         && handle
-            .update(cx, |palette, _, cx| {
-                palette.fold(cx, true);
-            })
-            .is_ok()
+            .update(cx, |palette, _, cx| palette.fold(cx, true))
+            .unwrap_or(false)
     {
         return;
     }
@@ -190,6 +188,7 @@ impl Palette {
 
     /// The index or the commands changed; keep the selected entry where it still exists.
     fn reload_index(&mut self, cx: &mut Context<Self>) {
+        let held = self.entry(self.selected).map(|entry| entry.id.clone());
         let apps = index::current();
         let commands = commands::entries();
         let mut entries = Vec::with_capacity(apps.len() + commands.len());
@@ -197,7 +196,7 @@ impl Palette {
         entries.extend(commands);
         self.entries = Arc::from(entries);
         self.prepared = Prepared::new(&self.entries);
-        self.refilter(cx, true);
+        self.refilter_holding(cx, held, true);
     }
 
     /// Filter the prepared entries into rows, then flatten the rows and their section headers.
@@ -205,6 +204,10 @@ impl Palette {
         let held = preserve
             .then(|| self.entry(self.selected).map(|entry| entry.id.clone()))
             .flatten();
+        self.refilter_holding(cx, held, preserve);
+    }
+
+    fn refilter_holding(&mut self, cx: &mut Context<Self>, held: Option<String>, preserve: bool) {
         self.rows = self.prepared.listed(
             &self.query,
             &store::favorites(),

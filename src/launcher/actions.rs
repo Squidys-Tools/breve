@@ -126,14 +126,16 @@ impl Palette {
         }
         store::record(&entry.id, now());
         let id = entry.id;
+        let previous = self.previous;
         self.close(window);
-        cx.defer(move |cx| commands::run(&id, cx));
+        cx.defer(move |cx| commands::run(&id, previous, cx));
     }
 
     /// The footer's settings button: close first, then open settings as a command.
     pub(super) fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let previous = self.previous;
         self.close(window);
-        cx.defer(move |cx| commands::run("breve:open settings", cx));
+        cx.defer(move |cx| commands::run("breve:open settings", previous, cx));
     }
 
     pub(super) fn open_panel(&mut self, at: usize, cx: &mut Context<Self>) {
@@ -230,6 +232,7 @@ impl Palette {
         let ctrl = key.modifiers.control;
         let shift = key.modifiers.shift;
         let command = ctrl || key.modifiers.alt || key.modifiers.platform;
+        let altgr = ctrl && key.modifiers.alt && !key.modifiers.platform;
         let Some((at, listed)) = self.panel_actions() else {
             return self.close_panel(cx);
         };
@@ -267,7 +270,7 @@ impl Palette {
                 panel.highlight = Some(0);
             }
             _ => match key.key_char.as_deref() {
-                Some(typed) if !command && !typed.chars().any(char::is_control) => {
+                Some(typed) if (!command || altgr) && !typed.chars().any(char::is_control) => {
                     panel.query.push_str(typed);
                     panel.highlight = Some(0);
                 }
@@ -385,6 +388,7 @@ impl Palette {
                 .top_0()
                 .left_0()
                 .size_full()
+                .block_mouse_except_scroll()
                 .on_mouse_down(MouseButton::Left, cx.listener(close))
                 .on_mouse_down(MouseButton::Right, cx.listener(close))
                 .child(
@@ -414,6 +418,7 @@ impl Palette {
         let ctrl = key.modifiers.control;
         let shift = key.modifiers.shift;
         let command = ctrl || key.modifiers.alt || key.modifiers.platform;
+        let altgr = ctrl && key.modifiers.alt && !key.modifiers.platform;
         let mut searched = true;
         match key.key.as_str() {
             "escape" => {
@@ -462,7 +467,7 @@ impl Palette {
             // GPUI names the space key and gives it no typed character.
             "space" if !command => self.query.push(' '),
             _ => match key.key_char.as_deref() {
-                Some(typed) if !command && !typed.chars().any(char::is_control) => {
+                Some(typed) if (!command || altgr) && !typed.chars().any(char::is_control) => {
                     self.query.push_str(typed);
                 }
                 _ => return,

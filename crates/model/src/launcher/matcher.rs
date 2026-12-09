@@ -77,6 +77,7 @@ impl Query {
 }
 
 /// How well `query` matches `name`; higher is better, and None means it does not match.
+#[cfg(any(test, feature = "test-support"))]
 pub fn score(query: &str, name: &str) -> Option<u32> {
     let query = Query::new(query);
     let name = Text::new(name);

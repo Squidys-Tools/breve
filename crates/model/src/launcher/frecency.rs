@@ -36,10 +36,6 @@ impl Frecency {
             .map_or(0.0, |launch| weight_at(launch, now))
     }
 
-    pub fn forget(&mut self, id: &str) {
-        self.launches.remove(id);
-    }
-
     pub fn to_json(&self) -> String {
         serde_json::to_string(self).unwrap_or_default()
     }
@@ -107,15 +103,6 @@ mod tests {
         let mut frecency = Frecency::default();
         frecency.record("app", NOW + 10 * DECAY_STEP_SECS);
         assert_eq!(frecency.weight("app", NOW), 1.0);
-    }
-
-    #[test]
-    fn forget_removes_a_launch() {
-        let mut frecency = Frecency::default();
-        frecency.record("app", NOW);
-        frecency.forget("app");
-        assert_eq!(frecency.weight("app", NOW), 0.0);
-        frecency.forget("missing");
     }
 
     #[test]

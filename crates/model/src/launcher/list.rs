@@ -202,6 +202,7 @@ fn frequency_boost(weight: f32) -> u32 {
 
 /// The rows a launcher shows for `query`, as indexes into `entries`. This prepares each call;
 /// keep a [`Prepared`] beside the index when it is used for every keystroke.
+#[cfg(any(test, feature = "test-support"))]
 pub fn listed(
     entries: &[Entry],
     query: &str,
