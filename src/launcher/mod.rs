@@ -4,8 +4,12 @@
 
 mod cache;
 #[expect(dead_code, reason = "the launcher's window uses these next")]
+mod commands;
+#[expect(dead_code, reason = "the launcher's window uses these next")]
 mod icons;
 #[expect(dead_code, reason = "the launcher's window uses these next")]
 mod index;
 #[expect(dead_code, reason = "the launcher's window uses these next")]
 mod launch;
+#[expect(dead_code, reason = "the launcher's window uses these next")]
+pub(crate) mod palette;
