@@ -36,6 +36,7 @@ pub mod kit_grid;
 pub mod kit_options;
 pub mod kits;
 pub mod ledge;
+pub mod launcher;
 pub mod lens;
 pub mod levels;
 pub mod link_preview;

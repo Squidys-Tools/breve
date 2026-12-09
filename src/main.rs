@@ -19,6 +19,7 @@ mod icons;
 mod install;
 mod island;
 mod kits;
+mod launcher;
 mod log;
 mod look;
 mod migrate;
