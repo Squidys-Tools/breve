@@ -1,6 +1,12 @@
 //! The app launcher's rules: what it lists, how a query matches and ranks it, which entries are
 //! favorites and how often each was launched. The index itself is read by `src/launcher`.
 
+pub mod cache;
+pub mod favorites;
+pub mod frecency;
+pub mod list;
+pub mod matcher;
+
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
