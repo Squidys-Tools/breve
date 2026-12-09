@@ -1,0 +1,36 @@
+//! The app launcher's rules: what it lists, how a query matches and ranks it, which entries are
+//! favorites and how often each was launched. The index itself is read by `src/launcher`.
+
+pub mod actions;
+pub mod cache;
+pub mod favorites;
+pub mod frecency;
+pub mod list;
+pub mod matcher;
+
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+
+/// What a row opens.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Kind {
+    /// An app from the Start menu or a packaged app, opened through the shell.
+    App,
+    /// One of breve's own commands, by its `--do` name.
+    Command,
+}
+
+/// One thing the launcher can open.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Entry {
+    /// Stable across runs, and the saved name for favorites and frecency: an app's shell parsing
+    /// name (an AppUserModelID or a path), or `breve:<command>` for a command.
+    pub id: String,
+    /// What the row shows and the query matches.
+    pub name: String,
+    pub kind: Kind,
+    /// The file a shortcut points at, when there is one: for Run as administrator, Open file
+    /// location and Copy path. None for packaged apps and commands.
+    pub path: Option<PathBuf>,
+}

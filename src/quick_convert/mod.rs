@@ -72,7 +72,7 @@ pub fn set_shortcut(hotkey: Hotkey) -> windows::core::Result<()> {
 
 /// Whether the shortcut is refused because another app has it, while Quick convert is on.
 pub fn taken() -> bool {
-    keys::taken()
+    keys::taken(keys::Slot::QuickConvert)
 }
 
 /// Register the shortcut while Quick convert is on, once [`start`] has run.
@@ -80,7 +80,11 @@ fn arm() {
     if PRESSES.get().is_none() || config::get().no_quick_convert {
         return;
     }
-    keys::arm(is_enabled().then(shortcut), pressed);
+    keys::arm(
+        keys::Slot::QuickConvert,
+        is_enabled().then(shortcut),
+        pressed,
+    );
 }
 
 /// On the shortcut's thread: what is selected now, before anything takes the foreground.

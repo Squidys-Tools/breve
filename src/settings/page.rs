@@ -2,15 +2,16 @@
 //! right. The Kit Store is one of them (`store`). It reads what it shows when it is turned to, and changes things through
 //! `Island::update_settings`.
 
-use gpui::{Context, Div, FontWeight, MouseButton, Stateful, div, prelude::*, px, rgb, rgba};
+use gpui::{Context, Div, FontWeight, MouseButton, div, prelude::*, px, rgb, rgba};
 
 use super::about::about;
 use super::controls::{PAD_Y, button, dot, grid, keep_press, pressable, row, segments, switch};
+use super::shortcuts::Shortcuts;
 use super::store::{self, Store};
 use crate::kits::{CATALOG, options};
 use crate::settings::Setting;
-use crate::{Island, app_icon, clipboard, config, kits, quick_convert, update, win32};
-use model::hotkey::{DEFAULT, Heard, Hotkey, Recorded, Refused};
+use crate::win32::hotkey::Slot;
+use crate::{Island, app_icon, clipboard, config, kits, update};
 use model::icon_choice::Choice;
 use model::kit_options::Values;
 use model::kits::Lineup;
@@ -69,11 +70,7 @@ pub struct State {
     /// Each kit's options, in the catalog's order.
     pub(super) options: Vec<Values>,
     pub(super) store: Store,
-    shortcut: Hotkey,
-    /// Waiting for Quick convert's new shortcut to be pressed.
-    recording: bool,
-    refused: Option<Refused>,
-    taken: bool,
+    pub(super) shortcuts: Shortcuts,
 }
 
 impl Default for State {
@@ -86,10 +83,7 @@ impl Default for State {
             lineup: Lineup::new([]),
             options: Vec::new(),
             store: Store::default(),
-            shortcut: DEFAULT,
-            recording: false,
-            refused: None,
-            taken: false,
+            shortcuts: Shortcuts::default(),
         }
     }
 }
@@ -103,8 +97,7 @@ impl State {
         self.icon = app_icon::choice();
         self.lineup = kits::saved();
         self.options = CATALOG.iter().map(options::saved).collect();
-        self.shortcut = quick_convert::shortcut();
-        self.taken = quick_convert::taken();
+        self.reload_shortcuts();
     }
 
     /// The page was turned to: what it shows is read again, and the Store's rows come in.
@@ -152,44 +145,7 @@ impl State {
         if let Some(at) = Setting::ALL.iter().position(|s| *s == setting) {
             self.on[at] = on;
         }
-        self.taken = quick_convert::taken();
         Some(Effect::Setting(setting, on))
-    }
-
-    fn record(&mut self) -> Option<Effect> {
-        self.recording = !self.recording;
-        self.refused = None;
-        win32::hotkey::record(self.recording);
-        Some(Effect::Redraw)
-    }
-
-    /// What the recording heard: a press it refused, or how it ended.
-    pub fn heard(&mut self, heard: Heard) -> Option<Effect> {
-        self.refused = heard.refused;
-        match heard.recorded {
-            Some(Recorded::Hotkey(hotkey)) => {
-                self.recording = false;
-                match quick_convert::set_shortcut(hotkey) {
-                    Ok(()) => self.shortcut = hotkey,
-                    Err(err) => {
-                        eprintln!("breve: could not change Quick convert's shortcut: {err}")
-                    }
-                }
-                self.taken = quick_convert::taken();
-            }
-            Some(Recorded::Cancelled) => self.recording = false,
-            None => {}
-        }
-        Some(Effect::Redraw)
-    }
-
-    /// Leaving the page ends a recording, so the keys go back to the app in front.
-    pub fn stop_recording(&mut self) {
-        if self.recording {
-            self.recording = false;
-            self.refused = None;
-            win32::hotkey::record(false);
-        }
     }
 
     fn keep(&mut self, days: u32) -> Option<Effect> {
@@ -283,10 +239,19 @@ impl State {
     /// The section's switches, two to a line, and General's Quit after them.
     fn switch_grid(&self, cx: &mut Context<Island>) -> Div {
         let section = self.section;
-        let mut rows: Vec<Div> = (Setting::ALL.into_iter())
-            .filter(|setting| setting.section() == section)
-            .map(|setting| self.switch_row(setting, cx))
-            .collect();
+        let mut rows: Vec<Div> = Vec::new();
+        for setting in Setting::ALL {
+            if setting.section() != section {
+                continue;
+            }
+            rows.push(self.switch_row(setting, cx));
+            if section == Section::General
+                && setting == Setting::QuickConvert
+                && self.lineup.contains("launcher")
+            {
+                rows.push(self.launcher_row(cx));
+            }
+        }
         if section == Section::General {
             let choices = Choice::ALL.map(|icon| (icon, icon.label().into()));
             let icon = segments("app-icon", choices, self.icon, cx, State::choose_icon);
@@ -310,7 +275,10 @@ impl State {
             state.toggle(setting)
         });
         let (description, shortcut) = match setting {
-            Setting::QuickConvert => (self.shortcut_line(on), Some(self.shortcut_button(cx))),
+            Setting::QuickConvert => (
+                self.shortcut_line(Slot::QuickConvert, on),
+                Some(self.shortcut_button(Slot::QuickConvert, cx)),
+            ),
             _ => (setting.description(), None),
         };
         let control = (div().flex().items_center().gap(px(8.0)))
@@ -319,26 +287,13 @@ impl State {
         div().child(toggle.child(row(&setting.label(), description, control)))
     }
 
-    /// Quick convert's shortcut; a click records a new one.
-    fn shortcut_button(&self, cx: &mut Context<Island>) -> Stateful<Div> {
-        let label = match self.recording {
-            true => "Press keys".into(),
-            false => self.shortcut.to_string(),
-        };
-        pressable(
-            button("quick-convert-shortcut", label, self.recording),
-            cx,
-            |state| state.record(),
+    /// The launcher's shortcut, while its kit is on.
+    fn launcher_row(&self, cx: &mut Context<Island>) -> Div {
+        row(
+            "App launcher",
+            self.shortcut_line(Slot::Launcher, true),
+            self.shortcut_button(Slot::Launcher, cx),
         )
-    }
-
-    fn shortcut_line(&self, on: bool) -> &'static str {
-        match (self.recording, self.refused) {
-            (true, Some(refused)) => refused.message(),
-            (true, None) => "Press the new shortcut, or Esc",
-            (false, _) if on && self.taken => "Another app has this shortcut",
-            (false, _) => Setting::QuickConvert.description(),
-        }
     }
 
     fn clipboard(&self, cx: &mut Context<Island>) -> Div {

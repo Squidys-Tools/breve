@@ -3,9 +3,10 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use gpui::{App, Application, Bounds, Context, Entity, point, prelude::*, px, size};
+use gpui::{App, Application, Bounds, Context, point, prelude::*, px, size};
 
 use crate::config::Lens;
+pub(crate) use crate::forward::forward;
 use crate::frame::{Frame, Glass, PEEK, open_glass};
 use crate::log::LogErr;
 use crate::settings::Setting;
@@ -17,6 +18,7 @@ use crate::{
     Island, Mode, app_icon, autostart, command, config, glance, headset, install, log, look,
     migrate, screenshot, state, update, win32,
 };
+
 use model::edge::EdgeZone;
 use model::jiggle::JiggleConfig;
 use model::open_cause::OpenCause;
@@ -30,11 +32,14 @@ impl Island {
             TrayEvent::Show => self.open_tray(OpenCause::Ledge, cx),
             // Out of the island's update: a new window must not be made while it is leased.
             TrayEvent::Menu { at, previous } => {
-                let kits = self.kits.menu();
-                cx.defer(move |cx| tray::menu::open(cx, at, previous, kits))
+                let (kits, launcher) = (self.kits.menu(), self.kits.is_on("launcher"));
+                cx.defer(move |cx| tray::menu::open(cx, at, previous, kits, launcher))
             }
             TrayEvent::Clipboard(previous) => {
                 cx.defer(move |cx| crate::clipboard::palette::show(cx, previous))
+            }
+            TrayEvent::Launcher(previous) => {
+                cx.defer(move |cx| crate::launcher::palette::show(cx, previous))
             }
             TrayEvent::Setting(setting, on) => {
                 self.on_setting(setting, on, cx);
@@ -156,28 +161,6 @@ impl Island {
 /// The top row above the notch hanging from `anchor`, which reveals it.
 fn edge_zone((center_x, top): (i32, i32), scale: f32) -> EdgeZone {
     EdgeZone::centered(center_x, top, (PEEK.0 * scale).round() as i32)
-}
-
-/// Hand each event from a thread's channel to a view (the island, the stash), on the UI
-/// thread, until either side goes away.
-pub(crate) fn forward<V: 'static, E: 'static>(
-    cx: &mut App,
-    island: &Entity<V>,
-    events: async_channel::Receiver<E>,
-    handle: fn(&mut V, E, &mut Context<V>),
-) {
-    let island = island.clone();
-    cx.spawn(async move |cx| {
-        while let Ok(event) = events.recv().await {
-            if island
-                .update(cx, |island, cx| handle(island, event, cx))
-                .is_err()
-            {
-                break;
-            }
-        }
-    })
-    .detach();
 }
 
 pub fn run() {
@@ -340,6 +323,7 @@ pub fn run() {
             return cx.quit();
         };
         island.update(cx, |island, _| island.stash = Some(stash.clone()));
+        crate::launcher::commands::set_island(cx, &island);
         forward(cx, &stash, stash_refuse_rx, Stash::on_drop_event);
 
         // The restored count reaches the tray icon's menu before the first ledge change.

@@ -27,9 +27,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   (falls back to acrylic with square corners), behaviour with "Transparency effects" turned off, and light
   backdrops.
 - **Commands.** `breve --do` reaches the tray icon's menu, the notch's pages and the settings, not yet a kit's own
-  menu lines and cards, a chip's right-click menu, the stash's tiles or putting it away, Transform, *Clipboard
-  history* (a picker that takes the foreground, for a person to choose from), *Add my headset…* or *Restart to
-  update*. It says only whether the command was taken, not what the island shows.
+  menu lines and cards, a chip's right-click menu, the stash's tiles or putting it away, Transform, *Add my
+  headset…* or *Restart to update*. It says only whether the command was taken, not what the island shows.
 - **Motion.** Resizing a window every frame is not profiled, and the window trails the spring by a frame. No
   tearing showed in sampled frames, but it was not measured at speed.
 - **Chips.** A chip's picture is fetched once, when it is parked; a file edited while on the ledge keeps its old

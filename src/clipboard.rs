@@ -10,11 +10,11 @@ mod actions;
 mod detail;
 mod favicon;
 mod link;
-mod motion;
+pub(crate) mod motion;
 pub mod palette;
 mod pictures;
 mod preview;
-mod view;
+pub(crate) mod view;
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};

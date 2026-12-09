@@ -22,6 +22,7 @@ pub(super) enum Item {
     /// Show the floating player, or hide it while it is out.
     Player(bool),
     Clipboard,
+    Launcher,
     Options,
     Settings,
     Store,
@@ -41,6 +42,7 @@ impl Item {
             Item::Stash => "Sho&w stash",
             Item::Player(out) => ["Show floating &player", "Hide floating &player"][out as usize],
             Item::Clipboard => "Clipboard &history",
+            Item::Launcher => "App &launcher",
             Item::Options => "&Options",
             Item::Settings => "Se&ttings…",
             Item::Store => "&Kit Store…",
@@ -79,12 +81,15 @@ pub(super) fn top_of(lines: &[Line], at: usize) -> f32 {
 }
 
 /// The menu's lines; the floating player's only with Now Playing (`player` is whether it is out),
-/// and `kits` lines of the kits' after the clipboard.
-pub(super) fn lines(player: Option<bool>, kits: usize) -> Vec<Line> {
+/// the launcher's while its kit is on, and `kits` lines of the kits' after the clipboard.
+pub(super) fn lines(player: Option<bool>, kits: usize, launcher: bool) -> Vec<Line> {
     let mut lines = vec![Line::Header, Line::Gap];
     lines.extend([Item::Show, Item::Clear, Item::Stash].map(Line::Item));
     lines.extend(player.map(|out| Line::Item(Item::Player(out))));
     lines.push(Line::Item(Item::Clipboard));
+    if launcher {
+        lines.push(Line::Item(Item::Launcher));
+    }
     if kits > 0 {
         lines.push(Line::Gap);
         lines.extend((0..kits).map(|at| Line::Item(Item::Kit(at))));
@@ -118,6 +123,7 @@ mod tests {
             Item::Stash,
             Item::Player(false),
             Item::Clipboard,
+            Item::Launcher,
             Item::Options,
             Item::Settings,
             Item::Store,

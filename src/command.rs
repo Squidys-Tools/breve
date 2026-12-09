@@ -27,9 +27,21 @@ pub(crate) enum Command {
     Set(Setting, bool),
     /// A line of the tray icon's menu, or a click on the icon.
     Tray(TrayEvent),
+    /// Open the app launcher.
+    Launcher,
+    /// Open the clipboard palette.
+    Clipboard,
 }
 
 impl Command {
+    /// Whether applying it opens a window meant to take the foreground itself.
+    pub(crate) fn opens_focused_window(self) -> bool {
+        match self {
+            Command::Launcher | Command::Clipboard => true,
+            Command::Open(_) | Command::Fold | Command::Set(_, _) | Command::Tray(_) => false,
+        }
+    }
+
     /// The command spelled by `words`, the first being its name.
     pub(crate) fn parse(words: &[String]) -> Option<Command> {
         let words: Vec<&str> = words.iter().map(String::as_str).collect();
@@ -43,6 +55,8 @@ impl Command {
             ["player"] => Command::Tray(TrayEvent::Player),
             ["store"] => Command::Tray(TrayEvent::OpenStore),
             ["quit"] => Command::Tray(TrayEvent::Quit),
+            ["launcher"] => Command::Launcher,
+            ["clipboard"] => Command::Clipboard,
             ["set", setting, value] => {
                 let setting = Setting::ALL.into_iter().find(|s| s.id() == *setting)?;
                 let on = match *value {
@@ -77,6 +91,16 @@ impl Command {
             // The menu greys *Show stash* out when it is empty: an empty stash would stay up.
             Command::Tray(TrayEvent::ShowStash) if tray::stash_count() == 0 => {}
             Command::Tray(event) => island.on_tray(event, cx),
+            Command::Launcher if island.kits.is_on("launcher") => {
+                let previous = win32::foreground_window().0 as usize;
+                cx.defer(move |cx| crate::launcher::palette::show(cx, previous));
+            }
+            Command::Launcher => log("launcher command ignored: its kit is off"),
+            Command::Clipboard if crate::clipboard::is_enabled() => {
+                let previous = win32::foreground_window().0 as usize;
+                island.on_tray(TrayEvent::Clipboard(previous), cx);
+            }
+            Command::Clipboard => log("clipboard command ignored: clipboard history is off"),
         }
     }
 }
@@ -124,6 +148,8 @@ mod tests {
         assert_eq!(parse("open"), Some(Command::Open(None)));
         assert_eq!(parse("open kits"), Some(Command::Open(Some(Page::Kits))));
         assert_eq!(parse("fold"), Some(Command::Fold));
+        assert_eq!(parse("launcher"), Some(Command::Launcher));
+        assert_eq!(parse("clipboard"), Some(Command::Clipboard));
         assert_eq!(
             parse("clear-ledge"),
             Some(Command::Tray(TrayEvent::ClearLedge))

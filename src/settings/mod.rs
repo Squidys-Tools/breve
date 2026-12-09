@@ -6,6 +6,7 @@ mod about;
 mod controls;
 mod page;
 mod pane;
+mod shortcuts;
 mod store;
 
 pub(crate) use page::{Effect, Section, State, WIDTH};

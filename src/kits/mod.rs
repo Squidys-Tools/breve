@@ -12,6 +12,7 @@ mod calendar;
 mod catalog;
 mod checksum;
 mod focus;
+mod launcher;
 mod lyrics;
 mod notifications;
 pub(crate) mod options;
@@ -217,6 +218,11 @@ impl State {
         if let Some(kit) = self.kits.get_mut(at) {
             kit.configure(values);
         }
+    }
+
+    /// Whether kit `id` is on.
+    pub(crate) fn is_on(&self, id: &str) -> bool {
+        self.lineup.contains(id)
     }
 
     /// The kits that are on, in the lineup's order.
@@ -441,6 +447,7 @@ mod tests {
         assert!(state.get_mut::<lyrics::State>().is_some());
         assert!(state.get_mut::<notifications::State>().is_some());
         assert!(state.get_mut::<ai_stats::State>().is_some());
+        assert!(state.get_mut::<launcher::State>().is_some());
     }
 
     #[test]

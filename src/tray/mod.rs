@@ -61,6 +61,8 @@ pub enum TrayEvent {
     Kit(usize, u8),
     /// "Clipboard history": open the clipboard strip, to paste into `previous`.
     Clipboard(usize),
+    /// "App launcher": open the launcher, to act in `previous`.
+    Launcher(usize),
     /// "Add my headset…": hand the user's headsets to a coding agent (`headset::report`).
     AddHeadset,
     /// "Restart to update": install the downloaded nightly and start it.

@@ -1,4 +1,4 @@
-//! A global shortcut, Quick convert's: modifiers and one key, saved as text ("Alt+F") and
+//! A global shortcut breve registers: modifiers and one key, saved as text ("Alt+F") and
 //! recorded from what the user presses. Keys are Windows virtual-key codes.
 
 use std::collections::BTreeSet;
@@ -18,6 +18,7 @@ pub struct Hotkey {
     pub key: u32,
 }
 
+const SPACE: u32 = 0x20;
 const F1: u32 = 0x70;
 const F4: u32 = 0x73;
 const F24: u32 = 0x87;
@@ -34,12 +35,23 @@ pub const DEFAULT: Hotkey = Hotkey {
     key: b'F' as u32,
 };
 
+/// The launcher's shortcut until the user changes it.
+pub const LAUNCHER_DEFAULT: Hotkey = Hotkey {
+    mods: Mods {
+        ctrl: false,
+        alt: true,
+        shift: false,
+        win: false,
+    },
+    key: SPACE,
+};
+
 /// Why a combination can't be the shortcut.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refused {
     /// Shift alone, or nothing, would take a key from typing.
     NeedsModifier,
-    /// Only letters, digits and F1 to F24.
+    /// Only letters, digits, Space and F1 to F24.
     Key,
     /// Alt+F4 closes windows, and Ctrl+Alt+V is the clipboard's.
     Reserved,
@@ -49,7 +61,7 @@ impl Refused {
     pub fn message(self) -> &'static str {
         match self {
             Refused::NeedsModifier => "Use Ctrl, Alt or Win with it",
-            Refused::Key => "Use a letter, a digit or F1 to F24",
+            Refused::Key => "Use a letter, a digit, Space or F1 to F24",
             Refused::Reserved => "That one is taken by Windows or Breve",
         }
     }
@@ -58,6 +70,7 @@ impl Refused {
 fn key_name(key: u32) -> Option<String> {
     match key {
         0x30..=0x39 | 0x41..=0x5a => char::from_u32(key).map(String::from),
+        SPACE => Some("Space".into()),
         F1..=F24 => Some(format!("F{}", key - F1 + 1)),
         _ => None,
     }
@@ -65,6 +78,9 @@ fn key_name(key: u32) -> Option<String> {
 
 fn key_named(name: &str) -> Option<u32> {
     let upper = name.to_ascii_uppercase();
+    if upper == "SPACE" {
+        return Some(SPACE);
+    }
     let mut chars = upper.chars();
     if let (Some(only), None) = (chars.next(), chars.next())
         && only.is_ascii_alphanumeric()
@@ -234,12 +250,14 @@ mod tests {
     #[test]
     fn text_round_trips() {
         assert_eq!(DEFAULT.to_string(), "Alt+F");
+        assert_eq!(LAUNCHER_DEFAULT.to_string(), "Alt+Space");
         for text in [
             "Alt+F",
             "Ctrl+Alt+F",
             "Win+Shift+S",
             "Ctrl+Shift+F12",
             "Alt+7",
+            "Alt+Space",
         ] {
             let hotkey = Hotkey::parse(text).unwrap();
             assert_eq!(hotkey.to_string(), text);
@@ -249,13 +267,14 @@ mod tests {
             Hotkey::parse("Ctrl+Shift+F")
         );
         assert_eq!(Hotkey::parse("alt+f"), Some(DEFAULT));
+        assert_eq!(Hotkey::parse("alt+space"), Some(LAUNCHER_DEFAULT));
     }
 
     #[test]
     fn bad_text_is_none() {
         for text in [
-            "", "F", "Shift+F", "Alt+", "Alt+Tab", "Hyper+F", "Alt+F25", "Alt+F0", "Alt+F4",
-            "Alt+FF",
+            "", "F", "Space", "Shift+F", "Alt+", "Alt+Tab", "Hyper+F", "Alt+F25", "Alt+F0",
+            "Alt+F4", "Alt+FF",
         ] {
             assert_eq!(Hotkey::parse(text), None, "{text:?}");
         }
@@ -270,6 +289,10 @@ mod tests {
         );
         assert_eq!(
             Hotkey::pressed(mods(false, false, true, false), f),
+            Err(Refused::NeedsModifier)
+        );
+        assert_eq!(
+            Hotkey::pressed(Mods::default(), SPACE),
             Err(Refused::NeedsModifier)
         );
         assert_eq!(

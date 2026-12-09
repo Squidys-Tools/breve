@@ -10,9 +10,10 @@
 - [HUDs](./user/huds.md): volume, brightness and battery
 - [Glance](./user/glance.md): downloads and Bluetooth audio
 - [Kits](./user/kits.md): the Kits page and the Kit Store: calendar, Focus mode, stats, weather, audio,
-  Stay Awake, lyrics, notifications, AI stats and Checksum
+  Stay Awake, lyrics, notifications, AI stats, Checksum and the app launcher
 - [Transform](./user/transform.md): compress, convert, resize, trim
 - [Quick convert](./user/quick-convert.md): a shortcut opens a ring of conversions for Explorer's selection
+- [App launcher](./user/launcher.md): Alt+Space opens apps and Breve's commands
 - [Tray icon and settings](./user/settings.md): the menu, start with Windows, Send to, updates
 
 ---
@@ -38,6 +39,7 @@ not explain. Most code changes need no internal doc change. Follow the
 - [HUDs](./internals/huds.md)
 - [Glance](./internals/glance.md)
 - [Kits](./internals/kits.md): the framework small features are built on
+- [App launcher](./internals/launcher.md)
 - [The Kits page](./internals/kit-page.md)
 - [Transform](./internals/transform.md)
 - [GNU toolchain and build.rs](./internals/toolchain.md)
