@@ -8,7 +8,7 @@ use super::frecency::Frecency;
 use super::matcher::{INTRA_TIER_MAX, Query, TIER_SIZE, Text, score_text};
 use super::{Entry, Kind};
 
-const FULL_BOOST_WEIGHT: f32 = 20.0;
+const FULL_BOOST_SCORE: f64 = 100.0;
 const FREQUENCY_BOOST_MAX: u32 = 4_000_000;
 const FAVORITE_BOOST: u32 = 200_000;
 
@@ -142,7 +142,7 @@ impl Prepared {
             .enumerate()
             .filter_map(|(index, entry)| {
                 let score = score_text(&query, &self.names[index])?;
-                let mut boost = frequency_boost(frecency.weight(&entry.id, now));
+                let mut boost = frequency_boost(frecency.score(&entry.id, now));
                 if favorites.contains(&entry.id) {
                     boost += FAVORITE_BOOST;
                 }
@@ -193,11 +193,11 @@ struct Ranked {
     total: u32,
 }
 
-fn frequency_boost(weight: f32) -> u32 {
-    if weight <= 0.0 {
+fn frequency_boost(score: f64) -> u32 {
+    if score <= 0.0 {
         return 0;
     }
-    (weight.min(FULL_BOOST_WEIGHT) / FULL_BOOST_WEIGHT * FREQUENCY_BOOST_MAX as f32) as u32
+    (score.min(FULL_BOOST_SCORE) / FULL_BOOST_SCORE * f64::from(FREQUENCY_BOOST_MAX)) as u32
 }
 
 /// The rows a launcher shows for `query`, as indexes into `entries`. This prepares each call;
@@ -311,10 +311,12 @@ mod tests {
     }
 
     #[test]
-    fn frecency_breaks_an_equal_match() {
+    fn a_frequently_launched_entry_beats_an_unused_equal_match() {
         let entries = vec![app("cold", "Notes"), app("warm", "Notes")];
         let mut frecency = Frecency::default();
-        frecency.record("warm", NOW);
+        for _ in 0..10 {
+            frecency.record("warm", NOW);
+        }
         let got = rows(&entries, "notes", &Favorites::default(), &frecency, 50);
         assert_eq!(
             got,
@@ -323,6 +325,13 @@ mod tests {
                 (Section::Results, "cold".into()),
             ]
         );
+    }
+
+    #[test]
+    fn frequency_boost_is_capped_at_the_full_boost_score() {
+        assert_eq!(frequency_boost(0.0), 0);
+        assert_eq!(frequency_boost(FULL_BOOST_SCORE), FREQUENCY_BOOST_MAX);
+        assert_eq!(frequency_boost(FULL_BOOST_SCORE * 2.0), FREQUENCY_BOOST_MAX);
     }
 
     #[test]

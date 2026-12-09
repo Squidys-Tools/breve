@@ -1,39 +1,49 @@
-//! Launch counts and recency, decayed and capped for the launcher's ranking.
+//! Launch ranks and recency, aged and bucketed for the launcher's ranking.
 
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-const CAP: usize = 500;
-const DECAY_STEP_SECS: u64 = 3 * 24 * 60 * 60;
-const MAX_DECAY_STEPS: u64 = 128;
+const MAX_AGE: f64 = 1_000.0;
+const HOUR_SECS: u64 = 60 * 60;
+const DAY_SECS: u64 = 24 * HOUR_SECS;
+const WEEK_SECS: u64 = 7 * DAY_SECS;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 struct Launch {
-    count: u32,
-    last: u64,
+    rank: f64,
+    last_used: u64,
 }
 
-/// How often and how recently entries were launched. Recency halves every three whole days
-/// (259,200 seconds); a launch newer than `now` counts as if it happened at `now`. At most 500
-/// ids are kept, dropping the lowest-weighted when a new one arrives.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// Launch frecency as zoxide keeps it: ranks age toward a bounded total and multiply by recency buckets.
+/// Bucket boundaries are exclusive: exactly an hour, day or week old uses the lower factor.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Frecency {
-    launches: BTreeMap<String, Launch>,
+    entries: BTreeMap<String, Launch>,
 }
 
 impl Frecency {
     pub fn record(&mut self, id: &str, now: u64) {
-        let launch = self.launches.entry(id.into()).or_default();
-        launch.count = launch.count.saturating_add(1);
-        launch.last = now;
-        self.cap_at(now);
+        let launch = self.entries.entry(id.into()).or_default();
+        launch.rank += 1.0;
+        launch.last_used = now;
+        self.age();
     }
 
-    pub fn weight(&self, id: &str, now: u64) -> f32 {
-        self.launches
-            .get(id)
-            .map_or(0.0, |launch| weight_at(launch, now))
+    pub fn score(&self, id: &str, now: u64) -> f64 {
+        self.entries.get(id).map_or(0.0, |launch| {
+            let age = now.saturating_sub(launch.last_used);
+            let recency = if age < HOUR_SECS {
+                4.0
+            } else if age < DAY_SECS {
+                2.0
+            } else if age < WEEK_SECS {
+                0.5
+            } else {
+                0.25
+            };
+            launch.rank * recency
+        })
     }
 
     pub fn to_json(&self) -> String {
@@ -41,42 +51,60 @@ impl Frecency {
     }
 
     pub fn from_json(text: &str) -> Frecency {
-        let mut frecency: Frecency = serde_json::from_str(text).unwrap_or_default();
-        let reference = frecency
-            .launches
-            .values()
-            .map(|launch| launch.last)
-            .max()
-            .unwrap_or(0);
-        frecency.cap_at(reference);
-        frecency
+        match serde_json::from_str::<StoredFrecency>(text) {
+            Ok(StoredFrecency::Current(frecency)) => frecency,
+            Ok(StoredFrecency::Legacy(legacy)) => {
+                let mut frecency = Frecency {
+                    entries: legacy
+                        .launches
+                        .into_iter()
+                        .map(|(id, launch)| {
+                            (
+                                id,
+                                Launch {
+                                    rank: f64::from(launch.count),
+                                    last_used: launch.last,
+                                },
+                            )
+                        })
+                        .collect(),
+                };
+                frecency.age();
+                frecency
+            }
+            Err(_) => Frecency::default(),
+        }
     }
 
-    fn cap_at(&mut self, reference: u64) {
-        let excess = self.launches.len().saturating_sub(CAP);
-        if excess == 0 {
+    fn age(&mut self) {
+        let sum: f64 = self.entries.values().map(|launch| launch.rank).sum();
+        if sum <= MAX_AGE {
             return;
         }
-        let mut weighted: Vec<(f32, u64, String)> = self
-            .launches
-            .iter()
-            .map(|(id, launch)| (weight_at(launch, reference), launch.last, id.clone()))
-            .collect();
-        weighted.sort_by(|a, b| {
-            a.0.total_cmp(&b.0)
-                .then_with(|| a.1.cmp(&b.1))
-                .then_with(|| a.2.cmp(&b.2))
-        });
-        for (_, _, id) in weighted.into_iter().take(excess) {
-            self.launches.remove(&id);
+        let factor = 0.9 * MAX_AGE / sum;
+        for launch in self.entries.values_mut() {
+            launch.rank *= factor;
         }
+        self.entries.retain(|_, launch| launch.rank >= 1.0);
     }
 }
 
-fn weight_at(launch: &Launch, now: u64) -> f32 {
-    let age = now.saturating_sub(launch.last);
-    let steps = (age / DECAY_STEP_SECS).min(MAX_DECAY_STEPS) as i32;
-    launch.count as f32 * 0.5f32.powi(steps)
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum StoredFrecency {
+    Current(Frecency),
+    Legacy(LegacyFrecency),
+}
+
+#[derive(Deserialize)]
+struct LegacyFrecency {
+    launches: BTreeMap<String, LegacyLaunch>,
+}
+
+#[derive(Deserialize)]
+struct LegacyLaunch {
+    count: u32,
+    last: u64,
 }
 
 #[cfg(test)]
@@ -85,61 +113,121 @@ mod tests {
 
     const NOW: u64 = 1_800_000_000;
 
-    #[test]
-    fn a_launch_counts_and_decays_by_three_day_steps() {
+    fn score_after(age: u64) -> f64 {
         let mut frecency = Frecency::default();
-        assert_eq!(frecency.weight("app", NOW), 0.0);
+        frecency.entries.insert(
+            "app".into(),
+            Launch {
+                rank: 10.0,
+                last_used: NOW,
+            },
+        );
+        frecency.score("app", NOW + age)
+    }
+
+    #[test]
+    fn recording_starts_at_one_and_adds_to_the_rank() {
+        let mut frecency = Frecency::default();
+        assert_eq!(frecency.score("app", NOW), 0.0);
         frecency.record("app", NOW);
-        assert_eq!(frecency.weight("app", NOW), 1.0);
-        assert_eq!(frecency.weight("app", NOW + DECAY_STEP_SECS - 1), 1.0);
-        assert_eq!(frecency.weight("app", NOW + DECAY_STEP_SECS), 0.5);
-        assert_eq!(frecency.weight("app", NOW + 2 * DECAY_STEP_SECS), 0.25);
-        frecency.record("app", NOW + 2 * DECAY_STEP_SECS);
-        assert_eq!(frecency.weight("app", NOW + 2 * DECAY_STEP_SECS), 2.0);
+        assert_eq!(frecency.score("app", NOW), 4.0);
+        frecency.record("app", NOW + 10);
+        let launch = frecency.entries.get("app");
+        assert_eq!(launch.map(|launch| launch.rank), Some(2.0));
+        assert_eq!(launch.map(|launch| launch.last_used), Some(NOW + 10));
     }
 
     #[test]
-    fn a_launch_in_the_future_counts_as_now() {
+    fn aging_rescales_the_sum_and_prunes_entries_below_one() {
         let mut frecency = Frecency::default();
-        frecency.record("app", NOW + 10 * DECAY_STEP_SECS);
-        assert_eq!(frecency.weight("app", NOW), 1.0);
+        frecency.entries.insert(
+            "hot".into(),
+            Launch {
+                rank: 998.5,
+                last_used: NOW,
+            },
+        );
+        frecency.entries.insert(
+            "cold".into(),
+            Launch {
+                rank: 1.0,
+                last_used: NOW,
+            },
+        );
+        frecency.record("hot", NOW);
+        let sum: f64 = frecency.entries.values().map(|launch| launch.rank).sum();
+        assert!(sum <= 0.9 * MAX_AGE + 1e-9, "sum after aging: {sum}");
+        assert!(frecency.entries.values().all(|launch| launch.rank >= 1.0));
+        assert!(!frecency.entries.contains_key("cold"));
+        let expected = 999.5 * 0.9 * MAX_AGE / 1000.5;
+        let hot = frecency.entries.get("hot").map(|launch| launch.rank);
+        assert!(hot.is_some_and(|rank| (rank - expected).abs() < 1e-9));
     }
 
     #[test]
-    fn json_round_trips_and_bad_json_is_empty() {
+    fn recency_bucket_boundaries_are_exclusive() {
+        assert_eq!(score_after(HOUR_SECS - 1), 40.0);
+        assert_eq!(score_after(HOUR_SECS), 20.0);
+        assert_eq!(score_after(DAY_SECS - 1), 20.0);
+        assert_eq!(score_after(DAY_SECS), 5.0);
+        assert_eq!(score_after(WEEK_SECS - 1), 5.0);
+        assert_eq!(score_after(WEEK_SECS), 2.5);
+    }
+
+    #[test]
+    fn a_launch_in_the_future_uses_the_newest_bucket() {
+        let mut frecency = Frecency::default();
+        frecency.record("app", NOW + HOUR_SECS);
+        assert_eq!(frecency.score("app", NOW), 4.0);
+    }
+
+    #[test]
+    fn json_round_trips() {
         let mut frecency = Frecency::default();
         frecency.record("one", NOW);
-        frecency.record("two", NOW - DECAY_STEP_SECS);
+        frecency.record("two", NOW - HOUR_SECS);
         frecency.record("two", NOW);
         assert_eq!(Frecency::from_json(&frecency.to_json()), frecency);
-        assert_eq!(Frecency::from_json("not json"), Frecency::default());
+    }
+
+    #[test]
+    fn the_old_format_carries_counts_over() {
+        let json = r#"{"launches":{"one":{"count":3,"last":1800000000},"two":{"count":2,"last":1799990000}}}"#;
+        let loaded = Frecency::from_json(json);
         assert_eq!(
-            Frecency::from_json(r#"{"launches":[]"#),
-            Frecency::default()
+            loaded.entries.get("one").map(|launch| launch.rank),
+            Some(3.0)
+        );
+        assert_eq!(
+            loaded.entries.get("one").map(|launch| launch.last_used),
+            Some(1_800_000_000)
+        );
+        assert_eq!(
+            loaded.entries.get("two").map(|launch| launch.rank),
+            Some(2.0)
         );
     }
 
     #[test]
-    fn the_cap_drops_the_lowest_weight() {
-        let mut frecency = Frecency::default();
-        frecency.record("victim", NOW - DECAY_STEP_SECS);
-        for index in 0..CAP - 1 {
-            frecency.record(&format!("app{index}"), NOW);
-        }
-        frecency.record("new", NOW);
-        assert_eq!(frecency.weight("victim", NOW), 0.0);
-        assert!(frecency.weight("app1", NOW) > 0.0);
-        assert!(frecency.weight("new", NOW) > 0.0);
+    fn the_old_format_is_aged_when_loaded() {
+        let json = r#"{"launches":{"hot":{"count":1000,"last":1800000000},"cold":{"count":1,"last":1800000000}}}"#;
+        let loaded = Frecency::from_json(json);
+        let sum: f64 = loaded.entries.values().map(|launch| launch.rank).sum();
+        assert!(sum <= 0.9 * MAX_AGE + 1e-9, "sum after aging: {sum}");
+        assert!(loaded.entries.contains_key("hot"));
+        assert!(!loaded.entries.contains_key("cold"));
     }
 
     #[test]
-    fn json_is_capped_when_loaded() {
-        let launches = (0..CAP + 20)
-            .map(|index| format!(r#""app{index}":{{"count":1,"last":{NOW}}}"#))
-            .collect::<Vec<_>>()
-            .join(",");
-        let json = format!(r#"{{"launches":{{{launches}}}}}"#);
-        let loaded = Frecency::from_json(&json);
-        assert_eq!(loaded.to_json().matches(r#""count""#).count(), CAP);
+    fn garbage_json_loads_empty() {
+        for text in [
+            "",
+            "not json",
+            "{}",
+            r#"{"launches":[]"#,
+            r#"{"entries":[]"#,
+        ] {
+            assert_eq!(Frecency::from_json(text), Frecency::default());
+        }
     }
 }
