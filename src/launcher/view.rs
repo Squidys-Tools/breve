@@ -27,8 +27,6 @@ pub const ROW: f32 = 44.0;
 pub const HEADER: f32 = 28.0;
 /// The list's height above the footer: one section header and eight rows.
 pub const LIST: f32 = HEIGHT - SEARCH - FOOTER;
-/// The scroll viewport, which continues under the footer.
-pub const SCROLL_AREA: f32 = HEIGHT - SEARCH;
 pub const ICON: f32 = 24.0;
 const INSET: f32 = 8.0;
 const ROW_WIDTH: f32 = WIDTH - 2.0 * INSET;
@@ -297,13 +295,15 @@ impl Palette {
                 }
             }
         }
-        let content_height = self.rows_height() + FOOTER;
+        // The list stops above the footer, so its pill never sits on a row.
+        let content_height = self.rows_height();
         div()
             .id("rows")
             .absolute()
             .top_0()
             .left_0()
-            .size_full()
+            .w_full()
+            .h(px(LIST))
             .overflow_y_scroll()
             .track_scroll(&self.scroll)
             .child(

@@ -12,13 +12,14 @@ use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DispatchMessageW, FindWindowExW, GetMessageW,
-    GetWindowThreadProcessId, HWND_MESSAGE, MSG, RegisterClassW, SMTO_ABORTIFHUNG,
+    AllowSetForegroundWindow, CreateWindowExW, DefWindowProcW, DispatchMessageW, FindWindowExW,
+    GetMessageW, GetWindowThreadProcessId, HWND_MESSAGE, MSG, RegisterClassW, SMTO_ABORTIFHUNG,
     SendMessageTimeoutW, WINDOW_EX_STYLE, WINDOW_STYLE, WM_COPYDATA, WNDCLASSW,
 };
 use windows::core::{PCWSTR, w};
 
 use crate::command::Command;
+use crate::log::LogErr;
 use crate::win32::process;
 
 const CLASS: PCWSTR = w!("breve.inbox");
@@ -103,10 +104,16 @@ pub fn command(words: &[String]) -> bool {
 }
 
 fn to_this_exe(marker: usize, data: &[u16]) -> bool {
-    std::env::current_exe()
+    let Some((hwnd, pid)) = std::env::current_exe()
         .ok()
         .and_then(|exe| find(CLASS, Some(&exe)))
-        .is_some_and(|(hwnd, _)| send(hwnd, marker, data))
+    else {
+        return false;
+    };
+    // Started from the app in front, this launch may pass the foreground on, so a command that
+    // opens a window (the launcher, the clipboard palette) can take the focus it is typed into.
+    unsafe { AllowSetForegroundWindow(pid) }.log_err();
+    send(hwnd, marker, data)
 }
 
 /// Ask a breve running `exe` to quit, and wait until it has.

@@ -15,7 +15,7 @@ use windows::Win32::Foundation::HWND;
 
 use super::actions::Panel;
 use super::icons::Icons;
-use super::view::{HEIGHT, ICON, LIST, ROW, SCROLL_AREA, WIDTH};
+use super::view::{HEIGHT, ICON, LIST, ROW, WIDTH};
 use super::{commands, index, store};
 use crate::frame::{self, Frame, Popup, Shape, open_window};
 use crate::log;
@@ -266,7 +266,7 @@ impl Palette {
             return 0..0;
         }
         let scroll_top = (-f32::from(self.scroll.offset().y)).max(0.0);
-        let scroll_bottom = scroll_top + SCROLL_AREA;
+        let scroll_bottom = scroll_top + LIST;
         let first = self.tops[1..=len].partition_point(|bottom| *bottom <= scroll_top);
         let end = self.tops[..len].partition_point(|top| *top < scroll_bottom);
         first.saturating_sub(overdraw)..end.saturating_add(overdraw).min(len)
