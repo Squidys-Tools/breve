@@ -27,14 +27,13 @@ Decisions behind [the ledge](../user/ledge.md) and [the tray icon and settings](
   (`TaskbarCreated`), and is removed on Quit.
 - **The menu is a glass window of breve's own**, not a Win32 menu, so it can have the notch's glass. Unlike the
   island it takes the focus while it is up, as a menu does: the click on the icon lets the tray thread make its
-  hidden window foreground, the menu takes it from there, and it closes when it loses it. The *Options*
-  submenu is a second window that never activates, so the menu keeps the keyboard; while it is being made it
-  takes the foreground for a moment, so the menu checks what is in front a frame later before closing. A
-  choice that opens a window of breve's (*Clipboard history*) leaves the foreground with the hidden window, so
-  that window may come to the front; any other (*Settings…* too, which only opens the notch) hands it back.
-- **One list of settings.** The menu and the open notch's settings page are both built from the list in
-  `src/settings/mod.rs`, and each reads its value from where it is saved, so a switch in one shows in the other. A new
-  toggle is a variant there, an arm in each of its matches, and what the island does about it
+  hidden window foreground, the menu takes it from there, and it closes when it loses it, checked a frame
+  later in case it was only lent for a moment. A choice that opens a window of breve's (*Clipboard history*)
+  leaves the foreground with the hidden window, so that window may come to the front; any other (*Settings…*
+  too, which only opens the notch) hands it back.
+- **One list of settings.** The open notch's settings page and `--do set` are both built from the list in
+  `src/settings/mod.rs`, and each reads its value from where it is saved, so a switch from a script shows on the
+  page. A new toggle is a variant there, an arm in each of its matches, and what the island does about it
   (`Island::on_setting`).
 - **Start with Windows and Send to are never created by themselves.** Each is off until turned on. At launch the
   Run value and the Send to shortcut are repaired if the exe they point at is gone, and only by a nightly: a

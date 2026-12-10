@@ -27,6 +27,6 @@ keeps it hidden. The *Glance* setting turns it all off (see [Tray icon and setti
 
 Breve knows popular headsets by model and draws each as its shape: earbuds with or without stems, headphones
 or a speaker. One it doesn't know gets the shape its name suggests. To have yours recognised, connect it and
-choose *Add my headset…* in the tray icon's menu: if you have Claude Code, Codex or Antigravity installed, it
+choose *Add My Headset* in the [launcher](launcher.md): if you have Claude Code, Codex or Antigravity installed, it
 opens one to add your headset to Breve and send the change for you, asking before anything leaves your
 machine. Otherwise it opens a GitHub issue with what Breve saw of it, filled in for you to check and send.

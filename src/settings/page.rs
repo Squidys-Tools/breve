@@ -284,7 +284,7 @@ impl State {
         let control = (div().flex().items_center().gap(px(8.0)))
             .children(shortcut)
             .child(switch(on));
-        div().child(toggle.child(row(&setting.label(), description, control)))
+        div().child(toggle.child(row(setting.label(), description, control)))
     }
 
     /// The launcher's shortcut, while its kit is on.

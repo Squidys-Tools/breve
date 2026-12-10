@@ -1,4 +1,4 @@
-//! Drawing the tray icon's menu and its submenu: Droppy's menu-bar menu, rows of a fixed height
+//! Drawing the tray icon's menu: Droppy's menu-bar menu, rows of a fixed height
 //! with a gutter for an icon or a check, a highlight that follows the pointer and the arrows,
 //! and greyed rows that can't be chosen.
 
@@ -9,10 +9,9 @@ use gpui::{
     img, prelude::*, px, rgb, rgba,
 };
 
-use super::lines::{GAP, HEADER, HEADER_ICON, Item, Line, PAD, ROW, SUB_WIDTH, WIDTH, height};
-use super::menu::{Menu, Submenu};
+use super::lines::{GAP, HEADER, HEADER_ICON, Item, Line, PAD, ROW, WIDTH, height};
+use super::menu::Menu;
 use crate::icons::{self, Icon};
-use crate::settings::Setting;
 use crate::update;
 use model::menu::shown;
 use model::update::Nightly;
@@ -163,29 +162,21 @@ impl Menu {
         let icon_color = if lit { rgb(0xffffff) } else { rgba(0xffffffd9) };
         let gutter = match item {
             Item::Show => Some(glyph(Icon::Tray, icon_color)),
-            Item::Clear => Some(glyph(Icon::Close, icon_color)),
             Item::Stash => Some(glyph(Icon::Inbox, icon_color)),
             Item::Player(_) => Some(glyph(Icon::Open, icon_color)),
             Item::Clipboard => Some(glyph(Icon::Copy, icon_color)),
             Item::Launcher => Some(glyph(Icon::Search, icon_color)),
             Item::Update(_) => Some(glyph(Icon::Download, rgb(GREEN))),
             Item::Kit(at) => (self.kits.get(at)).map(|(_, line)| glyph(line.icon, icon_color)),
-            Item::Options | Item::Settings | Item::Store | Item::AddHeadset | Item::Quit => None,
+            Item::Settings | Item::Quit => None,
         };
         let right = match item {
             Item::Show => files(self.counts.ledge).map(|text| detail(text, lit)),
             Item::Stash => files(self.counts.stash).map(|text| detail(text, lit)),
             Item::Clipboard => Some(detail("Ctrl+Alt+V".into(), lit)),
             Item::Launcher => self.counts.launcher.clone().map(|text| detail(text, lit)),
-            Item::Options => Some(glyph(Icon::ChevronRight, icon_color)),
             Item::Update(version) => Some(detail(version.short(), lit)),
-            Item::Clear
-            | Item::Player(_)
-            | Item::Settings
-            | Item::Store
-            | Item::Kit(_)
-            | Item::AddHeadset
-            | Item::Quit => None,
+            Item::Player(_) | Item::Settings | Item::Kit(_) | Item::Quit => None,
         };
         let row = row(
             SharedString::from(format!("item-{at}")),
@@ -229,59 +220,6 @@ impl Render for Menu {
             .text_size(px(12.5))
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Menu::on_key))
-            .children(self.frame.draw(viewport, tall, content, None))
-    }
-}
-
-impl Render for Submenu {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let tall = PAD * 2.0 + ROW * Setting::ALL.len() as f32;
-        self.frame
-            .sync(SUB_WIDTH, tall, 0.0, window.scale_factor(), false, cx);
-        let viewport = window.viewport_size();
-        let (on, lit) = self
-            .menu
-            .upgrade()
-            .map_or(([false; Setting::ALL.len()], None), |menu| {
-                let menu = menu.read(cx);
-                (menu.on, menu.sub_highlight)
-            });
-        let rows = Setting::ALL.into_iter().enumerate().map(|(at, setting)| {
-            let lit = lit == Some(at);
-            let tick = on[at].then(|| glyph(Icon::Tick, rgb(0xffffff)));
-            let (hover, click) = (self.menu.clone(), self.menu.clone());
-            row(
-                SharedString::from(format!("setting-{at}")),
-                lit,
-                true,
-                tick,
-                setting.menu_label(),
-                None,
-            )
-            .on_hover(move |hovered: &bool, _, cx| {
-                hover
-                    .update(cx, |menu, cx| menu.hover_sub(at, *hovered, cx))
-                    .ok();
-            })
-            .on_click(move |_, _, cx| {
-                click
-                    .update(cx, |menu, cx| menu.choose_setting(setting, cx))
-                    .ok();
-            })
-        });
-        let content = div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .p(px(PAD))
-            .children(rows)
-            .into_any_element();
-        div()
-            .relative()
-            .w(viewport.width)
-            .h(viewport.height)
-            .text_color(rgba(TEXT))
-            .text_size(px(12.5))
             .children(self.frame.draw(viewport, tall, content, None))
     }
 }

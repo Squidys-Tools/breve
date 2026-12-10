@@ -6,7 +6,7 @@ the shape its name and Bluetooth class suggest. The rules are in `crates/model/s
 
 ## Adding a headset
 
-The usual way is breve's own: the tray icon's menu has *Add my headset…*, and so does `breve.exe
+The usual way is breve's own: *Add My Headset* in the launcher, `breve.exe --do add-headset` or `breve.exe
 --add-headset`. It writes `%LOCALAPPDATA%\breve\add-headset\context.json` (the user's Bluetooth audio devices:
 names, product ids, class, battery and device ids, with Bluetooth addresses blanked) beside
 [`PLAYBOOK.md`](../../.github/devices/PLAYBOOK.md), then opens a console running the first of `claude`,

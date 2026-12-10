@@ -3,11 +3,10 @@
 ## Tray icon
 
 Breve's icon in the notification area is a b wearing a blue breve (b̆). **Left-click** it to open or close the
-ledge. **Right-click** it, or right-click the notch itself, for the menu: *Show ledge*, *Clear ledge*, *Show
-stash*, *Show floating player* (or *Hide* while it is out), *Clipboard history*, *Options* (a submenu with each
-setting below, ticked when on), *Settings…*, *Kit Store…*, *Add my headset…* (see
-[Glance](glance.md#your-headset)), *Restart to update* when an update is ready, and *Quit
-Breve*. The arrow keys and Enter work in it too, and Escape closes it.
+ledge. **Right-click** it, or right-click the notch itself, for the menu: *Show ledge* and *Show stash* while
+they hold files, *Show floating player* (or *Hide* while it is out), *Clipboard history*, *App launcher*, a line
+for each kit that adds one, *Settings…*, *Restart to update* when an update is ready, and *Quit Breve*. The arrow
+keys and Enter work in it too, and Escape closes it.
 
 On Windows 11 a new icon starts in the overflow flyout (the ^ arrow); drag it onto the taskbar to keep it
 visible.
@@ -18,8 +17,7 @@ The settings live in the notch, on the open notch's last page: click the gear in
 choose *Settings…* in the menu. Its sections run down the left: **Notch** and **General** hold the switches below,
 **Store** the [Kit Store](kits.md#the-kit-store), **Clipboard** how long
 [clipboard history](clipboard-history.md) is kept, and **About** the version, an update waiting (a dot marks the
-section) and links to the source and this help. *Quit Breve* is under General. A switch changed in the menu shows
-on the page, and the other way round.
+section) and links to the source and this help. *Quit Breve* is under General.
 
 ## Settings
 
@@ -74,8 +72,8 @@ move over on the first launch of a Breve one.
 
 ## From a script
 
-Most of the tray icon's menu can be done from a script or a launcher: `breve.exe --do open ledge`,
-`--do fold`, `--do set black on`. Breve does it as if you had clicked, and never takes the focus. The full list is in [Running](../operations/running.md#driving-a-running-breve).
+What the tray icon's menu does, and more such as clearing the ledge, can be done from a script or the
+launcher: `breve.exe --do open ledge`, `--do fold`, `--do set black on`. Breve does it as if you had clicked, and never takes the focus. The full list is in [Running](../operations/running.md#driving-a-running-breve).
 
 ## Quitting
 

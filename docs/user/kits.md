@@ -38,7 +38,7 @@ kits**. Calendar, Focus mode, System stats and the app launcher are on to begin 
 ## The Kit Store
 
 The Kit Store lists every kit: under **Store** on the settings page, from
-**Store** beside **Done** while editing the Kits page, or *Kit Store…* in the tray icon's menu. Filter by
+**Store** beside **Done** while editing the Kits page, or *Kit Store* in the launcher. Filter by
 ledge, or **Added** for the ones that are on. Each says in a line what it does and anything it reaches beyond
 Breve for, such as your location. Click one to put it on at the end of the Kits page, or to take it out.
 Every kit is built into Breve, so nothing is downloaded. A kit with settings of its own has a gear in

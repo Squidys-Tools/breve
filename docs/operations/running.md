@@ -40,9 +40,10 @@ that exe, 2 no such command. A script or an agent drives the island with it, and
 | `open [home\|ledge\|kits\|settings]` | Clicking the notch, then the capsule's page. It folds after 5 s unless the cursor is over it; each `open` starts the 5 s again. |
 | `fold` | Escape on the open notch. Nothing if it is not open. |
 | `toggle` | Left click on the tray icon. |
-| `clear-ledge`, `stash`, `player`, `store`, `quit` | *Clear ledge*, *Show stash* (nothing if it is empty), *Show* or *Hide floating player* (it toggles), *Kit Store…*, *Quit Breve* in the tray icon's menu. |
+| `stash`, `player`, `quit` | *Show stash* (nothing if it is empty), *Show* or *Hide floating player* (it toggles), *Quit Breve* in the tray icon's menu. |
+| `clear-ledge`, `store`, `add-headset` | Clearing the ledge, the settings page's Store, and *Add My Headset* ([Devices](devices.md#adding-a-headset)), as the launcher lists them. |
 | `clipboard`, `launcher` | *Clipboard history* and *App launcher* in the tray icon's menu, with the window in front as the one to hand back to. |
-| `set <setting> on\|off` | The *Options* submenu. Settings: `black`, `live-glass`, `autostart`, `send-to`, `clipboard`, `screenshots`, `quick-convert`, `volume-hud`, `lock-hud`, `glance`, `updates`. |
+| `set <setting> on\|off` | The switch on the settings page. Settings: `black`, `live-glass`, `autostart`, `send-to`, `clipboard`, `screenshots`, `quick-convert`, `volume-hud`, `lock-hud`, `glance`, `updates`. |
 
 Files go on the ledge as Explorer's Send to puts them: `breve <path>...`. A new action a person can take gets a
 name here too (`src/command.rs`).

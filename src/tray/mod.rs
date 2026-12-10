@@ -46,6 +46,7 @@ pub enum TrayEvent {
     },
     /// "Show ledge" in the menu.
     Show,
+    /// Clear the ledge (`--do clear-ledge`).
     ClearLedge,
     /// "Show stash": bring the stash up with what it holds, as a jiggle would.
     ShowStash,
@@ -55,7 +56,7 @@ pub enum TrayEvent {
     Setting(Setting, bool),
     /// "Settings…": open the notch on its settings page, or turn to it.
     OpenSettings,
-    /// "Kit Store…": open the notch on the settings page's Store.
+    /// Open the notch on the settings page's Store (`--do store`).
     OpenStore,
     /// A kit's line: the kit's place in the catalog, and the line's action.
     Kit(usize, u8),
@@ -63,7 +64,7 @@ pub enum TrayEvent {
     Clipboard(usize),
     /// "App launcher": open the launcher, to act in `previous`.
     Launcher(usize),
-    /// "Add my headset…": hand the user's headsets to a coding agent (`headset::report`).
+    /// Hand the user's headsets to a coding agent (`headset::report`, `--do add-headset`).
     AddHeadset,
     /// "Restart to update": install the downloaded nightly and start it.
     Update,
@@ -104,12 +105,12 @@ fn window() -> Option<HWND> {
     (raw != 0).then_some(HWND(raw as *mut c_void))
 }
 
-/// Tell the menu how many files are on the ledge (it greys out "Clear ledge" at zero).
+/// Tell the menu how many files are on the ledge (it leaves out "Show ledge" at zero).
 pub fn set_ledge_count(count: usize) {
     LEDGE_COUNT.store(count, Ordering::Relaxed);
 }
 
-/// Tell the menu how many files are in the stash (it greys out "Show stash" at zero).
+/// Tell the menu how many files are in the stash (it leaves out "Show stash" at zero).
 pub fn set_stash_count(count: usize) {
     STASH_COUNT.store(count, Ordering::Relaxed);
 }

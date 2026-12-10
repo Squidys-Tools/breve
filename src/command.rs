@@ -23,7 +23,7 @@ pub(crate) enum Command {
     Open(Option<Page>),
     /// Fold the open notch away, as Escape does.
     Fold,
-    /// Save the setting as `on`, then tell the island, as the Options submenu does.
+    /// Save the setting as `on`, then tell the island, as the settings page does.
     Set(Setting, bool),
     /// A line of the tray icon's menu, or a click on the icon.
     Tray(TrayEvent),
@@ -54,6 +54,7 @@ impl Command {
             ["stash"] => Command::Tray(TrayEvent::ShowStash),
             ["player"] => Command::Tray(TrayEvent::Player),
             ["store"] => Command::Tray(TrayEvent::OpenStore),
+            ["add-headset"] => Command::Tray(TrayEvent::AddHeadset),
             ["quit"] => Command::Tray(TrayEvent::Quit),
             ["launcher"] => Command::Launcher,
             ["clipboard"] => Command::Clipboard,
@@ -88,7 +89,7 @@ impl Command {
                 Ok(()) => island.on_tray(TrayEvent::Setting(setting, on), cx),
                 Err(err) => log(&format!("could not change {}: {err}", setting.label())),
             },
-            // The menu greys *Show stash* out when it is empty: an empty stash would stay up.
+            // The menu leaves *Show stash* out when it is empty: an empty stash would stay up.
             Command::Tray(TrayEvent::ShowStash) if tray::stash_count() == 0 => {}
             Command::Tray(event) => island.on_tray(event, cx),
             Command::Launcher if island.kits.is_on("launcher") => {
@@ -153,6 +154,10 @@ mod tests {
         assert_eq!(
             parse("clear-ledge"),
             Some(Command::Tray(TrayEvent::ClearLedge))
+        );
+        assert_eq!(
+            parse("add-headset"),
+            Some(Command::Tray(TrayEvent::AddHeadset))
         );
         assert_eq!(
             parse("set black on"),

@@ -1,12 +1,12 @@
 # End-to-end check of the tray icon, its menu and start-with-Windows on a live desktop:
 #   the icon is registered in the notification area -> left click toggles the ledge -> right click
-#   opens the menu (a glass window of breve's own) and its Options submenu of settings -> "Start with Windows" writes and then removes the real HKCU Run value ->
-#   "Black notch" saves the look and turns it back -> "Show in Send to" writes and removes the
-#   SendTo shortcut -> Show ledge / Clear ledge -> right-clicking the notch opens the same menu ->
+#   opens the menu (a glass window of breve's own) -> `--do set autostart` writes and then removes the real HKCU Run value ->
+#   `--do set send-to` writes and removes the SendTo shortcut -> Show ledge opens the ledge, and once the
+#   ledge is cleared the menu leaves it out -> right-clicking the notch opens the same menu ->
 #   Quit exits the app and takes the icon out of the notification area -> without a tray icon
 #   (BREVE_NO_TRAY) right-clicking the notch quits instead, as there is no other way out.
-# Moves the real cursor for ~40s. Briefly edits HKCU\...\Run\breve (start with Windows),
-# HKCU\Software\breve\Look (the black notch), the SendTo folder's Breve.lnk and the shell's own "show this icon" flag for breve under
+# Moves the real cursor for ~30s. Briefly edits HKCU\...\Run\breve (start with Windows),
+# the SendTo folder's Breve.lnk and the shell's own "show this icon" flag for breve under
 # HKCU\Control Panel\NotifyIconSettings; all are restored.
 # Works with an auto-hidden taskbar: the cursor is parked on the screen edge to bring it up.
 # usage: e2e-tray.ps1 [-Exe target\release\breve.exe]
@@ -28,7 +28,7 @@ public static class Native {
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr e);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
-  // The process's visible window titled `title` (the menu is "Breve menu", its submenu "Breve submenu").
+  // The process's visible window titled `title` (the menu is "Breve menu").
   public static IntPtr Titled(uint pid, string title) {
     IntPtr found = IntPtr.Zero;
     EnumWindows((h, l) => {
@@ -56,7 +56,7 @@ public static class Native {
       var s = new StringBuilder(256); GetClassName(h, s, 256);
       if (s.ToString() == "breve-tray") return true;
       var t = new StringBuilder(256); GetWindowText(h, t, 256);
-      if (t.ToString() == "Breve menu" || t.ToString() == "Breve submenu") return true;
+      if (t.ToString() == "Breve menu") return true;
       found = h; return false; }, IntPtr.Zero);
     return found;
   }
@@ -83,7 +83,15 @@ function Island-Rect {
 }
 function Island-Open { $r = Island-Rect; $r.Bottom - $r.Top -ge 100 * $scale }
 function Menu-Visible { [Native]::Titled($app.Id, 'Breve menu') -ne [IntPtr]::Zero }
-function Submenu-Visible { [Native]::Titled($app.Id, 'Breve submenu') -ne [IntPtr]::Zero }
+function Menu-Height {
+    $r = New-Object Native+RECT; [void][Native]::GetWindowRect([Native]::Titled($app.Id, 'Breve menu'), [ref]$r)
+    $r.Bottom - $r.Top
+}
+# `breve --do <words>`, which must succeed; a release build is a GUI app, so it is waited for.
+function Send-Command([string[]]$words) {
+    $code = (Start-Process -FilePath $Exe -ArgumentList (@('--do') + $words) -Wait -PassThru -NoNewWindow).ExitCode
+    if ($code -ne 0) { throw "breve --do $($words -join ' ') exited $code" }
+}
 function Run-Value { (Get-ItemProperty -Path $RunKey -Name breve -ErrorAction SilentlyContinue).breve }
 
 # Where the notification-area icon is, as the shell reports it; throws if it was never added.
@@ -142,8 +150,8 @@ function Shot-Screen($path) {
     $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
 }
 # Run `$open` (which right-clicks something), wait for the menu, then press `keys` in turn: access
-# keys, with O for the Options submenu of settings. A 0 takes a screenshot of what is open and
-# backs out with Escape.
+# keys. A 0 takes a screenshot of what is open, notes the menu's height in `$script:menuHeight`
+# and backs out with Escape.
 function Use-Menu([scriptblock]$open, [byte[]]$keys, $what) {
     & $open
     if (-not (Wait-Until { Menu-Visible } 2500)) { throw "the menu did not open ($what)" }
@@ -151,15 +159,15 @@ function Use-Menu([scriptblock]$open, [byte[]]$keys, $what) {
     foreach ($key in $keys) {
         if ($key -eq 0) {
             Start-Sleep -Milliseconds 250
+            $script:menuHeight = Menu-Height
             Shot-Screen (Join-Path $shots "tray-menu-$what.png")
             for ($i = 0; $i -lt 2 -and (Menu-Visible); $i++) { Tap-Key 0x1B; Start-Sleep -Milliseconds 200 }
             break
         }
         Tap-Key $key
-        if ($key -eq 0x4F -and -not (Wait-Until { Submenu-Visible } 2000)) { throw "the Options submenu did not open ($what)" }
         Start-Sleep -Milliseconds 150
     }
-    if (-not (Wait-Until { -not (Menu-Visible) -and -not (Submenu-Visible) } 2000)) { throw "the menu did not close ($what)" }
+    if (-not (Wait-Until { -not (Menu-Visible) } 2000)) { throw "the menu did not close ($what)" }
 }
 
 # The shell's per-icon "show in the taskbar" flag; new icons otherwise start in the overflow flyout.
@@ -175,10 +183,6 @@ $IconMenu = { Icon-Click -Right }
 $hadRun = $null -ne (Run-Value)
 $savedRun = Run-Value
 Remove-ItemProperty -Path $RunKey -Name breve -ErrorAction SilentlyContinue
-$LookKey = 'HKCU:\Software\breve'
-function Look-Value { (Get-ItemProperty -Path $LookKey -Name Look -ErrorAction SilentlyContinue).Look }
-$savedLook = Look-Value
-Remove-ItemProperty -Path $LookKey -Name Look -ErrorAction SilentlyContinue
 $SendToLink = Join-Path ([Environment]::GetFolderPath('SendTo')) 'Breve.lnk'
 $savedLink = if (Test-Path $SendToLink) { [IO.File]::ReadAllBytes($SendToLink) }
 Remove-Item $SendToLink -ErrorAction SilentlyContinue
@@ -224,48 +228,31 @@ try {
     if (-not (Wait-Log $appLog 'tray Toggle \(mode Open\)' 3000)) { throw 'the second click on the icon did nothing' }
     if (-not (Wait-Until { -not (Island-Open) } 3000)) { throw 'the ledge did not close from the icon' }
 
-    # 3. Start with Windows: the menu item writes the real Run value, and clears it again.
-    Use-Menu $IconMenu (0x4F, 0x57) 'autostart-on'          # W
+    # 3. Start with Windows writes the real Run value, and clears it again.
+    Send-Command @('set', 'autostart', 'on')
     if (-not (Wait-Until { $null -ne (Run-Value) } 3000)) { throw 'Start with Windows did not write the Run value' }
     if ((Run-Value) -ne ('"' + $Exe + '"')) { throw "the Run value is not the quoted exe path: $(Run-Value)" }
-    Use-Menu $IconMenu (0x4F, 0) 'autostart-checked'        # look at it (checked), then Escape
-    if ($null -eq (Run-Value)) { throw 'dismissing the menu must not change start-with-Windows' }
-    Use-Menu $IconMenu (0x4F, 0x57) 'autostart-off'         # W again
+    Send-Command @('set', 'autostart', 'off')
     if (-not (Wait-Until { $null -eq (Run-Value) } 3000)) { throw 'Start with Windows did not remove the Run value' }
 
-    # 3b. Black notch: saved, applied straight away, checked in the menu, and turned back.
-    Use-Menu $IconMenu (0x4F, 0x42) 'black-on'              # B
-    if (-not (Wait-Until { (Look-Value) -eq 'black' } 3000)) { throw 'Black notch did not save the look' }
-    if (-not (Wait-Log $appLog 'tray Setting\(Black, true\)' 3000)) { throw 'Black notch did not reach the island' }
-    Use-Menu $IconMenu (0x4F, 0) 'black-checked'            # look at it (checked), then Escape
-    Icon-Click
-    if (-not (Wait-Until { Island-Open } 3000)) { throw 'the ledge did not open from the icon' }
-    Start-Sleep -Milliseconds 500
-    & "$PSScriptRoot\shot.ps1" -Out (Join-Path $shots 'tray-black.png')
-    Icon-Click
-    if (-not (Wait-Until { -not (Island-Open) } 3000)) { throw 'the ledge did not close from the icon' }
-    Use-Menu $IconMenu (0x4F, 0x42) 'black-off'             # B again
-    if (-not (Wait-Until { $null -eq (Look-Value) } 3000)) { throw 'Black notch did not turn back to glass' }
-    if (-not (Wait-Log $appLog 'tray Setting\(Black, false\)' 3000)) { throw 'turning Black notch off did not reach the island' }
-
-    # 3c. Show in Send to: the menu item writes the SendTo shortcut to this exe, checked, and removes it.
-    Use-Menu $IconMenu (0x4F, 0x44) 'sendto-on'             # D
+    # 3b. Show in Send to writes the SendTo shortcut to this exe, and removes it.
+    Send-Command @('set', 'send-to', 'on')
     if (-not (Wait-Until { Test-Path $SendToLink } 3000)) { throw 'Show in Send to did not write the shortcut' }
     $target = (New-Object -ComObject WScript.Shell).CreateShortcut($SendToLink).TargetPath
     if ($target -ne $Exe) { throw "the Send to shortcut points at $target" }
-    Use-Menu $IconMenu (0x4F, 0) 'sendto-checked'           # look at it (checked), then Escape
-    Use-Menu $IconMenu (0x4F, 0x44) 'sendto-off'            # D again
+    Send-Command @('set', 'send-to', 'off')
     if (-not (Wait-Until { -not (Test-Path $SendToLink) } 3000)) { throw 'Show in Send to did not remove the shortcut' }
 
-    # 4. Show ledge opens it (a closed island), Clear ledge empties it.
+    # 4. Show ledge opens it (a closed island); with the ledge cleared, the menu leaves it out.
+    Use-Menu $IconMenu @(0) 'ledge'                    # look, then Escape
+    $withLedge = $script:menuHeight
     Use-Menu $IconMenu @(0x53) 'show'                  # S
     if (-not (Wait-Log $appLog 'tray Show' 3000)) { throw 'Show ledge did nothing' }
     if (-not (Wait-Until { Island-Open } 3000)) { throw 'Show ledge did not open the ledge' }
-    Use-Menu $IconMenu @(0x43) 'clear'                 # C
-    if (-not (Wait-Log $appLog 'tray ClearLedge' 3000)) { throw 'Clear ledge did nothing' }
-    if (-not (Wait-Log $appLog 'ledge now 0' 3000)) { throw 'Clear ledge did not empty the ledge' }
-    Use-Menu $IconMenu @(0) 'empty'                    # Clear is greyed out now; look, then Escape
-    if ((Log-Count $appLog 'tray ClearLedge') -ne 1) { throw 'dismissing the menu must not clear anything' }
+    Send-Command @('clear-ledge')
+    if (-not (Wait-Log $appLog 'ledge now 0' 3000)) { throw 'clear-ledge did not empty the ledge' }
+    Use-Menu $IconMenu @(0) 'empty'                    # look, then Escape
+    if ($withLedge - $script:menuHeight -lt 20 * $scale) { throw "the menu kept Show ledge for an empty ledge ($withLedge -> $($script:menuHeight))" }
 
     # 5. Right-clicking the notch itself opens the same menu.
     if (Island-Open) { Icon-Click; [void](Wait-Until { -not (Island-Open) } 3000) }   # fold it so the peek is what is on screen
@@ -303,12 +290,10 @@ try {
     if ($promoteKey) { if ($null -ne $hadPromoted) { Set-ItemProperty -Path $promoteKey -Name IsPromoted -Value $hadPromoted -Type DWord } else { Remove-ItemProperty -Path $promoteKey -Name IsPromoted -ErrorAction SilentlyContinue } }
     Move-Cursor ($screen.Width / 2) ($screen.Height / 2)
     if ($hadRun) { Set-ItemProperty -Path $RunKey -Name breve -Value $savedRun } else { Remove-ItemProperty -Path $RunKey -Name breve -ErrorAction SilentlyContinue }
-    if ($null -ne $savedLook) { Set-ItemProperty -Path $LookKey -Name Look -Value $savedLook } else { Remove-ItemProperty -Path $LookKey -Name Look -ErrorAction SilentlyContinue }
     if ($null -ne $savedLink) { [IO.File]::WriteAllBytes($SendToLink, $savedLink) } else { Remove-Item $SendToLink -ErrorAction SilentlyContinue }
 }
 "--- app log (render lines omitted)"; if (Test-Path $appLog) { Get-Content $appLog | Where-Object { $_ -notmatch 'breve: render$' } }
 "--- Run value now: " + $(if ($null -eq (Run-Value)) { '(absent)' } else { Run-Value })
-"--- Look value now: " + $(if ($null -eq (Look-Value)) { '(absent)' } else { Look-Value })
 "--- Send to shortcut now: " + $(if (Test-Path $SendToLink) { 'present' } else { '(absent)' })
 if ($failed) { "FAIL: $($failed.Exception.Message)"; exit 1 }
 "PASS"

@@ -1,4 +1,4 @@
-//! The tray icon's menu: where it and its submenu open, and how the keyboard moves through it.
+//! The tray icon's menu: where it opens, and how the keyboard moves through it.
 //! Physical screen pixels; no OS calls.
 
 use crate::float::Rect;
@@ -57,22 +57,6 @@ pub fn place(at: (i32, i32), size: (i32, i32), work: Rect) -> (i32, i32) {
     )
 }
 
-/// The top-left of a submenu of `size` beside `parent`, its first row level with the row that
-/// opened it (`row_top`, less the submenu's own padding `inset`): to the right where it fits,
-/// else to the left, and kept inside `work`.
-pub fn beside(parent: Rect, row_top: i32, inset: i32, size: (i32, i32), work: Rect) -> (i32, i32) {
-    let x = if parent.right + size.0 <= work.right {
-        parent.right
-    } else {
-        parent.left - size.0
-    };
-    let y = row_top - inset;
-    (
-        x.clamp(work.left, (work.right - size.0).max(work.left)),
-        y.clamp(work.top, (work.bottom - size.1).max(work.top)),
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -123,25 +107,5 @@ mod tests {
             bottom: 1032,
         };
         assert_eq!(place((-10, 1050), (250, 300), left), (-260, 732));
-    }
-
-    #[test]
-    fn a_submenu_opens_beside_its_row_on_the_side_with_room() {
-        let parent = Rect {
-            left: 1650,
-            top: 700,
-            right: 1900,
-            bottom: 1000,
-        };
-        assert_eq!(beside(parent, 800, 6, (200, 250), WORK), (1450, 782));
-        let parent = Rect {
-            left: 100,
-            top: 100,
-            right: 350,
-            bottom: 400,
-        };
-        assert_eq!(beside(parent, 200, 6, (200, 250), WORK), (350, 194));
-        // Low on the screen, it is lifted to stay whole.
-        assert_eq!(beside(parent, 1000, 6, (200, 250), WORK).1, 782);
     }
 }

@@ -29,6 +29,7 @@ fn entries_for(clipboard: bool) -> Vec<Entry> {
         ("player", "Floating Player"),
         ("open settings", "Breve Settings"),
         ("store", "Kit Store"),
+        ("add-headset", "Add My Headset"),
         ("clipboard", "Clipboard History"),
         ("quit", "Quit Breve"),
     ]
@@ -89,7 +90,7 @@ mod tests {
     #[test]
     fn every_entry_is_a_real_command() {
         let entries = entries_for(true);
-        assert_eq!(entries.len(), 8);
+        assert_eq!(entries.len(), 9);
         for entry in entries {
             assert_eq!(entry.kind, Kind::Command);
             let words: Vec<String> = (entry.id.strip_prefix("breve:").unwrap())
@@ -102,7 +103,7 @@ mod tests {
 
     #[test]
     fn clipboard_history_is_listed_only_while_clipboard_is_on() {
-        assert_eq!(entries_for(false).len(), 7);
+        assert_eq!(entries_for(false).len(), 8);
         assert!(
             entries_for(false)
                 .iter()
