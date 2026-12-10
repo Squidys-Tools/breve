@@ -28,9 +28,9 @@ footprint on a release build (see [Building](building.md)). Each script states i
   ledge, and finally drops a file from another app onto the island to prove it is still a drop target after
   being dragged out of. Escape is held for 250 ms, as the drag loop polls the key.
 - `e2e-tray.ps1`: checks the real notification area: the icon is registered with the shell and drawn there, left
-  click toggles the ledge, the menu's items and its *Options* submenu work (real keystrokes), *Start with Windows* writes and then clears
-  the real Run value, *Show in Send to* creates the shortcut (pointing at the exe) and removes it, *Black notch*
-  saves the look and turns it back, right-clicking the notch opens the menu, and Quit exits cleanly and removes
+  click toggles the ledge, the menu's items work (real keystrokes) and *Show ledge* leaves it once the ledge is
+  empty, *Start with Windows* writes and then clears the real Run value, *Show in Send to* creates the shortcut
+  (pointing at the exe) and removes it, right-clicking the notch opens the menu, and Quit exits cleanly and removes
   the icon. It handles an auto-hidden taskbar, and briefly sets the shell's "show this icon" flag for breve under
   `HKCU\Control Panel\NotifyIconSettings`; that flag, the Run value and the `Look` value are restored when it
   finishes, and so is any Send to shortcut it found.

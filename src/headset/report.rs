@@ -1,7 +1,7 @@
 //! *Add my headset*: writes what breve sees of the user's Bluetooth audio devices
 //! (`context.json`) beside the playbook a coding agent follows to add one to the catalog, then
 //! starts the first agent CLI it finds in a console of its own. Without one, it opens a
-//! prefilled issue instead. The tray menu and `breve --add-headset` reach it.
+//! prefilled issue instead. The launcher, `--do add-headset` and `breve --add-headset` reach it.
 
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};

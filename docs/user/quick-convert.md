@@ -6,7 +6,7 @@ files in Explorer or on the desktop, press **Alt+F**, and a ring of what they ca
 ## Turning it on
 
 Quick convert is off until you turn it on: the *Quick convert* switch under **General** on the
-[settings page](settings.md), or *Options > Quick convert* in the tray icon's menu. Off, Breve holds no shortcut.
+[settings page](settings.md). Off, Breve holds no shortcut.
 
 ## The ring
 

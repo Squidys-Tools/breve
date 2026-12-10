@@ -70,7 +70,7 @@ public static class Native {
       var s = new StringBuilder(256); GetClassName(h, s, 256);
       if (s.ToString() == "#32768" || s.ToString() == "breve-tray") return true;
       var t = new StringBuilder(256); GetWindowText(h, t, 256);
-      if (t.ToString() == "Breve menu" || t.ToString() == "Breve submenu") return true;
+      if (t.ToString() == "Breve menu") return true;
       if (island ? (r.Top == 0 && r.Right - r.Left > 20) : r.Top > 0) { found = h; return false; }
       return true; }, IntPtr.Zero);
     return found;

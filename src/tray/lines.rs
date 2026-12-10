@@ -3,9 +3,8 @@
 use crate::update;
 use model::update::Nightly;
 
-/// The menu's and the submenu's widths, in logical pixels.
+/// The menu's width, in logical pixels.
 pub(super) const WIDTH: f32 = 250.0;
-pub(super) const SUB_WIDTH: f32 = 200.0;
 /// Room round the rows, and each kind of line's height.
 pub(super) const PAD: f32 = 6.0;
 pub(super) const HEADER: f32 = 34.0;
@@ -17,18 +16,14 @@ pub(super) const ROW: f32 = 26.0;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Item {
     Show,
-    Clear,
     Stash,
     /// Show the floating player, or hide it while it is out.
     Player(bool),
     Clipboard,
     Launcher,
-    Options,
     Settings,
-    Store,
     /// A kit's line, by its place in the menu's kit lines.
     Kit(usize),
-    AddHeadset,
     Update(Nightly),
     Quit,
 }
@@ -38,16 +33,12 @@ impl Item {
     pub(super) fn label(self) -> &'static str {
         match self {
             Item::Show => "&Show ledge",
-            Item::Clear => "&Clear ledge",
             Item::Stash => "Sho&w stash",
             Item::Player(out) => ["Show floating &player", "Hide floating &player"][out as usize],
             Item::Clipboard => "Clipboard &history",
             Item::Launcher => "App &launcher",
-            Item::Options => "&Options",
             Item::Settings => "Se&ttings…",
-            Item::Store => "&Kit Store…",
             Item::Kit(_) => "",
-            Item::AddHeadset => "&Add my headset…",
             Item::Update(_) => "&Restart to update",
             Item::Quit => "&Quit Breve",
         }
@@ -75,16 +66,23 @@ pub(super) fn height(lines: &[Line]) -> f32 {
     PAD * 2.0 + lines.iter().map(|line| line.height()).sum::<f32>()
 }
 
-/// Where line `at` starts, from the top of the window.
-pub(super) fn top_of(lines: &[Line], at: usize) -> f32 {
-    PAD + lines[..at].iter().map(|line| line.height()).sum::<f32>()
-}
-
-/// The menu's lines; the floating player's only with Now Playing (`player` is whether it is out),
-/// the launcher's while its kit is on, and `kits` lines of the kits' after the clipboard.
-pub(super) fn lines(player: Option<bool>, kits: usize, launcher: bool) -> Vec<Line> {
+/// The menu's lines; the ledge's and the stash's only while they hold files, the floating
+/// player's only with Now Playing (`player` is whether it is out), the launcher's while its kit
+/// is on, and `kits` lines of the kits' after the clipboard.
+pub(super) fn lines(
+    ledge: bool,
+    stash: bool,
+    player: Option<bool>,
+    kits: usize,
+    launcher: bool,
+) -> Vec<Line> {
     let mut lines = vec![Line::Header, Line::Gap];
-    lines.extend([Item::Show, Item::Clear, Item::Stash].map(Line::Item));
+    if ledge {
+        lines.push(Line::Item(Item::Show));
+    }
+    if stash {
+        lines.push(Line::Item(Item::Stash));
+    }
     lines.extend(player.map(|out| Line::Item(Item::Player(out))));
     lines.push(Line::Item(Item::Clipboard));
     if launcher {
@@ -94,14 +92,7 @@ pub(super) fn lines(player: Option<bool>, kits: usize, launcher: bool) -> Vec<Li
         lines.push(Line::Gap);
         lines.extend((0..kits).map(|at| Line::Item(Item::Kit(at))));
     }
-    lines.extend([
-        Line::Gap,
-        Line::Item(Item::Options),
-        Line::Item(Item::Settings),
-        Line::Item(Item::Store),
-        Line::Item(Item::AddHeadset),
-        Line::Gap,
-    ]);
+    lines.extend([Line::Gap, Line::Item(Item::Settings)]);
     if let Some(version) = update::ready() {
         lines.push(Line::Item(Item::Update(version)));
     }
@@ -116,18 +107,24 @@ mod tests {
     use model::menu::access_key;
 
     #[test]
+    fn the_ledge_and_the_stash_are_listed_only_while_they_hold_files() {
+        let first = |ledge, stash| lines(ledge, stash, None, 0, false)[2..4].to_vec();
+        let (show, stash, clipboard) = (Item::Show, Item::Stash, Item::Clipboard);
+        assert_eq!(first(false, false)[0], Line::Item(clipboard));
+        assert_eq!(first(true, false), [show, clipboard].map(Line::Item));
+        assert_eq!(first(false, true), [stash, clipboard].map(Line::Item));
+        assert_eq!(first(true, true), [show, stash].map(Line::Item));
+    }
+
+    #[test]
     fn every_line_of_the_menu_has_its_own_access_key() {
         let fixed = [
             Item::Show,
-            Item::Clear,
             Item::Stash,
             Item::Player(false),
             Item::Clipboard,
             Item::Launcher,
-            Item::Options,
             Item::Settings,
-            Item::Store,
-            Item::AddHeadset,
             Item::Quit,
         ]
         .map(Item::label);
