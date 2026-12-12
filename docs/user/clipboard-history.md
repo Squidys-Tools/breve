@@ -39,6 +39,6 @@ History is kept in `%LOCALAPPDATA%\breve\clipboard`.
 - Rich text and HTML are kept as plain text. The palette lists the newest 100 matches.
 - Links show their site's icon, and a selected link shows its page's preview: its picture, title and
   description. Both are fetched once, over https, from public sites only; that is the only network traffic
-  history makes. A link with a query (`?…`) or what looks like a key in it is never opened, as some links act
+  history makes. A link with what looks like a key or credential in it is never opened, as some links act
   when opened. *Clear unpinned* removes the previews but leaves the saved icons, which name the sites you
   copied from.

@@ -12,13 +12,20 @@ use gpui::RenderImage;
 use image::{ImageReader, Limits};
 use serde::{Deserialize, Serialize};
 
-use super::favicon::{MAX_PAGE, follow, render};
+use super::favicon::{follow, render};
 use crate::log;
+use crate::log::MissingOk;
 use model::favicon::resolve;
 use model::link_preview::{fetchable, page_preview};
 
 /// A picture bigger than this is not a preview.
 const MAX_IMAGE: usize = 4 << 20;
+/// Script-heavy pages can put their metadata far into the head; one selection still costs at
+/// most this much of the page.
+const MAX_PREVIEW_PAGE: usize = 1024 * 1024;
+/// Bump when what is fetched changes, so an old empty cache doesn't keep a now readable link
+/// blank. An old cache with a title already has a preview, so it is still read as it is.
+const FORMAT: u8 = 1;
 /// Kept pictures are cut to the preview's shape and this wide: sharp across the card at 200%.
 pub const ASPECT: f32 = 2.4;
 const WIDTH: u32 = 824;
@@ -35,10 +42,21 @@ pub struct LinkPreview {
 /// What is kept of a page; no title means it has no preview worth showing.
 #[derive(Default, Serialize, Deserialize)]
 struct Kept {
+    #[serde(default)]
+    format: u8,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     title: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     description: Option<String>,
+}
+
+impl Kept {
+    fn empty() -> Self {
+        Self {
+            format: FORMAT,
+            ..Self::default()
+        }
+    }
 }
 
 /// `link`'s preview, from `cache` (the path without its extension) or else from its page.
@@ -46,9 +64,13 @@ struct Kept {
 pub fn load(cache: &Path, link: &str) -> Option<LinkPreview> {
     let json = cache.with_extension("json");
     let png = cache.with_extension("png");
-    let kept: Kept = match std::fs::read(&json) {
-        Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_default(),
-        Err(_) => {
+    let cached: Option<Kept> = std::fs::read(&json)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<Kept>(&bytes).ok())
+        .filter(|kept| kept.format == FORMAT || kept.title.is_some());
+    let kept = match cached {
+        Some(kept) => kept,
+        None => {
             let first = ASKED
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
@@ -74,10 +96,10 @@ pub fn load(cache: &Path, link: &str) -> Option<LinkPreview> {
 /// or the page has none; `None` when it couldn't be reached (asked again next run).
 fn download(link: &str) -> Option<(Kept, Option<Vec<u8>>)> {
     let Some((host, path)) = fetchable(link) else {
-        return Some((Kept::default(), None));
+        return Some((Kept::empty(), None));
     };
-    let Some((host, page)) = follow(&host, &path, MAX_PAGE)? else {
-        return Some((Kept::default(), None));
+    let Some((host, page)) = follow(&host, &path, MAX_PREVIEW_PAGE)? else {
+        return Some((Kept::empty(), None));
     };
     let preview = page_preview(&String::from_utf8_lossy(&page));
     let picture = (preview.image.as_deref())
@@ -85,6 +107,7 @@ fn download(link: &str) -> Option<(Kept, Option<Vec<u8>>)> {
         .and_then(|(host, path)| follow(&host, &path, MAX_IMAGE).flatten())
         .and_then(|(_, bytes)| shape(&bytes));
     let kept = Kept {
+        format: FORMAT,
         title: preview.title,
         description: preview.description,
     };
@@ -101,7 +124,7 @@ fn keep(cache: &Path, kept: &Kept, picture: Option<&[u8]>) {
         .map_or(Ok(()), std::fs::create_dir_all)
         .and_then(|()| match picture {
             Some(png) => write(&cache.with_extension("png"), png),
-            None => Ok(()),
+            None => std::fs::remove_file(cache.with_extension("png")).missing_ok(),
         })
         .and_then(|()| serde_json::to_vec(kept).map_err(std::io::Error::other))
         .and_then(|json| write(&cache.with_extension("json"), &json));

@@ -39,11 +39,11 @@ Decisions behind [clipboard history](../user/clipboard-history.md).
   appears is raised to just under it instead (`frame::keep_on_top`), which covers the edge reveal, HUDs and
   glances alike.
 - **A link's preview reads the page itself, so it is asked for only when the link is selected**, and only for a
-  link that is safe to open unasked (`model::link_preview::fetchable`): a public https name, and no query, user
-  name or token-like path segment, since some links act when opened (a one-time sign-in, a password reset). Its
-  Open Graph title, description and picture are kept in `previews\<hash>.json` and `.png`, the picture cut to
-  the preview's shape before it is drawn. Whenever the history changes, previews of links no longer in it are
-  removed: they hold the pages' titles.
+  link that is safe to open unasked (`model::link_preview::fetchable`): a public https name, and no user name,
+  token-like path segment, or query that looks like it carries a credential, since some links act when opened
+  (a one-time sign-in, a password reset). Its Open Graph title, description and picture are kept in
+  `previews\<hash>.json` and `.png`, the picture cut to the preview's shape before it is drawn. Whenever the
+  history changes, previews of links no longer in it are removed: they hold the pages' titles.
 - **Site icons and link previews are the only network traffic.** A link that is listed asks its site for
   `/favicon.ico`, else the icon its home page names, once per host, through WinHTTP (the system's TLS, no crate
   of our own). Only https and public names: never a bare name, an address, a local-network suffix, or a name that

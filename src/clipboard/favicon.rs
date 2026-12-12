@@ -19,7 +19,7 @@ use model::favicon::{page_icon, public_ip, resolve};
 const SIZE: u32 = 128;
 /// A favicon bigger than this is not one.
 const MAX_BYTES: usize = 512 * 1024;
-/// How much of a page is read for its icon links or its preview's tags, which are in its head.
+/// How much of a home page is read for its icon links, which are in its head.
 pub(super) const MAX_PAGE: usize = 256 * 1024;
 const MAX_REDIRECTS: usize = 3;
 
