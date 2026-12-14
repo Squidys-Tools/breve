@@ -89,16 +89,15 @@ fn resize(decoded: &RgbaImage, side: u32) -> RgbaImage {
     let mut premultiplied = decoded.clone();
     for pixel in premultiplied.pixels_mut() {
         let alpha = pixel.0[3] as u32;
-        for channel in 0..3 {
-            pixel.0[channel] = ((pixel.0[channel] as u32 * alpha + 127) / 255) as u8;
+        for channel in pixel.0.iter_mut().take(3) {
+            *channel = ((*channel as u32 * alpha + 127) / 255) as u8;
         }
     }
     let mut resized = image::imageops::resize(&premultiplied, side, side, FilterType::Lanczos3);
     for pixel in resized.pixels_mut() {
         let alpha = pixel.0[3] as u32;
         if alpha != 0 && alpha != 255 {
-            for channel in 0..3 {
-                let channel = &mut pixel.0[channel];
+            for channel in pixel.0.iter_mut().take(3) {
                 *channel = ((*channel as u32 * 255 + alpha / 2) / alpha).min(255) as u8;
             }
         }
