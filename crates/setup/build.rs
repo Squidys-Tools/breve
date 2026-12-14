@@ -8,8 +8,6 @@
 
 use std::path::PathBuf;
 
-#[path = "../model/src/app_icon.rs"]
-mod app_icon;
 #[path = "../../build/res.rs"]
 mod res;
 
@@ -30,7 +28,6 @@ const MANIFEST: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
-    println!("cargo:rerun-if-changed=../model/src/app_icon.rs");
     println!("cargo:rerun-if-changed=../../build/res.rs");
     println!("cargo:rerun-if-env-changed=BREVE_SETUP_PAYLOAD");
 
@@ -53,7 +50,8 @@ fn main() {
     };
     println!("cargo:rustc-env=BREVE_PAYLOAD={}", payload.display());
 
-    let mut res = res::icons();
+    let icons = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/app-icon");
+    let mut res = res::icons(&icons);
     // Resource 1 is the manifest Windows reads when it starts the exe.
     res::resource(&mut res, RT_MANIFEST, 1, MANIFEST.as_bytes());
     res::version(&mut res, "Breve setup");

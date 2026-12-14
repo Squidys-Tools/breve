@@ -5,7 +5,7 @@
 //! for trouble), copy just the missing import libraries from a system MinGW-w64 into the build
 //! output directory and add that to the link search path.
 //!
-//! It also gives the exe its icons, drawn by `crates/model/src/app_icon.rs` (see `build/res.rs`).
+//! It also gives the exe its icons, committed as assets and linked by `build/res.rs`.
 
 #![expect(
     clippy::expect_used,
@@ -15,8 +15,6 @@
 use std::path::PathBuf;
 use std::process::Command;
 
-#[path = "crates/model/src/app_icon.rs"]
-mod app_icon;
 #[path = "build/res.rs"]
 mod res;
 
@@ -25,7 +23,6 @@ const MISSING_IMPORT_LIBS: &[&str] = &["libktmw32.a"];
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
-    println!("cargo:rerun-if-changed=crates/model/src/app_icon.rs");
     println!("cargo:rerun-if-changed=build/res.rs");
 
     let windows = std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows");
@@ -57,7 +54,8 @@ fn main() {
         println!("cargo:rustc-link-search=native={}", out_dir.display());
     }
 
-    let mut res = res::icons();
+    let icons = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets/app-icon");
+    let mut res = res::icons(&icons);
     res::version(&mut res, "Breve");
     res::link(&out_dir, "breve", &res);
 }

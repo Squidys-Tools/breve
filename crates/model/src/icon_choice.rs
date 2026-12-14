@@ -3,7 +3,9 @@
 
 use crate::app_icon::Style;
 
-/// The icon resources a release carries (`app_icon::resources`).
+/// The resource ids the exe's icons are embedded under (`build/res.rs`): a release carries
+/// dark as 1 and light as 2, a development build its blue one as 1. The ids are frozen —
+/// shortcuts and Installed apps name them.
 pub const DARK: u16 = 1;
 pub const LIGHT: u16 = 2;
 
@@ -95,18 +97,9 @@ mod tests {
     }
 
     #[test]
-    fn the_style_is_the_one_behind_the_chosen_resource() {
-        for release in [false, true] {
-            for light_taskbar in [false, true] {
-                for choice in Choice::ALL {
-                    let resource = choice.resource(release, light_taskbar);
-                    let style = choice.style(release, light_taskbar);
-                    assert!(
-                        crate::app_icon::resources(release).contains(&(resource, style)),
-                        "{choice:?} release {release}, light taskbar {light_taskbar}"
-                    );
-                }
-            }
-        }
+    fn the_resource_ids_are_the_frozen_ones() {
+        // Shortcuts and Installed apps name the ids, so they can never change.
+        assert_eq!(DARK, 1);
+        assert_eq!(LIGHT, 2);
     }
 }
