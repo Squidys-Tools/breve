@@ -6,6 +6,8 @@ that holds your files, shows what is playing and keeps your clipboard. Native Ru
 first called topsy: an install of that moves itself, its settings and its state over on the first launch of
 this one.
 
+![The open notch holding four files](assets/screenshot.png)
+
 ## What it does
 
 - **[A notch that stays out of the way.](./docs/user/notch.md)** Hidden until you rest the cursor on the top

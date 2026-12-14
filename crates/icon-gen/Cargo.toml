@@ -1,0 +1,18 @@
+[package]
+name = "breve-icon-gen"
+version = "0.1.0"
+edition = "2024"
+description = "writes assets/app-icon: the app icon in each style as a PNG and a Windows icon"
+license = "MIT"
+publish = false
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "icon-gen"
+path = "src/main.rs"
+
+[dependencies]
+model = { package = "breve-model", path = "../model" }
+image = { version = "0.25", default-features = false, features = ["png"] }

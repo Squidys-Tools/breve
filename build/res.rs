@@ -5,35 +5,92 @@
 use std::path::Path;
 use std::process::Command;
 
-/// Resource id 1 is the icon Explorer shows for the exe, GPUI's windows load, and the tray icon
-/// starts with; a release carries its light icon as 2 (`model::icon_choice`).
-const ICON_SIZES: &[usize] = &[16, 20, 24, 32, 40, 48, 64, 256];
 const RT_ICON: u16 = 3;
 const RT_GROUP_ICON: u16 = 14;
 
-/// A `.res` holding the build's icons (`app_icon::resources`): a release's dark and light, or a
-/// development build's blue one.
-pub fn icons() -> Vec<u8> {
+/// A `.res` holding the build's icons, sliced out of the committed Windows icons in `dir`
+/// (`assets/app-icon`, written by `crates/icon-gen`): a release's dark and light, or a
+/// development build's blue one. Resource id 1 is the icon Explorer shows for the exe, GPUI's
+/// windows load, and the tray icon starts with; a release carries its light icon as 2
+/// (`model::icon_choice`).
+pub fn icons(dir: &Path) -> Vec<u8> {
     println!("cargo:rerun-if-env-changed=BREVE_RELEASE_VERSION");
     let release = std::env::var_os("BREVE_RELEASE_VERSION").is_some();
+    let groups: &[(u16, &str)] = if release {
+        &[(1, "dark"), (2, "light")]
+    } else {
+        &[(1, "dev")]
+    };
     let mut out = Vec::new();
     resource(&mut out, 0, 0, &[]);
-    for (group_id, style) in crate::app_icon::resources(release) {
+    for &(group_id, name) in groups {
+        let file = dir.join(format!("{name}.ico"));
+        println!("cargo:rerun-if-changed={}", file.display());
+        let bytes = std::fs::read(&file).unwrap_or_else(|err| {
+            panic!(
+                "{}: {err}: the app icons are committed assets; restore them, or draw them \
+                 again with `cargo run -p breve-icon-gen`",
+                file.display()
+            )
+        });
+        let images = ico_images(&bytes, &file);
         let mut group = vec![0, 0, 1, 0];
-        group.extend_from_slice(&(ICON_SIZES.len() as u16).to_le_bytes());
-        for (i, &size) in ICON_SIZES.iter().enumerate() {
-            let image = dib(size, &crate::app_icon::app_icon(style, size));
+        group.extend_from_slice(&(images.len() as u16).to_le_bytes());
+        for (i, image) in images.iter().enumerate() {
             // Image ids share one namespace across groups.
             let id = group_id * 16 + i as u16;
-            let side = if size >= 256 { 0 } else { size as u8 };
-            group.extend_from_slice(&[side, side, 0, 0, 1, 0, 32, 0]);
-            group.extend_from_slice(&(image.len() as u32).to_le_bytes());
+            group.extend_from_slice(&[image.side, image.side, 0, 0]);
+            group.extend_from_slice(&image.planes.to_le_bytes());
+            group.extend_from_slice(&image.bitcount.to_le_bytes());
+            group.extend_from_slice(&(image.data.len() as u32).to_le_bytes());
             group.extend_from_slice(&id.to_le_bytes());
-            resource(&mut out, RT_ICON, id, &image);
+            resource(&mut out, RT_ICON, id, image.data);
         }
         resource(&mut out, RT_GROUP_ICON, group_id, &group);
     }
     out
+}
+
+struct IcoImage<'a> {
+    /// Width and height byte: 0 for 256.
+    side: u8,
+    planes: u16,
+    bitcount: u16,
+    data: &'a [u8],
+}
+
+/// The images of one `.ico`, as its directory names them. Entries are not interpreted: PNG or
+/// not, they go into the exe as they are.
+fn ico_images<'a>(bytes: &'a [u8], file: &Path) -> Vec<IcoImage<'a>> {
+    let bad = |why: &str| {
+        panic!(
+            "{}: {why}: not the icon `cargo run -p breve-icon-gen` writes",
+            file.display()
+        )
+    };
+    if bytes.len() < 6 || bytes[..4] != [0, 0, 1, 0] {
+        bad("no icon header");
+    }
+    let count = u16::from_le_bytes([bytes[4], bytes[5]]) as usize;
+    if bytes.len() < 6 + 16 * count {
+        bad("the directory runs out of the file");
+    }
+    (0..count)
+        .map(|i| {
+            let entry = &bytes[6 + 16 * i..6 + 16 * (i + 1)];
+            let length = u32::from_le_bytes([entry[8], entry[9], entry[10], entry[11]]) as usize;
+            let offset = u32::from_le_bytes([entry[12], entry[13], entry[14], entry[15]]) as usize;
+            if bytes.len() < offset + length {
+                bad("an image runs out of the file");
+            }
+            IcoImage {
+                side: entry[0],
+                planes: u16::from_le_bytes([entry[4], entry[5]]),
+                bitcount: u16::from_le_bytes([entry[6], entry[7]]),
+                data: &bytes[offset..offset + length],
+            }
+        })
+        .collect()
 }
 
 /// The name Task Manager and Startup apps show for the exe, in a `VS_VERSIONINFO`.
@@ -119,26 +176,6 @@ pub fn resource(out: &mut Vec<u8>, kind: u16, name: u16, data: &[u8]) {
     while !out.len().is_multiple_of(4) {
         out.push(0);
     }
-}
-
-/// An icon image as a DIB: a header with doubled height, the colour rows bottom-up, then an
-/// all-clear AND mask (ignored when the colour has alpha, but its space is expected).
-fn dib(size: usize, pixels: &[u8]) -> Vec<u8> {
-    let mask_row = size.div_ceil(32) * 4;
-    let mut out = Vec::new();
-    for word in [40u32, size as u32, 2 * size as u32] {
-        out.extend_from_slice(&word.to_le_bytes());
-    }
-    out.extend_from_slice(&[1, 0, 32, 0]);
-    let image_size = (size * size * 4 + mask_row * size) as u32;
-    for word in [0u32, image_size, 0, 0, 0, 0] {
-        out.extend_from_slice(&word.to_le_bytes());
-    }
-    for row in pixels.chunks(size * 4).rev() {
-        out.extend_from_slice(row);
-    }
-    out.resize(out.len() + mask_row * size, 0);
-    out
 }
 
 /// Write `res` as `<name>.res` in `out_dir`, turn it into an object and link it into every

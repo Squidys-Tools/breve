@@ -731,6 +731,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "breve-icon-gen"
+version = "0.1.0"
+dependencies = [
+ "breve-model",
+ "image",
+]
+
+[[package]]
 name = "breve-model"
 version = "0.1.0"
 dependencies = [

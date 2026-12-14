@@ -1,7 +1,8 @@
 //! The app's icon: a b wearing its breve (b̆) on a rounded satin tile, with the breve in blue. A
 //! release carries it dark and light; any other build carries only a blue anodised one, so a
-//! development build is told apart at a glance. Drawn in code so there is no binary asset;
-//! `build.rs` renders each at every size into the exe's icon resources.
+//! development build is told apart at a glance. Drawn in code, but once: `crates/icon-gen`
+//! renders it into the committed assets of `assets/app-icon`, which the build links into the
+//! exe and the app decodes. Change the icon here, then run the generator again.
 
 type Rgb = [f32; 3];
 
@@ -10,14 +11,6 @@ pub enum Style {
     Dark,
     Light,
     Dev,
-}
-
-/// The icon groups a build carries, by resource id: `icon_choice` picks among the same ids.
-pub fn resources(release: bool) -> Vec<(u16, Style)> {
-    match release {
-        true => vec![(1, Style::Dark), (2, Style::Light)],
-        false => vec![(1, Style::Dev)],
-    }
 }
 
 /// Samples per pixel along each axis.
@@ -202,7 +195,6 @@ pub fn app_icon(style: Style, size: usize) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::icon_choice;
 
     /// (red, green, blue, alpha) at a fraction of the way across and down.
     fn at(pixels: &[u8], size: usize, fx: f32, fy: f32) -> [u8; 4] {
@@ -257,17 +249,5 @@ mod tests {
                 }
             }
         }
-    }
-
-    #[test]
-    fn a_release_carries_the_icons_the_choice_picks_from() {
-        assert_eq!(
-            resources(true),
-            [
-                (icon_choice::DARK, Style::Dark),
-                (icon_choice::LIGHT, Style::Light)
-            ]
-        );
-        assert_eq!(resources(false), [(icon_choice::DARK, Style::Dev)]);
     }
 }
