@@ -43,3 +43,7 @@ Win32, and the decisions that follow from it.
   `src/linux/clipboard.rs` binds it on its own connection and thread, apart from GPUI's. That connection also
   owns what breve puts back, since its thread must answer each paste, and so it can't read its own copies:
   they carry `application/x-breve`, are skipped, and are reported to the history directly.
+- **The folded island is the top edge.** With no global mouse hook, the folded island keeps its one-pixel
+  row as its input region, the width of the peek, so the pointer resting at the top of the screen enters
+  it. Its paint reports that as the hook's `Edge` event (`note_edge`), and a file dragged there counts as
+  pressed, so the notch opens to take it. A Win32 region hides the same row on Windows.

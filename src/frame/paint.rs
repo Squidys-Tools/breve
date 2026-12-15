@@ -23,12 +23,27 @@ impl Frame {
         capsule: Option<AnyElement>,
     ) -> [AnyElement; 3] {
         // Folded away the window keeps a pixel, which a Win32 region hides; a Wayland surface
-        // shows whatever is drawn in it.
+        // shows whatever is drawn in it. There that row is the top edge, as nothing else can see.
         if self.applied.is_some_and(|(_, _, hidden, _, _)| hidden) {
-            if let Some(hwnd) = self.hwnd {
+            let hwnd = self.hwnd;
+            if let Some(hwnd) = hwnd {
                 os::note_hover(hwnd, false);
             }
-            return [(); 3].map(|()| div().into_any_element());
+            let edge = canvas(
+                |_, _, _| {},
+                move |_, (), window, cx| {
+                    if let Some(hwnd) = hwnd {
+                        let pressed = cx.has_active_drag();
+                        os::note_edge(hwnd, window.is_window_hovered() || pressed, pressed);
+                    }
+                },
+            )
+            .size_full();
+            return [
+                edge.into_any_element(),
+                div().into_any_element(),
+                div().into_any_element(),
+            ];
         }
         let (notch, strip) = self.outline(viewport);
         let look = self.look();
