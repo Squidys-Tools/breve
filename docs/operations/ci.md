@@ -20,6 +20,10 @@ gh workflow run build.yml --ref <branch>
 or **Run workflow** on the repository's **Actions** tab. Download the artifact from that run: no Rust, MinGW or
 SDK is needed to run it. A cold build takes about 20 minutes.
 
+The `linux` job uploads the release binary the same way, as `breve-linux-x86_64`. It runs on a Wayland
+compositor with `wlr-layer-shell` (see [Building](building.md)); unzip it and `chmod +x breve`, since the
+artifact zip drops the mode.
+
 The developer often tests from a machine without admin rights using this artifact, so CI is part of the product:
 keep it green and keep the artifact working.
 
