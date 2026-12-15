@@ -17,7 +17,7 @@ checks, but most features answer as missing there. `rust-toolchain.toml` names t
 rustup refuses there, so override it, and install what GPUI's Wayland and X11 backends link against:
 
 ```sh
-sudo apt-get install libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev
+sudo apt-get install libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev libfontconfig-dev libfreetype-dev
 RUSTUP_TOOLCHAIN=stable cargo test --workspace
 BREVE_IDLE=peek RUSTUP_TOOLCHAIN=stable cargo run   # the notch can't be reached from the top edge yet
 ```
