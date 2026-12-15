@@ -50,3 +50,8 @@ Win32, and the decisions that follow from it.
 - **The lens is the only glass.** No compositor blurs behind a client here, so `Backdrop::new` succeeds for
   the island alone, whose open notch gets the lens on a subsurface ([Glass](glass.md)); every other window
   keeps the tint, as on Windows 10.
+- **Keys come from the desktop.** Wayland gives no app a global hotkey. The clipboard palette's Ctrl+Alt+V is
+  asked of the GlobalShortcuts portal, where the desktop picks the keys and may ask the user first. Sway has
+  no such portal; there a binding of its own runs `breve --do clipboard`, which the inbox, a Unix socket per
+  exe in the runtime folder, hands to the running breve. The same socket makes a second launch show the
+  first instead of starting another.

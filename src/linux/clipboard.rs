@@ -21,6 +21,7 @@ use wayland_protocols_wlr::data_control::v1::client::{
 };
 
 use super::file_path;
+use super::shortcuts::{self, Shortcut};
 use crate::log::LogErr;
 use model::clipboard::{Content, fingerprint};
 use model::dib;
@@ -93,11 +94,11 @@ pub fn claim(dir: &Path) -> bool {
     file.try_lock().is_ok() && CLAIM.set(file).is_ok()
 }
 
-/// Start watching; `on_copy` runs on the watcher's thread for each copy. Wayland gives an app
-/// no global hotkey of its own, so `_on_hotkey` is never called yet.
+/// Start watching; `on_copy` runs on the watcher's thread for each copy, `on_hotkey` for each
+/// press of the palette's shortcut, where the desktop's portal gives one.
 pub fn spawn(
     on_copy: impl Fn(Copy) + Send + Sync + 'static,
-    _on_hotkey: impl Fn(usize) + Send + Sync + 'static,
+    on_hotkey: impl Fn(usize) + Send + Sync + 'static,
 ) {
     let handlers = Handlers {
         copy: Box::new(on_copy),
@@ -113,6 +114,16 @@ pub fn spawn(
             }
         });
     spawned.log_err();
+    let shortcut = Shortcut {
+        id: "clipboard",
+        description: "Clipboard history",
+        keys: "CTRL+ALT+v",
+    };
+    shortcuts::bind(vec![shortcut], move |id| {
+        if id == "clipboard" {
+            on_hotkey(0);
+        }
+    });
 }
 
 /// Tell the history of a copy breve made itself, which the watcher doesn't read back.
