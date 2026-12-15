@@ -1,8 +1,11 @@
 //! Other processes: which exe one runs, and waiting on one.
 
 use std::ffi::OsString;
+use std::io;
 use std::os::windows::ffi::OsStringExt;
+use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
+use std::process::{Child, Command};
 
 use windows::Win32::Foundation::{CloseHandle, HWND, WAIT_OBJECT_0};
 use windows::Win32::System::Threading::{
@@ -59,4 +62,19 @@ pub fn window_exe(window: HWND) -> Option<PathBuf> {
     let mut pid = 0;
     unsafe { GetWindowThreadProcessId(window, Some(&mut pid)) };
     exe_of(pid)
+}
+
+/// Starting a tool that works while the user carries on.
+pub trait Background {
+    /// Start it without a window, below normal priority so the rest of the PC doesn't stutter.
+    fn spawn_in_background(&mut self) -> io::Result<Child>;
+}
+
+impl Background for Command {
+    fn spawn_in_background(&mut self) -> io::Result<Child> {
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x0000_4000;
+        self.creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS)
+            .spawn()
+    }
 }

@@ -35,10 +35,10 @@ const MAX_REDIRECTS: usize = 4;
 static DOWNLOADING: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 pub fn root() -> io::Result<PathBuf> {
-    let base = std::env::var_os("LOCALAPPDATA").ok_or_else(|| {
+    let base = crate::os::data_home(|name| std::env::var_os(name)).ok_or_else(|| {
         io::Error::new(io::ErrorKind::NotFound, "There's no local app data folder")
     })?;
-    Ok(PathBuf::from(base).join("breve"))
+    Ok(base.join("breve"))
 }
 
 impl<S: AsRef<str>> Pinned<S> {

@@ -43,7 +43,7 @@ pub fn is_enabled() -> bool {
     ENABLED.value().as_deref() == Some("on")
 }
 
-pub fn set_enabled(on: bool) -> windows::core::Result<()> {
+pub fn set_enabled(on: bool) -> crate::os::Result<()> {
     if on {
         ENABLED.set("on")?;
     } else {
@@ -60,7 +60,7 @@ pub fn shortcut() -> Hotkey {
         .unwrap_or(DEFAULT)
 }
 
-pub fn set_shortcut(hotkey: Hotkey) -> windows::core::Result<()> {
+pub fn set_shortcut(hotkey: Hotkey) -> crate::os::Result<()> {
     if hotkey == DEFAULT {
         SHORTCUT.remove()?;
     } else {

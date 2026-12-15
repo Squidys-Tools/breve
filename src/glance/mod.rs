@@ -68,7 +68,7 @@ pub fn is_enabled() -> bool {
     SETTING.value().as_deref() != Some("off")
 }
 
-pub fn set_enabled(on: bool) -> windows::core::Result<()> {
+pub fn set_enabled(on: bool) -> crate::os::Result<()> {
     if on {
         SETTING.remove()?;
     } else {

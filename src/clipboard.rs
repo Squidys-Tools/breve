@@ -73,7 +73,7 @@ pub fn is_enabled() -> bool {
     ENABLED.value().as_deref() != Some("off")
 }
 
-pub fn set_enabled(on: bool) -> windows::core::Result<()> {
+pub fn set_enabled(on: bool) -> crate::os::Result<()> {
     if on {
         ENABLED.remove()?;
     } else {
@@ -91,7 +91,7 @@ pub fn keep_days() -> u32 {
         .unwrap_or(DEFAULT_DAYS)
 }
 
-pub fn set_keep_days(days: u32) -> windows::core::Result<()> {
+pub fn set_keep_days(days: u32) -> crate::os::Result<()> {
     KEEP_DAYS.set(&days.to_string())?;
     send(Command::Wake);
     Ok(())

@@ -297,7 +297,7 @@ impl Island {
     fn finish_drag_out(
         &mut self,
         items: &[Item],
-        outcome: windows::core::Result<DragOutcome>,
+        outcome: crate::os::Result<DragOutcome>,
         cx: &mut Context<Self>,
     ) {
         self.drag_out = false;

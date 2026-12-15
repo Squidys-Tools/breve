@@ -165,25 +165,27 @@ fn a_failed_zip_leaves_nothing_behind() {
     let source = scratch.0.join("gone.txt");
     assert!(compress(&source, &mut watch(false)).is_err());
 
-    // A file another process holds open without sharing reads fails mid-zip.
-    let locked = scratch.0.join("photos");
-    fs::create_dir_all(&locked).unwrap();
-    let held = locked.join("held.bin");
-    fs::write(&held, b"x").unwrap();
-    let _hold = {
+    // A file another process holds open without sharing fails mid-zip. Unix has no such lock,
+    // and root reads past any permission, so only Windows checks this half.
+    #[cfg(windows)]
+    {
         use std::os::windows::fs::OpenOptionsExt;
-        OpenOptions::new()
+        let locked = scratch.0.join("photos");
+        fs::create_dir_all(&locked).unwrap();
+        let held = locked.join("held.bin");
+        fs::write(&held, b"x").unwrap();
+        let _hold = OpenOptions::new()
             .read(true)
             .share_mode(0)
             .open(&held)
+            .unwrap();
+        assert!(compress(&locked, &mut watch(false)).is_err());
+        let left: Vec<_> = fs::read_dir(&scratch.0)
             .unwrap()
-    };
-    assert!(compress(&locked, &mut watch(false)).is_err());
-    let left: Vec<_> = fs::read_dir(&scratch.0)
-        .unwrap()
-        .map(|e| e.unwrap().file_name())
-        .collect();
-    assert_eq!(left, ["photos"]);
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(left, ["photos"]);
+    }
 }
 
 #[test]

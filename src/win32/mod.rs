@@ -37,6 +37,7 @@ mod shell;
 pub mod shortcut;
 pub mod sound;
 pub mod sysinfo;
+pub mod thumbnail;
 pub mod volume;
 mod window;
 
@@ -67,6 +68,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, VIRTUAL_KEY, VK_CONTROL, VK_SHIFT,
 };
 use windows::core::HSTRING;
+pub use windows::core::Result;
 
 pub fn hwnd_from_raw(handle: raw_window_handle::RawWindowHandle) -> Option<HWND> {
     match handle {
@@ -107,6 +109,17 @@ pub fn with_com<T>(apartment: COINIT, f: impl FnOnce() -> T) -> T {
         unsafe { CoUninitialize() };
     }
     result
+}
+
+/// Where an app keeps its data for this user, `%LOCALAPPDATA%`, read through `var`.
+pub fn data_home(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<std::path::PathBuf> {
+    var("LOCALAPPDATA").map(std::path::PathBuf::from)
+}
+
+/// Whether the taskbar is light: it follows the system theme, not the apps' one.
+pub fn light_taskbar() -> bool {
+    const PERSONALIZE: &str = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+    user_dword(PERSONALIZE, "SystemUsesLightTheme") == Some(1)
 }
 
 /// A DWORD value under `HKEY_CURRENT_USER`, if it is there.

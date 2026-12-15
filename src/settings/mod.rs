@@ -98,17 +98,13 @@ impl Setting {
         }
     }
 
-    pub fn set(self, on: bool) -> windows::core::Result<()> {
+    pub fn set(self, on: bool) -> crate::os::Result<()> {
         match self {
             Setting::Black => look::set_black(on),
             Setting::LiveGlass => look::set_live_lens(on),
-            Setting::Autostart if on => std::env::current_exe()
-                .map_err(windows::core::Error::from)
-                .and_then(|exe| autostart::enable(&exe)),
+            Setting::Autostart if on => autostart::enable(&std::env::current_exe()?),
             Setting::Autostart => autostart::disable(),
-            Setting::SendTo if on => std::env::current_exe()
-                .map_err(windows::core::Error::from)
-                .and_then(|exe| sendto::enable(&exe)),
+            Setting::SendTo if on => sendto::enable(&std::env::current_exe()?),
             Setting::SendTo => sendto::disable(),
             Setting::Clipboard => clipboard::set_enabled(on),
             Setting::VolumeHud => hud::set_volume_keys(on),

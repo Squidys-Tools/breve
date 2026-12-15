@@ -419,7 +419,7 @@ pub fn saved() -> Lineup {
     }
 }
 
-pub fn save(lineup: &Lineup) -> windows::core::Result<()> {
+pub fn save(lineup: &Lineup) -> crate::os::Result<()> {
     SETTING.set(&lineup.serialize())
 }
 

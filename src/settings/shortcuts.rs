@@ -63,7 +63,7 @@ impl Shortcuts {
         }
     }
 
-    fn set(&mut self, slot: Slot, hotkey: Hotkey) -> windows::core::Result<()> {
+    fn set(&mut self, slot: Slot, hotkey: Hotkey) -> crate::os::Result<()> {
         match slot {
             Slot::QuickConvert => quick_convert::set_shortcut(hotkey)?,
             Slot::Launcher => launcher::set_shortcut(hotkey)?,

@@ -85,7 +85,7 @@ pub fn takes_volume_keys() -> bool {
     VOLUME_KEYS.value().as_deref() != Some("off")
 }
 
-pub fn set_volume_keys(on: bool) -> windows::core::Result<()> {
+pub fn set_volume_keys(on: bool) -> crate::os::Result<()> {
     if on {
         VOLUME_KEYS.remove()?;
     } else {
@@ -100,7 +100,7 @@ pub fn shows_lock_keys() -> bool {
     LOCK_KEYS.value().as_deref() != Some("off")
 }
 
-pub fn set_lock_keys(on: bool) -> windows::core::Result<()> {
+pub fn set_lock_keys(on: bool) -> crate::os::Result<()> {
     if on {
         LOCK_KEYS.remove()?;
     } else {

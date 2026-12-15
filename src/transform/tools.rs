@@ -4,7 +4,6 @@
 
 use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, Read};
-use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -13,6 +12,7 @@ use std::time::Duration;
 use super::fetch::{Pinned, Status, root};
 
 use crate::log::{LogErr, MissingOk};
+use crate::os::process::Background;
 
 /// One downloadable tool: its archive, and the program inside it.
 pub struct Tool {
@@ -22,10 +22,6 @@ pub struct Tool {
     /// The program (or library) to use, relative to the archive's root.
     pub program: &'static str,
 }
-
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-/// A transform runs while the user carries on; it shouldn't make the rest of the PC stutter.
-const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x0000_4000;
 
 impl Tool {
     fn home(&self) -> io::Result<PathBuf> {
@@ -242,8 +238,7 @@ fn run_with(
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS)
-        .spawn()?;
+        .spawn_in_background()?;
     let (Some(stdout), Some(mut stderr)) = (child.stdout.take(), child.stderr.take()) else {
         return Err(io::Error::other("the tool's output isn't piped"));
     };
@@ -293,20 +288,23 @@ mod tests {
 
     #[test]
     fn a_tool_runs_without_a_window_and_reports_its_lines() {
-        let cmd = Path::new(r"C:\Windows\System32\cmd.exe");
+        #[cfg(windows)]
+        let (cmd, flag, name) = (Path::new(r"C:\Windows\System32\cmd.exe"), "/c", "cmd");
+        #[cfg(unix)]
+        let (cmd, flag, name) = (Path::new("/bin/sh"), "-c", "sh");
         let mut lines = Vec::new();
-        let args = ["/c", "echo one&& echo two"].map(std::ffi::OsStr::new);
+        let args = [flag, "echo one&& echo two"].map(std::ffi::OsStr::new);
         run(cmd, &args, &AtomicBool::new(false), &mut |l| {
             lines.push(l.trim().to_owned())
         })
         .unwrap();
         assert_eq!(lines, ["one", "two"]);
 
-        let args = ["/c", "echo broken 1>&2 && exit 3"].map(std::ffi::OsStr::new);
+        let args = [flag, "echo broken 1>&2 && exit 3"].map(std::ffi::OsStr::new);
         let err = run(cmd, &args, &AtomicBool::new(false), &mut |_| {}).unwrap_err();
-        assert_eq!(err.to_string(), "cmd: broken");
+        assert_eq!(err.to_string(), format!("{name}: broken"));
 
-        let args = ["/c", "echo bytes"].map(std::ffi::OsStr::new);
+        let args = [flag, "echo bytes"].map(std::ffi::OsStr::new);
         let out = read(cmd, &args, &AtomicBool::new(false)).unwrap();
         assert_eq!(out.trim_ascii(), b"bytes");
     }
@@ -361,9 +359,15 @@ mod tests {
     #[test]
     fn cancel_ends_a_tool_that_prints_nothing() {
         let cancel = AtomicBool::new(true);
-        let ping = Path::new(r"C:\Windows\System32\ping.exe");
-        let args = ["-n", "30", "127.0.0.1"].map(std::ffi::OsStr::new);
-        let err = run(ping, &args, &cancel, &mut |_| {}).unwrap_err();
+        #[cfg(windows)]
+        let (quiet, args) = (
+            Path::new(r"C:\Windows\System32\ping.exe"),
+            ["-n", "30", "127.0.0.1"],
+        );
+        #[cfg(unix)]
+        let (quiet, args) = (Path::new("/bin/sleep"), ["30"]);
+        let args = args.map(std::ffi::OsStr::new);
+        let err = run(quiet, &args, &cancel, &mut |_| {}).unwrap_err();
         assert_eq!(err.kind(), io::ErrorKind::Interrupted);
     }
 }

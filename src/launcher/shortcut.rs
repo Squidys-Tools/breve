@@ -22,7 +22,7 @@ pub(crate) fn shortcut() -> Hotkey {
         .unwrap_or(LAUNCHER_DEFAULT)
 }
 
-pub(crate) fn set_shortcut(hotkey: Hotkey) -> windows::core::Result<()> {
+pub(crate) fn set_shortcut(hotkey: Hotkey) -> crate::os::Result<()> {
     if hotkey == LAUNCHER_DEFAULT {
         SHORTCUT.remove()?;
     } else {
