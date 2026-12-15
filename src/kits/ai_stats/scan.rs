@@ -9,7 +9,7 @@ use std::io::{BufRead, BufReader, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use model::ai_stats::{Ledger, Receipt, Tool, Transcript, WINDOW_DAYS};
+use model::ai_stats::{Ledger, Report, Tool, Transcript, WINDOW_DAYS};
 
 /// What has been read, carried from one scan to the next.
 pub struct Scanner {
@@ -34,7 +34,7 @@ impl Scanner {
     }
 
     /// Read what changed since the last scan, and the card's figures as of now.
-    pub fn scan(&mut self) -> Receipt {
+    pub fn scan(&mut self) -> Report {
         let now = SystemTime::now();
         let since = now - Duration::from_secs(WINDOW_DAYS as u64 * 86_400);
         for (root, tool) in roots() {
@@ -47,7 +47,7 @@ impl Scanner {
         let unix = now
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| d.as_secs() as i64);
-        self.ledger.receipt(unix)
+        self.ledger.report(unix)
     }
 
     fn read(&mut self, path: PathBuf, len: u64, tool: Tool) {
@@ -91,7 +91,7 @@ impl Scanner {
 
 /// Where each agent keeps its transcripts, honouring their own settings for it.
 fn roots() -> Vec<(PathBuf, Tool)> {
-    let home = std::env::var_os("USERPROFILE").map(PathBuf::from);
+    let home = std::env::home_dir();
     let claude = std::env::var_os("CLAUDE_CONFIG_DIR")
         .map(PathBuf::from)
         .or_else(|| home.as_ref().map(|home| home.join(".claude")));
