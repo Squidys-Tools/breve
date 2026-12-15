@@ -4,10 +4,7 @@
 //! and the wheel resizes, and a click or Esc puts it away. The rules are in `model::magnify`.
 //! It has no card: the shortcut and the menu line are all of it, and nothing runs while it is off.
 
-mod shortcut;
 mod view;
-
-pub(crate) use shortcut::{set_shortcut, shortcut, taken};
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -16,10 +13,18 @@ use gpui::{Context, WindowHandle, point, px};
 
 use super::{Effect, Kit, MenuItem};
 use crate::icons::Icon;
+use crate::kit_shortcut::KitShortcut;
 use crate::log::LogErr;
+use crate::os::hotkey::Slot;
 use crate::{Island, log, os};
+use model::hotkey::MAGNIFY_DEFAULT;
 use model::magnify::Lens;
 use view::View;
+
+pub(crate) static SHORTCUT: KitShortcut =
+    KitShortcut::new(Slot::Magnify, "MagnifyShortcut", MAGNIFY_DEFAULT, || {
+        SHORTCUT.press()
+    });
 
 /// Its line in the tray icon's menu.
 const MENU: &str = "&Magnify the screen";
@@ -42,7 +47,7 @@ impl Kit for State {
     }
 
     fn switched_off(&mut self, cx: &mut Context<Island>) {
-        shortcut::deactivate();
+        SHORTCUT.deactivate();
         self.listening = false;
         self.close(cx);
     }
@@ -68,7 +73,7 @@ impl State {
             return;
         }
         self.listening = true;
-        let presses = shortcut::activate();
+        let presses = SHORTCUT.activate();
         cx.spawn(async move |this, cx| {
             while presses.recv().await.is_ok() {
                 let alive = this.update(cx, |island, cx| {

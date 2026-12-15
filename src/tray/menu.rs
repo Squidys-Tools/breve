@@ -87,7 +87,7 @@ pub(crate) fn open(
         stash: super::stash_count(),
         clipboard: clipboard::is_enabled(),
         player: super::player(),
-        launcher: launcher_on.then(|| crate::launcher::shortcut().to_string()),
+        launcher: launcher_on.then(|| crate::launcher::SHORTCUT.get().to_string()),
     };
     let icon = app_icon::render_image((HEADER_ICON * scale).ceil() as u32);
     let lines = lines(

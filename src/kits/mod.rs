@@ -12,6 +12,7 @@ mod calendar;
 mod catalog;
 mod checksum;
 mod cleaner;
+mod emoji;
 mod focus;
 mod launcher;
 mod lyrics;

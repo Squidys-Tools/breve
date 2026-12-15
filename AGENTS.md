@@ -97,6 +97,8 @@ calling work done, walk this list and say which entries applied:
   shared statics are atomics, `OnceLock` or a `Mutex`, never `static mut`.
 - **Displays.** Multi-monitor and non-100% DPI are real. Use the scale factor; never hard-code pixels as
   physical.
+- **Emoji on Linux.** GPUI can't draw colour emoji as text there: cosmic-text falls back to DejaVu Sans first,
+  which draws many in outline. Draw an emoji with `os::emoji::image`, as the launcher's emoji page does.
 - **Test switches.** The `BREVE_*` env vars must keep working; a new one is a field in `src/config.rs` and a row
   in [Running](docs/operations/running.md).
 - **Docs.** Check whether the change makes a doc wrong (see Documentation).
