@@ -14,7 +14,10 @@ Keep this honest: remove a gap you close, add one you find and leave.
   pasting it. It never knows which app copied. Only the open notch has glass: the lens, read once as it opens
   and never live, at whole scales only, and only where the screen can be read (not GNOME or KDE). The page
   capsule, the floating windows and a closing notch keep the tint. The Wayland read is tested live on wlroots
-  (`wlr-screencopy`) only, not the ext protocol, rotated outputs or COSMIC.
+  (`wlr-screencopy`) only, not the ext protocol, rotated outputs or COSMIC. The volume HUD needs `pactl`
+  (PulseAudio's or PipeWire's) and also shows changes made by other apps; there is no lock-key or
+  brightness HUD. Battery, power-saver and Bluetooth glances are tested against stand-in UPower,
+  power-profiles-daemon and BlueZ services, not real hardware.
 - **Jiggle.** Real jiggle thresholds are untuned (tested only with synthetic input). The ledge takes files only,
   by choice: a jiggled text or link drag still opens the stash (the hook can't tell what is being dragged), the
   drop target refuses the payload at once, the stash closes itself, and further jiggles of that drag are ignored

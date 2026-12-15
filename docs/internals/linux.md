@@ -50,3 +50,8 @@ Win32, and the decisions that follow from it.
 - **The lens is the only glass.** No compositor blurs behind a client here, so `Backdrop::new` succeeds for
   the island alone, whose open notch gets the lens on a subsurface ([Glass](glass.md)); every other window
   keeps the tint, as on Windows 10.
+- **The HUDs follow the system, not the keys.** Wayland gives no app the keyboard outside its windows, so the
+  volume HUD shows each change of the default output that `pactl subscribe` reports, whatever made it, and the
+  lock keys show nothing. Battery, power profile and Bluetooth come from UPower, power-profiles-daemon and
+  BlueZ on the system bus. Their proxies don't cache properties: zbus updates a cache from the same
+  `PropertiesChanged` breve is handling, so a cached read can still return the old value.
