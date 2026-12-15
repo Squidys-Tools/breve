@@ -3,8 +3,9 @@
 //! and the windows made at launch (the island's, the stash's, the floating player's).
 
 use gpui::{
-    App, Bounds, Context, Entity, Pixels, TitlebarOptions, Window, WindowBackgroundAppearance,
-    WindowBounds, WindowHandle, WindowKind, WindowOptions, point, prelude::*, px, size,
+    App, Bounds, Context, Entity, Pixels, Task, TitlebarOptions, Window,
+    WindowBackgroundAppearance, WindowBounds, WindowHandle, WindowKind, WindowOptions, point,
+    prelude::*, px, size,
 };
 use raw_window_handle::HasWindowHandle;
 use windows::Win32::Foundation::HWND;
@@ -44,12 +45,25 @@ pub(crate) struct Popup {
     pub shape: Shape,
 }
 
+/// GPUI opens a window on a later turn of its loop: `then` gets the outcome there.
+pub(crate) fn when_open<V: 'static>(
+    cx: &mut App,
+    opening: Task<gpui::Result<WindowHandle<V>>>,
+    then: impl FnOnce(gpui::Result<WindowHandle<V>>, &mut App) + 'static,
+) {
+    cx.spawn(async move |cx| {
+        let opened = opening.await;
+        cx.update(|cx| then(opened, cx));
+    })
+    .detach();
+}
+
 /// A transparent, topmost glass window, as `popup` says. `build` makes its view.
 pub(crate) fn open_window<V: 'static + Render>(
     cx: &mut App,
     popup: Popup,
     build: impl FnOnce(Option<HWND>, Frame, &mut Window, &mut Context<V>) -> V + 'static,
-) -> gpui::Result<WindowHandle<V>> {
+) -> Task<gpui::Result<WindowHandle<V>>> {
     let Popup {
         title,
         origin,
@@ -142,7 +156,7 @@ pub(crate) fn open_glass<V: 'static + Render>(
     previous_foreground: HWND,
     build: impl FnOnce(Option<HWND>, Glass, Option<Backdrop>, &mut Window, &mut App) -> Entity<V>
     + 'static,
-) -> gpui::Result<gpui::WindowHandle<V>> {
+) -> Task<gpui::Result<WindowHandle<V>>> {
     cx.open_window(
         WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),

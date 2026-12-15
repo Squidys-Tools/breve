@@ -161,7 +161,7 @@ pub fn restart(cx: &mut App) {
         let installed = installing.await;
         if installed.log_err().is_some() {
             RESTARTING.store(true, Ordering::Relaxed);
-            cx.update(|cx| cx.quit()).ok();
+            cx.update(|cx| cx.quit());
         } else {
             INSTALLING.store(false, Ordering::Relaxed);
         }

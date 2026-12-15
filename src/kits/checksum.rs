@@ -49,7 +49,7 @@ impl Kit for State {
             Ok(Ok(sums)) => {
                 log("checksum copied");
                 let copy = |cx: &mut App| cx.write_to_clipboard(ClipboardItem::new_string(sums));
-                cx.update(copy).log_err();
+                cx.update(copy);
             }
             Ok(Err(err)) => log(&format!("checksum failed: {err}")),
             Err(_) => log("checksum thread ended without a word"),

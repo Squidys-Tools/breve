@@ -13,9 +13,7 @@ pub(crate) fn forward<V: 'static, E: 'static>(
     let view = view.clone();
     cx.spawn(async move |cx| {
         while let Ok(event) = events.recv().await {
-            if view.update(cx, |view, cx| handle(view, event, cx)).is_err() {
-                break;
-            }
+            view.update(cx, |view, cx| handle(view, event, cx));
         }
     })
     .detach();

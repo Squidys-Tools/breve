@@ -5,8 +5,7 @@
 use std::time::Instant;
 
 use gpui::{
-    AnyElement, Context, Div, FontWeight, ScrollWheelEvent, Stateful, div, prelude::*, px, rgb,
-    rgba,
+    AnyElement, Context, Div, FontWeight, ScrollEvent, Stateful, div, prelude::*, px, rgb, rgba,
 };
 
 use super::{GREEN, ORANGE, Press, State, WHITE, frames, pressable};
@@ -85,7 +84,7 @@ pub(super) fn wheel(
                 .moving(now)
                 .map(|turn| frames("stay-awake-turn", turn, TURN)),
         )
-        .on_scroll_wheel(cx.listener(|this, event: &ScrollWheelEvent, _window, cx| {
+        .on_scroll(cx.listener(|this, event: &ScrollEvent, _window, cx| {
             cx.stop_propagation();
             let notches = f32::from(event.delta.pixel_delta(px(8.0)).y) / NOTCH;
             this.update_kit(cx, |stay: &mut State, _, cx| {

@@ -11,8 +11,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use gpui::{
-    Animation, AnimationExt, AnyElement, AnyWindowHandle, App, AsyncApp, Bounds, ClickEvent,
-    Context, FontWeight, ObjectFit, Render, RenderImage, Stateful, TitlebarOptions, Window,
+    Animation, AnimationExt, AnyElement, AnyWindowHandle, AsyncApp, Bounds, ClickEvent, Context,
+    FontWeight, ObjectFit, Render, RenderImage, Stateful, TitlebarOptions, Window,
     WindowBackgroundAppearance, WindowBounds, WindowHandle, WindowKind, WindowOptions, div, img,
     linear_color_stop, linear_gradient, point, prelude::*, px, rgb, rgba, size,
 };
@@ -74,8 +74,8 @@ pub struct Cards {
 
 /// Open the cards for `sources`, their right edge on `anchor`'s, stacked up from its bottom. The
 /// caller has hidden the panel; whatever has the focus now keeps it.
-pub fn open(
-    cx: &mut App,
+pub async fn open(
+    cx: &mut AsyncApp,
     anchor: Rect,
     action: Action,
     sources: Vec<PathBuf>,
@@ -114,8 +114,8 @@ pub fn open(
         ..Default::default()
     };
     let previous = win32::foreground_window();
-    let handle = cx
-        .open_window(options, |window, cx| {
+    let opening = cx.update(|cx| {
+        cx.open_window(options, move |window, cx| {
             let hwnd = super::hwnd(window);
             if let Some(hwnd) = hwnd {
                 win32::apply_overlay_styles(hwnd);
@@ -144,6 +144,9 @@ pub fn open(
                 cards
             })
         })
+    });
+    let handle = opening
+        .await
         .inspect_err(|err| eprintln!("breve: could not open the result cards: {err}"))
         .ok()?;
     let any = handle.into();

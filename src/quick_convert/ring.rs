@@ -20,7 +20,7 @@ use windows::Win32::Foundation::HWND;
 
 use super::hub::{Hub, Preview, glyph, load, words};
 use super::petal::{INNER, OUTER, PUSH, Petal, ink};
-use crate::frame::{Frame, Popup, Shape, open_window};
+use crate::frame::{Frame, Popup, Shape, open_window, when_open};
 use crate::icons::icon;
 use crate::log::LogErr;
 use crate::{Island, win32};
@@ -111,7 +111,7 @@ pub(super) fn open(cx: &mut App, island: WeakEntity<Island>, files: Vec<PathBuf>
                 win32::bring_to_front(hwnd);
             }
             let focus = cx.focus_handle();
-            window.focus(&focus);
+            window.focus(&focus, cx);
             let activation =
                 cx.observe_window_activation(window, |ring: &mut RingView, window, cx| {
                     if !window.is_window_active() {
@@ -152,10 +152,10 @@ pub(super) fn open(cx: &mut App, island: WeakEntity<Island>, files: Vec<PathBuf>
             }
         },
     );
-    match opened {
+    when_open(cx, opened, |opened, cx| match opened {
         Ok(handle) => cx.set_global(Open(handle)),
         Err(err) => eprintln!("breve: could not open Quick convert's ring: {err}"),
-    }
+    });
 }
 
 fn lights(ring: &Ring) -> Vec<Spring> {

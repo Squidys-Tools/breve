@@ -107,9 +107,7 @@ pub fn start(cx: &mut App, island: &Entity<Island>) {
     let island = island.downgrade();
     cx.spawn(async move |cx| {
         while let Ok(pressed) = rx.recv().await {
-            if cx.update(|cx| on_press(cx, &island, pressed)).is_err() {
-                break;
-            }
+            cx.update(|cx| on_press(cx, &island, pressed));
         }
     })
     .detach();

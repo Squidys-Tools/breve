@@ -13,7 +13,8 @@ workspace = true
 # The rules: pure, so they build and test without GPUI or Win32.
 model = { package = "breve-model", path = "crates/model" }
 async-channel = "2"
-gpui = "0.2.2"
+gpui = "0.3.0"
+gpui_platform = "0.3.0"
 # Background removal runs BiRefNet on the CPU: matrix products through gemm (pure Rust SIMD), spread with rayon.
 gemm = { version = "0.19", default-features = false, features = ["std", "rayon"] }
 image = { version = "0.25", default-features = false, features = ["ico", "png", "jpeg", "webp", "bmp", "tiff", "gif"] }

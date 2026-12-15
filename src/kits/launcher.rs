@@ -22,9 +22,7 @@ impl State {
         let presses = launcher::activate();
         let task = cx.spawn(async move |_, cx| {
             while let Ok(previous) = presses.recv().await {
-                if cx.update(|cx| palette::toggle(cx, previous)).is_err() {
-                    break;
-                }
+                cx.update(|cx| palette::toggle(cx, previous));
             }
         });
         self.listening = Some(task);

@@ -88,11 +88,10 @@ impl Panel {
             let anchor = win32::window_rect(HWND(hwnd as *mut _));
             win32::set_visible(HWND(hwnd as *mut _), false);
             let cancel = running.cancel.clone();
-            let opened = anchor.and_then(|anchor| {
-                cx.update(|cx| cards::open(cx, anchor, action, sources, cancel))
-                    .ok()
-                    .flatten()
-            });
+            let opened = match anchor {
+                Some(anchor) => cards::open(cx, anchor, action, sources, cancel).await,
+                None => None,
+            };
             if opened.is_none() {
                 win32::set_visible(HWND(hwnd as *mut _), true);
             }
@@ -192,10 +191,10 @@ pub fn run(
     cx.spawn(async move |cx: &mut AsyncApp| {
         let cancel = running.cancel.clone();
         let sources = paths.clone();
-        let cards = cx
-            .update(|cx| cards::open(cx, corner()?, action, sources, cancel))
-            .ok()
-            .flatten();
+        let cards = match corner() {
+            Some(corner) => cards::open(cx, corner, action, sources, cancel).await,
+            None => None,
+        };
         let Some(result) = running.next(cards, cx).await else {
             return;
         };
@@ -216,8 +215,7 @@ pub fn run(
                     open_on(cx, &island, paths, action, Some(err.to_string()));
                 }
             }
-        })
-        .ok();
+        });
     })
     .detach();
 }

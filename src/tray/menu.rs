@@ -15,7 +15,7 @@ use windows::Win32::Foundation::HWND;
 
 use super::TrayEvent;
 use super::lines::{HEADER_ICON, Item, Line, WIDTH, height, lines};
-use crate::frame::{Frame, Popup, Shape, open_window};
+use crate::frame::{Frame, Popup, Shape, open_window, when_open};
 use crate::kits::MenuItem;
 use crate::{app_icon, clipboard, log, win32};
 use model::menu;
@@ -116,7 +116,7 @@ pub(crate) fn open(
                 win32::bring_to_front(hwnd);
             }
             let focus = cx.focus_handle();
-            window.focus(&focus);
+            window.focus(&focus, cx);
             let activation = cx.observe_window_activation(window, |menu: &mut Menu, window, cx| {
                 if !window.is_window_active() {
                     menu.deactivated(cx);
@@ -138,7 +138,7 @@ pub(crate) fn open(
             }
         },
     );
-    match opened {
+    when_open(cx, opened, move |opened, cx| match opened {
         Ok(handle) => {
             handle
                 .update(cx, |menu, _, _| menu.handle = Some(handle.into()))
@@ -149,7 +149,7 @@ pub(crate) fn open(
             eprintln!("breve: could not open the menu: {err}");
             win32::restore_foreground(HWND(previous as *mut _));
         }
-    }
+    });
 }
 
 impl Menu {
