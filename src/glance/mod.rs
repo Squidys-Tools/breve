@@ -20,7 +20,7 @@ use crate::autostart::RegString;
 use crate::booking::Booking;
 use crate::headset::art::Art;
 use crate::log::LogErr;
-use crate::win32::earbuds::{self, Change};
+use crate::os::earbuds::{self, Change};
 use crate::{Island, headset, hud, log};
 use model::glance::{Glance, Glances, Key};
 use model::headset::{Form, Power};

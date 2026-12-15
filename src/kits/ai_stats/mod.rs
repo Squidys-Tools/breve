@@ -16,7 +16,7 @@ use gpui::{
 use super::{Card, Kit, keep_press};
 use crate::icons::{self, Icon};
 use crate::log::LogErr;
-use crate::win32::clock;
+use crate::os::clock;
 use crate::{Island, log};
 use model::ai_stats::{Limit, Period, Receipt, dollars, tokens, worked};
 use scan::Scanner;

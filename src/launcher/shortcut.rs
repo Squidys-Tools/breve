@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::autostart::RegString;
 use crate::log::LogErr;
-use crate::win32::{self, hotkey};
+use crate::os::{self, hotkey};
 use model::hotkey::{Hotkey, LAUNCHER_DEFAULT};
 
 const SHORTCUT: RegString<'static> = RegString::new(r"Software\breve", "LauncherShortcut");
@@ -65,7 +65,7 @@ fn arm() {
 
 /// On the shortcut's thread: the window in front now, before the palette takes it.
 fn pressed() {
-    let previous = win32::foreground_window().0 as usize;
+    let previous = os::foreground_window().0 as usize;
     let sender = PRESSES
         .lock()
         .unwrap_or_else(|err| err.into_inner())

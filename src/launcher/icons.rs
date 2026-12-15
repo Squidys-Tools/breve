@@ -7,10 +7,9 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use gpui::{Context, RenderImage};
 use image::{Frame, RgbaImage};
-use windows::Win32::System::Com::COINIT_MULTITHREADED;
 
 use crate::log::LogErr;
-use crate::{icon, win32};
+use crate::{icon, os};
 
 /// A row's icon at one physical pixel size.
 type Key = (String, u32);
@@ -118,7 +117,7 @@ impl Icons {
 }
 
 fn worker() {
-    win32::with_com(COINIT_MULTITHREADED, || {
+    os::with_mta(|| {
         while let Some((keys, send)) = take_batch() {
             let mut batch = Vec::new();
             for key in keys {

@@ -11,7 +11,7 @@ mod store;
 
 pub(crate) use page::{Effect, Section, State, WIDTH};
 
-use crate::win32::sendto;
+use crate::os::sendto;
 use crate::{autostart, clipboard, glance, hud, look, quick_convert, update};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

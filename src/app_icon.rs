@@ -12,7 +12,7 @@ use model::app_icon::Style;
 use model::icon_choice::Choice;
 
 use crate::autostart::RegString;
-use crate::win32::{sendto, user_dword};
+use crate::os::{sendto, user_dword};
 use crate::{install, tray, update};
 
 type CachedIcons = Mutex<HashMap<(u16, u32), Arc<RenderImage>>>;

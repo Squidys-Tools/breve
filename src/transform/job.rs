@@ -11,13 +11,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use async_channel::Receiver;
 use gpui::{AsyncApp, Context, WindowHandle};
-use windows::Win32::System::Com::COINIT_MULTITHREADED;
 
 use super::cards::Cards;
 use super::engines::{self, Work};
 use super::{image, video};
 use crate::log::{LogErr, MissingOk};
-use crate::{archive, log, win32};
+use crate::{archive, log, os};
 use model::transform::{Action, Kind, combined_paths};
 use model::transform_card::{Made, Sides};
 
@@ -99,9 +98,7 @@ pub fn spawn(action: Action, work: Work, inputs: Vec<Input>) -> io::Result<Runni
             let tell = |report: Report| {
                 tx.try_send(report).log_err();
             };
-            let result = win32::with_com(COINIT_MULTITHREADED, || {
-                run(action, &work, &inputs, &tell, &worker_cancel)
-            });
+            let result = os::with_mta(|| run(action, &work, &inputs, &tell, &worker_cancel));
             tx.send_blocking(Report::Done(result)).log_err();
         })?;
     Ok(Running { cancel, reports })
@@ -294,10 +291,10 @@ fn rename(inputs: &[Input], names: &[String]) -> io::Result<Vec<(PathBuf, PathBu
     }
     let mut done: Vec<(PathBuf, PathBuf)> = Vec::new();
     for (from, to) in moves {
-        if let Err(err) = win32::move_new(&from, &to) {
+        if let Err(err) = os::move_new(&from, &to) {
             // Put back what already moved, so a half-done rename doesn't scatter names.
             for (from, to) in done.iter().rev() {
-                win32::move_new(to, from).log_err();
+                os::move_new(to, from).log_err();
             }
             return Err(err);
         }
@@ -345,7 +342,7 @@ mod tests {
         );
 
         // A file that appears after the check is never replaced either.
-        assert!(win32::move_new(&dir.join("a.png"), &dir.join("Trip 02.png")).is_err());
+        assert!(os::move_new(&dir.join("a.png"), &dir.join("Trip 02.png")).is_err());
         assert_eq!(
             fs::read_to_string(dir.join("Trip 02.png")).unwrap(),
             "theirs"

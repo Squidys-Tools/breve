@@ -15,7 +15,6 @@ use windows::Win32::Graphics::Gdi::{
     BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC,
     DeleteObject, GetDIBits, GetObjectW, HBITMAP,
 };
-use windows::Win32::System::Com::COINIT_MULTITHREADED;
 use windows::Win32::UI::Shell::{
     IShellItemImageFactory, SHCreateItemFromParsingName, SIIGBF, SIIGBF_BIGGERSIZEOK,
     SIIGBF_ICONONLY,
@@ -34,7 +33,7 @@ pub type Resolved = (PathBuf, bool, Option<u64>, Option<Arc<RenderImage>>);
 pub fn resolve(paths: Vec<PathBuf>, size: i32) -> async_channel::Receiver<Resolved> {
     let (tx, rx) = async_channel::unbounded();
     std::thread::spawn(move || {
-        crate::win32::with_com(COINIT_MULTITHREADED, || {
+        crate::os::with_mta(|| {
             for path in paths {
                 let meta = path.metadata().ok();
                 let is_dir = meta.as_ref().is_some_and(std::fs::Metadata::is_dir);
@@ -50,13 +49,13 @@ pub fn resolve(paths: Vec<PathBuf>, size: i32) -> async_channel::Receiver<Resolv
 }
 
 /// The picture for `path`, about `size` physical pixels square. Call inside
-/// [`crate::win32::with_com`].
+/// [`crate::os::with_mta`].
 pub fn load(path: &Path, size: i32) -> Option<Arc<RenderImage>> {
     pixels(path, size).map(render)
 }
 
 /// The shell's icon for a parsing name (an AppsFolder id among them), about `size` physical
-/// pixels square. Call inside [`crate::win32::with_com`].
+/// pixels square. Call inside [`crate::os::with_mta`].
 pub fn load_parsing_name(parsing_name: &str, size: i32) -> Option<Arc<RenderImage>> {
     let parsing_name = HSTRING::from(parsing_name);
     shell_pixels(&parsing_name, size, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK).map(render)

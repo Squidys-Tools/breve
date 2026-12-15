@@ -333,7 +333,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
 /// Ask the UI thread for the menu at `at`. The click on the icon (or the notch) lets breve
 /// take the foreground now, so the hidden window takes it, for the menu to take from it.
 unsafe fn open_menu(hwnd: HWND, at: POINT) {
-    let previous = crate::win32::foreground_window();
+    let previous = crate::os::foreground_window();
     unsafe {
         #[expect(
             clippy::let_underscore_must_use,

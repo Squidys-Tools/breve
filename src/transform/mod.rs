@@ -26,17 +26,16 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use crate::os::HWND;
 use gpui::{
     App, AsyncApp, Bounds, Context, Entity, FocusHandle, Global, KeyDownEvent, RenderImage,
     TitlebarOptions, WeakEntity, Window, WindowBackgroundAppearance, WindowBounds, WindowHandle,
     WindowKind, WindowOptions, point, prelude::*, px, size,
 };
 use raw_window_handle::HasWindowHandle;
-use windows::Win32::Foundation::HWND;
-use windows::Win32::System::Com::COINIT_MULTITHREADED;
 
 use crate::log::LogErr;
-use crate::win32::{self, MenuEntry};
+use crate::os::{self, MenuEntry};
 use crate::{Island, frame, icon, log};
 use model::transform::{Action, Kind, actions};
 
@@ -107,8 +106,8 @@ pub struct Panel {
 }
 
 /// The panel's region: its corners are see-through and click-through.
-fn rounded(width: i32, height: i32, scale: f32) -> win32::Clip {
-    win32::Clip::Rounded {
+fn rounded(width: i32, height: i32, scale: f32) -> os::Clip {
+    os::Clip::Rounded {
         width,
         height,
         radius: (RADIUS * scale).round() as i32,
@@ -117,7 +116,7 @@ fn rounded(width: i32, height: i32, scale: f32) -> win32::Clip {
 
 fn hwnd(window: &Window) -> Option<HWND> {
     let handle = HasWindowHandle::window_handle(window).ok()?;
-    win32::hwnd_from_raw(handle.as_raw())
+    os::hwnd_from_raw(handle.as_raw())
 }
 
 /// Open the panel with `paths`, or add them to the one that is open and bring it forward.
@@ -127,7 +126,7 @@ pub fn open(cx: &mut App, island: &Entity<Island>, paths: Vec<PathBuf>) {
             .update(cx, |panel, window, cx| {
                 panel.add(paths.clone(), cx);
                 if let Some(hwnd) = hwnd(window) {
-                    win32::bring_to_front(hwnd);
+                    os::bring_to_front(hwnd);
                 }
             })
             .is_ok()
@@ -138,7 +137,7 @@ pub fn open(cx: &mut App, island: &Entity<Island>, paths: Vec<PathBuf>) {
         return;
     }
     log(&format!("transform {} files", paths.len()));
-    let Some((_, work, scale)) = win32::cursor_monitor() else {
+    let Some((_, work, scale)) = os::cursor_monitor() else {
         return;
     };
     let w = (WIDTH * scale).round() as i32;
@@ -171,12 +170,12 @@ pub fn open(cx: &mut App, island: &Entity<Island>, paths: Vec<PathBuf>) {
     let opened = cx.open_window(options, move |window, cx| {
         let raw = hwnd(window).map_or(0, |hwnd| hwnd.0 as usize);
         if let Some(hwnd) = hwnd(window) {
-            win32::apply_focus_styles(hwnd);
-            win32::bring_to_front(hwnd);
+            os::apply_focus_styles(hwnd);
+            os::bring_to_front(hwnd);
             cx.defer(move |_| {
                 let hwnd = HWND(raw as *mut _);
-                win32::move_window(hwnd, x, y, w, h, true);
-                win32::set_clip(hwnd, rounded(w, h, scale));
+                os::move_window(hwnd, x, y, w, h, true);
+                os::set_clip(hwnd, rounded(w, h, scale));
             });
         }
         let panel = cx.new(|cx| {
@@ -244,7 +243,7 @@ impl Panel {
         let size = (TILE * self.scale).round() as i32;
         let (tx, rx) = async_channel::unbounded();
         std::thread::spawn(move || {
-            win32::with_com(COINIT_MULTITHREADED, || {
+            os::with_mta(|| {
                 let mut renderer = false;
                 for path in new {
                     if !renderer && Kind::of(&path) == Kind::Pdf {
@@ -341,7 +340,7 @@ impl Panel {
                         enabled,
                     })
                     .collect();
-                tx.send_blocking(win32::popup_menu(&entries)).log_err();
+                tx.send_blocking(os::popup_menu(&entries)).log_err();
             });
         if spawned.is_err() {
             return;
@@ -425,7 +424,7 @@ impl Panel {
         let spawned = std::thread::Builder::new()
             .name("breve-transform-add".into())
             .spawn(move || {
-                tx.send_blocking(win32::pick_files()).log_err();
+                tx.send_blocking(os::pick_files()).log_err();
             });
         if spawned.is_err() {
             return;
@@ -454,11 +453,11 @@ impl Panel {
         let raw = hwnd.0 as usize;
         cx.spawn(async move |_, _: &mut AsyncApp| {
             let hwnd = HWND(raw as *mut _);
-            let Some(r) = win32::window_rect(hwnd) else {
+            let Some(r) = os::window_rect(hwnd) else {
                 return;
             };
-            win32::move_window(hwnd, r.left, r.bottom - h, w, h, false);
-            win32::set_clip(hwnd, rounded(w, h, scale));
+            os::move_window(hwnd, r.left, r.bottom - h, w, h, false);
+            os::set_clip(hwnd, rounded(w, h, scale));
         })
         .detach();
     }

@@ -9,8 +9,8 @@ use super::controls::{PAD_Y, button, dot, grid, keep_press, pressable, row, segm
 use super::shortcuts::Shortcuts;
 use super::store::{self, Store};
 use crate::kits::{CATALOG, options};
+use crate::os::hotkey::Slot;
 use crate::settings::Setting;
-use crate::win32::hotkey::Slot;
 use crate::{Island, app_icon, clipboard, config, kits, update};
 use model::icon_choice::Choice;
 use model::kit_options::Values;

@@ -13,12 +13,12 @@ use gpui::{
 
 use crate::icons::{Icon, icon};
 use crate::log::LogErr;
+use crate::os::HWND;
 use model::archive::Verb;
 use model::ledge::Item;
-use windows::Win32::Foundation::HWND;
 
 use crate::island::COLLAPSE_AFTER_RELEASE;
-use crate::win32::{self, DragOutcome};
+use crate::os::{self, DragOutcome};
 use crate::{Island, archive, log};
 
 pub(crate) use menu::{ACTIONS, Action};
@@ -254,7 +254,7 @@ impl Island {
 
     /// A click opens the chip, or picks it (with Ctrl or Shift, or while picking).
     fn click_chip(&mut self, index: usize, cx: &mut Context<Self>) {
-        let held = win32::held_keys();
+        let held = os::held_keys();
         let was_picking = self.ledge.is_picking();
         if self.ledge.click(index, held.ctrl, held.shift)
             && let Some(item) = self.ledge.items().get(index)
@@ -287,7 +287,7 @@ impl Island {
         log(&format!("dragout start {}", names(&items)));
         cx.spawn(async move |this, cx| {
             let paths: Vec<PathBuf> = items.iter().map(|i| i.path.clone()).collect();
-            let outcome = win32::drag_files_out(hwnd, &paths);
+            let outcome = os::drag_files_out(hwnd, &paths);
             this.update(cx, |this, cx| this.finish_drag_out(&items, outcome, cx))
                 .ok();
         })
@@ -330,7 +330,7 @@ impl Island {
 /// borrowed and aborts the process.
 pub(crate) fn open(item: Item) {
     on_thread("breve-open", move || {
-        let opened = win32::open_path(&item.path);
+        let opened = os::open_path(&item.path);
         log(&format!(
             "open {} ({})",
             item.name(),
@@ -345,14 +345,14 @@ pub(crate) fn open(item: Item) {
 /// Explorer, opened on the file's folder with it selected.
 pub(crate) fn show_in_folder(path: PathBuf) {
     on_thread("breve-reveal", move || {
-        if !win32::show_in_folder(&path) {
+        if !os::show_in_folder(&path) {
             eprintln!("breve: could not show {} in its folder", path.display());
         }
     });
 }
 
 /// Windows' share sheet for `paths`, over `hwnd`. From a task: the sheet may call back into
-/// the window's thread before it returns (see [`win32::share::share`]).
+/// the window's thread before it returns (see [`os::share::share`]).
 pub(crate) fn share<T: 'static>(hwnd: Option<HWND>, paths: Vec<PathBuf>, cx: &mut Context<T>) {
     let Some(hwnd) = hwnd.filter(|_| !paths.is_empty()) else {
         return;
@@ -368,7 +368,7 @@ pub(crate) fn share<T: 'static>(hwnd: Option<HWND>, paths: Vec<PathBuf>, cx: &mu
     let raw = hwnd.0 as usize;
     cx.spawn(async move |_, _| {
         log(&format!("share {title}"));
-        if let Err(err) = win32::share::share(HWND(raw as *mut _), title, paths) {
+        if let Err(err) = os::share::share(HWND(raw as *mut _), title, paths) {
             eprintln!("breve: could not open the share sheet: {err}");
         }
     })

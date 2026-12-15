@@ -11,8 +11,8 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use crate::log::LogErr;
-use crate::win32::adverts;
-use crate::win32::bluetooth::{self, BATTERY_NAME, CONTAINER};
+use crate::os::adverts;
+use crate::os::bluetooth::{self, BATTERY_NAME, CONTAINER};
 use model::headset::apple::{self, Scan};
 use model::headset::{Identity, Power};
 use windows::Devices::Bluetooth::Advertisement::BluetoothLEAdvertisementWatcher;

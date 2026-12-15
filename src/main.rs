@@ -52,6 +52,9 @@ mod new_folder;
 #[cfg(windows)]
 mod now_playing;
 #[cfg(windows)]
+#[path = "win32/mod.rs"]
+mod os;
+#[cfg(windows)]
 mod quick_convert;
 #[cfg(windows)]
 mod ring;
@@ -69,8 +72,6 @@ mod tray;
 mod update;
 #[cfg(windows)]
 mod welcome;
-#[cfg(windows)]
-mod win32;
 
 #[cfg(windows)]
 use crate::frame::Mode;

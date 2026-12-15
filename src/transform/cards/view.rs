@@ -43,7 +43,7 @@ impl Cards {
         )
         .on_click(move |_, _, _| {
             let path = opened.clone();
-            std::thread::spawn(move || win32::open_path(&path));
+            std::thread::spawn(move || os::open_path(&path));
         });
         let copy = done.then(|| {
             let glyph = if card.copied { Icon::Tick } else { Icon::Copy };

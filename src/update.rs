@@ -15,8 +15,8 @@ use gpui::{App, Entity};
 
 use crate::autostart::RegString;
 use crate::log::{LogErr, MissingOk};
+use crate::os::http::{self, Response};
 use crate::transform::fetch::{self, Pinned};
-use crate::win32::http::{self, Response};
 use crate::{Island, config, hud, log};
 use model::download::split_url;
 use model::update::{self, EXE, Nightly};

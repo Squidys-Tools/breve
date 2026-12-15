@@ -56,8 +56,12 @@ pub use window::{
 
 use std::ffi::c_void;
 
-use windows::Win32::Foundation::HWND;
-use windows::Win32::System::Com::{COINIT, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize};
+use windows::Win32::System::Com::{
+    COINIT, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, COINIT_MULTITHREADED, CoInitializeEx,
+    CoUninitialize,
+};
+
+pub use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, VIRTUAL_KEY, VK_CONTROL, VK_SHIFT,
@@ -80,6 +84,16 @@ pub fn same_path(a: &std::path::Path, b: &std::path::Path) -> bool {
 pub fn wide(s: impl AsRef<std::ffi::OsStr>) -> Vec<u16> {
     use std::os::windows::ffi::OsStrExt;
     s.as_ref().encode_wide().chain(std::iter::once(0)).collect()
+}
+
+/// `f` on a thread in COM's multithreaded apartment.
+pub fn with_mta<T>(f: impl FnOnce() -> T) -> T {
+    with_com(COINIT_MULTITHREADED, f)
+}
+
+/// `f` on a thread in a single-threaded apartment, as the shell's verbs want.
+pub fn with_sta<T>(f: impl FnOnce() -> T) -> T {
+    with_com(COINIT_APARTMENTTHREADED, f)
 }
 
 /// Run `f` with COM set up on this thread, which a fresh thread doesn't have and the shell's

@@ -10,16 +10,15 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use crate::os::HWND;
 use gpui::{
     Animation, AnimationExt, AnyElement, AnyWindowHandle, AsyncApp, Bounds, ClickEvent, Context,
     FontWeight, ObjectFit, Render, RenderImage, Stateful, TitlebarOptions, Window,
     WindowBackgroundAppearance, WindowBounds, WindowHandle, WindowKind, WindowOptions, div, img,
     linear_color_stop, linear_gradient, point, prelude::*, px, rgb, rgba, size,
 };
-use windows::Win32::Foundation::HWND;
-use windows::Win32::System::Com::COINIT_MULTITHREADED;
 
-use crate::{icon, win32};
+use crate::{icon, os};
 use model::float::Rect;
 use model::transform::Action;
 use model::transform_card::{Headline, Made};
@@ -81,7 +80,7 @@ pub async fn open(
     sources: Vec<PathBuf>,
     cancel: Arc<AtomicBool>,
 ) -> Option<WindowHandle<Cards>> {
-    let (_, work, scale) = win32::cursor_monitor()?;
+    let (_, work, scale) = os::cursor_monitor()?;
     let sources = if action.combines() || action == Action::Rename {
         sources.into_iter().take(1).collect()
     } else {
@@ -113,18 +112,18 @@ pub async fn open(
         window_min_size: Some(size(px(1.0), px(1.0))),
         ..Default::default()
     };
-    let previous = win32::foreground_window();
+    let previous = os::foreground_window();
     let opening = cx.update(|cx| {
         cx.open_window(options, move |window, cx| {
             let hwnd = super::hwnd(window);
             if let Some(hwnd) = hwnd {
-                win32::apply_overlay_styles(hwnd);
+                os::apply_overlay_styles(hwnd);
                 let (raw, previous) = (hwnd.0 as usize, previous.0 as usize);
                 let shape = column_clip(sources.len(), scale, h);
                 cx.defer(move |_| {
-                    win32::move_window(HWND(raw as *mut _), x, y, w, h, true);
-                    win32::set_clip(HWND(raw as *mut _), shape);
-                    win32::restore_foreground(HWND(previous as *mut _));
+                    os::move_window(HWND(raw as *mut _), x, y, w, h, true);
+                    os::set_clip(HWND(raw as *mut _), shape);
+                    os::restore_foreground(HWND(previous as *mut _));
                 });
             }
             cx.new(|cx| {
@@ -164,12 +163,12 @@ fn column_height(n: usize, scale: f32) -> i32 {
 
 /// The cards' region, so the gaps and corners between them are click-through. A column
 /// taller than the window scrolls, which a fixed region can't follow, so it takes it whole.
-fn column_clip(n: usize, scale: f32, window_height: i32) -> win32::Clip {
+fn column_clip(n: usize, scale: f32, window_height: i32) -> os::Clip {
     if column_height(n, scale) > window_height {
-        return win32::Clip::Everything;
+        return os::Clip::Everything;
     }
     let px = |v: f32| (v * scale).round() as i32;
-    win32::Clip::Column {
+    os::Clip::Column {
         width: px(CARD_W),
         height: px(CARD_H),
         tops: (0..n).map(|i| px(i as f32 * (CARD_H + GAP))).collect(),
@@ -194,7 +193,7 @@ impl Cards {
         let big = (CARD_W * self.scale).round() as i32;
         let (tx, rx) = async_channel::unbounded();
         std::thread::spawn(move || {
-            win32::with_com(COINIT_MULTITHREADED, || {
+            os::with_mta(|| {
                 for (i, path) in sources.iter().enumerate() {
                     let aspect = CARD_W / CARD_H;
                     let soft = icon::load_cover(path, 48, aspect, Some(2.5));
@@ -262,7 +261,7 @@ impl Cards {
                     return;
                 }
                 // Cards that opened under a still cursor hear no hover until it moves.
-                if win32::cursor_over(HWND(this.hwnd as *mut _)) {
+                if os::cursor_over(HWND(this.hwnd as *mut _)) {
                     this.wait_to_leave(cx);
                 } else {
                     this.leave(cx);
@@ -309,10 +308,10 @@ impl Cards {
         let Some(Status::Done { output, .. }) = self.cards.get(index).map(|c| &c.status) else {
             return;
         };
-        let (data, owner) = (win32::paste::Data::Files(vec![output.clone()]), self.hwnd);
+        let (data, owner) = (os::paste::Data::Files(vec![output.clone()]), self.hwnd);
         cx.spawn(async move |this, cx: &mut AsyncApp| {
             let put = (cx.background_executor())
-                .spawn(async move { win32::paste::put_owned(&data, HWND(owner as *mut _)) })
+                .spawn(async move { os::paste::put_owned(&data, HWND(owner as *mut _)) })
                 .await;
             this.update(cx, |this, cx| {
                 if let Some(card) = this.cards.get_mut(index) {
@@ -340,15 +339,15 @@ impl Cards {
             return self.leave(cx);
         }
         let (raw, scale) = (self.hwnd, self.scale);
-        let Some(rect) = win32::window_rect(HWND(raw as *mut _)) else {
+        let Some(rect) = os::window_rect(HWND(raw as *mut _)) else {
             return;
         };
         let h = column_height(shown, scale).min(rect.bottom - rect.top);
         let shape = column_clip(shown, scale, h);
         cx.spawn(async move |_, _: &mut AsyncApp| {
             let w = rect.right - rect.left;
-            win32::move_window(HWND(raw as *mut _), rect.left, rect.bottom - h, w, h, false);
-            win32::set_clip(HWND(raw as *mut _), shape);
+            os::move_window(HWND(raw as *mut _), rect.left, rect.bottom - h, w, h, false);
+            os::set_clip(HWND(raw as *mut _), shape);
         })
         .detach();
         cx.notify();

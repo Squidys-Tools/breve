@@ -2,7 +2,7 @@
 //! with its app's icon, title and words. A click opens the app, the × on a hovered one dismisses
 //! it, and Clear empties the lot. While the kit is on, one arriving also passes through the
 //! notch as a glance, unless Windows itself would hold its banner back (Do not disturb, a
-//! full-screen app, the app's banners off). The list comes from `win32::notifications`' thread,
+//! full-screen app, the app's banners off). The list comes from `os::notifications`' thread,
 //! which waits on the notification database and runs only when it changes; the rules are in
 //! `model::notifications`.
 
@@ -16,7 +16,7 @@ use gpui::{
 
 use super::{Card, Effect, Kit, keep_press};
 use crate::icons::{self, Icon};
-use crate::win32::notifications::{self, Event, Watch};
+use crate::os::notifications::{self, Event, Watch};
 use crate::{Island, icon, log};
 use model::glance::{Glance, Key};
 use model::notifications::{Inbox, Notice, ago};

@@ -14,11 +14,11 @@ use std::cell::Cell;
 use std::sync::Arc;
 use std::time::Instant;
 
+use crate::os::HWND;
 use gpui::{
     AnyElement, App, Context, Div, Entity, FontWeight, MouseButton, MouseDownEvent, MouseMoveEvent,
     MouseUpEvent, Pixels, Point, RenderImage, ScrollHandle, div, point, prelude::*, px, rgba,
 };
-use windows::Win32::Foundation::HWND;
 
 use crate::booking::Booking;
 use crate::frame::Glass;

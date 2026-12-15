@@ -20,7 +20,7 @@ use windows::core::{PCWSTR, w};
 
 use crate::command::Command;
 use crate::log::LogErr;
-use crate::win32::process;
+use crate::os::process;
 
 const CLASS: PCWSTR = w!("breve.inbox");
 /// The class a topsy install's inbox answers to, from before the app was Breve.

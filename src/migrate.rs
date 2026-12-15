@@ -18,8 +18,8 @@ use model::clipboard::{Content, Entry};
 
 use crate::autostart::{self, RUN_KEY, RegString};
 use crate::log::{LogErr, MissingOk};
-use crate::win32::registry::{Key, check};
-use crate::win32::{inbox, same_path};
+use crate::os::registry::{Key, check};
+use crate::os::{inbox, same_path};
 use crate::{config, update};
 use model::update::EXE;
 
@@ -292,7 +292,7 @@ fn copy_values(src: &Key, dst: &Key) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::win32::wide;
+    use crate::os::wide;
     use windows::Win32::System::Registry::{HKEY_CURRENT_USER, REG_DWORD, RegDeleteTreeW};
 
     struct Scratch(String);
@@ -346,7 +346,7 @@ mod tests {
             RegString::new(&dst.0, "Text").value().as_deref(),
             Some("hello")
         );
-        assert_eq!(crate::win32::user_dword(&dst.0, "Count"), Some(42));
+        assert_eq!(crate::os::user_dword(&dst.0, "Count"), Some(42));
         assert_eq!(
             RegString::new(&format!("{}\\Droplets", dst.0), "weather")
                 .value()

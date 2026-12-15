@@ -9,7 +9,7 @@ use gpui::{AnyElement, Context, Div, ScrollEvent, Window, div, prelude::*, px};
 
 use crate::island::PEEK_LINGER;
 use crate::kits::{self, Effect, Kit};
-use crate::{Island, Mode, frame, glance, hud, now_playing, settings, update, win32};
+use crate::{Island, Mode, frame, glance, hud, now_playing, os, settings, update};
 use model::media;
 use model::open_cause::OpenCause;
 use model::pager::Page;
@@ -171,7 +171,7 @@ impl Island {
             }
             Some(hud::Effect::Done) if self.mode != Mode::Peek => cx.notify(),
             Some(hud::Effect::Done)
-                if self.resting() != Mode::Peek && self.hwnd.is_some_and(win32::cursor_over) =>
+                if self.resting() != Mode::Peek && self.hwnd.is_some_and(os::cursor_over) =>
             {
                 // Being looked at: back to the plain peek, which folds once the cursor leaves.
                 self.set_mode(Mode::Peek, cx);
@@ -204,9 +204,7 @@ impl Island {
             Mode::Open => {}
             _ if self.hud.is_shown() => {}
             // Being looked at: keep the peek, sized to what it now shows.
-            Mode::Peek if self.hwnd.is_some_and(win32::cursor_over) => {
-                self.set_mode(Mode::Peek, cx)
-            }
+            Mode::Peek if self.hwnd.is_some_and(os::cursor_over) => self.set_mode(Mode::Peek, cx),
             _ => {
                 let resting = self.resting();
                 if self.mode == resting && resting != Mode::Peek {

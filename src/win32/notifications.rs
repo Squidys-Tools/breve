@@ -29,7 +29,7 @@ use windows::core::{HSTRING, PWSTR};
 
 use crate::icon;
 use crate::log::LogErr;
-use crate::win32::{shell, user_dword, with_com};
+use crate::os::{shell, user_dword, with_com};
 use model::notifications::{Notice, do_not_disturb};
 
 /// Writes come in bursts; the list is read once they have been quiet this long.

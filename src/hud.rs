@@ -11,7 +11,7 @@ use crate::autostart::RegString;
 use crate::frame::{Mode, PEEK};
 use crate::icons::{self, Icon};
 use crate::log::LogErr;
-use crate::win32::{battery, brightness, keys, volume};
+use crate::os::{battery, brightness, keys, volume};
 use crate::{Island, config, log};
 use model::archive::Verb;
 use model::hud::{Battery, BatteryWatch, Hud, Lock, LockKey, Power, SEGMENTS, Saver, lit};

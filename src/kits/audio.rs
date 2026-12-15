@@ -1,6 +1,6 @@
 //! The Audio card, after Droppy's Audio Control: a row per app playing through the output
 //! device, with its icon, its name and level over a thin volume bar, and a mute button. The list is
-//! `model::mixer`; the sessions come from `win32::mixer`'s thread, which starts when the kit is
+//! `model::mixer`; the sessions come from `os::mixer`'s thread, which starts when the kit is
 //! switched on or the open notch first opens with it on, stops when it is switched off, and costs nothing
 //! between events.
 
@@ -14,8 +14,8 @@ use gpui::{
 use super::{Card, Kit, keep_press};
 use crate::icons::{self, Icon};
 use crate::log::LogErr;
+use crate::os::mixer::{Event, Watch};
 use crate::transform::widgets::{Look, slider_with};
-use crate::win32::mixer::{Event, Watch};
 use crate::{Island, icon};
 use model::mixer::{App, Mixer};
 

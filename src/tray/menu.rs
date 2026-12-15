@@ -7,17 +7,17 @@
 
 use std::sync::Arc;
 
+use crate::os::HWND;
 use gpui::{
     AnyWindowHandle, App, Context, FocusHandle, Global, KeyDownEvent, RenderImage, Subscription,
     Window, WindowHandle,
 };
-use windows::Win32::Foundation::HWND;
 
 use super::TrayEvent;
 use super::lines::{HEADER_ICON, Item, Line, WIDTH, height, lines};
 use crate::frame::{Frame, Popup, Shape, open_window, when_open};
 use crate::kits::MenuItem;
-use crate::{app_icon, clipboard, log, win32};
+use crate::{app_icon, clipboard, log, os};
 use model::menu;
 
 /// What the menu shows, read once as it opens.
@@ -79,7 +79,7 @@ pub(crate) fn open(
             .update(cx, |menu, _, cx| menu.close(Hand::Leave, cx))
             .ok();
     }
-    let Some((work, scale)) = win32::monitor_at(at) else {
+    let Some((work, scale)) = os::monitor_at(at) else {
         return;
     };
     let counts = Counts {
@@ -113,7 +113,7 @@ pub(crate) fn open(
         },
         move |hwnd, frame, window, cx| {
             if let Some(hwnd) = hwnd {
-                win32::bring_to_front(hwnd);
+                os::bring_to_front(hwnd);
             }
             let focus = cx.focus_handle();
             window.focus(&focus, cx);
@@ -147,7 +147,7 @@ pub(crate) fn open(
         }
         Err(err) => {
             eprintln!("breve: could not open the menu: {err}");
-            win32::restore_foreground(HWND(previous as *mut _));
+            os::restore_foreground(HWND(previous as *mut _));
         }
     });
 }
@@ -193,7 +193,7 @@ impl Menu {
     fn deactivated(&mut self, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
             this.update(cx, |menu, cx| {
-                let front = win32::foreground_window();
+                let front = os::foreground_window();
                 if menu.hwnd != Some(front) {
                     menu.close(Hand::Leave, cx);
                 }
@@ -210,7 +210,7 @@ impl Menu {
         self.closed = true;
         self._activation = None;
         match hand {
-            Hand::Back => win32::restore_foreground(HWND(self.previous as *mut _)),
+            Hand::Back => os::restore_foreground(HWND(self.previous as *mut _)),
             Hand::Keep => super::hold_foreground(),
             Hand::Leave => {}
         }

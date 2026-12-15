@@ -12,7 +12,7 @@ use windows::Win32::UI::Shell::{
 };
 use windows::core::{GUID, HSTRING, Interface, Result};
 
-use crate::win32::with_com;
+use crate::os::with_com;
 
 /// `name` in the known folder `folder`, if the folder can be found.
 pub fn in_folder(folder: &GUID, name: &str) -> Option<PathBuf> {

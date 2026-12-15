@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use sha2::{Digest, Sha256};
 
 use crate::log::{LogErr, MissingOk};
-use crate::win32::http::{self, Streamed};
+use crate::os::http::{self, Streamed};
 pub use model::download::ModelStatus as Status;
 use model::download::{self, Reply, Start, Ticker};
 

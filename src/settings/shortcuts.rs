@@ -5,8 +5,8 @@ use gpui::{Context, Div, Stateful};
 
 use super::controls::{button, pressable};
 use super::page::{Effect, State};
-use crate::win32::hotkey::Slot;
-use crate::{Island, launcher, quick_convert, win32};
+use crate::os::hotkey::Slot;
+use crate::{Island, launcher, os, quick_convert};
 use model::hotkey::{DEFAULT, Heard, Hotkey, LAUNCHER_DEFAULT, Recorded, Refused};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -85,13 +85,13 @@ impl Shortcuts {
             Some(_) | None => Some(slot),
         };
         self.problem = None;
-        win32::hotkey::record(self.recording.is_some());
+        os::hotkey::record(self.recording.is_some());
     }
 
     fn stop(&mut self) {
         if self.recording.take().is_some() {
             self.problem = None;
-            win32::hotkey::record(false);
+            os::hotkey::record(false);
         }
     }
 

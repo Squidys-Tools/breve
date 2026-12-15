@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use gpui::{Bounds, IntoElement, Styled, canvas, fill, point, px, rgb};
 
-use crate::win32::meter::Meter;
+use crate::os::meter::Meter;
 use model::levels::{self, BARS, Levels};
 
 /// Ink for a bar with no art to take a colour from.

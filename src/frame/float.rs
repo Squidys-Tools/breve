@@ -3,7 +3,7 @@
 use gpui::App;
 
 use super::{Frame, MENU_FLOOR, MENU_RADIUS, Place, STASH_FLOOR};
-use crate::win32;
+use crate::os;
 
 impl Frame {
     /// The same glass, floating: the stash's window, placed with [`Frame::float_at`].
@@ -64,7 +64,7 @@ impl Frame {
         else {
             return;
         };
-        let Some(r) = win32::window_rect(hwnd) else {
+        let Some(r) = os::window_rect(hwnd) else {
             return;
         };
         let moved_to = (r.left, r.top);

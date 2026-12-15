@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::log::LogErr;
+use crate::os::{self, bluetooth};
 use crate::update::VERSION;
-use crate::win32::{self, bluetooth};
 use model::headset::{Dump, issue_url};
 
 const PLAYBOOK: &str = include_str!("../../.github/devices/PLAYBOOK.md");
@@ -35,7 +35,7 @@ pub fn start() {
 pub fn run() {
     let dump = Dump {
         breve: VERSION.to_owned(),
-        windows: win32::sysinfo::windows_build().unwrap_or_default(),
+        windows: os::sysinfo::windows_build().unwrap_or_default(),
         devices: bluetooth::dump()
             .into_iter()
             .filter(|device| device.is_audio())
@@ -60,7 +60,7 @@ pub fn run() {
         return;
     }
     crate::log("add my headset: no agent CLI, opening an issue");
-    win32::open_path(Path::new(&issue_url(REPO, &dump)));
+    os::open_path(Path::new(&issue_url(REPO, &dump)));
 }
 
 /// `%LOCALAPPDATA%\breve\add-headset`, rewritten each time.
