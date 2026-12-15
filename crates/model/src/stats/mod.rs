@@ -1,12 +1,12 @@
 //! The system stats kit's rules: CPU usage and network speed from two samples of running totals,
-//! memory and disk in use, the rolling history the CPU graph draws, and how they read on the card.
+//! memory and disk in use, the rolling histories the graphs draw, and how they read on the card.
 
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 /// How often the card samples while it is on screen.
 pub const INTERVAL: Duration = Duration::from_secs(1);
-/// Points the CPU graph keeps.
+/// Points each graph keeps.
 pub const CAPACITY: usize = 40;
 /// A previous sample older than this is from before the card was last put away: the next one
 /// is a fresh baseline, not a long average.
@@ -134,17 +134,6 @@ pub fn speed(bytes_per_second: f64) -> String {
     }
 }
 
-/// How long the machine has been up, in its two largest units: "3d 4h", "5h 12m", "12m".
-pub fn uptime(up: Duration) -> String {
-    let minutes = up.as_secs() / 60;
-    let (days, hours, minutes) = (minutes / 1440, minutes / 60 % 24, minutes % 60);
-    match (days, hours) {
-        (0, 0) => format!("{minutes}m"),
-        (0, _) => format!("{hours}h {minutes}m"),
-        _ => format!("{days}d {hours}h"),
-    }
-}
-
 /// A fraction as a whole percent, without the sign: "31".
 pub fn percent(fraction: f32) -> String {
     let percent = (fraction.clamp(0.0, 1.0) * 100.0).round() as u32;
@@ -187,6 +176,16 @@ impl History {
     }
 }
 
+/// The speed the network graph's top stands for: a little over the fastest either way, and never
+/// under a trickle's worth, so background chatter stays low.
+pub fn network_ceiling(down: &History, up: &History) -> f32 {
+    let fastest = down.values().chain(up.values()).fold(0.0f32, f32::max);
+    (fastest * 1.15).max(QUIET)
+}
+
+/// A rate no busier than background chatter, in bytes a second.
+const QUIET: f32 = 32.0 * 1024.0;
+
 /// A running total's last sample, to measure the next against while it is fresh.
 #[derive(Clone, Copy, Debug, Default)]
 struct Baseline<T>(Option<(T, Instant)>);
@@ -208,7 +207,6 @@ pub struct Reading {
     pub memory: Option<Capacity>,
     pub disk: Option<Capacity>,
     pub traffic: Option<Traffic>,
-    pub uptime: Option<Duration>,
 }
 
 /// What the card shows, kept between openings.
@@ -221,8 +219,9 @@ pub struct Stats {
     memory: Option<Capacity>,
     disk: Option<Capacity>,
     rate: Option<Rate>,
-    uptime: Option<Duration>,
     cpu_history: History,
+    down_history: History,
+    up_history: History,
 }
 
 impl Stats {
@@ -250,10 +249,11 @@ impl Stats {
             && let Some(rate) = rate(before, traffic, elapsed)
         {
             self.rate = Some(rate);
+            self.down_history.push(rate.down as f32);
+            self.up_history.push(rate.up as f32);
         }
         self.memory = reading.memory.or(self.memory);
         self.disk = reading.disk.or(self.disk);
-        self.uptime = reading.uptime.or(self.uptime);
     }
 
     /// The CPU's last usage, if two samples have been taken.
@@ -274,12 +274,13 @@ impl Stats {
         self.rate
     }
 
-    pub fn uptime(&self) -> Option<Duration> {
-        self.uptime
-    }
-
     pub fn cpu_history(&self) -> &History {
         &self.cpu_history
+    }
+
+    /// Download and upload speeds, in bytes a second.
+    pub fn network_history(&self) -> (&History, &History) {
+        (&self.down_history, &self.up_history)
     }
 }
 

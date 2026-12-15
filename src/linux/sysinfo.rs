@@ -1,11 +1,10 @@
-//! The system's CPU times, memory, home disk, network traffic and uptime from `/proc` and
+//! The system's CPU times, memory, home disk and network traffic from `/proc` and
 //! `statvfs`, for the stats kit. Each is a small read, fine on the UI thread.
 
 use std::ffi::CString;
 use std::io;
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
-use std::time::Duration;
 
 use model::stats::{Capacity, CpuTimes, Reading, Traffic, net_dev};
 
@@ -17,7 +16,6 @@ pub fn reading() -> Reading {
         memory: memory().log_err(),
         disk: disk().log_err(),
         traffic: traffic().log_err(),
-        uptime: uptime().log_err(),
     }
 }
 
@@ -86,12 +84,4 @@ fn traffic() -> io::Result<Traffic> {
             received: sum.received.saturating_add(traffic.received),
             sent: sum.sent.saturating_add(traffic.sent),
         }))
-}
-
-fn uptime() -> io::Result<Duration> {
-    let text = std::fs::read_to_string("/proc/uptime")?;
-    let seconds: f64 = (text.split_whitespace().next())
-        .and_then(|seconds| seconds.parse().ok())
-        .ok_or(io::ErrorKind::InvalidData)?;
-    Ok(Duration::from_secs_f64(seconds.max(0.0)))
 }

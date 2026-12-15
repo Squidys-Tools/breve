@@ -130,14 +130,14 @@ fn speeds_keep_two_or_three_figures() {
 }
 
 #[test]
-fn uptime_shows_its_two_largest_units() {
-    assert_eq!(uptime(Duration::from_secs(59)), "0m");
-    assert_eq!(uptime(Duration::from_secs(12 * 60)), "12m");
-    assert_eq!(uptime(Duration::from_secs(5 * 3600 + 12 * 60)), "5h 12m");
-    assert_eq!(
-        uptime(Duration::from_secs(3 * 86_400 + 4 * 3600 + 59)),
-        "3d 4h"
-    );
+fn network_ceiling_follows_the_fastest_way_over_a_floor() {
+    let (mut down, mut up) = (History::default(), History::default());
+    assert_eq!(network_ceiling(&down, &up), QUIET);
+    down.push(1_000.0);
+    up.push(2_000.0);
+    assert_eq!(network_ceiling(&down, &up), QUIET, "chatter stays low");
+    down.push(1_000_000.0);
+    assert!((network_ceiling(&down, &up) - 1_150_000.0).abs() < 1.0);
 }
 
 #[test]
@@ -244,6 +244,9 @@ fn speed_is_measured_over_the_time_between_samples() {
             up: 500.0
         })
     );
+    let (down, up) = stats.network_history();
+    assert_eq!(down.values().collect::<Vec<_>>(), [1_500.0]);
+    assert_eq!(up.values().collect::<Vec<_>>(), [500.0]);
     // An interface went away: its bytes leave the totals.
     stats.sample(traffic(100, 100), start + Duration::from_secs(3));
     assert_eq!(stats.rate(), Some(Rate::default()));

@@ -1,7 +1,5 @@
-//! The system's CPU times, memory, home disk, network traffic and uptime, for the stats kit.
+//! The system's CPU times, memory, home disk and network traffic, for the stats kit.
 //! Each is one cheap kernel call, fine on the UI thread. And Windows' build, for reports.
-
-use std::time::Duration;
 
 use windows::Win32::Foundation::{ERROR_NOT_FOUND, FILETIME};
 use windows::Win32::NetworkManagement::IpHelper::{
@@ -10,9 +8,7 @@ use windows::Win32::NetworkManagement::IpHelper::{
 use windows::Win32::NetworkManagement::Ndis::IfOperStatusUp;
 use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 use windows::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW};
-use windows::Win32::System::SystemInformation::{
-    GetTickCount64, GlobalMemoryStatusEx, MEMORYSTATUSEX,
-};
+use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
 use windows::Win32::System::Threading::GetSystemTimes;
 use windows::core::{HSTRING, w};
 
@@ -26,8 +22,6 @@ pub fn reading() -> Reading {
         memory: memory().log_err(),
         disk: disk().log_err(),
         traffic: traffic().log_err(),
-        // SAFETY: no arguments.
-        uptime: Some(Duration::from_millis(unsafe { GetTickCount64() })),
     }
 }
 
