@@ -19,6 +19,15 @@ Keep this honest: remove a gap you close, add one you find and leave.
   The launcher finds app icons in the hicolor theme and `pixmaps` only, not the desktop's icon theme; it
   leaves out terminal apps and desktop actions, and a shortcut changed in breve's settings never reaches the
   portal, which keeps the keys it first offered.
+- **Lock screen** (Linux, `breve --lock`). Compositors with `ext-session-lock-v1` only (Sway, Hyprland, niri,
+  river, labwc, COSMIC); not GNOME or KDE. Tested live on a headless Sway with one and two outputs, one of them
+  scaled, and a fake MPRIS player; not on real hardware, other compositors, a laptop lid, fingerprint or other
+  PAM prompts (only the password is answered), or a keyboard layout besides US. Nothing starts it by itself: bind
+  it or point an idle daemon at it. The player shows only its card (no lyrics, queue or Pomodoro and Stay Awake
+  cards, which Droppy's lock screen has); the backdrop is the track's art or a plain gradient, never the
+  wallpaper; the clock is 24-hour and English; the pointer is the compositor's default. The password is held in a
+  `String` that is overwritten when cleared but not locked in memory. If breve dies while locked the session stays
+  locked, as the protocol says; another locker (or `breve --lock` from a VT) takes over.
 - **Jiggle.** Real jiggle thresholds are untuned (tested only with synthetic input). The ledge takes files only,
   by choice: a jiggled text or link drag still opens the stash (the hook can't tell what is being dragged), the
   drop target refuses the payload at once, the stash closes itself, and further jiggles of that drag are ignored
@@ -141,7 +150,7 @@ Keep this honest: remove a gap you close, add one you find and leave.
 - **Idle CPU** is ~1–2% of a core on a busy machine, not close to 0%, and the cause was never found; see
   [Measurements](../operations/measurements.md).
 - **Kits** are compiled into breve: there is no way to load one someone else built. Unlike Droppy's, none can
-  show on the lock screen: Windows lets no app draw there. Options are switches and choices only, no text.
+  show on the lock screen: Windows lets no app draw there, and on Linux the lock screen is breve's own and shows the player only. Options are switches and choices only, no text.
 - **Updates.** A nightly trusts what it downloads over HTTPS from the GitHub release, and the `SHA256SUMS` beside
   it comes from the same release: nothing is signed, so a tampered release would be installed. The check thread
   sleeps 4 hours at a time, so after the PC sleeps the next check can come late.

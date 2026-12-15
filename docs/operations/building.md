@@ -15,10 +15,10 @@ A cold build of GPUI takes about 10 minutes in a fresh worktree.
 On Linux, the port is under way: the whole app builds and its tests run, which is what CI's `linux` job
 checks, and the [known gaps](../internals/known-gaps.md) list what is missing there. `rust-toolchain.toml`
 names the Windows GNU channel, which rustup refuses there, so override it, and install what GPUI's Wayland and
-X11 backends link against:
+X11 backends link against, and the lock screen's PAM:
 
 ```sh
-sudo apt-get install libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev libfontconfig-dev libfreetype-dev
+sudo apt-get install libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev libfontconfig-dev libfreetype-dev libpam0g-dev
 RUSTUP_TOOLCHAIN=stable cargo test --workspace
 RUSTUP_TOOLCHAIN=stable cargo run
 ```
