@@ -10,8 +10,10 @@ scrolls, with a peek of the next row showing.
 - **Focus mode**: a focus or break timer. Pick *Focus* or *Break*, set the minutes with − and + while it is
   stopped, then play. When the time is up you hear a chime and the notch says so for a moment, even with the
   notch folded away; the timer is then ready for the other one.
-- **System stats**: how busy the processor is and how much memory is in use, each with a graph of the last
-  minute or so.
+- **System stats**: how busy the processor is, with a graph of the last 40 seconds; how much memory and disk
+  space is in use (the disk your home folder is on), each turning amber at 80% and red at 90%; how fast the
+  network is downloading and uploading; and how long the computer has been on. The network speed counts your
+  network cards only, so a VPN or a virtual machine's adapter doesn't count the same traffic twice.
 - **Weather**: the temperature and conditions where you are, today's high and low, and the next few hours.
 - **Audio**: a volume bar for every app playing sound, after Droppy's Audio Control. Drag along an app's bar to
   set its volume, or click the speaker beside it to mute it; moving a muted app's bar unmutes it. It is the

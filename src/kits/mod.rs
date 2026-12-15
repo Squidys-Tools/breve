@@ -19,6 +19,7 @@ pub(crate) mod magnify;
 mod notifications;
 pub(crate) mod options;
 mod page;
+mod panel;
 mod peek_line;
 pub(crate) mod spotless;
 mod stats;

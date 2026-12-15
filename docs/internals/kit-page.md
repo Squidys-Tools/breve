@@ -39,6 +39,10 @@ Decisions behind [Kits](../user/kits.md). Each card is a [kit](kits.md) in
 - **Card motion reads the clock.** GPUI's `with_animation` has no window access from a card, so Stay Awake uses it
   only to ask for frames while something moves; the card works out where its motion is from `Instant::now()`
   against the rules in `model::stay_awake::motion`. Nothing is drawn once it settles.
+- **The network speed counts hardware only.** Filter drivers, virtual switches, VPN tunnels and bridges report
+  the bytes of the card under them again, so Windows counts interfaces flagged as hardware and not as filters,
+  and Linux those with a `device` under `/sys/class/net`. A VPN's traffic still counts once, on the card it
+  leaves through; traffic between the machine and its own VMs doesn't.
 - **Stay Awake is a power request**, not `SetThreadExecutionState`, which belongs to a thread and would need one
   kept alive. The request (system and display required) is held only while on: pausing, stopping, switching the
   kit off and quitting all close it. Like a video player's, it doesn't stop lid close or Sleep.
