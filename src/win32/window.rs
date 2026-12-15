@@ -491,3 +491,6 @@ pub fn window_kind(
 
 /// [`cursor_over`] asks Windows where the cursor is: nothing to note.
 pub fn note_hover(_hwnd: HWND, _hovered: bool) {}
+
+/// The mouse hook watches the top edge on Windows: nothing to note.
+pub fn note_edge(_hwnd: HWND, _at_edge: bool, _pressed: bool) {}

@@ -14,6 +14,7 @@ use model::float::Rect;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
 use super::HWND;
+use super::hook::HookEvent;
 use crate::log::LogErr;
 
 thread_local! {
@@ -31,6 +32,8 @@ thread_local! {
     static ISLAND_NEXT: Cell<bool> = const { Cell::new(false) };
     static ISLAND: Cell<Option<(HWND, AnyWindowHandle)>> = const { Cell::new(None) };
     static ISLAND_WIDTH: Cell<f32> = const { Cell::new(0.0) };
+    /// Whether the pointer (or a drag) was last seen on the folded island's top row.
+    static AT_EDGE: Cell<bool> = const { Cell::new(false) };
 }
 
 /// Lets the calls below reach GPUI's windows.
@@ -216,7 +219,7 @@ pub fn move_window(hwnd: HWND, _x: i32, _y: i32, w: i32, h: i32, _raise: bool) {
     later(hwnd, move |window| {
         let scale = window.scale_factor();
         let width = w as f32 / scale;
-        if ISLAND.get().is_some_and(|(island, _)| island == hwnd) {
+        if is_island(hwnd) {
             ISLAND_WIDTH.set(width);
         }
         window.resize(size(px(width), px(h as f32 / scale)));
@@ -241,6 +244,8 @@ pub fn set_clip(hwnd: HWND, clip: Clip) {
             )
         };
         match clip {
+            // The folded island keeps its row at the top of the screen to catch the pointer.
+            Clip::Nothing if is_island(hwnd) => window.set_input_region(None),
             Clip::Nothing => window.set_input_region(Some(&[])),
             Clip::Everything => window.set_input_region(None),
             Clip::Rounded { width, height, .. } | Clip::Column { width, height, .. } => {
@@ -281,6 +286,18 @@ pub fn note_hover(hwnd: HWND, hovered: bool) {
             set.remove(&hwnd);
         }
     });
+}
+
+/// The folded island's paint saw the pointer, or a drag, arrive on its row or leave it: the
+/// top edge, as the Windows hook reports it.
+pub fn note_edge(hwnd: HWND, at_edge: bool, pressed: bool) {
+    if is_island(hwnd) && AT_EDGE.replace(at_edge) != at_edge {
+        super::hook::send(HookEvent::Edge { at_edge, pressed });
+    }
+}
+
+fn is_island(hwnd: HWND) -> bool {
+    ISLAND.get().is_some_and(|(island, _)| island == hwnd)
 }
 
 pub fn window_rect(_hwnd: HWND) -> Option<Rect> {

@@ -13,13 +13,14 @@ scripts/check.ps1          # fmt, clippy, the full test suite and structure: the
 A cold build of GPUI takes about 10 minutes in a fresh worktree.
 
 On Linux, the port is under way: the whole app builds and its tests run, which is what CI's `linux` job
-checks, but most features answer as missing there. `rust-toolchain.toml` names the Windows GNU channel, which
-rustup refuses there, so override it, and install what GPUI's Wayland and X11 backends link against:
+checks, and the [known gaps](../internals/known-gaps.md) list what is missing there. `rust-toolchain.toml`
+names the Windows GNU channel, which rustup refuses there, so override it, and install what GPUI's Wayland and
+X11 backends link against:
 
 ```sh
 sudo apt-get install libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev libfontconfig-dev libfreetype-dev
 RUSTUP_TOOLCHAIN=stable cargo test --workspace
-BREVE_IDLE=peek RUSTUP_TOOLCHAIN=stable cargo run   # the notch can't be reached from the top edge yet
+RUSTUP_TOOLCHAIN=stable cargo run
 ```
 
 The island needs a Wayland compositor with `wlr-layer-shell` (Sway, Hyprland, KDE, COSMIC; not GNOME).
