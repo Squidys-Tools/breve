@@ -5,7 +5,7 @@ runs the same gates as `scripts/check.ps1` (`scripts/check-structure.ps1`, `carg
 `-D warnings` on all targets, the full `cargo test`, each across the workspace), in release, then builds the exe.
 A second job, `linux`, runs clippy and the tests across the workspace on Ubuntu, so the Linux port can't
 regress; there `breve` itself is still a stub that says it runs on Windows only. It installs software Vulkan
-(`mesa-vulkan-drivers`) and Xvfb so the glass crate's tests draw and read a screen for real
+(`mesa-vulkan-drivers`), Xvfb and libxcb (x11rb links it once GPUI turns on its XCB support) so the glass crate's tests draw and read a screen for real
 (`BREVE_LIVE_TESTS=1` makes a missing GPU or display a failure; `scripts/check-glass-linux.sh` does the same locally).
 When it fails, read its log (`gh run view <id> --log-failed`) and fix the cause. `main` is kept green, so a
 failure on a branch is that branch's.

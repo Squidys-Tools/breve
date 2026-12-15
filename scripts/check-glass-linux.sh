@@ -3,7 +3,7 @@
 # the shader and Xvfb for the X11 screen read. A missing GPU or display fails instead of skipping.
 #
 # Usage: scripts/check-glass-linux.sh
-# Needs: mesa-vulkan-drivers and xvfb (apt install mesa-vulkan-drivers xvfb).
+# Needs: mesa-vulkan-drivers, xvfb and libxcb1-dev (apt install mesa-vulkan-drivers xvfb libxcb1-dev).
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
