@@ -66,3 +66,8 @@ Win32, and the decisions that follow from it.
   each window override-redirect there, so no window manager places or focuses it, and moves none and cuts no
   input region itself: `src/linux/x11.rs` does both over an X connection of its own, and gives a palette or menu
   the keyboard with `SetInputFocus`, since `_NET_ACTIVE_WINDOW` is ignored for an override-redirect window.
+- **https goes through `curl`.** WinHTTP is the system's own client on Windows; on Linux the system's `curl`
+  plays that part, run without following redirects (`src/linux/http.rs`), so no TLS stack is compiled in.
+  Transform's tools are Linux builds pinned beside the Windows ones: FFmpeg's only pinnable static build comes
+  gzipped alone with ffprobe as a second download, and ImageMagick's AppImage unpacks itself with
+  `--appimage-extract` into `squashfs-root`, whose `AppRun` sets its library paths before running `magick`.
