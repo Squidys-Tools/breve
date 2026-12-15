@@ -646,6 +646,7 @@ name = "breve"
 version = "0.1.0"
 dependencies = [
  "async-channel",
+ "breve-glass",
  "breve-model",
  "flate2",
  "gemm",
@@ -663,6 +664,7 @@ dependencies = [
  "sevenz-rust2",
  "sha2 0.10.9",
  "tar",
+ "wayland-backend",
  "wayland-client",
  "wayland-protocols-wlr",
  "windows 0.62.2",

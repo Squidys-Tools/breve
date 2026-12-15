@@ -12,7 +12,7 @@ mod autostart;
 #[cfg(windows)]
 mod backdrop;
 #[cfg(target_os = "linux")]
-#[path = "linux/backdrop.rs"]
+#[path = "linux/backdrop/mod.rs"]
 mod backdrop;
 mod booking;
 mod clipboard;

@@ -4,6 +4,7 @@
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::ffi::c_void;
+use std::ptr::NonNull;
 
 use gpui::layer_shell::{Anchor, KeyboardInteractivity, Layer, LayerShellOptions};
 use gpui::popup::{PopupAnchor, PopupConstraintAdjustment, PopupGravity, PopupOptions};
@@ -11,7 +12,7 @@ use gpui::{
     AnyWindowHandle, App, AsyncApp, Bounds, Pixels, Point, Window, WindowKind, point, px, size,
 };
 use model::float::Rect;
-use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+use raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle};
 
 use super::HWND;
 use super::hook::HookEvent;
@@ -34,6 +35,8 @@ thread_local! {
     static ISLAND_WIDTH: Cell<f32> = const { Cell::new(0.0) };
     /// Whether the pointer (or a drag) was last seen on the folded island's top row.
     static AT_EDGE: Cell<bool> = const { Cell::new(false) };
+    /// GPUI's `wl_display`, once a window on Wayland has been seen.
+    static DISPLAY: Cell<Option<NonNull<c_void>>> = const { Cell::new(None) };
 }
 
 /// Lets the calls below reach GPUI's windows.
@@ -60,6 +63,11 @@ pub fn hwnd_of(window: &Window) -> Option<HWND> {
         _ => return None,
     };
     WINDOWS.with_borrow_mut(|windows| windows.insert(hwnd, window.window_handle()));
+    if let Ok(display) = HasDisplayHandle::display_handle(window)
+        && let RawDisplayHandle::Wayland(display) = display.as_raw()
+    {
+        DISPLAY.set(Some(display.display));
+    }
     SCALE.set(window.scale_factor());
     if ISLAND_NEXT.take() {
         ISLAND.set(Some((hwnd, window.window_handle())));
@@ -296,7 +304,12 @@ pub fn note_edge(hwnd: HWND, at_edge: bool, pressed: bool) {
     }
 }
 
-fn is_island(hwnd: HWND) -> bool {
+/// GPUI's Wayland display, for a surface of breve's own beside its windows.
+pub(crate) fn wayland_display() -> Option<NonNull<c_void>> {
+    DISPLAY.get()
+}
+
+pub(crate) fn is_island(hwnd: HWND) -> bool {
     ISLAND.get().is_some_and(|(island, _)| island == hwnd)
 }
 
