@@ -5,7 +5,7 @@
 pub(crate) use on_linux::pick_file;
 
 #[cfg(not(target_os = "linux"))]
-pub(super) use elsewhere::{HEIGHT, LockPage};
+pub(super) use elsewhere::HEIGHT;
 #[cfg(target_os = "linux")]
 pub(super) use on_linux::{HEIGHT, LockPage};
 
@@ -187,9 +187,6 @@ mod elsewhere {
     use crate::settings::page::State;
 
     pub(in crate::settings) const HEIGHT: f32 = 0.0;
-
-    #[derive(Default)]
-    pub(in crate::settings) struct LockPage;
 
     impl State {
         pub(in crate::settings) fn reload_lock(&mut self) {}

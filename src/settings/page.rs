@@ -6,7 +6,9 @@ use gpui::{Context, Div, FontWeight, MouseButton, div, prelude::*, px, rgb, rgba
 
 use super::about::about;
 use super::controls::{PAD_Y, button, dot, grid, keep_press, pressable, row, segments, switch};
-use super::lock::{HEIGHT as LOCK_HEIGHT, LockPage};
+use super::lock::HEIGHT as LOCK_HEIGHT;
+#[cfg(target_os = "linux")]
+use super::lock::LockPage;
 use super::shortcuts::Shortcuts;
 use super::store::{self, Store};
 use crate::kits::{CATALOG, options};
@@ -88,6 +90,7 @@ pub struct State {
     pub(super) options: Vec<Values>,
     pub(super) store: Store,
     pub(super) shortcuts: Shortcuts,
+    #[cfg(target_os = "linux")]
     pub(super) lock: LockPage,
 }
 
@@ -102,6 +105,7 @@ impl Default for State {
             options: Vec::new(),
             store: Store::default(),
             shortcuts: Shortcuts::default(),
+            #[cfg(target_os = "linux")]
             lock: LockPage::default(),
         }
     }
