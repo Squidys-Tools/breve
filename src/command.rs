@@ -6,6 +6,7 @@ use std::ffi::OsString;
 
 use gpui::Context;
 
+use crate::kits::{magnify, spotless};
 use crate::settings::Setting;
 use crate::tray::{self, TrayEvent};
 use crate::{Island, Mode, log, os};
@@ -31,14 +32,22 @@ pub(crate) enum Command {
     Launcher,
     /// Open the clipboard palette.
     Clipboard,
+    /// Put Magnify's glass up, or away if it is up.
+    Magnify,
+    /// Lock the keyboard with Spotless, for the minutes it is set to.
+    Spotless,
 }
 
 impl Command {
     /// Whether applying it opens a window meant to take the foreground itself.
     pub(crate) fn opens_focused_window(self) -> bool {
         match self {
-            Command::Launcher | Command::Clipboard => true,
-            Command::Open(_) | Command::Fold | Command::Set(_, _) | Command::Tray(_) => false,
+            Command::Launcher | Command::Clipboard | Command::Magnify => true,
+            Command::Open(_)
+            | Command::Fold
+            | Command::Set(_, _)
+            | Command::Tray(_)
+            | Command::Spotless => false,
         }
     }
 
@@ -59,6 +68,8 @@ impl Command {
             ["lock"] => Command::Tray(TrayEvent::Lock),
             ["launcher"] => Command::Launcher,
             ["clipboard"] => Command::Clipboard,
+            ["magnify"] => Command::Magnify,
+            ["spotless"] => Command::Spotless,
             ["set", setting, value] => {
                 let setting = Setting::ALL.into_iter().find(|s| s.id() == *setting)?;
                 let on = match *value {
@@ -103,6 +114,20 @@ impl Command {
                 island.on_tray(TrayEvent::Clipboard(previous), cx);
             }
             Command::Clipboard => log("clipboard command ignored: clipboard history is off"),
+            Command::Magnify if island.kits.is_on("magnify") => {
+                island.update_kit(cx, |magnify: &mut magnify::State, _, cx| {
+                    magnify.toggle(cx);
+                    None
+                });
+            }
+            Command::Magnify => log("magnify command ignored: its kit is off"),
+            Command::Spotless if island.kits.is_on("spotless") => {
+                island.update_kit(cx, |spotless: &mut spotless::State, _, cx| {
+                    spotless.start(cx);
+                    None
+                });
+            }
+            Command::Spotless => log("spotless command ignored: its kit is off"),
         }
     }
 }
@@ -152,6 +177,8 @@ mod tests {
         assert_eq!(parse("fold"), Some(Command::Fold));
         assert_eq!(parse("launcher"), Some(Command::Launcher));
         assert_eq!(parse("clipboard"), Some(Command::Clipboard));
+        assert_eq!(parse("magnify"), Some(Command::Magnify));
+        assert_eq!(parse("spotless"), Some(Command::Spotless));
         assert_eq!(
             parse("clear-ledge"),
             Some(Command::Tray(TrayEvent::ClearLedge))

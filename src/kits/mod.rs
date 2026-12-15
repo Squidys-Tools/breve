@@ -11,13 +11,16 @@ mod audio;
 mod calendar;
 mod catalog;
 mod checksum;
+mod cleaner;
 mod focus;
 mod launcher;
 mod lyrics;
+pub(crate) mod magnify;
 mod notifications;
 pub(crate) mod options;
 mod page;
 mod peek_line;
+pub(crate) mod spotless;
 mod stats;
 mod stay_awake;
 #[cfg(test)]
@@ -448,6 +451,9 @@ mod tests {
         assert!(state.get_mut::<notifications::State>().is_some());
         assert!(state.get_mut::<ai_stats::State>().is_some());
         assert!(state.get_mut::<launcher::State>().is_some());
+        assert!(state.get_mut::<cleaner::State>().is_some());
+        assert!(state.get_mut::<spotless::State>().is_some());
+        assert!(state.get_mut::<magnify::State>().is_some());
     }
 
     #[test]

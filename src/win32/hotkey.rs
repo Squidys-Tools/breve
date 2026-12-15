@@ -27,6 +27,7 @@ use model::hotkey::{Heard, Hotkey, Recorder};
 pub enum Slot {
     QuickConvert,
     Launcher,
+    Magnify,
 }
 
 impl Slot {
@@ -34,6 +35,7 @@ impl Slot {
         match self {
             Slot::QuickConvert => 0,
             Slot::Launcher => 1,
+            Slot::Magnify => 2,
         }
     }
 
@@ -41,6 +43,7 @@ impl Slot {
         match self {
             Slot::QuickConvert => "Quick convert",
             Slot::Launcher => "launcher",
+            Slot::Magnify => "Magnify",
         }
     }
 
@@ -48,14 +51,19 @@ impl Slot {
         match self {
             Slot::QuickConvert => "breve-quick-convert-hotkey",
             Slot::Launcher => "breve-launcher-hotkey",
+            Slot::Magnify => "breve-magnify-hotkey",
         }
     }
 }
 
 /// Each slot's registering thread's id, while there is one.
-static ARMED: Mutex<[Option<u32>; 2]> = Mutex::new([None, None]);
+static ARMED: Mutex<[Option<u32>; 3]> = Mutex::new([None, None, None]);
 /// Each slot's last registration was refused: another app has the keys.
-static TAKEN: [AtomicBool; 2] = [AtomicBool::new(false), AtomicBool::new(false)];
+static TAKEN: [AtomicBool; 3] = [
+    AtomicBool::new(false),
+    AtomicBool::new(false),
+    AtomicBool::new(false),
+];
 /// The recording hook's thread, its recorder, and where what it hears goes.
 static RECORDING: Mutex<Option<u32>> = Mutex::new(None);
 static RECORDER: Mutex<Option<Recorder>> = Mutex::new(None);

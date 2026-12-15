@@ -5,6 +5,7 @@
 pub mod apps;
 pub mod battery;
 pub mod brightness;
+pub mod cleaner;
 pub mod clipboard;
 pub mod clock;
 pub mod displays;
@@ -18,6 +19,7 @@ mod hook;
 pub mod hotkey;
 pub mod http;
 pub mod inbox;
+pub mod inputlock;
 pub mod keys;
 pub mod location;
 pub mod meter;
@@ -26,6 +28,7 @@ pub mod notifications;
 pub mod paste;
 pub mod power;
 pub mod process;
+pub mod screen;
 pub mod sendto;
 pub mod share;
 mod shell;
@@ -48,8 +51,8 @@ pub use shell::{
 pub use window::{
     Capsule, Clip, apply_focus_styles, apply_overlay_styles, attach, cursor_monitor, cursor_over,
     foreground_window, fullscreen_over, hwnd_of, monitor_at, monitor_top_center, move_window,
-    move_window_under, note_edge, note_hover, restore_foreground, round_corners, set_acrylic,
-    set_clip, set_visible, window_kind, window_rect,
+    move_window_under, note_edge, note_hover, place_veil, restore_foreground, round_corners,
+    set_acrylic, set_clip, set_visible, veil_kind, window_kind, window_rect,
 };
 pub(crate) use window::{is_island, wayland_display};
 

@@ -8,6 +8,7 @@
 
 mod host;
 mod lens;
+pub(crate) use lens::snapshot;
 mod live;
 
 use windows::Win32::Foundation::HWND;

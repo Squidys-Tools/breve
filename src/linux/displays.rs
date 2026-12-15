@@ -7,3 +7,5 @@ pub fn changes() -> async_channel::Receiver<()> {
 pub fn primary_top_center() -> Option<((i32, i32), f32)> {
     None
 }
+
+pub use super::window::all_displays as all;

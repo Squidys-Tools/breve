@@ -273,6 +273,12 @@ impl State {
             {
                 rows.push(self.launcher_row(cx));
             }
+            if section == Section::General
+                && setting == Setting::QuickConvert
+                && self.lineup.contains("magnify")
+            {
+                rows.push(self.magnify_row(cx));
+            }
         }
         if section == Section::General {
             let choices = Choice::ALL.map(|icon| (icon, icon.label().into()));
@@ -315,6 +321,15 @@ impl State {
             "App launcher",
             self.shortcut_line(Slot::Launcher, true),
             self.shortcut_button(Slot::Launcher, cx),
+        )
+    }
+
+    /// Magnify's shortcut, while its kit is on.
+    fn magnify_row(&self, cx: &mut Context<Island>) -> Div {
+        row(
+            "Magnify",
+            self.shortcut_line(Slot::Magnify, true),
+            self.shortcut_button(Slot::Magnify, cx),
         )
     }
 

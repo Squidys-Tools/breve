@@ -6,6 +6,7 @@ pub mod apps;
 pub mod battery;
 pub mod bluetooth;
 pub mod brightness;
+pub mod cleaner;
 pub mod clipboard;
 pub mod clock;
 mod dialog;
@@ -20,6 +21,7 @@ mod hook;
 pub mod hotkey;
 pub mod http;
 pub mod inbox;
+pub mod inputlock;
 pub mod keys;
 pub mod location;
 mod menu;
@@ -31,6 +33,7 @@ mod picker;
 pub mod power;
 pub mod process;
 pub mod registry;
+pub mod screen;
 pub mod sendto;
 pub mod share;
 mod shell;
@@ -38,6 +41,7 @@ pub mod shortcut;
 pub mod sound;
 pub mod sysinfo;
 pub mod thumbnail;
+mod veil;
 pub mod volume;
 mod window;
 
@@ -48,6 +52,7 @@ pub use menu::{Entry as MenuEntry, popup as popup_menu};
 pub use picker::pick_files;
 pub use process::window_exe;
 pub use shell::{app_name, exe_description, move_new, open_path, show_in_folder};
+pub use veil::{place_veil, veil_kind};
 pub use window::{
     Capsule, Clip, apply_focus_styles, apply_overlay_styles, attach, cursor_monitor, cursor_over,
     foreground_window, fullscreen_over, monitor_at, monitor_top_center, move_window,

@@ -35,6 +35,17 @@ pub const DEFAULT: Hotkey = Hotkey {
     key: b'F' as u32,
 };
 
+/// Magnify's shortcut: Alt+Shift+M, a combination no app is likely to use.
+pub const MAGNIFY_DEFAULT: Hotkey = Hotkey {
+    mods: Mods {
+        ctrl: false,
+        alt: true,
+        shift: true,
+        win: false,
+    },
+    key: b'M' as u32,
+};
+
 /// The launcher's shortcut until the user changes it.
 pub const LAUNCHER_DEFAULT: Hotkey = Hotkey {
     mods: Mods {

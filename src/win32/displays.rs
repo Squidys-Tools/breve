@@ -6,9 +6,11 @@
 
 use std::sync::OnceLock;
 
+use windows::Win32::Foundation::RECT;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    GetMonitorInfoW, MONITOR_DEFAULTTOPRIMARY, MONITORINFO, MonitorFromPoint,
+    EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITOR_DEFAULTTOPRIMARY, MONITORINFO,
+    MonitorFromPoint,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
@@ -20,6 +22,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::w;
 
 use crate::log::LogErr;
+use model::float::Rect;
 
 static CHANGES: OnceLock<async_channel::Sender<()>> = OnceLock::new();
 
@@ -107,4 +110,55 @@ pub fn primary_top_center() -> Option<((i32, i32), f32)> {
     }
     let r = info.rcMonitor;
     Some((((r.left + r.right) / 2, r.top), dpi as f32 / 96.0))
+}
+
+/// Every monitor: its whole area in physical screen pixels, and its scale factor. GPUI's own
+/// ids don't name them on Windows, so each is placed by its position.
+pub fn all(_cx: &gpui::App) -> Vec<(Option<gpui::DisplayId>, Rect, f32)> {
+    unsafe extern "system" fn collect(
+        monitor: HMONITOR,
+        _: HDC,
+        _: *mut RECT,
+        into: LPARAM,
+    ) -> windows::core::BOOL {
+        // SAFETY: `into` is the `Vec` `all` passed, alive until `EnumDisplayMonitors` returns.
+        let monitors = unsafe { &mut *(into.0 as *mut Vec<HMONITOR>) };
+        monitors.push(monitor);
+        true.into()
+    }
+    let mut monitors: Vec<HMONITOR> = Vec::new();
+    unsafe {
+        EnumDisplayMonitors(
+            None,
+            None,
+            Some(collect),
+            LPARAM((&raw mut monitors) as isize),
+        )
+    }
+    .ok()
+    .log_err();
+    monitors
+        .into_iter()
+        .filter_map(|monitor| {
+            let mut info = MONITORINFO {
+                cbSize: size_of::<MONITORINFO>() as u32,
+                ..Default::default()
+            };
+            let (mut dpi, mut _dpi_y) = (96u32, 96u32);
+            unsafe {
+                if !GetMonitorInfoW(monitor, &mut info).as_bool() {
+                    return None;
+                }
+                GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi, &mut _dpi_y).log_err();
+            }
+            let r = info.rcMonitor;
+            let area = Rect {
+                left: r.left,
+                top: r.top,
+                right: r.right,
+                bottom: r.bottom,
+            };
+            Some((None, area, dpi as f32 / 96.0))
+        })
+        .collect()
 }
