@@ -1,6 +1,6 @@
 //! The Emoji picker kit, after Droppy's: its shortcut (Alt+Shift+E unless changed) opens the
 //! launcher on its emoji page, and the launcher lists "Emojis" while it is on. It has no card;
-//! its one option is the skin tone emoji are offered in. The page is `launcher::emoji`.
+//! its options are the skin tone and the grid's columns. The page is `launcher::emoji`.
 
 use gpui::{Context, Task};
 
@@ -9,23 +9,34 @@ use crate::Island;
 use crate::launcher::{emoji, palette};
 use model::kit_options::{Kind, Opt, Values};
 
-/// In `model::emoji::Tone::ALL`'s order; a choice is saved by its label.
-pub(super) const OPTIONS: &[Opt] = &[Opt {
-    key: "tone",
-    label: "Skin tone",
-    line: "For the emoji that come in tones",
-    kind: Kind::Choice {
-        choices: &[
-            "Yellow",
-            "Light",
-            "Medium-light",
-            "Medium",
-            "Medium-dark",
-            "Dark",
-        ],
-        chosen: 0,
+/// The tones in `model::emoji::Tone::ALL`'s order; a choice is saved by its label.
+pub(super) const OPTIONS: &[Opt] = &[
+    Opt {
+        key: "tone",
+        label: "Skin tone",
+        line: "For the emoji that come in tones",
+        kind: Kind::Choice {
+            choices: &[
+                "Yellow",
+                "Light",
+                "Medium-light",
+                "Medium",
+                "Medium-dark",
+                "Dark",
+            ],
+            chosen: 0,
+        },
     },
-}];
+    Opt {
+        key: "columns",
+        label: "Columns",
+        line: "Fewer for larger emoji",
+        kind: Kind::Choice {
+            choices: &["6", "7", "8", "9", "10"],
+            chosen: 2,
+        },
+    },
+];
 
 #[derive(Default)]
 pub struct State {
@@ -59,7 +70,7 @@ impl Kit for State {
     }
 
     fn configure(&mut self, values: &Values) {
-        emoji::set_tone(values.get("tone"));
+        emoji::configure(values.get("tone"), 6 + values.get("columns"));
     }
 }
 

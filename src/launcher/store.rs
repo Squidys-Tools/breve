@@ -1,5 +1,5 @@
-//! The launcher's favorites and frecency, and how often each emoji was picked, read once and kept
-//! beside its index. Scripted runs have no cache folder; there they live in memory only.
+//! The launcher's favorites and frecency, and the emoji pinned and how often each was picked, read
+//! once and kept beside its index. Scripted runs have no cache folder; there they live in memory only.
 
 use std::path::Path;
 use std::sync::{Mutex, OnceLock};
@@ -14,6 +14,7 @@ struct Store {
     frecency: Frecency,
     /// By each emoji's default-tone glyph.
     emoji: Frecency,
+    emoji_pins: Favorites,
 }
 
 static STORE: OnceLock<Mutex<Store>> = OnceLock::new();
@@ -42,6 +43,29 @@ pub(crate) fn record(id: &str, now: u64) {
 
 pub(crate) fn emoji_frecency() -> Frecency {
     lock().emoji.clone()
+}
+
+pub(crate) fn emoji_pins() -> Favorites {
+    lock().emoji_pins.clone()
+}
+
+/// Pin or unpin the emoji `id`; whether it is pinned now.
+pub(crate) fn toggle_emoji_pin(id: &str) -> bool {
+    let mut store = lock();
+    let pinned = store.emoji_pins.toggle(id);
+    save("emoji-pins.json", &store.emoji_pins.to_json());
+    pinned
+}
+
+/// Move a pinned emoji by `delta` places; false when it is not pinned.
+pub(crate) fn move_emoji_pin(id: &str, delta: isize) -> bool {
+    let mut store = lock();
+    if !store.emoji_pins.contains(id) {
+        return false;
+    }
+    store.emoji_pins.move_by(id, delta);
+    save("emoji-pins.json", &store.emoji_pins.to_json());
+    true
 }
 
 pub(crate) fn record_emoji(id: &str, now: u64) {
@@ -77,6 +101,7 @@ fn load() -> Store {
         favorites: read(&folder.join("favorites.json"), Favorites::from_json),
         frecency: read(&folder.join("frecency.json"), Frecency::from_json),
         emoji: read(&folder.join("emoji.json"), Frecency::from_json),
+        emoji_pins: read(&folder.join("emoji-pins.json"), Favorites::from_json),
     }
 }
 

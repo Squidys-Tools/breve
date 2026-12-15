@@ -29,11 +29,13 @@ pub(crate) static SHORTCUT: KitShortcut =
 /// The launcher's row that turns to the emoji page, listed while the kit is on.
 pub(crate) const ID: &str = "breve:emoji";
 
-/// The skin tone, as the kit's option has it.
+/// The skin tone and the grid's columns, as the kit's options have them.
 static TONE: AtomicUsize = AtomicUsize::new(0);
+static COLUMNS: AtomicUsize = AtomicUsize::new(view::COLUMNS_DEFAULT);
 
-pub(crate) fn set_tone(tone: usize) {
+pub(crate) fn configure(tone: usize, columns: usize) {
     TONE.store(tone, Ordering::Relaxed);
+    COLUMNS.store(columns, Ordering::Relaxed);
 }
 
 /// Whether the kit is on: its shortcut is registered exactly then.
@@ -41,12 +43,13 @@ pub(crate) fn enabled() -> bool {
     SHORTCUT.is_on()
 }
 
-/// Two rows of the most used.
-const FREQUENT: usize = 2 * view::COLUMNS;
+/// How many of the most used break ties in a search.
+const USED: usize = 100;
 
 /// The emoji page's state, while the launcher shows it.
 pub(super) struct Picker {
     catalog: Catalog,
+    layout: view::Layout,
     query: String,
     /// The listed emoji, as indexes into the catalog, in the grid's cell order.
     cells: Vec<usize>,
@@ -66,10 +69,11 @@ impl Picker {
     pub(super) fn new(back: bool) -> Picker {
         let mut picker = Picker {
             catalog: Catalog::new(Tone::at(TONE.load(Ordering::Relaxed))),
+            layout: view::Layout::new(COLUMNS.load(Ordering::Relaxed)),
             query: String::new(),
             cells: Vec::new(),
             blocks: Vec::new(),
-            grid: Grid::new(view::COLUMNS, []),
+            grid: Grid::new(1, []),
             lines: Vec::new(),
             selected: 0,
             scroll: ScrollHandle::new(),
@@ -77,25 +81,32 @@ impl Picker {
             cursor_y: Spring::new(0.0, SpringConfig::ISLAND),
             back,
         };
-        picker.refilter();
+        picker.refilter(None);
         picker
     }
 
-    fn refilter(&mut self) {
-        let frequent = store::emoji_frecency().top(now(), FREQUENT);
-        let frequent: Vec<&str> = frequent.iter().map(String::as_str).collect();
-        self.blocks = self.catalog.listed(&self.query, &frequent);
+    /// List what the query finds. `held`: keep the selection on that emoji (its default-tone
+    /// glyph) where it is still listed, as after pinning it; else start from the top.
+    fn refilter(&mut self, held: Option<&str>) {
+        let used = store::emoji_frecency().top(now(), USED);
+        let used: Vec<&str> = used.iter().map(String::as_str).collect();
+        let pins = store::emoji_pins();
+        let pins: Vec<&str> = pins.ids().iter().map(String::as_str).collect();
+        let columns = self.layout.columns;
+        self.blocks = self.catalog.listed(&self.query, &pins, &used, 2 * columns);
         self.cells = (self.blocks.iter())
             .flat_map(|block| block.emojis.iter().copied())
             .collect();
-        self.grid = Grid::new(
-            view::COLUMNS,
-            self.blocks.iter().map(|block| block.emojis.len()),
-        );
-        self.lines = self.grid.lines(view::HEADER, view::CELL);
-        self.scroll.set_offset(point(px(0.0), px(0.0)));
-        self.selected = 0;
-        self.aim(true);
+        self.grid = Grid::new(columns, self.blocks.iter().map(|block| block.emojis.len()));
+        self.lines = self.grid.lines(view::HEADER, self.layout.pitch);
+        let at = held.and_then(|id| {
+            (0..self.cells.len()).find(|&cell| self.emoji(cell).is_some_and(|emoji| emoji.id == id))
+        });
+        if at.is_none() {
+            self.scroll.set_offset(point(px(0.0), px(0.0)));
+        }
+        self.selected = at.unwrap_or(0);
+        self.aim(at.is_none());
     }
 
     pub(super) fn emoji(&self, cell: usize) -> Option<&Emoji> {
@@ -104,12 +115,13 @@ impl Picker {
 
     /// Point the highlight at the selected cell, at once with `snap`, and scroll it into view.
     fn aim(&mut self, snap: bool) {
-        let top = self.grid.top(self.selected, view::HEADER, view::CELL);
-        let left = self.grid.column(self.selected) as f32 * view::CELL;
+        let pitch = self.layout.pitch;
+        let top = self.grid.top(self.selected, view::HEADER, pitch);
+        let left = self.grid.column(self.selected) as f32 * pitch;
         self.cursor_x.set_target(left);
         self.cursor_y.set_target(top);
         // Far away, the grid jumps; a highlight flying in from off screen won't.
-        if snap || (self.cursor_y.target - self.cursor_y.value).abs() > 4.0 * view::CELL {
+        if snap || (self.cursor_y.target - self.cursor_y.value).abs() > 4.0 * pitch {
             for spring in [&mut self.cursor_x, &mut self.cursor_y] {
                 spring.value = spring.target;
                 spring.velocity = 0.0;
@@ -126,8 +138,8 @@ impl Picker {
         };
         let target = if wanted_top < offset {
             wanted_top
-        } else if top + view::CELL > offset + view::GRID {
-            top + view::CELL - view::GRID
+        } else if top + pitch > offset + view::GRID {
+            top + pitch - view::GRID
         } else {
             return;
         };
@@ -189,6 +201,32 @@ impl Palette {
         });
     }
 
+    /// Pin the selected emoji, or unpin it; the selection stays on it.
+    pub(super) fn pin_emoji(&mut self, cx: &mut Context<Self>) {
+        let Some(picker) = self.emoji.as_mut() else {
+            return;
+        };
+        let Some(id) = picker.emoji(picker.selected).map(|emoji| emoji.id) else {
+            return;
+        };
+        store::toggle_emoji_pin(id);
+        picker.refilter(Some(id));
+        cx.notify();
+    }
+
+    fn move_emoji_pin(&mut self, delta: isize, cx: &mut Context<Self>) {
+        let Some(picker) = self.emoji.as_mut() else {
+            return;
+        };
+        let Some(id) = picker.emoji(picker.selected).map(|emoji| emoji.id) else {
+            return;
+        };
+        if store::move_emoji_pin(id, delta) {
+            picker.refilter(Some(id));
+            cx.notify();
+        }
+    }
+
     pub(super) fn hover_emoji(&mut self, cell: usize, cx: &mut Context<Self>) {
         if let Some(picker) = self.emoji.as_mut()
             && picker.selected != cell
@@ -211,7 +249,15 @@ impl Palette {
         let ctrl = key.modifiers.control;
         let command = ctrl || key.modifiers.alt || key.modifiers.platform;
         let altgr = ctrl && key.modifiers.alt && !key.modifiers.platform;
-        let page = (view::GRID / view::CELL) as usize;
+        let page = (view::GRID / picker.layout.pitch) as usize;
+        if ctrl && key.modifiers.shift {
+            match key.key.as_str() {
+                "f" => return self.pin_emoji(cx),
+                "up" => return self.move_emoji_pin(-1, cx),
+                "down" => return self.move_emoji_pin(1, cx),
+                _ => {}
+            }
+        }
         let step = match key.key.as_str() {
             "left" => Some(Move::Left),
             "right" => Some(Move::Right),
@@ -259,7 +305,7 @@ impl Palette {
                 _ => return,
             },
         }
-        picker.refilter();
+        picker.refilter(None);
         cx.notify();
     }
 }

@@ -17,3 +17,6 @@ Decisions behind the [app launcher](../user/launcher.md).
 - **On Linux the emoji are pictures** drawn with swash from Noto Color Emoji. GPUI's text falls back through
   cosmic-text's list, where DejaVu Sans comes first and draws many smileys in outline, and GPUI won't take a
   font without Latin letters as a text's own family.
+- **Emoji keywords are CLDR's English annotations**, generated into `crates/model/src/emoji/keywords.txt` by
+  `scripts/gen-emoji-keywords.sh` (Unicode-3.0 licence, like the `emojis` crate's data). They are looked up by
+  glyph without U+FE0F, so rerun the script after bumping `emojis` or new emoji go without keywords.

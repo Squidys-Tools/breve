@@ -15,15 +15,16 @@ the launcher to put it higher the next time.
 
 With the **Emoji picker** kit on (it is off to begin with; turn it on in the [Kit Store](kits.md#the-kit-store)),
 the launcher has an emoji search too. Press **Alt+Shift+E** for it straight away, or type "emoji" in the
-launcher and open **Emojis**; **Esc** goes back to the apps. Type to search by name ("red heart") or by the
-`:shortcodes:` chat apps use ("joy"); the arrows move through the grid, and the emoji you pick most come
-first.
+launcher and open **Emojis**; **Esc** goes back to the apps. Type to search by name ("red heart"), by the
+`:shortcodes:` chat apps use ("joy") or by everyday words ("lol", "party"); the arrows move through the grid,
+and the emoji you pick most come first.
 
 - **Enter** types the emoji where you were, without touching the clipboard.
 - **Ctrl+C** (or Ctrl+Enter) copies it instead.
+- **Ctrl+Shift+F** pins it to the top of the grid, or unpins it; **Ctrl+Shift+↑/↓** reorders your pins.
 
 Its shortcut is changed beside the launcher's, and the kit's settings choose the skin tone of the emoji that
-come in tones. On Linux, Enter copies the emoji, since Wayland lets no app type into another; paste it with
+come in tones and how many columns the grid has. On Linux, Enter copies the emoji, since Wayland lets no app type into another; paste it with
 Ctrl+V.
 
 ## Changing the shortcut

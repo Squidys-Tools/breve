@@ -11,26 +11,54 @@ use super::Picker;
 use crate::clipboard::view::{DIM, TEXT};
 use crate::icons::{Icon, icon};
 use crate::launcher::palette::Palette;
+use crate::launcher::store;
 use crate::launcher::view::{
     FOOTER, KEYCAP, LIST, MUTED, SECTION, SOFT, WIDTH, keycap, search_bar,
 };
 use crate::os;
 use model::emoji::grid::Line;
 
-pub(super) const COLUMNS: usize = 12;
-pub(super) const CELL: f32 = 56.0;
-pub(super) const HEADER: f32 = 30.0;
+/// Columns to begin with; the kit's option sets 6 to 10.
+pub(super) const COLUMNS_DEFAULT: usize = 8;
+pub(super) const HEADER: f32 = 32.0;
 /// The grid's height above the footer.
 pub(super) const GRID: f32 = LIST;
-const GLYPH: f32 = 30.0;
+/// Around the grid and between its tiles.
+const INSET: f32 = 16.0;
+const GAP: f32 = 8.0;
+/// A tile's fill, and the ring and fill of the selected one.
+const TILE: u32 = 0xffffff0a;
+const RING: u32 = 0xffffffb3;
+const LIT: u32 = 0xffffff1f;
+const RADIUS: f32 = 14.0;
 /// The colour emoji font, for text: left to fallback, some come from a text font in outline.
 const FONT: &str = if cfg!(windows) {
     "Segoe UI Emoji"
 } else {
     "Noto Color Emoji"
 };
-/// Centres the columns in the launcher.
-const INSET: f32 = (WIDTH - COLUMNS as f32 * CELL) / 2.0;
+/// The tiles' size for a number of columns: square, filling the launcher's width.
+#[derive(Clone, Copy)]
+pub(super) struct Layout {
+    pub(super) columns: usize,
+    cell: f32,
+    /// A tile and the gap after it.
+    pub(super) pitch: f32,
+    glyph: f32,
+}
+
+impl Layout {
+    pub(super) fn new(columns: usize) -> Layout {
+        let columns = columns.clamp(6, 10);
+        let cell = (WIDTH - 2.0 * INSET - GAP * (columns - 1) as f32) / columns as f32;
+        Layout {
+            columns,
+            cell,
+            pitch: cell + GAP,
+            glyph: (cell * 0.5).clamp(26.0, 44.0),
+        }
+    }
+}
 
 /// Its name as a label: CLDR names are lowercase.
 fn title(name: &str) -> String {
@@ -80,25 +108,27 @@ impl Palette {
         let Some(picker) = self.emoji.as_ref() else {
             return empty();
         };
+        let layout = picker.layout;
         let scroll_top = (-f32::from(picker.scroll.offset().y)).max(0.0);
-        let mut children = vec![
+        let at_cursor = || {
             div()
                 .absolute()
                 .left(px(INSET + picker.cursor_x.value))
                 .top(px(picker.cursor_y.value))
-                .size(px(CELL))
-                .rounded(px(12.0))
-                .bg(rgba(SOFT))
-                .into_any_element(),
-        ];
+                .size(px(layout.cell))
+                .rounded(px(RADIUS))
+        };
+        // The selection slides under the tiles' glass and rings the one it is on.
+        let mut children = vec![at_cursor().bg(rgba(LIT)).into_any_element()];
         let shown = (picker.lines.iter()).filter(|(_, top)| {
-            *top + CELL >= scroll_top - CELL && *top <= scroll_top + GRID + CELL
+            *top + layout.pitch >= scroll_top - layout.pitch
+                && *top <= scroll_top + GRID + layout.pitch
         });
         for &(line, top) in shown {
             match line {
                 Line::Header { block } => {
-                    let label = picker.blocks[block].section.label();
-                    children.push(header(label, top));
+                    let block = &picker.blocks[block];
+                    children.push(header(block.section.label(), block.emojis.len(), top));
                 }
                 Line::Row { first, end } => {
                     for cell in first..end {
@@ -107,7 +137,13 @@ impl Palette {
                 }
             }
         }
-        let height = picker.grid.height(HEADER, CELL);
+        children.push(
+            at_cursor()
+                .border_2()
+                .border_color(rgba(RING))
+                .into_any_element(),
+        );
+        let height = picker.grid.height(HEADER, layout.pitch) + INSET;
         div()
             .id("emoji-grid")
             .absolute()
@@ -117,13 +153,7 @@ impl Palette {
             .h(px(GRID))
             .overflow_y_scroll()
             .track_scroll(&picker.scroll)
-            .child(
-                div()
-                    .relative()
-                    .w_full()
-                    .h(px(height.max(1.0)))
-                    .children(children),
-            )
+            .child(div().relative().w_full().h(px(height)).children(children))
             .into_any_element()
     }
 
@@ -135,19 +165,24 @@ impl Palette {
         first: usize,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let layout = picker.layout;
         let glyph = picker.emoji(cell).map_or("", |emoji| emoji.glyph);
-        let side = (GLYPH * self.scale).round() as u32;
+        let side = (layout.glyph * self.scale).round() as u32;
         div()
             .id(("emoji", cell))
             .absolute()
-            .left(px(INSET + (cell - first) as f32 * CELL))
+            .left(px(INSET + (cell - first) as f32 * layout.pitch))
             .top(px(top))
-            .size(px(CELL))
+            .size(px(layout.cell))
             .flex()
             .items_center()
             .justify_center()
-            .rounded(px(12.0))
-            .child(drawn(glyph, GLYPH, side))
+            .rounded(px(RADIUS))
+            .bg(rgba(TILE))
+            .border_1()
+            .border_color(rgba(0))
+            .hover(|tile| tile.border_color(rgba(0xffffff33)))
+            .child(drawn(glyph, layout.glyph, side))
             .on_mouse_move(cx.listener(move |this, _: &MouseMoveEvent, _, cx| {
                 this.hover_emoji(cell, cx);
             }))
@@ -214,9 +249,14 @@ impl Palette {
                 },
             ))
         });
-        let divider = copy
-            .is_some()
-            .then(|| div().w(px(1.0)).h(px(18.0)).bg(rgba(KEYCAP)));
+        let pinned = selected.is_some_and(|emoji| store::emoji_pins().contains(emoji.id));
+        let pin = action(
+            "emoji-pin",
+            if pinned { "Unpin" } else { "Pin" },
+            &["Ctrl", "\u{21e7}", "F"],
+        )
+        .on_click(cx.listener(|this, _, _, cx| this.pin_emoji(cx)));
+        let divider = || div().w(px(1.0)).h(px(18.0)).bg(rgba(KEYCAP));
         let pill = div()
             .h(px(32.0))
             .flex_none()
@@ -226,8 +266,13 @@ impl Palette {
             .bg(rgba(SOFT))
             .text_size(px(13.0))
             .child(enter)
-            .children(divider)
-            .children(copy);
+            .children(
+                copy.map(|copy| [divider().into_any_element(), copy.into_any_element()])
+                    .into_iter()
+                    .flatten(),
+            )
+            .child(divider())
+            .child(pin);
         div()
             .absolute()
             .bottom_0()
@@ -263,19 +308,27 @@ fn drawn(glyph: &str, size: f32, side: u32) -> AnyElement {
     }
 }
 
-fn header(label: &'static str, top: f32) -> AnyElement {
+/// A section's heading, and how many emoji are under it.
+fn header(label: &'static str, count: usize, top: f32) -> AnyElement {
     div()
         .absolute()
         .top(px(top))
-        .left(px(INSET + 6.0))
+        .left(px(INSET + 2.0))
         .h(px(HEADER))
         .flex()
         .items_end()
-        .pb(px(4.0))
+        .gap(px(6.0))
+        .pb(px(8.0))
         .text_size(px(12.0))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(rgba(SECTION))
         .child(label)
+        .child(
+            div()
+                .font_weight(FontWeight::NORMAL)
+                .text_color(rgba(MUTED))
+                .child(SharedString::from(count.to_string())),
+        )
         .into_any_element()
 }
 

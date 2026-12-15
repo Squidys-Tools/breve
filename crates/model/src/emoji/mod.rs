@@ -1,9 +1,16 @@
-//! The emoji picker's rules: which emoji it offers and in what tone, how a query finds them, and
-//! the sections it lists them in. How the arrows move through them is [`grid`].
+//! The emoji picker's rules: which emoji it offers and in what tone, how a query finds them by
+//! name, shortcode and CLDR keyword, and the sections it lists them in. How the arrows move through
+//! them is [`grid`].
 
 pub mod grid;
 
+use std::collections::HashMap;
+
 use emojis::{Group, SkinTone, UnicodeVersion};
+
+/// Unicode's English CLDR annotations, from `scripts/gen-emoji-keywords.sh`: a glyph without
+/// U+FE0F, a tab, then its keywords split by commas.
+const KEYWORDS: &str = include_str!("keywords.txt");
 
 /// The newest emoji offered. Windows 11's and current Linux desktops' emoji fonts draw these;
 /// newer ones would be empty boxes.
@@ -74,6 +81,7 @@ pub struct Emoji {
 /// A heading in the picker, over the emoji under it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Section {
+    Pinned,
     Frequent,
     Smileys,
     People,
@@ -90,6 +98,7 @@ pub enum Section {
 impl Section {
     pub fn label(self) -> &'static str {
         match self {
+            Section::Pinned => "Pinned",
             Section::Frequent => "Frequently Used",
             Section::Smileys => "Smileys & Emotion",
             Section::People => "People & Body",
@@ -130,11 +139,14 @@ pub struct Block {
 pub struct Catalog {
     emojis: Vec<Emoji>,
     sections: Vec<Section>,
-    /// Lowercase, split on spaces, colons and underscores: the name's words, then the shortcodes'.
+    /// Each one's words, lowercase, split on spaces, colons, dashes and underscores.
     names: Vec<Vec<String>>,
-    shortcodes: Vec<Vec<String>>,
-    /// The shortcodes whole, lowercase.
+    /// Its shortcodes whole, then their words.
     codes: Vec<Vec<String>>,
+    shortcodes: Vec<Vec<String>>,
+    /// Its CLDR keywords whole, then their words.
+    phrases: Vec<Vec<String>>,
+    keywords: Vec<Vec<String>>,
 }
 
 fn words(text: &str) -> impl Iterator<Item = String> + '_ {
@@ -143,15 +155,40 @@ fn words(text: &str) -> impl Iterator<Item = String> + '_ {
         .map(str::to_lowercase)
 }
 
+/// How well an emoji matches a query, best last. Every query word has to start a word of the
+/// emoji's name, shortcodes or keywords; how it does sets the tier.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Tier {
+    /// Each word starts a word somewhere.
+    Started,
+    /// Each word is a whole word somewhere.
+    Whole,
+    /// Each word starts a word of the name.
+    InName,
+    /// Each word is a whole word of the name.
+    WholeInName,
+    /// The query is one of its keywords: "lol" for 😂.
+    Keyword,
+    /// The name starts with the query's first word, whole: "cat" for 🐱 "cat face".
+    Leading,
+    /// The query is its name or one of its shortcodes: "joy" for 😂.
+    Exact,
+}
+
 impl Catalog {
     pub fn new(tone: Tone) -> Catalog {
+        let keywords: HashMap<&str, &str> = (KEYWORDS.lines())
+            .filter_map(|line| line.split_once('\t'))
+            .collect();
         let offered = emojis::iter().filter(|emoji| emoji.unicode_version() <= NEWEST);
         let mut catalog = Catalog {
             emojis: Vec::new(),
             sections: Vec::new(),
             names: Vec::new(),
-            shortcodes: Vec::new(),
             codes: Vec::new(),
+            shortcodes: Vec::new(),
+            phrases: Vec::new(),
+            keywords: Vec::new(),
         };
         for emoji in offered {
             let toned = emoji
@@ -165,12 +202,19 @@ impl Catalog {
             });
             catalog.sections.push(Section::of(emoji.group()));
             catalog.names.push(words(emoji.name()).collect());
+            let codes: Vec<String> = emoji.shortcodes().map(str::to_lowercase).collect();
             catalog
                 .shortcodes
-                .push(emoji.shortcodes().flat_map(words).collect());
+                .push(codes.iter().flat_map(|code| words(code)).collect());
+            catalog.codes.push(codes);
+            let phrases: Vec<String> = keywords
+                .get(emoji.as_str().replace('\u{fe0f}', "").as_str())
+                .map(|line| line.split(',').map(str::to_lowercase).collect())
+                .unwrap_or_default();
             catalog
-                .codes
-                .push(emoji.shortcodes().map(str::to_lowercase).collect());
+                .keywords
+                .push(phrases.iter().flat_map(|phrase| words(phrase)).collect());
+            catalog.phrases.push(phrases);
         }
         catalog
     }
@@ -184,18 +228,46 @@ impl Catalog {
         self.emojis.iter().position(|emoji| emoji.id == id)
     }
 
-    /// What the picker shows for `query`: with none, the `frequent` emoji (ids, most used first)
-    /// and then every group; with one, the matches, best first.
-    pub fn listed(&self, query: &str, frequent: &[&str]) -> Vec<Block> {
+    /// What the picker shows for `query`. With none, the `pinned` emoji (ids, in the order set),
+    /// the first `frequent` of `used` (ids, most used first) and then every group; with one, the
+    /// matches, best first, the more used first in a tier.
+    pub fn listed(
+        &self,
+        query: &str,
+        pinned: &[&str],
+        used: &[&str],
+        frequent: usize,
+    ) -> Vec<Block> {
         let query: Vec<String> = words(query).collect();
         if query.is_empty() {
-            return self.unqueried(frequent);
+            return self.unqueried(pinned, &used[..frequent.min(used.len())]);
         }
-        let mut ranked: Vec<(u32, usize)> = (0..self.emojis.len())
-            .filter_map(|at| Some((self.score(&query, at)?, at)))
+        let usage: HashMap<&str, usize> = (used.iter().enumerate())
+            .map(|(rank, id)| (*id, used.len() - rank))
             .collect();
-        // Shorter names are closer matches. Stable: equal ones keep CLDR order, common first.
-        ranked.sort_by_key(|&(score, at)| (std::cmp::Reverse(score), self.names[at].len()));
+        let mut ranked: Vec<(Tier, usize)> = (0..self.emojis.len())
+            .filter_map(|at| Some((self.tier(&query, at)?, at)))
+            .collect();
+        // Matched by name, a shorter one is closer; a keyword match the name also starts with
+        // (🥳 for "party") beats one only tagged. Stable: equal ones keep CLDR order, common first.
+        ranked.sort_by_key(|&(tier, at)| {
+            let used = usage.get(self.emojis[at].id).copied().unwrap_or(0);
+            let named = query.iter().all(|wanted| {
+                (self.names[at].iter()).any(|word| word.starts_with(wanted.as_str()))
+            });
+            let length = match tier {
+                Tier::Exact | Tier::Leading | Tier::WholeInName | Tier::InName => {
+                    self.names[at].len()
+                }
+                Tier::Keyword | Tier::Whole | Tier::Started => 0,
+            };
+            (
+                std::cmp::Reverse(tier),
+                std::cmp::Reverse(used),
+                !named,
+                length,
+            )
+        });
         let emojis: Vec<usize> = ranked.into_iter().map(|(_, at)| at).collect();
         if emojis.is_empty() {
             return Vec::new();
@@ -206,14 +278,13 @@ impl Catalog {
         }]
     }
 
-    fn unqueried(&self, frequent: &[&str]) -> Vec<Block> {
+    fn unqueried(&self, pinned: &[&str], frequent: &[&str]) -> Vec<Block> {
         let mut blocks = Vec::new();
-        let frequent: Vec<usize> = frequent.iter().filter_map(|id| self.position(id)).collect();
-        if !frequent.is_empty() {
-            blocks.push(Block {
-                section: Section::Frequent,
-                emojis: frequent,
-            });
+        for (section, ids) in [(Section::Pinned, pinned), (Section::Frequent, frequent)] {
+            let emojis: Vec<usize> = ids.iter().filter_map(|id| self.position(id)).collect();
+            if !emojis.is_empty() {
+                blocks.push(Block { section, emojis });
+            }
         }
         for (at, section) in self.sections.iter().enumerate() {
             match blocks.last_mut() {
@@ -227,36 +298,38 @@ impl Catalog {
         blocks
     }
 
-    /// How well every word of `query` matches the emoji at `at`; None if one doesn't. A word
-    /// matches a word of the name or a shortcode that is it or starts with it: the whole name or a
-    /// whole shortcode is best, then whole words, then the name's over a shortcode's, then a name
-    /// led by the query.
-    fn score(&self, query: &[String], at: usize) -> Option<u32> {
+    /// How the emoji at `at` matches `query`, if every word of it does.
+    fn tier(&self, query: &[String], at: usize) -> Option<Tier> {
         let name = &self.names[at];
-        if name.as_slice() == query || self.codes[at].contains(&query.join("_")) {
-            return Some(u32::MAX);
+        let whole = |words: &[String], wanted: &String| words.contains(wanted);
+        let starts = |words: &[String], wanted: &String| {
+            words.iter().any(|word| word.starts_with(wanted.as_str()))
+        };
+        let everywhere = [name, &self.shortcodes[at], &self.keywords[at]];
+        let started = |wanted: &String| everywhere.iter().any(|words| starts(words, wanted));
+        if !query.iter().all(started) {
+            return None;
         }
-        let shortcodes = &self.shortcodes[at];
-        let has = |words: &[String], wanted: &str| words.iter().any(|word| word == wanted);
-        let starts =
-            |words: &[String], wanted: &str| words.iter().any(|word| word.starts_with(wanted));
-        let mut score = 0;
-        for wanted in query {
-            score += if has(name, wanted) || has(shortcodes, wanted) {
-                3
-            } else if starts(name, wanted) {
-                2
-            } else if starts(shortcodes, wanted) {
-                1
-            } else {
-                return None;
-            };
-        }
-        let leads = name
+        let in_name = query.iter().all(|wanted| starts(name, wanted));
+        let tier = if name.as_slice() == query || self.codes[at].contains(&query.join("_")) {
+            Tier::Exact
+        } else if in_name && name.first() == query.first() {
+            Tier::Leading
+        } else if self.phrases[at].contains(&query.join(" ")) {
+            Tier::Keyword
+        } else if query.iter().all(|wanted| whole(name, wanted)) {
+            Tier::WholeInName
+        } else if in_name {
+            Tier::InName
+        } else if query
             .iter()
-            .zip(query)
-            .all(|(word, wanted)| word.starts_with(wanted.as_str()));
-        Some(2 * score + u32::from(leads))
+            .all(|wanted| everywhere.iter().any(|words| whole(words, wanted)))
+        {
+            Tier::Whole
+        } else {
+            Tier::Started
+        };
+        Some(tier)
     }
 }
 
@@ -275,11 +348,12 @@ mod tests {
     #[test]
     fn an_empty_query_lists_the_frequent_then_every_group_in_order() {
         let catalog = Catalog::new(Tone::Default);
-        let blocks = catalog.listed("  ", &["🍕", "not an emoji", "😀"]);
+        let blocks = catalog.listed("  ", &["🎉"], &["🍕", "not an emoji", "😀"], 2);
         let sections: Vec<Section> = blocks.iter().map(|block| block.section).collect();
         assert_eq!(
             sections,
             [
+                Section::Pinned,
                 Section::Frequent,
                 Section::Smileys,
                 Section::People,
@@ -292,16 +366,21 @@ mod tests {
                 Section::Flags,
             ]
         );
-        assert_eq!(glyphs(&catalog, &blocks[..1]), ["🍕", "😀"]);
-        assert_eq!(catalog.emojis[blocks[1].emojis[0]].glyph, "😀");
-        let listed: usize = blocks[1..].iter().map(|block| block.emojis.len()).sum();
+        assert_eq!(glyphs(&catalog, &blocks[..1]), ["🎉"]);
+        // Only the first two used, and only those the catalog has.
+        assert_eq!(glyphs(&catalog, &blocks[1..2]), ["🍕"]);
+        assert_eq!(catalog.emojis[blocks[2].emojis[0]].glyph, "😀");
+        let listed: usize = blocks[2..].iter().map(|block| block.emojis.len()).sum();
         assert_eq!(listed, catalog.emojis.len());
     }
 
     #[test]
     fn nothing_used_yet_has_no_frequent_section() {
         let catalog = Catalog::new(Tone::Default);
-        assert_eq!(catalog.listed("", &[])[0].section, Section::Smileys);
+        assert_eq!(
+            catalog.listed("", &[], &[], 24)[0].section,
+            Section::Smileys
+        );
     }
 
     #[test]
@@ -329,14 +408,14 @@ mod tests {
             .find(|emoji| emoji.id == "😀")
             .unwrap();
         assert_eq!(smile.glyph, "😀");
-        let frequent = catalog.listed("", &["👋"]);
+        let frequent = catalog.listed("", &[], &["👋"], 24);
         assert_eq!(glyphs(&catalog, &frequent[..1]), ["👋🏿"]);
     }
 
     #[test]
     fn the_whole_name_ranks_before_a_name_that_starts_with_it_then_other_words() {
         let catalog = Catalog::new(Tone::Default);
-        let found = glyphs(&catalog, &catalog.listed("cat", &[]));
+        let found = glyphs(&catalog, &catalog.listed("cat", &[], &[], 24));
         assert_eq!(found[0], "🐈");
         assert_eq!(found[1], "🐱");
         assert!(found.contains(&"😺"));
@@ -347,20 +426,20 @@ mod tests {
     #[test]
     fn every_word_has_to_match_and_shortcodes_find_what_names_miss() {
         let catalog = Catalog::new(Tone::Default);
-        let found = glyphs(&catalog, &catalog.listed("red heart", &[]));
+        let found = glyphs(&catalog, &catalog.listed("red heart", &[], &[], 24));
         assert_eq!(found[0], "❤️");
         assert!(!found.contains(&"💙"));
         // A whole shortcode is as good as the whole name: :heart: is the red heart.
-        let found = glyphs(&catalog, &catalog.listed("heart", &[]));
+        let found = glyphs(&catalog, &catalog.listed("heart", &[], &[], 24));
         assert_eq!(found[0], "❤️");
         // A whole word beats the start of one: joy before joystick.
-        let found = glyphs(&catalog, &catalog.listed("JOY", &[]));
+        let found = glyphs(&catalog, &catalog.listed("JOY", &[], &[], 24));
         assert_eq!(found[0], "😂");
         // 😄 is "grinning face with smiling eyes"; only its shortcode says "smile".
-        let found = glyphs(&catalog, &catalog.listed("smile", &[]));
+        let found = glyphs(&catalog, &catalog.listed("smile", &[], &[], 24));
         assert!(found.contains(&"😄"));
         // Name matches come before shortcode-only ones.
-        let found = glyphs(&catalog, &catalog.listed("smil", &[]));
+        let found = glyphs(&catalog, &catalog.listed("smil", &[], &[], 24));
         assert!(
             catalog.emojis[catalog.position(found[0]).unwrap()]
                 .name
@@ -369,9 +448,34 @@ mod tests {
     }
 
     #[test]
+    fn cldr_keywords_find_what_names_and_shortcodes_miss() {
+        let catalog = Catalog::new(Tone::Default);
+        let found = glyphs(&catalog, &catalog.listed("lol", &[], &[], 24));
+        assert!(found[..5].contains(&"😂"), "{found:?}");
+        let found = glyphs(&catalog, &catalog.listed("party", &[], &[], 24));
+        assert!(found[..3].contains(&"🎉"), "{found:?}");
+        assert!(found[..3].contains(&"🥳"), "{found:?}");
+        let found = glyphs(&catalog, &catalog.listed("love", &[], &[], 24));
+        assert!(found.contains(&"❤️"));
+        // A keyword never outranks the name: "cat" stays 🐈 first.
+        let found = glyphs(&catalog, &catalog.listed("cat", &[], &[], 24));
+        assert_eq!(found[0], "🐈");
+    }
+
+    #[test]
+    fn use_breaks_ties_but_never_lifts_a_tier() {
+        let catalog = Catalog::new(Tone::Default);
+        let found = glyphs(&catalog, &catalog.listed("lol", &[], &["😹"], 24));
+        assert_eq!(found[0], "😹");
+        // 🐱's shortcode is :cat:, as exact as 🐈's name; 😹 only starts with it.
+        let found = glyphs(&catalog, &catalog.listed("cat", &[], &["😹"], 24));
+        assert_eq!(found[..3], ["🐈", "🐱", "😹"]);
+    }
+
+    #[test]
     fn a_query_nothing_matches_lists_nothing() {
         let catalog = Catalog::new(Tone::Default);
-        assert!(catalog.listed("qqqzzz", &[]).is_empty());
+        assert!(catalog.listed("qqqzzz", &[], &[], 24).is_empty());
     }
 
     #[test]

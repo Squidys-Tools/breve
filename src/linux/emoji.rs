@@ -40,14 +40,8 @@ pub fn image(glyph: &str, side: u32) -> Option<Arc<RenderImage>> {
 
 fn draw(font: &[u8], glyph: &str, side: u32) -> Option<Arc<RenderImage>> {
     let font = FontRef::from_index(font, 0)?;
-    let mut ids = Vec::new();
-    let mut shaping = ShapeContext::new();
-    let mut shaper = shaping.builder(font).build();
-    shaper.add_str(glyph);
-    shaper.shape_with(|cluster| ids.extend(cluster.glyphs.iter().map(|glyph| glyph.id)));
-    let [id] = ids[..] else {
-        return None;
-    };
+    // The font joins a keycap only without its U+FE0F, which swash keeps as a missing glyph.
+    let id = shaped(font, glyph).or_else(|| shaped(font, &glyph.replace('\u{fe0f}', "")))?;
     let mut context = ScaleContext::new();
     let mut scaler = context.builder(font).size(side as f32).build();
     let image = Render::new(&[
@@ -64,6 +58,19 @@ fn draw(font: &[u8], glyph: &str, side: u32) -> Option<Arc<RenderImage>> {
     }
     let frame = Frame::new(RgbaImage::from_raw(width, height, pixels)?);
     Some(Arc::new(RenderImage::new(vec![frame])))
+}
+
+/// The one glyph the font draws `text` as, if it is one.
+fn shaped(font: FontRef, text: &str) -> Option<u16> {
+    let mut ids = Vec::new();
+    let mut shaping = ShapeContext::new();
+    let mut shaper = shaping.builder(font).build();
+    shaper.add_str(text);
+    shaper.shape_with(|cluster| ids.extend(cluster.glyphs.iter().map(|glyph| glyph.id)));
+    match ids[..] {
+        [id] if id != 0 => Some(id),
+        _ => None,
+    }
 }
 
 /// The font's file, from the folders fontconfig reads by default.
@@ -106,4 +113,28 @@ fn find(folder: &Path, depth: usize) -> Option<PathBuf> {
     folders
         .into_iter()
         .find_map(|folder| find(&folder, depth - 1))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use model::emoji::{Catalog, Tone};
+
+    #[test]
+    #[ignore = "needs Noto Color Emoji installed"]
+    fn every_offered_emoji_draws_in_colour_in_every_tone() {
+        let mut missing = Vec::new();
+        for tone in Tone::ALL {
+            let catalog = Catalog::new(tone);
+            for at in 0.. {
+                let Some(emoji) = catalog.get(at) else {
+                    break;
+                };
+                if image(emoji.glyph, 32).is_none() {
+                    missing.push(emoji.glyph);
+                }
+            }
+        }
+        assert!(missing.is_empty(), "drawn as text: {missing:?}");
+    }
 }
