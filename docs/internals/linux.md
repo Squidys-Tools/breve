@@ -47,3 +47,6 @@ Win32, and the decisions that follow from it.
   row as its input region, the width of the peek, so the pointer resting at the top of the screen enters
   it. Its paint reports that as the hook's `Edge` event (`note_edge`), and a file dragged there counts as
   pressed, so the notch opens to take it. A Win32 region hides the same row on Windows.
+- **The lens is the only glass.** No compositor blurs behind a client here, so `Backdrop::new` succeeds for
+  the island alone, whose open notch gets the lens on a subsurface ([Glass](glass.md)); every other window
+  keeps the tint, as on Windows 10.

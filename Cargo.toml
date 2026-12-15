@@ -49,12 +49,15 @@ zbus = { version = "5", default-features = false, features = ["async-io", "block
 # Clipboard history: wlr-data-control, on a connection of its own, as GPUI's own Wayland does.
 wayland-client = "0.31"
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+# The lens's subsurface is made on GPUI's own Wayland connection, which only libwayland can share.
+wayland-backend = { version = "0.3", features = ["client_system"] }
+glass = { package = "breve-glass", path = "crates/glass" }
 
 [dev-dependencies]
 model = { package = "breve-model", path = "crates/model", features = ["test-support"] }
 
 [workspace]
-members = ["crates/model", "crates/devices", "crates/icon-gen", "crates/setup"]
+members = ["crates/model", "crates/devices", "crates/icon-gen", "crates/setup", "crates/glass"]
 
 # CI and scripts/check.ps1 deny warnings, so these fail the build there.
 [workspace.lints.clippy]

@@ -49,6 +49,7 @@ pub use window::{
     move_window_under, note_edge, note_hover, restore_foreground, round_corners, set_acrylic,
     set_clip, set_visible, window_kind, window_rect,
 };
+pub(crate) use window::{is_island, wayland_display};
 
 use std::ffi::c_void;
 

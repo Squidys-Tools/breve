@@ -2,18 +2,19 @@
 
 Keep this honest: remove a gap you close, add one you find and leave.
 
-- **Linux.** The island runs on Wayland compositors with `wlr-layer-shell` only: no X11 or GNOME window yet,
-  no jiggle, since Wayland shows no app a drag outside its own windows, and no glass. The notch also
-  reveals over a fullscreen app. The notch's right-click menu opens under the notch rather than at the
-  pointer. The tray icon's native menu leaves out
-  the kits' lines. A file dragged off the ledge stays on it, since Wayland never says whether the target took
-  it. Floating windows (the stash, the player) open where they are made and can't be moved yet.
-  The settings page offers only what works there (`Setting::is_available`); each port turns its own setting
-  back on. Now Playing shows art only from a local file (`file://`), not from the web addresses that
-  browsers and streaming apps give, and has no level bars.
-  Clipboard history needs `wlr-data-control` (wlroots compositors, KDE; not GNOME), opens only from the
-  menus since there is no global hotkey, and puts an entry back without pasting it. It never knows which app
-  copied.
+- **Linux.** The island runs on Wayland compositors with `wlr-layer-shell` only: no X11 or GNOME window yet, and
+  no jiggle, since Wayland shows no app a drag outside its own windows. The notch also reveals over a fullscreen
+  app. The notch's right-click menu opens under the notch rather than at the pointer. The tray icon's native
+  menu leaves out the kits' lines. A file dragged off the ledge stays on it, since Wayland never says whether
+  the target took it. Floating windows (the stash, the player) open where they are made and can't be moved yet.
+  The settings page offers only what works there (`Setting::is_available`); each port turns its own setting back
+  on. Now Playing shows art only from a local file (`file://`), not from the web addresses that browsers and
+  streaming apps give, and has no level bars. Clipboard history needs `wlr-data-control` (wlroots compositors,
+  KDE; not GNOME), opens only from the menus since there is no global hotkey, and puts an entry back without
+  pasting it. It never knows which app copied. Only the open notch has glass: the lens, read once as it opens
+  and never live, at whole scales only, and only where the screen can be read (not GNOME or KDE). The page
+  capsule, the floating windows and a closing notch keep the tint. The Wayland read is tested live on wlroots
+  (`wlr-screencopy`) only, not the ext protocol, rotated outputs or COSMIC.
 - **Jiggle.** Real jiggle thresholds are untuned (tested only with synthetic input). The ledge takes files only,
   by choice: a jiggled text or link drag still opens the stash (the hook can't tell what is being dragged), the
   drop target refuses the payload at once, the stash closes itself, and further jiggles of that drag are ignored
