@@ -210,6 +210,7 @@ pub fn run() {
     ));
     let app = gpui_platform::application().with_assets(crate::icons::Assets);
     app.run(move |cx: &mut App| {
+        os::attach(cx);
         let display = cx.primary_display();
         let display_bounds = display
             .as_ref()
@@ -235,6 +236,7 @@ pub fn run() {
             bounds,
             glass,
             black,
+            true,
             Some(refuse_tx),
             previous_foreground,
             {
@@ -284,6 +286,7 @@ pub fn run() {
                 tiny,
                 glass,
                 black,
+                false,
                 Some(stash_refuse_tx),
                 previous_foreground,
                 {

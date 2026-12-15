@@ -1,13 +1,24 @@
 //! The notification-area icon. StatusNotifierItem isn't spoken yet, so there is no icon; the
 //! notch's own menu still sends its events.
 
-use super::{EVENTS, TrayEvent};
+use super::lines::WIDTH;
+use super::{EVENTS, TrayEvent, send};
+use crate::frame::PEEK;
+use crate::os;
 
 pub fn set_icon(_resource: u16) {}
 
-/// No icon to pop the menu from.
+/// The menu, centred under the notch: the pointer's place is the compositor's secret.
 pub fn show_menu() -> bool {
-    false
+    let Some((top_center, _, scale)) = os::cursor_monitor() else {
+        return false;
+    };
+    let at = (
+        top_center.0 - (WIDTH * scale / 2.0).round() as i32,
+        top_center.1 + (PEEK.1 * scale).round() as i32,
+    );
+    send(TrayEvent::Menu { at, previous: 0 });
+    true
 }
 
 pub fn remove() {}

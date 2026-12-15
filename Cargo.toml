@@ -14,7 +14,8 @@ workspace = true
 model = { package = "breve-model", path = "crates/model" }
 async-channel = "2"
 gpui = "0.3.0"
-gpui_platform = "0.3.0"
+# Wayland and X11 only reach the Linux build; without them it runs headless.
+gpui_platform = { version = "0.3.0", features = ["wayland", "x11"] }
 # Background removal runs BiRefNet on the CPU: matrix products through gemm (pure Rust SIMD), spread with rayon.
 gemm = { version = "0.19", default-features = false, features = ["std", "rayon"] }
 image = { version = "0.25", default-features = false, features = ["ico", "png", "jpeg", "webp", "bmp", "tiff", "gif"] }

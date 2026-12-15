@@ -2,8 +2,11 @@
 
 Keep this honest: remove a gap you close, add one you find and leave.
 
-- **Linux.** The whole app builds and starts there, but most of `src/linux/` answers as if the feature were
-  missing: no island window yet, no tray icon, hook, media, clipboard listener or glass.
+- **Linux.** The island runs on Wayland compositors with `wlr-layer-shell` only: no X11 or GNOME window yet,
+  no top-edge reveal (run with `BREVE_IDLE=peek`), no tray icon, hook, media, clipboard listener or glass. The
+  right-click menu opens under the notch rather than at the pointer, and closes on an outside click only once it
+  has been clicked into. Floating windows (the stash, the player, palettes) open where they are made and can't
+  be moved yet.
 - **Jiggle.** Real jiggle thresholds are untuned (tested only with synthetic input). The ledge takes files only,
   by choice: a jiggled text or link drag still opens the stash (the hook can't tell what is being dragged), the
   drop target refuses the payload at once, the stash closes itself, and further jiggles of that drag are ignored
