@@ -1,8 +1,6 @@
 //! The settings page's Lock section: the lock screen's switch and what is behind it (Linux).
 //! Elsewhere the section doesn't exist and these are empty.
 
-#[cfg(not(target_os = "linux"))]
-pub(crate) use elsewhere::pick_file;
 #[cfg(target_os = "linux")]
 pub(crate) use on_linux::pick_file;
 
