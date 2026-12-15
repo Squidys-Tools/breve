@@ -16,6 +16,9 @@ Keep this honest: remove a gap you close, add one you find and leave.
   once as it opens and never live, at whole scales only, and only where the screen can be read (not GNOME or
   KDE). The page capsule, the floating windows and a closing notch keep the tint. The Wayland read is tested
   live on wlroots (`wlr-screencopy`) only, not the ext protocol, rotated outputs or COSMIC.
+  The launcher finds app icons in the hicolor theme and `pixmaps` only, not the desktop's icon theme; it
+  leaves out terminal apps and desktop actions, and a shortcut changed in breve's settings never reaches the
+  portal, which keeps the keys it first offered.
 - **Jiggle.** Real jiggle thresholds are untuned (tested only with synthetic input). The ledge takes files only,
   by choice: a jiggled text or link drag still opens the stash (the hook can't tell what is being dragged), the
   drop target refuses the payload at once, the stash closes itself, and further jiggles of that drag are ignored
