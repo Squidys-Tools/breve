@@ -209,6 +209,8 @@ pub fn run() {
         saved_stash.ledge.len()
     ));
     let app = gpui_platform::application().with_assets(crate::icons::Assets);
+    #[cfg(target_os = "linux")]
+    let app = os::x11::windowing(app, config.x11);
     app.run(move |cx: &mut App| {
         os::attach(cx);
         let display = cx.primary_display();

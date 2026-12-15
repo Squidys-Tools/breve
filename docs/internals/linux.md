@@ -50,6 +50,22 @@ Win32, and the decisions that follow from it.
 - **The lens is the only glass.** No compositor blurs behind a client here, so `Backdrop::new` succeeds for
   the island alone, whose open notch gets the lens on a subsurface ([Glass](glass.md)); every other window
   keeps the tint, as on Windows 10.
+- **Keys come from the desktop.** Wayland gives no app a global hotkey. The clipboard palette's Ctrl+Alt+V is
+  asked of the GlobalShortcuts portal, where the desktop picks the keys and may ask the user first. Sway has
+  no such portal; there a binding of its own runs `breve --do clipboard`, which the inbox, a Unix socket per
+  exe in the runtime folder, hands to the running breve. The same socket makes a second launch show the
+  first instead of starting another. The launcher's Alt+Space is asked for the same way, in a portal session of its own,
+  the first time its kit turns on; turning the kit off only stops answering, since the portal can't unbind.
+- **The HUDs follow the system, not the keys.** Wayland gives no app the keyboard outside its windows, so the
+  volume HUD shows each change of the default output that `pactl subscribe` reports, whatever made it, and the
+  lock keys show nothing. Battery, power profile and Bluetooth come from UPower, power-profiles-daemon and
+  BlueZ on the system bus. Their proxies don't cache properties: zbus updates a cache from the same
+  `PropertiesChanged` breve is handling, so a cached read can still return the old value.
+- **X11 where layer-shell is missing.** GNOME's Wayland has no `wlr-layer-shell`, so breve asks the compositor at
+  startup and, without it, starts GPUI on X11 (`x11::windowing`), which GNOME serves through XWayland. GPUI makes
+  each window override-redirect there, so no window manager places or focuses it, and moves none and cuts no
+  input region itself: `src/linux/x11.rs` does both over an X connection of its own, and gives a palette or menu
+  the keyboard with `SetInputFocus`, since `_NET_ACTIVE_WINDOW` is ignored for an override-redirect window.
 - **https goes through `curl`.** WinHTTP is the system's own client on Windows; on Linux the system's `curl`
   plays that part, run without following redirects (`src/linux/http.rs`), so no TLS stack is compiled in.
   Transform's tools are Linux builds pinned beside the Windows ones: FFmpeg's only pinnable static build comes

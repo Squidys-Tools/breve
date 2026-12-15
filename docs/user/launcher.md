@@ -20,3 +20,10 @@ says so.
 
 Turn the launcher off in the [Kit Store](kits.md#the-kit-store); off, Breve holds no shortcut for it. A changed
 shortcut is saved in `HKCU\Software\breve\LauncherShortcut`.
+
+## On Linux
+
+The launcher lists the apps your desktop's menu lists (their `.desktop` files). The desktop owns the shortcut:
+KDE, GNOME and Hyprland ask once whether Breve may have Alt+Space, and their keyboard settings change it; the
+settings page only shows it. On Sway, bind it yourself: `bindsym Alt+space exec breve --do launcher`. There is
+no Run as administrator.
