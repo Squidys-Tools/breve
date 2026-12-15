@@ -8,11 +8,15 @@
 //! protocol demands; another locker can then take over.
 
 mod auth;
+mod background;
+mod choose;
 mod draw;
 mod handlers;
 mod shapes;
+mod surface;
 mod text;
 mod trigger;
+mod video;
 
 use std::time::{Duration, Instant, SystemTime};
 
@@ -27,17 +31,21 @@ use smithay_client_toolkit::session_lock::{SessionLock, SessionLockState, Sessio
 use smithay_client_toolkit::shm::{Shm, slot::SlotPool};
 use wayland_client::Connection;
 use wayland_client::globals::registry_queue_init;
-use wayland_client::protocol::{wl_keyboard, wl_output, wl_pointer, wl_shm};
+use wayland_client::protocol::{wl_keyboard, wl_output, wl_pointer};
 
+use self::background::{Behind, Loaded};
 use self::draw::{Field, Painter, Scene, whole_seconds};
 use self::shapes::Cover;
+use self::surface::{cover_plain, pixels, present};
 use crate::now_playing::art::ArtSizes;
 use crate::now_playing::session::{self, Button, Update};
 use crate::os::clock;
 use model::lock::{self, Effect, Key, Prompt};
+use model::lock_background::Background;
 use model::lock_layout::{self, Layout};
 use model::media::{Event, NowPlaying};
 
+pub(crate) use self::choose::run as choose_background;
 pub(crate) use self::trigger::{is_enabled, listen_if_enabled, set_enabled, start};
 
 /// The player's art, as the card and the backdrop use it: the card's square and the larger
@@ -91,6 +99,13 @@ struct Locker {
     cover: Option<(u64, Cover)>,
     accent: Option<[u8; 3]>,
     covers_made: u64,
+    background: Background,
+    /// What `background` became; the cover until the screens are covered and it is read.
+    loaded: Loaded,
+    /// A video's latest frame for each screen, and whether that screen's video has been started.
+    frames: Vec<Option<tiny_skia::Pixmap>>,
+    playing: Vec<bool>,
+    frames_in: channel::SyncSender<(usize, tiny_skia::Pixmap)>,
     verdicts: channel::Sender<bool>,
     /// When the picture next changes by itself: the clock's minute, the player's second.
     redraw_due: Option<Instant>,
@@ -115,6 +130,7 @@ fn lock_session() -> Result<i32, String> {
     let shm = Shm::bind(&globals, &qh).map_err(|err| format!("no shared memory: {err}"))?;
     let pool = SlotPool::new(4096, &shm).map_err(|err| format!("no shared memory: {err}"))?;
     let (verdicts, verdicts_in) = channel::channel();
+    let (frames_in, frames_out) = channel::sync_channel(2);
     let mut locker = Locker {
         loop_handle: event_loop.handle(),
         conn: conn.clone(),
@@ -138,6 +154,11 @@ fn lock_session() -> Result<i32, String> {
         cover: None,
         accent: None,
         covers_made: 0,
+        background: choose::saved(),
+        loaded: Loaded::Cover,
+        frames: Vec::new(),
+        playing: Vec::new(),
+        frames_in,
         verdicts,
         redraw_due: None,
         exit: None,
@@ -147,6 +168,14 @@ fn lock_session() -> Result<i32, String> {
         .insert_source(verdicts_in, |event, (), locker| {
             if let ChannelEvent::Msg(accepted) = event {
                 locker.verdict(accepted);
+            }
+        })
+        .map_err(|err| format!("no event loop: {err}"))?;
+    event_loop
+        .handle()
+        .insert_source(frames_out, |event, (), locker| {
+            if let ChannelEvent::Msg((screen, frame)) = event {
+                locker.on_frame(screen, frame);
             }
         })
         .map_err(|err| format!("no event loop: {err}"))?;
@@ -179,6 +208,7 @@ impl Locker {
         let now = Instant::now();
         if self.locked && self.painter.is_none() {
             self.painter = Some(Painter::new());
+            self.loaded = Loaded::from(&self.background);
             self.start_media();
             self.redraw();
         }
@@ -295,6 +325,45 @@ impl Locker {
 
     /// Draws every screen as it is now.
     fn redraw(&mut self) {
+        self.draw(None);
+    }
+
+    /// A video's frame for `screen`: kept, and shown at once.
+    fn on_frame(&mut self, screen: usize, frame: tiny_skia::Pixmap) {
+        if self.frames.len() <= screen {
+            self.frames.resize_with(screen + 1, || None);
+        }
+        self.frames[screen] = Some(frame);
+        self.draw(Some(screen));
+    }
+
+    /// Starts a screen's video if it has none yet.
+    fn start_videos(&mut self) {
+        let Loaded::Video(video, ffmpeg) = &self.loaded else {
+            return;
+        };
+        let veil = self.background.veil();
+        for index in 0..self.screens.len() {
+            if self.playing.get(index).copied().unwrap_or(false) || !self.screens[index].configured
+            {
+                continue;
+            }
+            let (width, height, _) = pixels(&self.output_state, &self.screens[index]);
+            if self.playing.len() <= index {
+                self.playing.resize(index + 1, false);
+            }
+            self.playing[index] = true;
+            let size = video::frame_size(width, height);
+            if let Err(err) = video::play(ffmpeg, video, index, size, veil, self.frames_in.clone())
+            {
+                eprintln!("breve: no video on the lock screen: {err}");
+            }
+        }
+    }
+
+    /// Draws one screen, or all of them for `None`.
+    fn draw(&mut self, only: Option<usize>) {
+        self.start_videos();
         let Some(painter) = self.painter.as_mut() else {
             return;
         };
@@ -334,17 +403,23 @@ impl Locker {
         self.redraw_due = due;
 
         for (index, screen) in self.screens.iter().enumerate() {
-            if !screen.configured {
+            if !screen.configured || only.is_some_and(|only| only != index) {
                 continue;
             }
-            let scale = self
-                .output_state
-                .info(&screen.output)
-                .map_or(1, |info| info.scale_factor.max(1)) as f32;
-            let (width, height) = (
-                (screen.size.0 as f32 * scale) as u32,
-                (screen.size.1 as f32 * scale) as u32,
-            );
+            let (width, height, scale) = pixels(&self.output_state, screen);
+            let veil = self.background.veil();
+            let (behind, behind_id, veil) = match &self.loaded {
+                Loaded::Cover => match &self.cover {
+                    Some((id, cover)) => (Behind::Cover(cover), *id, veil),
+                    None => (Behind::Plain, 0, 0),
+                },
+                Loaded::Gradient(corners) => (Behind::Gradient(*corners), u64::MAX, veil),
+                Loaded::Photo(image) => (Behind::Photo(image), u64::MAX, veil),
+                Loaded::Video(..) => match self.frames.get(index).and_then(Option::as_ref) {
+                    Some(frame) => (Behind::Frame(frame), 0, veil),
+                    None => (Behind::Plain, 0, 0),
+                },
+            };
             let scene = Scene {
                 width,
                 height,
@@ -354,6 +429,9 @@ impl Locker {
                 card,
                 progress,
                 cover: self.cover.as_ref().map(|(_, cover)| cover),
+                behind,
+                behind_id,
+                veil,
                 accent: self.accent,
                 hover: self
                     .hover
@@ -365,10 +443,10 @@ impl Locker {
                 },
                 hint: "Press any key to unlock",
             };
-            let Some(pixmap) = painter.paint(&scene, cover_id, index) else {
+            let Some(layers) = painter.paint(&scene, cover_id, index) else {
                 continue;
             };
-            present(&mut self.pool, &screen.surface, &pixmap, scale as i32);
+            present(&mut self.pool, &screen.surface, &layers, scale as i32);
         }
     }
 
@@ -383,50 +461,5 @@ impl Locker {
         let layout = Layout::new(screen.size.0 as f32, screen.size.1 as f32);
         let over = self.media.card().and_then(|_| layout.button_at(x, y));
         std::mem::replace(&mut self.hover, over) != over
-    }
-}
-
-/// Puts `pixmap` on the surface: the pixmap's RGBA premultiplied bytes become the buffer's
-/// BGRA.
-fn present(
-    pool: &mut SlotPool,
-    surface: &SessionLockSurface,
-    pixmap: &tiny_skia::Pixmap,
-    scale: i32,
-) {
-    let (width, height) = (pixmap.width() as i32, pixmap.height() as i32);
-    let Ok((buffer, canvas)) =
-        pool.create_buffer(width, height, width * 4, wl_shm::Format::Argb8888)
-    else {
-        eprintln!("breve: no room for a frame");
-        return;
-    };
-    let (target, _) = canvas.as_chunks_mut::<4>();
-    let (source, _) = pixmap.data().as_chunks::<4>();
-    for (target, [r, g, b, a]) in target.iter_mut().zip(source) {
-        *target = [*b, *g, *r, *a];
-    }
-    let wl_surface = surface.wl_surface();
-    wl_surface.set_buffer_scale(scale);
-    wl_surface.damage_buffer(0, 0, width, height);
-    if buffer.attach_to(wl_surface).is_ok() {
-        wl_surface.commit();
-    }
-}
-
-/// A solid dark frame, the quickest way to cover a screen the moment it is configured.
-fn cover_plain(pool: &mut SlotPool, screen: &Screen) {
-    let (width, height) = (screen.size.0 as i32, screen.size.1 as i32);
-    let Ok((buffer, canvas)) =
-        pool.create_buffer(width, height, width * 4, wl_shm::Format::Argb8888)
-    else {
-        return;
-    };
-    let (pixels, _) = canvas.as_chunks_mut::<4>();
-    pixels.fill([16, 12, 12, 255]);
-    let wl_surface = screen.surface.wl_surface();
-    wl_surface.damage_buffer(0, 0, width, height);
-    if buffer.attach_to(wl_surface).is_ok() {
-        wl_surface.commit();
     }
 }

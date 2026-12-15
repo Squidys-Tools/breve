@@ -182,8 +182,15 @@ pub fn run() {
         Some(arg) if arg == "--check-selection" => return os::explorer::check(),
         #[cfg(target_os = "linux")]
         Some(arg) if arg == "--lock" => std::process::exit(crate::lock::run()),
+        #[cfg(target_os = "linux")]
+        Some(arg) if arg == "--lock-background" => {
+            let words: Vec<String> = std::env::args().skip(2).collect();
+            std::process::exit(crate::lock::choose_background(&words))
+        }
         #[cfg(not(target_os = "linux"))]
-        Some(arg) if arg == "--lock" => return eprintln!("breve: the lock screen is Linux only"),
+        Some(arg) if arg == "--lock" || arg == "--lock-background" => {
+            return eprintln!("breve: the lock screen is Linux only");
+        }
         Some(arg) if arg == "--do" => std::process::exit(command::run(std::env::args_os().skip(2))),
         Some(_) | None => {}
     }

@@ -19,6 +19,23 @@ to unlock.
   screen. Nothing playing leaves the clock on a quiet gradient.
 - **It runs only while locked.** Nothing of it is running when the screen is unlocked.
 
+## The background
+
+By default the clock sits over the blurred cover of what is playing. Choose something of your own with
+`breve --lock-background`:
+
+| Command | What it does |
+| --- | --- |
+| `breve --lock-background gradient <photo>` | A smooth gradient in the colours of the photo, picked for you. |
+| `breve --lock-background photo <photo>` | The photo, filling each screen and cropped to fit. |
+| `breve --lock-background video <file>` | A short video, looped. |
+| `breve --lock-background cover` | Back to the player's cover. |
+
+Photos can be JPEG, PNG, WebP, GIF, BMP or TIFF. A video is played by FFmpeg, which Breve downloads the first time
+you choose a video (or uses the one on your path) and runs only while locked. A moving background costs: around
+half a core for two 1080p screens, so a photo or a gradient is kinder on a laptop's battery. If the file is gone
+when the screen locks, the cover is shown instead. The player's card stays over whatever you choose.
+
 ## Where it works
 
 It needs a compositor that lets other programs lock the session (`ext-session-lock-v1`): Sway, Hyprland, niri,

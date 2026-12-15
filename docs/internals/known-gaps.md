@@ -30,8 +30,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   PAM prompts (only the password is answered), or a keyboard layout besides US. Starting it from the tray icon's
   menu, `--do lock` and logind's `Lock` signal (tested against a stand-in logind, not a real one) all work; a
   suspend isn't a trigger (breve takes no logind inhibitor, so the screen may not be covered before sleep). The player shows only its card (no lyrics, queue or Pomodoro and Stay Awake
-  cards, which Droppy's lock screen has); the backdrop is the track's art or a plain gradient, never the
-  wallpaper; the clock is 24-hour and English; the pointer is the compositor's default. The password is held in a
+  cards, which Droppy's lock screen has); the background is chosen from the command line only (`--lock-background`: no settings page or file
+  picker yet), and a video costs about half a core on two screens, is never paused while locked and has no sound; the clock is 24-hour and English; the pointer is the compositor's default. The password is held in a
   `String` that is overwritten when cleared but not locked in memory. If breve dies while locked the session stays
   locked, as the protocol says; another locker (or `breve --lock` from a VT) takes over.
 - **Jiggle.** Real jiggle thresholds are untuned (tested only with synthetic input). The ledge takes files only,

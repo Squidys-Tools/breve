@@ -26,6 +26,20 @@ KDE's KWin don't implement the protocol; their lock screens are the shell's, and
   200 and 500. `fc-match sans-serif` names the real one.
 - **It wakes only when something changes:** a track event, a key, the minute, and each second while the card is
   playing (the progress). The static backdrop is kept between frames.
+- **A screen is two layers.** The picture behind (cover, gradient, photo, or a video's latest frame) and the words
+  and card over it on a transparent pixmap, which changes by the minute or the second. They meet once, in the
+  shared-memory buffer, and only along the rows where the top layer has something; blending a full-screen layer
+  per frame cost more than the video's decoding. The veil that keeps white text readable is part of the picture
+  behind: baked once for a still, and applied by FFmpeg for a video.
+- **Video is FFmpeg's.** One process a screen, looped, rawvideo frames over a pipe at 15 a second and no larger
+  than 1920 wide (a larger screen enlarges them). `-re` is what holds it to real time: without it FFmpeg decodes
+  as fast as the pipe drains and the screen burns a core. Closing the pipe ends it, so a locker that exits leaves
+  nothing running. The locker never downloads anything: `--lock-background video` fetches FFmpeg beforehand, and
+  a locker without it shows the cover rather than wait on a network that a locked machine may not have.
+- **The choice is saved as one string** (`LockBackground`: `cover`, or `gradient:`, `photo:`, `video:` and an
+  absolute path), parsed in `model::lock_background` with the palette picking and the corner mesh.
+  A gradient is the four colours that stand for the photo (common, well apart, vivid counting more than grey),
+  laid on the corners lightest to darkest and blended smoothly.
 - **What starts it.** The tray line and `--do lock` spawn `breve --lock` as a child, reaped by a thread. The
   system's request is logind's `Lock` signal on this session (found with `GetSessionByPID`), heard on a thread
   that blocks on the system bus. It is opt-in (`LockOnRequest`), because an idle daemon that already runs another
