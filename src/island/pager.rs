@@ -12,7 +12,7 @@ use gpui::{
 
 use crate::frame::{CAPSULE, STRIP};
 use crate::icons::{Icon, icon};
-use crate::{Island, Mode, log};
+use crate::{Island, Mode, config, log};
 use model::pager::{Page, Swipe};
 use model::spring::{Spring, SpringConfig};
 
@@ -150,6 +150,8 @@ impl Island {
             } else {
                 rgba(DIM)
             };
+            // The Kits button, with its page up, is Edit; while editing it is Done.
+            let done = page == Page::Kits && self.pager.page == page && self.kits.editing();
             let (glyph, badge) = match page {
                 Page::Home => (Icon::Home, None),
                 Page::Ledge => (Icon::Tray, (count > 0).then(|| count.to_string())),
@@ -165,7 +167,16 @@ impl Island {
                 .justify_center()
                 .gap(px(4.0))
                 .cursor_pointer()
-                .child(icon(glyph, 16.0, color))
+                .when(!done, |segment| segment.child(icon(glyph, 16.0, color)))
+                .when(done, |segment| {
+                    segment.child(
+                        div()
+                            .text_size(px(11.0))
+                            .font_weight(gpui::FontWeight::SEMIBOLD)
+                            .text_color(color)
+                            .child("Done"),
+                    )
+                })
                 .children(badge.map(|badge| {
                     div()
                         .text_xs()
@@ -179,6 +190,13 @@ impl Island {
                 )
                 .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                     cx.stop_propagation();
+                    if page == Page::Kits && this.pager.page == page {
+                        if !config::get().no_kits {
+                            let editing = this.kits.editing();
+                            this.update_kits(cx, |kits, _, _| kits.set_editing(!editing));
+                        }
+                        return;
+                    }
                     this.turn_to(page, cx);
                 }))
         });
