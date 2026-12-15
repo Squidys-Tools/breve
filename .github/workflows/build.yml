@@ -4,7 +4,8 @@ name: build
 # which carries that exe and installs it. Both are uploaded,
 # so they can be tried on a machine with no Rust, MinGW or Windows SDK, only for main and for
 # runs started by hand: `gh workflow run build.yml --ref <branch>` (or Run workflow on the
-# Actions tab). nightly.yml calls it with the version to stamp into the exe.
+# Actions tab). nightly.yml calls it with the version to stamp into the exe. The linux job
+# uploads its binary the same way, as breve-linux-x86_64.
 
 on:
   pull_request:
@@ -100,7 +101,7 @@ jobs:
           retention-days: 30
 
   # The Linux port's gate: the workspace builds and its tests pass on Linux. fmt and
-  # check-structure run on Windows alone.
+  # check-structure run on Windows alone. Uploads the binary as the Windows job does its exe.
   linux:
     runs-on: ubuntu-latest
     env:
@@ -114,3 +115,12 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
+      - run: cargo build --release --locked
+        if: github.event_name != 'pull_request'
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: breve-linux-x86_64
+          path: target/release/breve
+          if-no-files-found: error
+          retention-days: 30
