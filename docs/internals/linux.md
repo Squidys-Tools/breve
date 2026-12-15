@@ -34,3 +34,7 @@ Win32, and the decisions that follow from it.
 - **No primary display.** GPUI's Wayland backend has none, so the first output stands in. Its outputs
   arrive after startup and are read again on each window change. With no pointer position either,
   `cursor_monitor` answers with the top centre, which is where the notch is.
+- **Now Playing follows MPRIS on its own thread.** `src/linux/now_playing/session.rs` matches the
+  shared media session of Windows with the MPRIS players on the session bus. MPRIS names no current
+  player, so the same rules that pick among Windows sessions pick one playing, then paused. Players
+  send `Position` only on a seek, so the timeline is read again on each change and runs on from there.
