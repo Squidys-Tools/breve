@@ -2,8 +2,9 @@
 
 Keep this honest: remove a gap you close, add one you find and leave.
 
-- **Linux.** The island runs on Wayland compositors with `wlr-layer-shell` only: no X11 or GNOME window yet, and
-  no jiggle, since Wayland shows no app a drag outside its own windows. The notch also reveals over a fullscreen
+- **Linux.** On X11 (GNOME through XWayland, X sessions) the island hangs from the very top of the first
+  display, where GNOME's top bar also is (GPUI's X11 displays have no work area), and has no glass and no
+  clipboard history; it is tested under Xvfb with Openbox only, not GNOME. Everywhere there is no jiggle, since Wayland shows no app a drag outside its own windows. The notch also reveals over a fullscreen
   app. The notch's right-click menu opens under the notch rather than at the pointer. The tray icon's native
   menu leaves out the kits' lines. A file dragged off the ledge stays on it, since Wayland never says whether
   the target took it. Floating windows (the stash, the player) open where they are made and can't be moved yet.

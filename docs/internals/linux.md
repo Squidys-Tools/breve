@@ -61,3 +61,8 @@ Win32, and the decisions that follow from it.
   lock keys show nothing. Battery, power profile and Bluetooth come from UPower, power-profiles-daemon and
   BlueZ on the system bus. Their proxies don't cache properties: zbus updates a cache from the same
   `PropertiesChanged` breve is handling, so a cached read can still return the old value.
+- **X11 where layer-shell is missing.** GNOME's Wayland has no `wlr-layer-shell`, so breve asks the compositor at
+  startup and, without it, starts GPUI on X11 (`x11::windowing`), which GNOME serves through XWayland. GPUI makes
+  each window override-redirect there, so no window manager places or focuses it, and moves none and cuts no
+  input region itself: `src/linux/x11.rs` does both over an X connection of its own, and gives a palette or menu
+  the keyboard with `SetInputFocus`, since `_NET_ACTIVE_WINDOW` is ignored for an override-redirect window.
