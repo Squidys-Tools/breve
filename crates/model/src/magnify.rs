@@ -1,0 +1,206 @@
+//! Magnify's rules, after Droppy's: a round glass that shows the part of the screen under the
+//! pointer, larger. The scroll wheel zooms it and, with Control, resizes it. Drawing is a plain
+//! function from the pixels read off the screen to the lens's own, so it is tested without a window.
+
+const ZOOM: (f32, f32, f32) = (1.5, 2.0, 8.0);
+const DIAMETER: (f32, f32, f32) = (120.0, 240.0, 480.0);
+/// One notch of the wheel: a tenth more or less zoom, twenty logical pixels more or less glass.
+const ZOOM_PER_NOTCH: f32 = 1.1;
+const SIZE_PER_NOTCH: f32 = 20.0;
+/// The lit edge of the glass, in physical pixels.
+const RIM: f32 = 2.0;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Lens {
+    zoom: f32,
+    diameter: f32,
+}
+
+impl Default for Lens {
+    fn default() -> Self {
+        Lens {
+            zoom: ZOOM.1,
+            diameter: DIAMETER.1,
+        }
+    }
+}
+
+impl Lens {
+    pub fn zoom(&self) -> f32 {
+        self.zoom
+    }
+
+    /// Across the glass, in logical pixels.
+    pub fn diameter(&self) -> f32 {
+        self.diameter
+    }
+
+    /// The wheel turned `notches` (positive away from the user, which magnifies more); `resize`
+    /// grows the glass in place of the zoom.
+    pub fn scroll(&mut self, notches: f32, resize: bool) {
+        if resize {
+            self.diameter =
+                (self.diameter + notches * SIZE_PER_NOTCH).clamp(DIAMETER.0, DIAMETER.2);
+        } else {
+            self.zoom = (self.zoom * ZOOM_PER_NOTCH.powf(notches)).clamp(ZOOM.0, ZOOM.2);
+        }
+    }
+}
+
+/// A reading of the screen: top-down rows, four bytes a pixel in B, G, R, A order.
+pub struct Screen<'a> {
+    pub width: u32,
+    pub height: u32,
+    pub bgra: &'a [u8],
+}
+
+impl Screen<'_> {
+    fn at(&self, x: i64, y: i64) -> [f32; 3] {
+        let x = x.clamp(0, i64::from(self.width) - 1) as usize;
+        let y = y.clamp(0, i64::from(self.height) - 1) as usize;
+        let at = (y * self.width as usize + x) * 4;
+        match self.bgra.get(at..at + 3) {
+            Some(&[b, g, r]) => [f32::from(b), f32::from(g), f32::from(r)],
+            _ => [0.0; 3],
+        }
+    }
+
+    /// The colour at (`x`, `y`) in pixels, blended between the four around it.
+    fn sample(&self, x: f32, y: f32) -> [f32; 3] {
+        let (left, top) = ((x - 0.5).floor(), (y - 0.5).floor());
+        let (fx, fy) = (x - 0.5 - left, y - 0.5 - top);
+        let (left, top) = (left as i64, top as i64);
+        let corners = [
+            (self.at(left, top), (1.0 - fx) * (1.0 - fy)),
+            (self.at(left + 1, top), fx * (1.0 - fy)),
+            (self.at(left, top + 1), (1.0 - fx) * fy),
+            (self.at(left + 1, top + 1), fx * fy),
+        ];
+        let mut color = [0.0; 3];
+        for (corner, weight) in corners {
+            for (sum, channel) in color.iter_mut().zip(corner) {
+                *sum += channel * weight;
+            }
+        }
+        color
+    }
+}
+
+/// The lens as `size` by `size` premultiplied BGRA pixels: the part of `screen` around `center`
+/// (its pixels) at `zoom` times, inside a circle with a lit rim, and clear outside it.
+pub fn render(screen: &Screen, center: (f32, f32), zoom: f32, size: u32) -> Vec<u8> {
+    let size = size.max(1);
+    let radius = size as f32 / 2.0;
+    let mut out = vec![0u8; size as usize * size as usize * 4];
+    if screen.width == 0 || screen.height == 0 {
+        return out;
+    }
+    for row in 0..size {
+        for column in 0..size {
+            let (dx, dy) = (column as f32 + 0.5 - radius, row as f32 + 0.5 - radius);
+            let inside = radius - (dx * dx + dy * dy).sqrt();
+            let coverage = (inside + 0.5).clamp(0.0, 1.0);
+            if coverage == 0.0 {
+                continue;
+            }
+            let mut color = screen.sample(center.0 + dx / zoom, center.1 + dy / zoom);
+            // A white band at the edge, strongest on its outer side, so the glass reads as glass.
+            let lit = (1.0 - (inside / RIM).clamp(0.0, 1.0)) * 0.6;
+            for channel in &mut color {
+                *channel += (255.0 - *channel) * lit;
+            }
+            let at = (row as usize * size as usize + column as usize) * 4;
+            for (byte, channel) in out[at..at + 3].iter_mut().zip(color) {
+                *byte = (channel * coverage).round() as u8;
+            }
+            out[at + 3] = (coverage * 255.0).round() as u8;
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A screen whose blue channel is its column and green its row.
+    fn ramp(width: u32, height: u32) -> Vec<u8> {
+        let mut bgra = Vec::new();
+        for y in 0..height {
+            for x in 0..width {
+                bgra.extend([x as u8, y as u8, 0, 255]);
+            }
+        }
+        bgra
+    }
+
+    fn pixel(lens: &[u8], size: u32, x: u32, y: u32) -> [u8; 4] {
+        let at = ((y * size + x) * 4) as usize;
+        [lens[at], lens[at + 1], lens[at + 2], lens[at + 3]]
+    }
+
+    #[test]
+    fn the_wheel_zooms_and_with_control_resizes_within_limits() {
+        let mut lens = Lens::default();
+        lens.scroll(1.0, false);
+        assert!((lens.zoom() - 2.2).abs() < 1e-4);
+        lens.scroll(100.0, false);
+        assert_eq!(lens.zoom(), 8.0);
+        lens.scroll(-100.0, false);
+        assert_eq!(lens.zoom(), 1.5);
+        assert_eq!(lens.diameter(), 240.0);
+        lens.scroll(2.0, true);
+        assert_eq!(lens.diameter(), 280.0);
+        lens.scroll(-100.0, true);
+        assert_eq!(lens.diameter(), 120.0);
+        assert_eq!(lens.zoom(), 1.5, "resizing leaves the zoom alone");
+    }
+
+    #[test]
+    fn the_middle_shows_the_pointer_and_the_sides_show_it_closer_in() {
+        let (width, height) = (100, 100);
+        let bgra = ramp(width, height);
+        let screen = Screen {
+            width,
+            height,
+            bgra: &bgra,
+        };
+        let size = 40;
+        let lens = render(&screen, (50.0, 50.0), 2.0, size);
+        // Ten pixels right of the middle of the lens is five pixels right of the pointer.
+        let middle = pixel(&lens, size, 20, 20);
+        let right = pixel(&lens, size, 30, 20);
+        assert_eq!(middle[3], 255);
+        assert!((i32::from(right[0]) - i32::from(middle[0]) - 5).abs() <= 1);
+        assert_eq!(right[1], middle[1]);
+    }
+
+    #[test]
+    fn the_corners_are_clear_and_the_rim_is_lit() {
+        let bgra = vec![0u8; 100 * 100 * 4];
+        let screen = Screen {
+            width: 100,
+            height: 100,
+            bgra: &bgra,
+        };
+        let size = 40;
+        let lens = render(&screen, (50.0, 50.0), 2.0, size);
+        assert_eq!(pixel(&lens, size, 0, 0), [0, 0, 0, 0]);
+        assert!(pixel(&lens, size, 20, 0)[0] > 60, "the rim lightens black");
+        assert_eq!(pixel(&lens, size, 20, 20)[0], 0, "the middle doesn't");
+    }
+
+    #[test]
+    fn a_lens_at_the_screen_edge_repeats_the_edge() {
+        let bgra = ramp(10, 10);
+        let screen = Screen {
+            width: 10,
+            height: 10,
+            bgra: &bgra,
+        };
+        let lens = render(&screen, (0.0, 5.0), 2.0, 20);
+        let far_left = pixel(&lens, 20, 2, 10);
+        assert_eq!(far_left[0], 0);
+        assert_eq!(far_left[3], 255);
+    }
+}
