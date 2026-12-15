@@ -72,8 +72,15 @@ impl Item {
 }
 
 /// Windows paths compare case-insensitively, accents and all.
+#[cfg(windows)]
 pub(crate) fn same_path(a: &Path, b: &Path) -> bool {
     a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()
+}
+
+/// Elsewhere `a.txt` and `A.txt` are two files.
+#[cfg(not(windows))]
+pub(crate) fn same_path(a: &Path, b: &Path) -> bool {
+    a == b
 }
 
 #[cfg(test)]
