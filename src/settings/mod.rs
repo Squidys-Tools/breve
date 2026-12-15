@@ -70,10 +70,9 @@ impl Setting {
     /// Whether the settings page offers it here: some wait for their Linux port.
     pub fn is_available(self) -> bool {
         match self {
-            Setting::Black | Setting::Autostart => true,
+            Setting::Black | Setting::Autostart | Setting::Clipboard => true,
             Setting::LiveGlass
             | Setting::SendTo
-            | Setting::Clipboard
             | Setting::VolumeHud
             | Setting::LockHud
             | Setting::Glance

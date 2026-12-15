@@ -7,9 +7,6 @@
 //! signals.
 
 use std::collections::HashMap;
-use std::ffi::OsString;
-use std::os::unix::ffi::OsStringExt;
-use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -23,6 +20,7 @@ use zbus::{MatchRule, names::BusName};
 
 use crate::log::LogErr;
 use crate::now_playing::art::{self, Art, ArtSizes};
+use crate::os::file_path;
 use model::media::{Controls, Event, Status, Timeline, Track};
 use model::sessions::{self, Sessions, Source};
 
@@ -422,42 +420,4 @@ fn identity(connection: &Connection, name: &str) -> String {
         .ok()
         .filter(|identity| !identity.is_empty())
         .unwrap_or_else(fallback)
-}
-
-/// The local file a `file://` art address names. Players that give a web address are left
-/// without art.
-fn file_path(url: &str) -> Option<PathBuf> {
-    let encoded = url.strip_prefix("file://")?;
-    let bytes = encoded.as_bytes();
-    let mut decoded = Vec::with_capacity(bytes.len());
-    let mut at = 0;
-    while at < bytes.len() {
-        let hex = bytes
-            .get(at + 1..at + 3)
-            .and_then(|hex| std::str::from_utf8(hex).ok())
-            .and_then(|hex| u8::from_str_radix(hex, 16).ok());
-        match (bytes[at], hex) {
-            (b'%', Some(byte)) => {
-                decoded.push(byte);
-                at += 3;
-            }
-            (byte, _) => {
-                decoded.push(byte);
-                at += 1;
-            }
-        }
-    }
-    Some(PathBuf::from(OsString::from_vec(decoded)))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_file_art_address_is_unescaped_and_a_web_one_is_not_read() {
-        let path = file_path("file:///home/me/My%20Music/caf%C3%A9.jpg");
-        assert_eq!(path, Some(PathBuf::from("/home/me/My Music/café.jpg")));
-        assert_eq!(file_path("https://i.scdn.co/image/ab67"), None);
-    }
 }
