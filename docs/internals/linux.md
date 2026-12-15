@@ -56,3 +56,8 @@ Win32, and the decisions that follow from it.
   exe in the runtime folder, hands to the running breve. The same socket makes a second launch show the
   first instead of starting another. The launcher's Alt+Space is asked for the same way, in a portal session of its own,
   the first time its kit turns on; turning the kit off only stops answering, since the portal can't unbind.
+- **The HUDs follow the system, not the keys.** Wayland gives no app the keyboard outside its windows, so the
+  volume HUD shows each change of the default output that `pactl subscribe` reports, whatever made it, and the
+  lock keys show nothing. Battery, power profile and Bluetooth come from UPower, power-profiles-daemon and
+  BlueZ on the system bus. Their proxies don't cache properties: zbus updates a cache from the same
+  `PropertiesChanged` breve is handling, so a cached read can still return the old value.
