@@ -5,7 +5,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
 - **Linux.** The island runs on Wayland compositors with `wlr-layer-shell` only: no X11 or GNOME window yet,
   no top-edge reveal (run with `BREVE_IDLE=peek`), hook, media, clipboard listener or glass. The notch's
   right-click menu opens under the notch rather than at the pointer. The tray icon's native menu leaves out
-  the kits' lines. Floating windows (the stash, the player) open where they are made and can't be moved yet.
+  the kits' lines. A file dragged off the ledge stays on it, since Wayland never says whether the target took
+  it. Floating windows (the stash, the player) open where they are made and can't be moved yet.
   The settings page offers only what works there (`Setting::is_available`); each port turns its own setting
   back on.
 - **Jiggle.** Real jiggle thresholds are untuned (tested only with synthetic input). The ledge takes files only,

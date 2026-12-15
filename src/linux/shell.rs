@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use super::HWND;
+use crate::log::LogErr;
 
 /// Open a file or folder with its default handler, as a double-click would. Blocks until the
 /// handler has started: call it from a thread of its own.
@@ -14,9 +15,36 @@ pub fn open_path(path: &Path) -> bool {
     xdg_open(path)
 }
 
-/// Open the folder holding `path`.
+/// Open the folder holding `path` with `path` selected, as the file manager's D-Bus interface
+/// does; without one, just the folder.
 pub fn show_in_folder(path: &Path) -> bool {
-    path.parent().is_some_and(xdg_open)
+    show_items(path).log_err().is_some() || path.parent().is_some_and(xdg_open)
+}
+
+fn show_items(path: &Path) -> zbus::Result<()> {
+    let connection = zbus::blocking::Connection::session()?;
+    connection.call_method(
+        Some("org.freedesktop.FileManager1"),
+        "/org/freedesktop/FileManager1",
+        Some("org.freedesktop.FileManager1"),
+        "ShowItems",
+        &(vec![file_uri(path)], ""),
+    )?;
+    Ok(())
+}
+
+/// `path` as a `file://` URI, every byte but the unreserved ones and `/` escaped.
+fn file_uri(path: &Path) -> String {
+    let mut uri = String::from("file://");
+    for &byte in path.as_os_str().as_bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' | b'/' => {
+                uri.push(byte as char)
+            }
+            _ => uri.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    uri
 }
 
 fn xdg_open(path: &Path) -> bool {
@@ -77,4 +105,18 @@ pub enum MenuEntry {
 /// No native popup menu on Linux yet: nothing is chosen.
 pub fn popup_menu(_entries: &[MenuEntry]) -> Option<usize> {
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_uri_escapes_spaces_and_non_ascii() {
+        let path = Path::new("/home/me/My Files/naïve#1.txt");
+        assert_eq!(
+            file_uri(path),
+            "file:///home/me/My%20Files/na%C3%AFve%231.txt"
+        );
+    }
 }

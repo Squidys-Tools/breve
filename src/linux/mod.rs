@@ -35,7 +35,7 @@ pub mod thumbnail;
 pub mod volume;
 mod window;
 
-pub use dragdrop::{DragOutcome, DropEvent, drag_files_out, watch_drop_refusals};
+pub use dragdrop::{DragOutcome, DropEvent, drag_files_out, draggable, watch_drop_refusals};
 pub use hook::{HookEvent, set_edge, spawn_mouse_hook};
 pub use process::window_exe;
 pub use shell::{
