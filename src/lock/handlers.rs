@@ -225,6 +225,7 @@ impl SeatHandler for Locker {
 impl Locker {
     /// A key pressed or repeating.
     fn key_event(&mut self, event: &KeyEvent) {
+        self.touched();
         let key = match event.keysym {
             Keysym::Return | Keysym::KP_Enter => Some(Key::Enter),
             Keysym::BackSpace => Some(Key::Backspace),
@@ -318,6 +319,7 @@ impl PointerHandler for Locker {
         _: &wl_pointer::WlPointer,
         events: &[PointerEvent],
     ) {
+        self.touched();
         let mut changed = false;
         for event in events {
             match event.kind {

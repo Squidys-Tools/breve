@@ -117,6 +117,8 @@ impl Island {
             Some(settings::Effect::Options(at, values)) => {
                 self.kits.configure(at, &values);
             }
+            #[cfg(target_os = "linux")]
+            Some(settings::Effect::PickFile) => settings::pick_file(cx),
             Some(settings::Effect::Refit) if self.mode == Mode::Open => {
                 self.set_mode(Mode::Open, cx)
             }

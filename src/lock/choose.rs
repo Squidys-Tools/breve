@@ -1,4 +1,4 @@
-//! The saved choice of what is behind the lock screen, and `breve --lock-background` to change it.
+//! `breve --lock-background`: choosing what is behind the lock screen from the command line.
 
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
@@ -6,21 +6,12 @@ use std::sync::atomic::AtomicBool;
 use model::lock_background::Background;
 
 use super::background::{colours, photo};
-use super::video;
-use crate::autostart::RegString;
+use super::{look, video};
+use crate::log::LogErr;
 use crate::transform::video as tools;
-
-const BACKGROUND: RegString<'static> = RegString::new(r"Software\breve", "LockBackground");
 
 const USAGE: &str = "usage: breve --lock-background cover
        breve --lock-background gradient|photo|video <file>";
-
-/// What the user chose, the player's cover if nothing.
-pub(super) fn saved() -> Background {
-    BACKGROUND
-        .value()
-        .map_or(Background::Cover, |spec| Background::parse(&spec))
-}
 
 /// `breve --lock-background ...`: checks the file, then saves the choice. The exit code.
 pub(crate) fn run(args: &[String]) -> i32 {
@@ -54,9 +45,7 @@ fn choose(args: &[String]) -> Result<String, String> {
         }
         _ => return Err(USAGE.to_owned()),
     };
-    BACKGROUND
-        .set(&background.spec())
-        .map_err(|err| format!("could not save the choice: {err}"))?;
+    look::set_background(&background).map_err(|err| format!("could not save the choice: {err}"))?;
     Ok(match background {
         Background::Cover => "the lock screen shows the player's cover".to_owned(),
         Background::Gradient(path) => format!("the lock screen has a gradient from {path}"),
@@ -83,6 +72,19 @@ fn check(kind: &str, path: &Path) -> Result<(), String> {
         );
     }
     Ok(())
+}
+
+/// Starts getting FFmpeg, if it isn't here, so it is there by the time a video is wanted.
+pub(crate) fn fetch_ffmpeg() {
+    if video::program().is_some() {
+        return;
+    }
+    let fetching = std::thread::Builder::new()
+        .name("breve-lock-ffmpeg".into())
+        .spawn(|| {
+            tools::prepare(&|_| {}, &AtomicBool::new(false)).log_err();
+        });
+    fetching.map(drop).log_err();
 }
 
 /// FFmpeg is downloaded here, once, so that locking never waits on the network.

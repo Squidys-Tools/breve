@@ -10,8 +10,10 @@
 mod auth;
 mod background;
 mod choose;
+mod clip;
 mod draw;
 mod handlers;
+mod look;
 mod shapes;
 mod surface;
 mod text;
@@ -41,11 +43,13 @@ use crate::now_playing::art::ArtSizes;
 use crate::now_playing::session::{self, Button, Update};
 use crate::os::clock;
 use model::lock::{self, Effect, Key, Prompt};
-use model::lock_background::Background;
 use model::lock_layout::{self, Layout};
 use model::media::{Event, NowPlaying};
 
-pub(crate) use self::choose::run as choose_background;
+pub(crate) use self::choose::{fetch_ffmpeg, run as choose_background};
+pub(crate) use self::look::{
+    Look, saved as saved_look, set_background, set_dim, set_pause, set_rate,
+};
 pub(crate) use self::trigger::{is_enabled, listen_if_enabled, set_enabled, start};
 
 /// The player's art, as the card and the backdrop use it: the card's square and the larger
@@ -99,12 +103,15 @@ struct Locker {
     cover: Option<(u64, Cover)>,
     accent: Option<[u8; 3]>,
     covers_made: u64,
-    background: Background,
-    /// What `background` became; the cover until the screens are covered and it is read.
+    look: look::Look,
+    /// What the look's background became; the cover until the screens are covered and it is read.
     loaded: Loaded,
-    /// A video's latest frame for each screen, and whether that screen's video has been started.
-    frames: Vec<Option<tiny_skia::Pixmap>>,
-    playing: Vec<bool>,
+    /// The video players, the one each screen takes frames from, and whether they are held.
+    players: Vec<clip::Player>,
+    screen_player: Vec<Option<usize>>,
+    held: bool,
+    /// The last key or pointer event, which a held video waits for.
+    last_touch: Instant,
     frames_in: channel::SyncSender<(usize, tiny_skia::Pixmap)>,
     verdicts: channel::Sender<bool>,
     /// When the picture next changes by itself: the clock's minute, the player's second.
@@ -154,10 +161,12 @@ fn lock_session() -> Result<i32, String> {
         cover: None,
         accent: None,
         covers_made: 0,
-        background: choose::saved(),
+        look: look::saved(),
         loaded: Loaded::Cover,
-        frames: Vec::new(),
-        playing: Vec::new(),
+        players: Vec::new(),
+        screen_player: Vec::new(),
+        held: false,
+        last_touch: Instant::now(),
         frames_in,
         verdicts,
         redraw_due: None,
@@ -196,7 +205,7 @@ fn lock_session() -> Result<i32, String> {
 impl Locker {
     /// How long to sleep: until the prompt or the picture next changes by itself, at most.
     fn wait(&self, now: Instant) -> Option<Duration> {
-        [self.prompt.deadline(), self.redraw_due]
+        [self.prompt.deadline(), self.redraw_due, self.hold_due()]
             .into_iter()
             .flatten()
             .map(|due| due.saturating_duration_since(now))
@@ -208,10 +217,11 @@ impl Locker {
         let now = Instant::now();
         if self.locked && self.painter.is_none() {
             self.painter = Some(Painter::new());
-            self.loaded = Loaded::from(&self.background);
+            self.loaded = Loaded::from(&self.look.background);
             self.start_media();
             self.redraw();
         }
+        self.hold_videos(now);
         let mut changed = self.prompt.tick(now) == Effect::Redraw;
         if self.redraw_due.is_some_and(|due| now >= due) {
             changed = true;
@@ -273,6 +283,7 @@ impl Locker {
     }
 
     fn on_key(&mut self, key: Key) {
+        self.touched();
         let effect = self.prompt.key(key, Instant::now());
         self.apply(effect);
     }
@@ -328,40 +339,7 @@ impl Locker {
         self.draw(None);
     }
 
-    /// A video's frame for `screen`: kept, and shown at once.
-    fn on_frame(&mut self, screen: usize, frame: tiny_skia::Pixmap) {
-        if self.frames.len() <= screen {
-            self.frames.resize_with(screen + 1, || None);
-        }
-        self.frames[screen] = Some(frame);
-        self.draw(Some(screen));
-    }
-
-    /// Starts a screen's video if it has none yet.
-    fn start_videos(&mut self) {
-        let Loaded::Video(video, ffmpeg) = &self.loaded else {
-            return;
-        };
-        let veil = self.background.veil();
-        for index in 0..self.screens.len() {
-            if self.playing.get(index).copied().unwrap_or(false) || !self.screens[index].configured
-            {
-                continue;
-            }
-            let (width, height, _) = pixels(&self.output_state, &self.screens[index]);
-            if self.playing.len() <= index {
-                self.playing.resize(index + 1, false);
-            }
-            self.playing[index] = true;
-            let size = video::frame_size(width, height);
-            if let Err(err) = video::play(ffmpeg, video, index, size, veil, self.frames_in.clone())
-            {
-                eprintln!("breve: no video on the lock screen: {err}");
-            }
-        }
-    }
-
-    /// Draws one screen, or all of them for `None`.
+    /// Draws the screens a video player feeds, or all of them for `None`.
     fn draw(&mut self, only: Option<usize>) {
         self.start_videos();
         let Some(painter) = self.painter.as_mut() else {
@@ -403,11 +381,13 @@ impl Locker {
         self.redraw_due = due;
 
         for (index, screen) in self.screens.iter().enumerate() {
-            if !screen.configured || only.is_some_and(|only| only != index) {
+            if !screen.configured
+                || only.is_some_and(|only| self.screen_player.get(index) != Some(&Some(only)))
+            {
                 continue;
             }
             let (width, height, scale) = pixels(&self.output_state, screen);
-            let veil = self.background.veil();
+            let veil = self.look.veil();
             let (behind, behind_id, veil) = match &self.loaded {
                 Loaded::Cover => match &self.cover {
                     Some((id, cover)) => (Behind::Cover(cover), *id, veil),
@@ -415,7 +395,14 @@ impl Locker {
                 },
                 Loaded::Gradient(corners) => (Behind::Gradient(*corners), u64::MAX, veil),
                 Loaded::Photo(image) => (Behind::Photo(image), u64::MAX, veil),
-                Loaded::Video(..) => match self.frames.get(index).and_then(Option::as_ref) {
+                Loaded::Video(..) => match self
+                    .screen_player
+                    .get(index)
+                    .copied()
+                    .flatten()
+                    .and_then(|player| self.players.get(player))
+                    .and_then(|player| player.frame.as_ref())
+                {
                     Some(frame) => (Behind::Frame(frame), 0, veil),
                     None => (Behind::Plain, 0, 0),
                 },

@@ -4,14 +4,14 @@
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use smithay_client_toolkit::reexports::calloop::channel::SyncSender;
 use tiny_skia::{IntSize, Pixmap};
 
 use crate::transform::video::FFMPEG;
 
-/// Frames a second: enough to look alive, little enough to stay cheap.
-const RATE: u32 = 15;
 /// A frame wider than this is decoded at this and enlarged by the painter.
 const WIDEST: u32 = 1920;
 
@@ -35,23 +35,34 @@ pub(super) fn frame_size(width: u32, height: u32) -> (u32, u32) {
     (even(width as f32), even(height as f32))
 }
 
-/// Plays `video` at `size`, covering it and darkened by `veil`, and sends each frame as `(screen, frame)` until the
-/// lock screen goes away: the pipe closes and FFmpeg ends with it.
+/// What to play, and how.
+pub(super) struct Clip<'a> {
+    pub ffmpeg: &'a Path,
+    pub video: &'a Path,
+    /// Frames a second.
+    pub rate: u32,
+    /// How dark the video is made (0 to 255).
+    pub veil: u8,
+}
+
+/// Plays the clip at `size`, covering it, and sends each frame as `(player, frame)` until the
+/// returned flag is set or the lock screen goes away: the pipe closes and FFmpeg ends with it.
 pub(super) fn play(
-    ffmpeg: &Path,
-    video: &Path,
-    screen: usize,
+    clip: &Clip,
+    player: usize,
     size: (u32, u32),
-    veil: u8,
     frames: SyncSender<(usize, Pixmap)>,
-) -> io::Result<()> {
+) -> io::Result<Arc<AtomicBool>> {
     let (width, height) = size;
+    let Clip { rate, veil, .. } = *clip;
+    // Dimming in YUV, before the picture is scaled and widened to RGBA: a third of the work.
     let keep = 1.0 - f32::from(veil) / 255.0;
     let filter = format!(
-        "fps={RATE},scale={width}:{height}:force_original_aspect_ratio=increase:flags=fast_bilinear,\
-         crop={width}:{height},lutrgb=r=val*{keep:.3}:g=val*{keep:.3}:b=val*{keep:.3}"
+        "fps={rate},lutyuv=y=val*{keep:.3}:u=(val-128)*{keep:.3}+128:v=(val-128)*{keep:.3}+128,\
+         scale={width}:{height}:force_original_aspect_ratio=increase:flags=bilinear,\
+         crop={width}:{height}"
     );
-    let mut child = Command::new(ffmpeg)
+    let mut child = Command::new(clip.ffmpeg)
         .args([
             "-nostdin",
             "-loglevel",
@@ -61,10 +72,9 @@ pub(super) fn play(
             "-1",
             "-i",
         ])
-        .arg(video)
-        .args([
-            "-an", "-vf", &filter, "-pix_fmt", "rgba", "-f", "rawvideo", "-",
-        ])
+        .arg(clip.video)
+        .args(["-an", "-sn", "-dn", "-vf", &filter])
+        .args(["-pix_fmt", "rgba", "-f", "rawvideo", "-"])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -74,13 +84,15 @@ pub(super) fn play(
         .take()
         .ok_or_else(|| io::Error::other("no pipe from FFmpeg"))?;
     let bytes = width as usize * height as usize * 4;
+    let stop = Arc::new(AtomicBool::new(false));
+    let stopped = Arc::clone(&stop);
     std::thread::Builder::new()
         .name("breve-lock-video".into())
         .spawn(move || {
             let Some(side) = IntSize::from_wh(width, height) else {
                 return;
             };
-            loop {
+            while !stopped.load(Ordering::Relaxed) {
                 let mut frame = vec![0u8; bytes];
                 if pipe.read_exact(&mut frame).is_err() {
                     break;
@@ -89,7 +101,7 @@ pub(super) fn play(
                 let Some(pixmap) = Pixmap::from_vec(frame, side) else {
                     break;
                 };
-                if frames.send((screen, pixmap)).is_err() {
+                if frames.send((player, pixmap)).is_err() {
                     break;
                 }
             }
@@ -100,7 +112,7 @@ pub(super) fn play(
                 eprintln!("breve: FFmpeg wasn't waited for: {err}");
             }
         })?;
-    Ok(())
+    Ok(stop)
 }
 
 #[cfg(test)]

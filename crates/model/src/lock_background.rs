@@ -51,6 +51,141 @@ impl Background {
     }
 }
 
+/// The four kinds of background, whatever file they use.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Cover,
+    Gradient,
+    Photo,
+    Video,
+}
+
+impl Kind {
+    pub const ALL: [Kind; 4] = [Kind::Cover, Kind::Gradient, Kind::Photo, Kind::Video];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Kind::Cover => "Cover",
+            Kind::Gradient => "Gradient",
+            Kind::Photo => "Photo",
+            Kind::Video => "Video",
+        }
+    }
+}
+
+/// Extensions FFmpeg plays: an animated GIF is a video here.
+const VIDEOS: [&str; 8] = ["mp4", "m4v", "mov", "mkv", "webm", "avi", "gif", "ogv"];
+
+/// Whether `path` names a video, going by its extension.
+pub fn is_video(path: &str) -> bool {
+    path.rsplit_once('.')
+        .is_some_and(|(_, ext)| VIDEOS.iter().any(|video| ext.eq_ignore_ascii_case(video)))
+}
+
+impl Background {
+    pub fn kind(&self) -> Kind {
+        match self {
+            Background::Cover => Kind::Cover,
+            Background::Gradient(_) => Kind::Gradient,
+            Background::Photo(_) => Kind::Photo,
+            Background::Video(_) => Kind::Video,
+        }
+    }
+
+    /// The kind `kind`, with the file it uses: the last picture for a gradient or a photo, the
+    /// last video for a video. `None` while that file hasn't been chosen yet.
+    pub fn of_kind(kind: Kind, picture: Option<&str>, video: Option<&str>) -> Option<Self> {
+        let own = |path: Option<&str>| path.filter(|path| !path.is_empty()).map(str::to_owned);
+        match kind {
+            Kind::Cover => Some(Background::Cover),
+            Kind::Gradient => own(picture).map(Background::Gradient),
+            Kind::Photo => own(picture).map(Background::Photo),
+            Kind::Video => own(video).map(Background::Video),
+        }
+    }
+
+    /// What choosing `path` makes of the background, for a person who asked for `wanted` (the
+    /// kind they are on, if they asked for none): a video plays; any other file is a gradient's
+    /// colours if a gradient was wanted, and is otherwise shown as it is.
+    pub fn choosing(&self, path: &str, wanted: Option<Kind>) -> Self {
+        match (is_video(path), wanted.unwrap_or_else(|| self.kind())) {
+            (true, _) => Background::Video(path.to_owned()),
+            (false, Kind::Gradient) => Background::Gradient(path.to_owned()),
+            (false, Kind::Cover | Kind::Photo | Kind::Video) => Background::Photo(path.to_owned()),
+        }
+    }
+}
+
+/// How dark a veil lies over the background, so the words read on it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Dim {
+    /// What suits the kind of background.
+    Auto,
+    None,
+    Light,
+    Medium,
+    Strong,
+}
+
+impl Dim {
+    pub const ALL: [Dim; 5] = [Dim::Auto, Dim::None, Dim::Light, Dim::Medium, Dim::Strong];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Dim::Auto => "Auto",
+            Dim::None => "None",
+            Dim::Light => "Light",
+            Dim::Medium => "Medium",
+            Dim::Strong => "Strong",
+        }
+    }
+
+    /// Spelled as it is saved.
+    pub fn id(self) -> &'static str {
+        match self {
+            Dim::Auto => "auto",
+            Dim::None => "none",
+            Dim::Light => "light",
+            Dim::Medium => "medium",
+            Dim::Strong => "strong",
+        }
+    }
+
+    /// What `id` spelled, or `Auto`.
+    pub fn parse(id: &str) -> Self {
+        Dim::ALL
+            .into_iter()
+            .find(|dim| dim.id() == id)
+            .unwrap_or(Dim::Auto)
+    }
+
+    /// The veil's darkness (0 to 255) over `background`.
+    pub fn veil(self, background: &Background) -> u8 {
+        match self {
+            Dim::Auto => background.veil(),
+            Dim::None => 0,
+            Dim::Light => 45,
+            Dim::Medium => 95,
+            Dim::Strong => 150,
+        }
+    }
+}
+
+/// Frames a second a video is played at: fewer is cheaper.
+pub const FRAME_RATES: [u32; 3] = [10, 15, 30];
+pub const DEFAULT_RATE: u32 = 15;
+
+/// Minutes without a touch after which a video holds still (0: never), until the next touch.
+pub const PAUSES: [u32; 3] = [0, 1, 5];
+pub const DEFAULT_PAUSE: u32 = 5;
+
+/// `text` as one of `choices`, or `default`.
+pub fn number_of(text: Option<&str>, choices: &[u32], default: u32) -> u32 {
+    text.and_then(|text| text.trim().parse().ok())
+        .filter(|number| choices.contains(number))
+        .unwrap_or(default)
+}
+
 /// Colours closer than this (in RGB steps) count as one when picking a palette.
 const APART: i32 = 70;
 
@@ -146,6 +281,94 @@ mod tests {
         ] {
             assert_eq!(Background::parse(&background.spec()), background);
         }
+    }
+
+    #[test]
+    fn videos_are_known_by_their_extension() {
+        assert!(is_video("/v/Loop.MP4"));
+        assert!(is_video("a.b.webm"));
+        assert!(is_video("/x/anim.gif"));
+        assert!(!is_video("/p/photo.jpg"));
+        assert!(!is_video("/p/mp4"));
+    }
+
+    #[test]
+    fn choosing_a_file_follows_the_kind_wanted_and_the_file() {
+        let gradient = Background::Gradient("/a.jpg".into());
+        assert_eq!(
+            gradient.choosing("/b.png", None),
+            Background::Gradient("/b.png".into())
+        );
+        assert_eq!(
+            gradient.choosing("/c.mp4", None),
+            Background::Video("/c.mp4".into())
+        );
+        for before in [Background::Cover, Background::Photo("/a.jpg".into())] {
+            assert_eq!(
+                before.choosing("/b.png", None),
+                Background::Photo("/b.png".into())
+            );
+        }
+        // A video asked for, and a picture given, is a picture.
+        let video = Background::Video("/v.mp4".into());
+        assert_eq!(
+            video.choosing("/b.png", None),
+            Background::Photo("/b.png".into())
+        );
+        assert_eq!(
+            Background::Cover.choosing("/b.png", Some(Kind::Gradient)),
+            Background::Gradient("/b.png".into())
+        );
+        assert_eq!(
+            Background::Cover.choosing("/c.webm", Some(Kind::Photo)),
+            Background::Video("/c.webm".into())
+        );
+    }
+
+    #[test]
+    fn a_kind_without_its_file_is_not_a_background_yet() {
+        assert_eq!(
+            Background::of_kind(Kind::Cover, None, None),
+            Some(Background::Cover)
+        );
+        assert_eq!(Background::of_kind(Kind::Photo, None, Some("/v.mp4")), None);
+        assert_eq!(Background::of_kind(Kind::Video, Some("/p.jpg"), None), None);
+        assert_eq!(Background::of_kind(Kind::Video, Some(""), Some("")), None);
+        assert_eq!(
+            Background::of_kind(Kind::Gradient, Some("/p.jpg"), Some("/v.mp4")),
+            Some(Background::Gradient("/p.jpg".into()))
+        );
+        assert_eq!(
+            Background::of_kind(Kind::Video, Some("/p.jpg"), Some("/v.mp4")),
+            Some(Background::Video("/v.mp4".into()))
+        );
+    }
+
+    #[test]
+    fn dimming_is_saved_by_name_and_auto_follows_the_background() {
+        for dim in Dim::ALL {
+            assert_eq!(Dim::parse(dim.id()), dim);
+        }
+        assert_eq!(Dim::parse("garbage"), Dim::Auto);
+        assert_eq!(Dim::Auto.veil(&Background::Cover), 105);
+        assert_eq!(Dim::Auto.veil(&Background::Gradient("g".into())), 40);
+        assert_eq!(Dim::None.veil(&Background::Cover), 0);
+        assert!(Dim::Light.veil(&Background::Cover) < Dim::Strong.veil(&Background::Cover));
+    }
+
+    #[test]
+    fn numbers_outside_the_choices_fall_back() {
+        assert_eq!(number_of(Some("30"), &FRAME_RATES, DEFAULT_RATE), 30);
+        assert_eq!(number_of(Some(" 10 "), &FRAME_RATES, DEFAULT_RATE), 10);
+        assert_eq!(
+            number_of(Some("24"), &FRAME_RATES, DEFAULT_RATE),
+            DEFAULT_RATE
+        );
+        assert_eq!(
+            number_of(Some("fast"), &FRAME_RATES, DEFAULT_RATE),
+            DEFAULT_RATE
+        );
+        assert_eq!(number_of(None, &PAUSES, DEFAULT_PAUSE), DEFAULT_PAUSE);
     }
 
     #[test]

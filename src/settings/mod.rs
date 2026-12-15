@@ -4,11 +4,14 @@
 
 mod about;
 mod controls;
+mod lock;
 mod page;
 mod pane;
 mod shortcuts;
 mod store;
 
+#[cfg(target_os = "linux")]
+pub(crate) use lock::pick_file;
 pub(crate) use page::{Effect, Section, State, WIDTH};
 
 use crate::os::sendto;

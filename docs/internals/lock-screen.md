@@ -31,13 +31,23 @@ KDE's KWin don't implement the protocol; their lock screens are the shell's, and
   shared-memory buffer, and only along the rows where the top layer has something; blending a full-screen layer
   per frame cost more than the video's decoding. The veil that keeps white text readable is part of the picture
   behind: baked once for a still, and applied by FFmpeg for a video.
-- **Video is FFmpeg's.** One process a screen, looped, rawvideo frames over a pipe at 15 a second and no larger
-  than 1920 wide (a larger screen enlarges them). `-re` is what holds it to real time: without it FFmpeg decodes
-  as fast as the pipe drains and the screen burns a core. Closing the pipe ends it, so a locker that exits leaves
-  nothing running. The locker never downloads anything: `--lock-background video` fetches FFmpeg beforehand, and
-  a locker without it shows the cover rather than wait on a network that a locked machine may not have.
+- **Video is FFmpeg's.** One process for every screen that wants frames of the same size, looped, rawvideo
+  frames over a pipe at 10, 15 or 30 a second and no wider than 1920 (a larger screen enlarges them).
+  `-re` is what holds it to real time: without it FFmpeg decodes as fast as the pipe drains and the screen
+  burns a core. The veil is applied in YUV before scaling, which is a third of the work of doing it on RGBA.
+  Closing the pipe ends FFmpeg, so a locker that exits leaves nothing running; stopping a player sets a flag its
+  reader checks. The locker never downloads anything: `--lock-background video` and the settings page fetch FFmpeg
+  beforehand, and a locker without it shows the cover rather than wait on a network that a locked machine may
+  not have.
+- **A video holds still when nobody is there.** After the chosen minutes without a key or pointer event the
+  players are stopped and the last frame stays up; the next event restarts them. Measured on two 1080p screens
+  at 15 a second: about 55% of a core playing, 45% at 10 a second, under 1% held.
 - **The choice is saved as one string** (`LockBackground`: `cover`, or `gradient:`, `photo:`, `video:` and an
-  absolute path), parsed in `model::lock_background` with the palette picking and the corner mesh.
+  absolute path), parsed in `model::lock_background` with the palette picking and the corner mesh. The last
+  picture and video are kept beside it (`LockPicture`, `LockVideo`), so changing the kind needs no new file; the
+  dimming, frame rate and hold are three more values. The settings page's Lock section and `--lock-background`
+  write the same ones. The Lock section is taller than the others (its rows, like the Store's), and the section
+  list sets a floor for every page, so a sixth section is never cut off.
   A gradient is the four colours that stand for the photo (common, well apart, vivid counting more than grey),
   laid on the corners lightest to darkest and blended smoothly.
 - **What starts it.** The tray line and `--do lock` spawn `breve --lock` as a child, reaped by a thread. The

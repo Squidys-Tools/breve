@@ -21,20 +21,25 @@ to unlock.
 
 ## The background
 
-By default the clock sits over the blurred cover of what is playing. Choose something of your own with
-`breve --lock-background`:
+By default the clock sits over the blurred cover of what is playing. Choose something of your own in the settings
+page's *Lock* section (or with `breve --lock-background`):
 
-| Command | What it does |
-| --- | --- |
-| `breve --lock-background gradient <photo>` | A smooth gradient in the colours of the photo, picked for you. |
-| `breve --lock-background photo <photo>` | The photo, filling each screen and cropped to fit. |
-| `breve --lock-background video <file>` | A short video, looped. |
-| `breve --lock-background cover` | Back to the player's cover. |
+- **Gradient**: a smooth gradient in the colours of a photo, picked for you.
+- **Photo**: the picture itself, filling each screen and cropped to fit.
+- **Video**: a short clip, looped. Animated GIFs count as videos.
+- **Cover**: back to the player's cover.
 
-Photos can be JPEG, PNG, WebP, GIF, BMP or TIFF. A video is played by FFmpeg, which Breve downloads the first time
-you choose a video (or uses the one on your path) and runs only while locked. A moving background costs: around
-half a core for two 1080p screens, so a photo or a gradient is kinder on a laptop's battery. If the file is gone
-when the screen locks, the cover is shown instead. The player's card stays over whatever you choose.
+*Choose…* picks the file (it opens your desktop's file dialog, so it needs `xdg-desktop-portal`); the command line
+takes the path instead: `breve --lock-background gradient|photo|video <file>`. Photos can be JPEG, PNG, WebP, GIF,
+BMP or TIFF. Breve remembers the last picture and the last video, so switching kinds doesn't ask again.
+*Dimming* sets how dark the veil under the words is; *Auto* suits the kind of background.
+
+A video is played by FFmpeg, which Breve downloads the first time you choose one (or uses the one on your path)
+and runs only while locked. Moving pictures cost: about half a core for two 1080p screens at 15 frames a second.
+Two things keep it down: *Frames a second* (10, 15 or 30; fewer is lighter on the battery), and *Hold still after*,
+which freezes the video when nobody has touched the keyboard or mouse for a while (5 minutes by default) and
+starts it again at the next touch. Screens of the same size share one player. If the file is gone when the screen
+locks, the cover is shown instead. The player's card stays over whatever you choose.
 
 ## Where it works
 
