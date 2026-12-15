@@ -72,3 +72,6 @@ pub mod transform_card;
 pub mod update;
 pub mod video;
 pub mod weather;
+
+#[cfg(test)]
+mod test_paths;

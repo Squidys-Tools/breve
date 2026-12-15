@@ -71,41 +71,47 @@ impl Item {
     }
 }
 
-/// Windows paths compare case-insensitively, accents and all.
+/// Whether two paths name the same file as far as spelling tells: Windows ignores case,
+/// accents and all; Linux names are exact.
 pub(crate) fn same_path(a: &Path, b: &Path) -> bool {
-    a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()
+    if cfg!(windows) {
+        a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()
+    } else {
+        a == b
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_paths::abs;
 
     #[test]
     fn badge_labels() {
         let item = |p: &str, kind| Item {
-            path: PathBuf::from(p),
+            path: abs(p),
             kind,
             bytes: None,
         };
-        assert_eq!(item(r"C:\x\pic.png", Kind::File).badge_label(), "PNG");
-        assert_eq!(item(r"C:\x\a.torrent", Kind::File).badge_label(), "TORR");
-        assert_eq!(item(r"C:\x\Makefile", Kind::File).badge_label(), "FILE");
-        assert_eq!(item(r"C:\x\folder", Kind::Dir).badge_label(), "DIR");
-        assert_eq!(item(r"C:\x\pic.png", Kind::Unknown).badge_label(), "…");
-        assert!(item(r"C:\x\a.ZIP", Kind::File).is_zip());
-        assert!(!item(r"C:\x\a.zip", Kind::Dir).is_zip());
-        assert!(!item(r"C:\x\zip", Kind::File).is_zip());
+        assert_eq!(item("/x/pic.png", Kind::File).badge_label(), "PNG");
+        assert_eq!(item("/x/a.torrent", Kind::File).badge_label(), "TORR");
+        assert_eq!(item("/x/Makefile", Kind::File).badge_label(), "FILE");
+        assert_eq!(item("/x/folder", Kind::Dir).badge_label(), "DIR");
+        assert_eq!(item("/x/pic.png", Kind::Unknown).badge_label(), "…");
+        assert!(item("/x/a.ZIP", Kind::File).is_zip());
+        assert!(!item("/x/a.zip", Kind::Dir).is_zip());
+        assert!(!item("/x/zip", Kind::File).is_zip());
     }
 
     #[test]
     fn badge_hue_is_stable_and_in_range() {
         let a = Item {
-            path: PathBuf::from(r"C:\x\a.png"),
+            path: abs("/x/a.png"),
             kind: Kind::File,
             bytes: None,
         };
         let b = Item {
-            path: PathBuf::from(r"D:\y\b.PNG"),
+            path: abs("/y/b.PNG"),
             kind: Kind::File,
             bytes: None,
         };
@@ -116,10 +122,33 @@ mod tests {
     #[test]
     fn name_falls_back_to_the_path_for_a_drive_root() {
         let item = Item {
-            path: PathBuf::from(r"C:\"),
+            path: abs("/"),
             kind: Kind::Dir,
             bytes: None,
         };
-        assert_eq!(item.name(), r"C:\");
+        assert_eq!(item.name(), abs("/").to_str().unwrap());
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn windows_names_ignore_case_accents_and_all() {
+        assert!(same_path(
+            Path::new(r"C:\Users\Élodie\a.txt"),
+            Path::new(r"c:\users\élodie\A.TXT")
+        ));
+        assert!(!same_path(Path::new(r"C:\a.txt"), Path::new(r"C:\b.txt")));
+    }
+
+    #[test]
+    #[cfg(not(windows))]
+    fn linux_names_are_exact() {
+        assert!(same_path(
+            Path::new("/a/Photo.png"),
+            Path::new("/a/Photo.png")
+        ));
+        assert!(!same_path(
+            Path::new("/a/Photo.png"),
+            Path::new("/a/photo.png")
+        ));
     }
 }

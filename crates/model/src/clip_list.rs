@@ -175,6 +175,8 @@ pub fn matches(entry: &Entry, kind: Kind, query: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_paths::abs;
+    use std::path::PathBuf;
 
     #[test]
     fn ages_read_like_droppy() {
@@ -196,7 +198,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn a_row_is_titled_by_its_first_line_or_what_it_is() {
         let title = |c: &Content| title(c, c.kind());
         let text = |s: &str| Content::Text(s.into());
@@ -215,14 +216,13 @@ mod tests {
             hash: 0,
         };
         assert_eq!(title(&image), "Image (1400\u{d7}1050)");
-        let one = Content::Files(vec![r"C:\a\notes.txt".into()]);
+        let one = Content::Files(vec![abs("/a/notes.txt")]);
         assert_eq!(title(&one), "notes.txt");
-        let three = Content::Files(vec![r"C:\a\b.txt".into(), "c".into(), "d".into()]);
+        let three = Content::Files(vec![abs("/a/b.txt"), "c".into(), "d".into()]);
         assert_eq!(title(&three), "b.txt and 2 more");
     }
 
     #[test]
-    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn each_kind_has_its_own_facts() {
         let details = |c: Content| details(&c, c.kind());
         let text = |s: &str| Content::Text(s.into());
@@ -252,9 +252,9 @@ mod tests {
             hash: 0,
         };
         assert_eq!(details(image), [("Dimensions", "1400 \u{d7} 1050".into())]);
-        let one = Content::Files(vec![r"C:\a\notes.txt".into()]);
-        assert_eq!(details(one), [("Folder", r"C:\a".into())]);
-        let two = Content::Files(vec![r"C:\a\b".into(), r"C:\a\c".into()]);
+        let one = Content::Files(vec![abs("/a/notes.txt")]);
+        assert_eq!(details(one), [("Folder", abs("/a").display().to_string())]);
+        let two = Content::Files(vec![abs("/a/b"), abs("/a/c")]);
         assert_eq!(details(two)[0], ("Items", "2".into()));
     }
 
@@ -294,25 +294,24 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn search_finds_text_file_names_apps_and_kinds() {
-        let entry = |content, app: Option<&str>| Entry {
+        let entry = |content, app: Option<PathBuf>| Entry {
             id: 1,
             content,
-            app: app.map(Into::into),
+            app,
             copied: 0,
             pinned: false,
         };
         let note = entry(
             Content::Text("Launch Review at 10".into()),
-            Some(r"C:\x\Notepad.exe"),
+            Some(abs("/x/Notepad.exe")),
         );
         assert!(matches(&note, note.content.kind(), ""));
         assert!(matches(&note, note.content.kind(), "review LAUNCH"));
         assert!(matches(&note, note.content.kind(), "notepad"));
         assert!(matches(&note, note.content.kind(), "text"));
         assert!(!matches(&note, note.content.kind(), "launch dinner"));
-        let files = entry(Content::Files(vec![r"C:\work\Budget.xlsx".into()]), None);
+        let files = entry(Content::Files(vec![abs("/work/Budget.xlsx")]), None);
         assert!(matches(&files, files.content.kind(), "budget"));
         assert!(!matches(&files, files.content.kind(), "work"));
         let image = Content::Image {

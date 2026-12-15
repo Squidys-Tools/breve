@@ -293,12 +293,10 @@ pub fn rename_targets(sources: &[PathBuf], name: &str, start: u32) -> Vec<String
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_paths::abs;
 
     fn paths(names: &[&str]) -> Vec<PathBuf> {
-        names
-            .iter()
-            .map(|n| PathBuf::from(r"C:\in").join(n))
-            .collect()
+        names.iter().map(|n| abs("/in").join(n)).collect()
     }
 
     #[test]
@@ -361,19 +359,19 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn results_sit_beside_the_original_and_never_clash() {
-        let mut names = result_paths(Path::new(r"C:\in\IMG_2041.jpg"), Action::Compress, "jpg")
+        let photo = abs("/in/IMG_2041.jpg");
+        let mut names = result_paths(&photo, Action::Compress, "jpg")
             .unwrap()
             .map(|p| p.file_name().unwrap().to_string_lossy().into_owned());
         assert_eq!(names.next().unwrap(), "IMG_2041 (compressed).jpg");
         assert_eq!(names.next().unwrap(), "IMG_2041 (compressed 2).jpg");
         assert_eq!(
-            page_paths(Path::new(r"C:\in\r.pdf"), 2, "png")
+            page_paths(&abs("/in/r.pdf"), 2, "png")
                 .unwrap()
                 .next()
                 .unwrap(),
-            PathBuf::from(r"C:\in\r (page 3).png")
+            abs("/in/r (page 3).png")
         );
         let combined: Vec<_> = combined_paths(&paths(&["a.jpg", "b.jpg"]), "Combined", "pdf")
             .unwrap()
@@ -389,10 +387,10 @@ mod tests {
                 .unwrap()
                 .next()
                 .unwrap(),
-            PathBuf::from(r"C:\in\a.pdf"),
+            abs("/in/a.pdf"),
             "one file is named after itself"
         );
-        assert!(result_paths(Path::new(r"C:\"), Action::Zip, "zip").is_none());
+        assert!(result_paths(&abs("/"), Action::Zip, "zip").is_none());
     }
 
     #[test]

@@ -86,10 +86,11 @@ pub fn common_parent(paths: &[PathBuf]) -> Option<PathBuf> {
 mod tests {
     use super::*;
     use crate::ledge::Ledge;
+    use crate::test_paths::{abs, recased};
 
     fn ledge(names: &[&str]) -> Ledge {
         let mut ledge = Ledge::default();
-        ledge.add(names.iter().map(|n| PathBuf::from(format!(r"C:\x\{n}"))));
+        ledge.add(names.iter().map(|n| abs(&format!("/x/{n}"))));
         ledge
     }
 
@@ -101,7 +102,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn ctrl_click_picks_and_puts_back() {
         let mut ledge = ledge(&["a", "b", "c"]);
         ledge.toggle_selected(0);
@@ -114,7 +114,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn shift_click_picks_the_run_from_the_anchor_either_way() {
         let mut ledge = ledge(&["a", "b", "c", "d", "e"]);
         ledge.toggle_selected(2);
@@ -126,7 +125,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn shift_click_with_no_anchor_picks_the_chip_alone() {
         let mut ledge = ledge(&["a", "b", "c"]);
         ledge.select_through(1);
@@ -136,19 +134,18 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn chips_that_leave_leave_the_selection() {
         let mut ledge = ledge(&["a", "b", "c"]);
         ledge.toggle_selected(0);
         ledge.toggle_selected(1);
         ledge.remove(1);
         assert_eq!(picked(&ledge), ["a"]);
-        ledge.remove_path(Path::new(r"C:\X\A"));
+        ledge.remove_path(&abs(&recased("/x/a")));
         assert!(ledge.selection().is_empty());
 
         // The anchor went with them, and the file coming back does not bring it back: the ledge is
         // now c, a, and a Shift-click with no anchor picks the chip alone.
-        ledge.add([PathBuf::from(r"C:\x\a")]);
+        ledge.add([abs("/x/a")]);
         assert!(ledge.selection().is_empty());
         ledge.select_through(0);
         assert_eq!(picked(&ledge), ["c"]);
@@ -158,7 +155,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn clearing_the_ledge_or_the_selection_forgets_it() {
         let mut ledge = ledge(&["a", "b"]);
         ledge.toggle_selected(1);
@@ -168,21 +164,19 @@ mod tests {
         ledge.select_through(0);
         assert_eq!(picked(&ledge), ["a"]);
         ledge.clear();
-        ledge.add([PathBuf::from(r"C:\x\a")]);
+        ledge.add([abs("/x/a")]);
         assert!(ledge.selection().is_empty());
     }
 
     #[test]
-    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn a_renamed_file_stays_picked() {
         let mut ledge = ledge(&["a", "b"]);
         ledge.toggle_selected(0);
-        ledge.rename(Path::new(r"C:\x\a"), PathBuf::from(r"C:\x\z"));
+        ledge.rename(&abs("/x/a"), abs("/x/z"));
         assert_eq!(picked(&ledge), ["z"]);
     }
 
     #[test]
-    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn actions_take_the_selection_when_the_chip_is_in_it() {
         let mut ledge = ledge(&["a", "b", "c"]);
         let names = |items: Vec<Item>| items.iter().map(Item::name).collect::<Vec<_>>();
@@ -197,15 +191,14 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn a_common_parent_is_one_folder_for_all() {
-        let paths = |list: &[&str]| list.iter().map(PathBuf::from).collect::<Vec<_>>();
+        let paths = |list: &[&str]| list.iter().map(|p| abs(p)).collect::<Vec<_>>();
         assert_eq!(
-            common_parent(&paths(&[r"C:\x\a.txt", r"c:\X\b"])),
-            Some(PathBuf::from(r"C:\x"))
+            common_parent(&paths(&["/x/a.txt", &recased("/x/b")])),
+            Some(abs("/x"))
         );
-        assert_eq!(common_parent(&paths(&[r"C:\x\a.txt", r"C:\y\b"])), None);
-        assert_eq!(common_parent(&paths(&[r"C:\"])), None);
+        assert_eq!(common_parent(&paths(&["/x/a.txt", "/y/b"])), None);
+        assert_eq!(common_parent(&paths(&["/"])), None);
         assert_eq!(common_parent(&[]), None);
     }
 }
