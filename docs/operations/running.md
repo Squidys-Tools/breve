@@ -20,7 +20,7 @@ row here.
 | `BREVE_SEED=<path;path>` | Start with these files on the ledge. |
 | `BREVE_TRANSFORM=<path;path>` | Open the Transform panel on these files at launch. |
 | `BREVE_STATE=<path>` | The ledge's save file, `%LOCALAPPDATA%\breve\shelf.txt` by default (the stash's sits beside it). Set empty to not save. A run with it set also leaves the floating player's saved place alone. |
-| `BREVE_CLIPBOARD=<dir>` | Where clipboard history is kept, `%LOCALAPPDATA%\breve\clipboard` by default. Set empty for none. A run with `BREVE_STATE` set keeps none unless this says where, so a live check never touches the real history. Screenshots for the ledge are saved in a `screenshots` folder beside it, and only while it is set. |
+| `BREVE_CLIPBOARD=<dir>` | Where clipboard history is kept, `%LOCALAPPDATA%\breve\clipboard` by default. Set empty for none. A run with `BREVE_STATE` set keeps none unless this says where, so a live check never touches the real history. |
 | `BREVE_LENS=off\|snapshot\|live` | The open notch's lens: none, the screen read once as it opens, or following the screen, whatever the *Live glass* setting says. `off` takes the floating player's lens away too. See [Glass](../internals/glass.md). |
 | `BREVE_FAKE_DEVICE=<slug>[:<power>]` | Show a headset connecting at startup, for screenshots without the device. The slug is a catalog entry's (`airpods-pro-2`) or a shape's (`stem-buds`, `buds`, `over-ear`, `speaker`); the power is `80`, or `L80,R75,C40` for each bud and the case. See [Devices](devices.md). |
 | `BREVE_WELCOME=1\|0` | Drop the notch down shortly after launch to say where it is (the first-run hint) on every launch, recording nothing, or never. Unset, only a first launch says it, and never an update's restart or a run with `BREVE_STATE` set. |
@@ -43,7 +43,7 @@ that exe, 2 no such command. A script or an agent drives the island with it, and
 | `stash`, `player`, `quit` | *Show stash* (nothing if it is empty), *Show* or *Hide floating player* (it toggles), *Quit Breve* in the tray icon's menu. |
 | `clear-ledge`, `store`, `add-headset` | Clearing the ledge, the settings page's Store, and *Add My Headset* ([Devices](devices.md#adding-a-headset)), as the launcher lists them. |
 | `clipboard`, `launcher` | *Clipboard history* and *App launcher* in the tray icon's menu, with the window in front as the one to hand back to. |
-| `set <setting> on\|off` | The switch on the settings page. Settings: `black`, `live-glass`, `autostart`, `send-to`, `clipboard`, `screenshots`, `quick-convert`, `volume-hud`, `lock-hud`, `glance`, `updates`. |
+| `set <setting> on\|off` | The switch on the settings page. Settings: `black`, `live-glass`, `autostart`, `send-to`, `clipboard`, `quick-convert`, `volume-hud`, `lock-hud`, `glance`, `updates`. |
 
 Files go on the ledge as Explorer's Send to puts them: `breve <path>...`. A new action a person can take gets a
 name here too (`src/command.rs`).

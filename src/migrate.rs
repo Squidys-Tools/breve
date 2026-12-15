@@ -118,9 +118,8 @@ fn move_state() {
     }
 }
 
-/// The persisted state holds absolute paths (a parked screenshot is the common one), which the
-/// rename just moved. Rewrite them, or restoration prunes them as missing and the screenshot
-/// sweep deletes the captures they meant.
+/// The persisted state holds absolute paths, which the rename just moved. Rewrite them so
+/// restoration doesn't prune entries whose files moved with the state.
 fn rebase_state_paths(legacy: &Path, state: &Path) {
     for file in ["shelf.txt", "basket.txt"] {
         rebase_lines(&state.join(file), legacy, state).log_err();
@@ -386,12 +385,12 @@ mod tests {
         let state = dir.join("breve");
         fs::create_dir_all(&state).unwrap();
         let shelf = state.join("shelf.txt");
-        let shot = legacy.join("screenshots").join("shot.png");
+        let parked = legacy.join("files").join("parked.png");
         let outside = Path::new(r"D:\elsewhere\file.txt");
         let sibling = legacy.parent().unwrap().join("topsy-backup").join("x.txt");
         let text = format!(
             "{}\n{}\n{}\n",
-            shot.display(),
+            parked.display(),
             outside.display(),
             sibling.display()
         );
@@ -401,7 +400,7 @@ mod tests {
 
         let back = fs::read_to_string(&shelf).unwrap();
         let mut lines = back.lines();
-        let rebased = state.join("screenshots").join("shot.png");
+        let rebased = state.join("files").join("parked.png");
         assert_eq!(lines.next(), Some(rebased.to_str().unwrap()));
         assert_eq!(lines.next(), Some(outside.to_str().unwrap()));
         assert_eq!(lines.next(), Some(sibling.to_str().unwrap()));
@@ -418,7 +417,7 @@ mod tests {
         let entry = Entry {
             id: 1,
             content: Content::Files(vec![
-                legacy.join("screenshots").join("shot.png"),
+                legacy.join("files").join("parked.png"),
                 PathBuf::from(r"D:\elsewhere\file.txt"),
             ]),
             app: None,
@@ -433,7 +432,7 @@ mod tests {
         let Content::Files(paths) = &back.content else {
             panic!("files stayed files");
         };
-        assert_eq!(paths[0], state.join("screenshots").join("shot.png"));
+        assert_eq!(paths[0], state.join("files").join("parked.png"));
         assert_eq!(paths[1], PathBuf::from(r"D:\elsewhere\file.txt"));
         fs::remove_dir_all(&dir).missing_ok().log_err();
     }

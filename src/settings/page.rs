@@ -330,11 +330,9 @@ impl Setting {
             | Setting::LockHud
             | Setting::Glance => Section::Notch,
             Setting::Clipboard => Section::Clipboard,
-            Setting::Autostart
-            | Setting::SendTo
-            | Setting::Screenshots
-            | Setting::QuickConvert
-            | Setting::Updates => Section::General,
+            Setting::Autostart | Setting::SendTo | Setting::QuickConvert | Setting::Updates => {
+                Section::General
+            }
         }
     }
 
@@ -346,7 +344,6 @@ impl Setting {
             Setting::Autostart => "Start Breve when you sign in",
             Setting::SendTo => "In Explorer's right-click menu",
             Setting::Clipboard => "Keep what you copy, to paste it again later",
-            Setting::Screenshots => "Win+Shift+S captures wait on the ledge",
             Setting::VolumeHud => "The volume keys' level, in the notch",
             Setting::LockHud => "Caps Lock and Num Lock, on or off",
             Setting::Glance => "Downloads, Bluetooth audio and timers",
