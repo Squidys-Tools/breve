@@ -9,7 +9,7 @@ use windows::core::Result;
 
 use crate::app_icon;
 use crate::log::LogErr;
-use crate::win32::{same_path, shortcut};
+use crate::os::{same_path, shortcut};
 
 /// The shortcut's file name, which is what the Send to menu shows.
 const NAME: &str = "Breve.lnk";

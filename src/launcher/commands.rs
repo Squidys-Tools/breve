@@ -1,10 +1,10 @@
 //! Breve's own commands, listed in the launcher as "Command" rows.
 
+use crate::os::HWND;
 use gpui::{App, Entity, Global, WeakEntity};
-use windows::Win32::Foundation::HWND;
 
 use crate::command::Command;
-use crate::{Island, log, win32};
+use crate::{Island, log, os};
 use model::launcher::{Entry, Kind};
 
 struct IslandHandle(WeakEntity<Island>);
@@ -35,6 +35,8 @@ fn entries_for(clipboard: bool) -> Vec<Entry> {
     ]
     .into_iter()
     .filter(|(words, _)| clipboard || *words != "clipboard")
+    // Pairing a headset reads Windows' Bluetooth.
+    .filter(|(words, _)| cfg!(windows) || *words != "add-headset")
     .map(|(words, name)| Entry {
         id: format!("breve:{words}"),
         name: name.into(),
@@ -76,7 +78,7 @@ pub(crate) fn run(id: &str, previous: usize, cx: &mut App) {
                 return;
             };
             if !command.opens_focused_window() {
-                win32::restore_foreground(HWND(previous as *mut _));
+                os::restore_foreground(HWND(previous as *mut _));
             }
             island.update(cx, |island, cx| command.apply(island, cx));
         }
@@ -90,7 +92,7 @@ mod tests {
     #[test]
     fn every_entry_is_a_real_command() {
         let entries = entries_for(true);
-        assert_eq!(entries.len(), 9);
+        assert_eq!(entries.len(), if cfg!(windows) { 9 } else { 8 });
         for entry in entries {
             assert_eq!(entry.kind, Kind::Command);
             let words: Vec<String> = (entry.id.strip_prefix("breve:").unwrap())
@@ -103,7 +105,7 @@ mod tests {
 
     #[test]
     fn clipboard_history_is_listed_only_while_clipboard_is_on() {
-        assert_eq!(entries_for(false).len(), 8);
+        assert_eq!(entries_for(false).len(), entries_for(true).len() - 1);
         assert!(
             entries_for(false)
                 .iter()

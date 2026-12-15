@@ -3,9 +3,9 @@
 What Windows and GPUI actually do about activation and injected input, found by testing. The island must never
 take the foreground (AGENTS.md, rule 2 of what we never compromise on), and these are the ways it would.
 
-- **`WindowOptions::focus` is ignored on Windows**; GPUI activates the window when it is created.
-  `show: false` is *not* a workaround in gpui 0.2.2: it defers placement until `activate()` and the window is
-  never painted. What works: create visible, apply `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW` + topmost right away,
+- **`WindowOptions::focus` was ignored on Windows** up to gpui 0.2.2, which activated the window when it was
+  created; 0.3 shows a `focus: false` window with `SW_SHOWNOACTIVATE`, not yet checked live. `show: false` is
+  *not* a workaround: in 0.2.2 it deferred placement until `activate()` and the window was never painted. What works: create visible, apply `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW` + topmost right away,
   and `SetForegroundWindow` back to whatever had focus. After that nothing activates the island, including
   expanding the open notch mid-drag (checked in the e2e). The stash's window is made at launch for the same reason:
   made on the first jiggle, its creation would take the foreground from the app being dragged out of.

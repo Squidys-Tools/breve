@@ -3,6 +3,10 @@
 CI (`.github/workflows/build.yml`) runs on a GitHub Windows runner, which has the Windows SDK and a MinGW gcc. It
 runs the same gates as `scripts/check.ps1` (`scripts/check-structure.ps1`, `cargo fmt --check`, clippy with
 `-D warnings` on all targets, the full `cargo test`, each across the workspace), in release, then builds the exe.
+A second job, `linux`, runs clippy and the tests across the workspace on Ubuntu, so the Linux port can't
+regress; there `breve` itself is still a stub that says it runs on Windows only. It installs software Vulkan
+(`mesa-vulkan-drivers`), Xvfb and libxcb (x11rb links it once GPUI turns on its XCB support) so the glass crate's tests draw and read a screen for real
+(`BREVE_LIVE_TESTS=1` makes a missing GPU or display a failure; `scripts/check-glass-linux.sh` does the same locally).
 When it fails, read its log (`gh run view <id> --log-failed`) and fix the cause. `main` is kept green, so a
 failure on a branch is that branch's.
 
@@ -17,6 +21,10 @@ gh workflow run build.yml --ref <branch>
 
 or **Run workflow** on the repository's **Actions** tab. Download the artifact from that run: no Rust, MinGW or
 SDK is needed to run it. A cold build takes about 20 minutes.
+
+The `linux` job uploads the release binary the same way, as `breve-linux-x86_64`. It runs on a Wayland
+compositor with `wlr-layer-shell` (see [Building](building.md)); unzip it and `chmod +x breve`, since the
+artifact zip drops the mode.
 
 The developer often tests from a machine without admin rights using this artifact, so CI is part of the product:
 keep it green and keep the artifact working.

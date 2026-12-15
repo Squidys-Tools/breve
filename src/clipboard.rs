@@ -26,8 +26,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use crate::autostart::RegString;
 use crate::log;
 use crate::log::{LogErr, MissingOk};
-use crate::win32::clipboard::{self as watcher, Copy};
-use crate::win32::paste::Data;
+use crate::os::clipboard::{self as watcher, Copy};
+use crate::os::paste::Data;
 use model::clip_kind::Kind;
 use model::clipboard::{Added, Content, Entry, History, fingerprint, leftovers};
 use model::dib::{self, Rgba};
@@ -73,7 +73,7 @@ pub fn is_enabled() -> bool {
     ENABLED.value().as_deref() != Some("off")
 }
 
-pub fn set_enabled(on: bool) -> windows::core::Result<()> {
+pub fn set_enabled(on: bool) -> crate::os::Result<()> {
     if on {
         ENABLED.remove()?;
     } else {
@@ -91,7 +91,7 @@ pub fn keep_days() -> u32 {
         .unwrap_or(DEFAULT_DAYS)
 }
 
-pub fn set_keep_days(days: u32) -> windows::core::Result<()> {
+pub fn set_keep_days(days: u32) -> crate::os::Result<()> {
     KEEP_DAYS.set(&days.to_string())?;
     send(Command::Wake);
     Ok(())
@@ -177,12 +177,8 @@ pub fn data(entry: &Entry) -> Option<Data> {
 }
 
 /// Start watching the clipboard and keeping its history in `dir` (`None`: history is off for
-/// this run, as in scripted runs). The palette listens on what comes back; screenshots go to
-/// `shots`.
-pub fn start(
-    dir: Option<PathBuf>,
-    shots: async_channel::Sender<Rgba>,
-) -> Option<async_channel::Receiver<Event>> {
+/// this run, as in scripted runs). The palette listens on what comes back.
+pub fn start(dir: Option<PathBuf>) -> Option<async_channel::Receiver<Event>> {
     let dir = dir?;
     if !watcher::claim(&dir) {
         eprintln!("breve: another breve keeps this clipboard history; this one keeps none");
@@ -206,23 +202,9 @@ pub fn start(
     if STORE.set(Store { dir, commands: tx }).is_err() {
         eprintln!("breve: clipboard history started twice");
     }
-    watcher::SCREENSHOTS.store(crate::screenshot::is_enabled(), Ordering::Relaxed);
-    // Snipping Tool announces each capture twice.
-    let last_shot = Mutex::new(None);
     watcher::spawn(
         move |copy| {
-            if copy.screenshot
-                && let Content::Image { hash, .. } = copy.content
-                && let Some(pixels) = &copy.pixels
-            {
-                let mut last = last_shot.lock().unwrap_or_else(|e| e.into_inner());
-                if last.replace(hash) != Some(hash) {
-                    shots.try_send(pixels.clone()).log_err();
-                }
-            }
-            if watcher::WATCHING.load(Ordering::Relaxed) {
-                copies.send(Command::Copied(copy)).log_err();
-            }
+            copies.send(Command::Copied(copy)).log_err();
         },
         move |previous| {
             events.try_send(Event::Hotkey(previous)).log_err();

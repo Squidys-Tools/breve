@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 use crate::archive::reserve_dir;
 use crate::log::LogErr;
-use crate::win32;
+use crate::os;
 use model::archive::new_folder_paths;
 use model::selection::common_parent;
 
@@ -24,7 +24,7 @@ pub fn gather(paths: &[PathBuf]) -> io::Result<PathBuf> {
         let moved_one = match path.file_name() {
             Some(name) => {
                 let into = folder.join(name);
-                win32::move_new(path, &into).map(|()| into)
+                os::move_new(path, &into).map(|()| into)
             }
             None => Err(io::Error::new(io::ErrorKind::InvalidInput, "no name")),
         };
@@ -32,7 +32,7 @@ pub fn gather(paths: &[PathBuf]) -> io::Result<PathBuf> {
             Ok(into) => moved.push((path, into)),
             Err(err) => {
                 for (from, into) in moved.iter().rev() {
-                    win32::move_new(into, from).log_err();
+                    os::move_new(into, from).log_err();
                 }
                 fs::remove_dir(&folder).log_err();
                 return Err(err);

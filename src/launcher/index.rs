@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::log::LogErr;
-use crate::win32;
+use crate::os;
 use model::launcher::{Entry, cache as stored};
 
 static ENTRIES: OnceLock<Mutex<Arc<[Entry]>>> = OnceLock::new();
@@ -58,7 +58,7 @@ pub(crate) fn refresh() -> async_channel::Receiver<()> {
     let spawned = std::thread::Builder::new()
         .name("breve-launcher-index".into())
         .spawn(move || {
-            let listed: Arc<[Entry]> = Arc::from(win32::apps::installed());
+            let listed: Arc<[Entry]> = Arc::from(os::apps::installed());
             let changed = {
                 let mut current = entries().lock().unwrap_or_else(|err| err.into_inner());
                 if stored::same(&current, &listed) {

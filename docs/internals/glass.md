@@ -74,6 +74,35 @@ GPUI's own `WindowBackgroundAppearance::Blurred` does), blurs the **whole window
 It is kept as the last fallback, where neither compositor glass starts (before Windows 11), and as `BREVE_GLASS=acrylic`;
 it can't leave the ears' corners clear, so that notch has no ears and DWM's corners.
 
+## The lens on Linux
+
+`crates/glass` is the lens without Windows: `lens.hlsl` ported line for line to WGSL (`lens.wgsl`, so the two
+look the same) and drawn with wgpu on Vulkan, which GPUI's own renderer is on Linux. It knows nothing of GPUI or a
+window system: it reads the screen into an `Image`, draws it into an image (`Gpu::render`, what the tests and
+`examples/lens.rs` use) or onto a surface (`Painter`), and the platform layer owns the window.
+
+- **One read as the notch opens, as on Windows.** `capture::read` takes the rectangle `model::lens::source` makes.
+  The read has to happen before the lens window shows: on Wayland a screen copy includes every layer surface,
+  ours too, so a read taken with the lens up would bend its own picture. A live lens would need the compositor to
+  capture without our surfaces, which only Windows offers (the shared visual); it stays a snapshot on Linux.
+- **How the screen is read depends on the session.** X11 reads the root window (`GetImage`). Wayland uses
+  `ext-image-copy-capture-v1` where offered, else `wlr-screencopy`: Sway, Hyprland, COSMIC and the other
+  wlroots-style compositors. GNOME's Mutter and KDE's KWin offer neither to a plain client (only a portal that
+  prompts), so `capture::detect` says so and the notch keeps a tinted fill there. KWin's `org_kde_kwin_blur`
+  behind that fill would give a blurred notch without refraction; it isn't built. Under XWayland the X root
+  shows only X clients, so a Wayland session never falls back to it.
+- **The blur is the shader's.** wgpu has no `GenerateMips`, so a small pipeline (`mips.wgsl`) downsamples the
+  reading level by level; the blur's taps read from those levels exactly as on Windows.
+- **The surface wants premultiplied alpha.** The lens is translucent at its rim. A surface without
+  `CompositeAlphaMode::PreMultiplied` makes `Painter::new` fail, which is the cue to use the tinted fill.
+- **Wayland window.** The lens is a subsurface under the island's surface (a `wl_subsurface` placed below its
+  parent, desynchronised, with no input region), so GPUI's tint and content draw over it as the lens window
+  does on Windows. A subsurface must be on its parent's connection, so `src/linux/backdrop/subsurface.rs`
+  shares GPUI's `wl_display` through libwayland. Like the Windows swapchain, `Painter`'s surface only grows;
+  what lies past the notch's outline is transparent. Folding clears it with one empty frame rather than
+  unmapping it. Only whole scales are drawn: a fractional one would need a viewport sized to that growing
+  buffer, so there the open notch keeps its tint.
+
 ## Consequences, and the GPUI details that had to be got right
 
 - **The window is the notch.** It is resized and re-centred every frame as the spring moves, and the

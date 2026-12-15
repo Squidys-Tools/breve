@@ -476,3 +476,21 @@ pub fn restore_foreground(previous: HWND) {
         }
     }
 }
+
+/// Win32 changes a window by its handle from anywhere: nothing to hold.
+pub fn attach(_cx: &gpui::App) {}
+
+/// A borderless popup; `apply_overlay_styles` makes it the overlay.
+pub fn window_kind(
+    _hanging: bool,
+    _at: gpui::Point<gpui::Pixels>,
+    _activates: bool,
+) -> gpui::WindowKind {
+    gpui::WindowKind::PopUp
+}
+
+/// [`cursor_over`] asks Windows where the cursor is: nothing to note.
+pub fn note_hover(_hwnd: HWND, _hovered: bool) {}
+
+/// The mouse hook watches the top edge on Windows: nothing to note.
+pub fn note_edge(_hwnd: HWND, _at_edge: bool, _pressed: bool) {}

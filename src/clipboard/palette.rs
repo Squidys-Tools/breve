@@ -9,11 +9,11 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
+use crate::os::HWND;
 use gpui::{
     App, Context, FocusHandle, Global, KeyDownEvent, ScrollHandle, Subscription, Window,
     WindowHandle,
 };
-use windows::Win32::Foundation::HWND;
 
 use super::actions::Panel;
 use super::pictures::Pictures;
@@ -22,7 +22,7 @@ use super::{Command, Event, detail};
 use crate::frame::{self, Frame, Popup, Shape, open_window};
 use crate::log;
 use crate::log::LogErr;
-use crate::win32::{self, clock, paste};
+use crate::os::{self, clock, paste};
 use model::clip_kind::Kind;
 use model::clip_list::{Section, listed, section};
 use model::clipboard::Entry;
@@ -82,8 +82,7 @@ pub fn listen(cx: &mut App, events: async_channel::Receiver<Event>) {
             cx.update(|cx| match event {
                 Event::Hotkey(previous) => toggle(cx, previous),
                 Event::Changed => refresh(cx),
-            })
-            .log_err();
+            });
         }
     })
     .detach();
@@ -107,12 +106,12 @@ fn toggle(cx: &mut App, previous: usize) {
         return;
     }
     log("clipboard palette");
-    let Some((_, work, scale)) = win32::cursor_monitor() else {
+    let Some((_, work, scale)) = os::cursor_monitor() else {
         return;
     };
     // Anywhere on the monitor's top edge: the frame hangs it from the middle.
     let origin = ((work.left + work.right) / 2, work.top);
-    let target = win32::window_exe(HWND(previous as *mut _));
+    let target = os::window_exe(HWND(previous as *mut _));
     let opened = open_window(
         cx,
         Popup {
@@ -125,12 +124,12 @@ fn toggle(cx: &mut App, previous: usize) {
         },
         move |hwnd, frame, window, cx| {
             if let Some(hwnd) = hwnd {
-                win32::bring_to_front(hwnd);
+                os::bring_to_front(hwnd);
                 // It hangs where the island does: an island appearing now goes under it.
                 frame::keep_on_top(hwnd);
             }
             let focus = cx.focus_handle();
-            window.focus(&focus);
+            window.focus(&focus, cx);
             let activation = cx.observe_window_activation(
                 window,
                 |palette: &mut Palette, window: &mut Window, _| {
@@ -167,10 +166,10 @@ fn toggle(cx: &mut App, previous: usize) {
             palette
         },
     );
-    match opened {
+    frame::when_open(cx, opened, |opened, cx| match opened {
         Ok(handle) => cx.set_global(Open(handle)),
         Err(err) => eprintln!("breve: could not open the clipboard palette: {err}"),
-    }
+    });
 }
 
 fn refresh(cx: &mut App) {
@@ -312,8 +311,8 @@ impl Palette {
         }
         self.folding = true;
         self._activation = None;
-        if self.hwnd == Some(win32::foreground_window()) {
-            win32::restore_foreground(HWND(self.previous as *mut _));
+        if self.hwnd == Some(os::foreground_window()) {
+            os::restore_foreground(HWND(self.previous as *mut _));
         }
         self.height.set_target(0.0);
         cx.notify();
@@ -362,7 +361,7 @@ impl Palette {
                 if !put {
                     eprintln!("breve: could not put clipboard entry {} back", entry.id);
                 }
-                win32::restore_foreground(previous);
+                os::restore_foreground(previous);
             }
         });
     }

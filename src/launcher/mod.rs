@@ -7,6 +7,10 @@ mod cache;
 pub(crate) mod commands;
 mod icons;
 pub(crate) mod index;
+#[cfg(windows)]
+mod launch;
+#[cfg(target_os = "linux")]
+#[path = "../linux/launch.rs"]
 mod launch;
 pub(crate) mod palette;
 mod shortcut;

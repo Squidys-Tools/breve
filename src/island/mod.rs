@@ -13,16 +13,16 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use crate::os::HWND;
 use gpui::{
     ClickEvent, Context, Entity, ExternalPaths, MouseButton, MouseDownEvent, Pixels, Point,
     RenderImage, Window, div, prelude::*, rgb,
 };
-use windows::Win32::Foundation::HWND;
 
 use crate::frame::{self, Frame, Mode};
 use crate::log::log;
-use crate::win32::{DropEvent, HookEvent};
-use crate::{config, glance, hud, kits, now_playing, settings, stash, state, tray, win32};
+use crate::os::{DropEvent, HookEvent};
+use crate::{config, glance, hud, kits, now_playing, os, settings, stash, state, tray};
 use model::ledge::Ledge;
 use model::open_cause::{HeldDrag, OpenCause};
 use model::spring::{Spring, SpringConfig};
@@ -114,7 +114,7 @@ impl Island {
             self.opened(cx);
         }
         self.mode = mode;
-        win32::escape::take(mode == Mode::Open && self.open_cause.escape_folds());
+        os::escape::take(mode == Mode::Open && self.open_cause.escape_folds());
         self.retarget();
         if mode == Mode::Open {
             self.prune_missing(cx);
@@ -143,7 +143,7 @@ impl Island {
                 }
                 // The cursor is asked directly rather than remembered: a hover state that
                 // missed its "leave" (a drag took over the mouse) must not pin the notch open.
-                if this.hwnd.is_some_and(win32::cursor_over) {
+                if this.hwnd.is_some_and(os::cursor_over) {
                     // Still being used; look again later, in case no "leave" ever arrives.
                     this.schedule_collapse(after, cx);
                 } else {
@@ -219,8 +219,8 @@ impl Island {
             if !hovered && !self.hud.is_shown() {
                 self.schedule_collapse(PEEK_LINGER, cx);
             }
-        } else if hovered {
-            // The cursor is here; don't fold away under it.
+        } else if hovered && self.hwnd.is_some_and(os::cursor_over) {
+            // Here: don't fold. Asked, as GPUI hit-tests a stale point after a Wayland leave.
             self.collapse_generation += 1;
         } else {
             self.schedule_collapse(COLLAPSE_AFTER_LEAVE, cx);

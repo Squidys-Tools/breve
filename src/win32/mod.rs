@@ -37,35 +37,42 @@ mod shell;
 pub mod shortcut;
 pub mod sound;
 pub mod sysinfo;
+pub mod thumbnail;
 pub mod volume;
 mod window;
 
 pub use dialog::bring_to_front;
-pub use dragdrop::{DragOutcome, DropEvent, drag_files_out, watch_drop_refusals};
+pub use dragdrop::{DragOutcome, DropEvent, drag_files_out, draggable, watch_drop_refusals};
 pub use hook::{HookEvent, set_edge, spawn_mouse_hook};
 pub use menu::{Entry as MenuEntry, popup as popup_menu};
 pub use picker::pick_files;
 pub use process::window_exe;
 pub use shell::{app_name, exe_description, move_new, open_path, show_in_folder};
 pub use window::{
-    Capsule, Clip, apply_focus_styles, apply_overlay_styles, cursor_monitor, cursor_over,
+    Capsule, Clip, apply_focus_styles, apply_overlay_styles, attach, cursor_monitor, cursor_over,
     foreground_window, fullscreen_over, monitor_at, monitor_top_center, move_window,
-    move_window_under, restore_foreground, round_corners, set_acrylic, set_clip, set_visible,
-    window_rect,
+    move_window_under, note_edge, note_hover, restore_foreground, round_corners, set_acrylic,
+    set_clip, set_visible, window_kind, window_rect,
 };
 
 use std::ffi::c_void;
 
-use windows::Win32::Foundation::HWND;
-use windows::Win32::System::Com::{COINIT, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize};
+use windows::Win32::System::Com::{
+    COINIT, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, COINIT_MULTITHREADED, CoInitializeEx,
+    CoUninitialize,
+};
+
+pub use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, VIRTUAL_KEY, VK_CONTROL, VK_SHIFT,
 };
 use windows::core::HSTRING;
+pub use windows::core::Result;
 
-pub fn hwnd_from_raw(handle: raw_window_handle::RawWindowHandle) -> Option<HWND> {
-    match handle {
+pub fn hwnd_of(window: &gpui::Window) -> Option<HWND> {
+    let handle = raw_window_handle::HasWindowHandle::window_handle(window).ok()?;
+    match handle.as_raw() {
         raw_window_handle::RawWindowHandle::Win32(h) => Some(HWND(h.hwnd.get() as *mut c_void)),
         _ => None,
     }
@@ -82,6 +89,16 @@ pub fn wide(s: impl AsRef<std::ffi::OsStr>) -> Vec<u16> {
     s.as_ref().encode_wide().chain(std::iter::once(0)).collect()
 }
 
+/// `f` on a thread in COM's multithreaded apartment.
+pub fn with_mta<T>(f: impl FnOnce() -> T) -> T {
+    with_com(COINIT_MULTITHREADED, f)
+}
+
+/// `f` on a thread in a single-threaded apartment, as the shell's verbs want.
+pub fn with_sta<T>(f: impl FnOnce() -> T) -> T {
+    with_com(COINIT_APARTMENTTHREADED, f)
+}
+
 /// Run `f` with COM set up on this thread, which a fresh thread doesn't have and the shell's
 /// APIs need. A single-threaded apartment only answers calls from other apartments while it
 /// pumps messages, so a thread that doesn't pump and calls out-of-process handlers (thumbnails)
@@ -93,6 +110,17 @@ pub fn with_com<T>(apartment: COINIT, f: impl FnOnce() -> T) -> T {
         unsafe { CoUninitialize() };
     }
     result
+}
+
+/// Where an app keeps its data for this user, `%LOCALAPPDATA%`, read through `var`.
+pub fn data_home(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<std::path::PathBuf> {
+    var("LOCALAPPDATA").map(std::path::PathBuf::from)
+}
+
+/// Whether the taskbar is light: it follows the system theme, not the apps' one.
+pub fn light_taskbar() -> bool {
+    const PERSONALIZE: &str = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+    user_dword(PERSONALIZE, "SystemUsesLightTheme") == Some(1)
 }
 
 /// A DWORD value under `HKEY_CURRENT_USER`, if it is there.

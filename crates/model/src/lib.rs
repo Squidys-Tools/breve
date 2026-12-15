@@ -59,7 +59,6 @@ pub mod pdf_image;
 pub mod pdf_place;
 pub mod player;
 pub mod ring_menu;
-pub mod screenshot;
 pub mod selection;
 pub mod sessions;
 pub mod size_search;
@@ -68,6 +67,8 @@ pub mod spring;
 pub mod stash;
 pub mod stats;
 pub mod stay_awake;
+#[cfg(any(test, feature = "test-support"))]
+pub mod test_paths;
 pub mod transform;
 pub mod transform_card;
 pub mod update;

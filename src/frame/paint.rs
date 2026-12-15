@@ -5,6 +5,8 @@ use gpui::{
     linear_gradient, point, prelude::*, px, rgb, rgba,
 };
 
+use crate::os;
+
 use super::{
     BLACK_UNTIL, CAPSULE, CAPSULE_EDGE, CAPSULE_FILL, DWM_RADIUS, FLOATING_LENS_FLOOR, Frame,
     Glass, LENS_FLOOR, PEEK, RIM,
@@ -20,6 +22,29 @@ impl Frame {
         content: AnyElement,
         capsule: Option<AnyElement>,
     ) -> [AnyElement; 3] {
+        // Folded away the window keeps a pixel, which a Win32 region hides; a Wayland surface
+        // shows whatever is drawn in it. There that row is the top edge, as nothing else can see.
+        if self.applied.is_some_and(|(_, _, hidden, _, _)| hidden) {
+            let hwnd = self.hwnd;
+            if let Some(hwnd) = hwnd {
+                os::note_hover(hwnd, false);
+            }
+            let edge = canvas(
+                |_, _, _| {},
+                move |_, (), window, cx| {
+                    if let Some(hwnd) = hwnd {
+                        let pressed = cx.has_active_drag();
+                        os::note_edge(hwnd, window.is_window_hovered() || pressed, pressed);
+                    }
+                },
+            )
+            .size_full();
+            return [
+                edge.into_any_element(),
+                div().into_any_element(),
+                div().into_any_element(),
+            ];
+        }
         let (notch, strip) = self.outline(viewport);
         let look = self.look();
         let black = rgba(0x000000ff);
@@ -94,9 +119,14 @@ impl Frame {
         let slot = notch.ear_slot;
         let rim_from = black_px.min(h);
         let rim = look != Glass::Solid && notch.height >= PEEK.1;
+        let hwnd = self.hwnd;
         let shapes = canvas(
             |_, _, _| {},
             move |bounds, (), window, _| {
+                // A hover change repaints the window, so this is always current.
+                if let Some(hwnd) = hwnd {
+                    os::note_hover(hwnd, window.is_window_hovered());
+                }
                 let o = bounds.origin;
                 let width: f32 = bounds.size.width.into();
                 let p = |x: f32, y: f32| point(o.x + px(x), o.y + px(y));

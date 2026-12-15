@@ -1,6 +1,6 @@
 //! Commands: what a person does from the tray icon, its menu and the open notch's capsule,
 //! by name, so a script or an agent can do it too. `breve --do <command>` hands one to the
-//! running breve through its inbox (`win32::inbox`), which does what the same click does.
+//! running breve through its inbox (`os::inbox`), which does what the same click does.
 
 use std::ffi::OsString;
 
@@ -8,7 +8,7 @@ use gpui::Context;
 
 use crate::settings::Setting;
 use crate::tray::{self, TrayEvent};
-use crate::{Island, Mode, log, win32};
+use crate::{Island, Mode, log, os};
 use model::open_cause::OpenCause;
 use model::pager::Page;
 
@@ -93,12 +93,12 @@ impl Command {
             Command::Tray(TrayEvent::ShowStash) if tray::stash_count() == 0 => {}
             Command::Tray(event) => island.on_tray(event, cx),
             Command::Launcher if island.kits.is_on("launcher") => {
-                let previous = win32::foreground_window().0 as usize;
+                let previous = os::foreground_window().0 as usize;
                 cx.defer(move |cx| crate::launcher::palette::show(cx, previous));
             }
             Command::Launcher => log("launcher command ignored: its kit is off"),
             Command::Clipboard if crate::clipboard::is_enabled() => {
-                let previous = win32::foreground_window().0 as usize;
+                let previous = os::foreground_window().0 as usize;
                 island.on_tray(TrayEvent::Clipboard(previous), cx);
             }
             Command::Clipboard => log("clipboard command ignored: clipboard history is off"),
@@ -127,7 +127,7 @@ pub(crate) fn run(args: impl Iterator<Item = OsString>) -> i32 {
         eprintln!("breve: no such command: {}", words.join(" "));
         return UNKNOWN;
     }
-    if win32::inbox::command(&words) {
+    if os::inbox::command(&words) {
         DONE
     } else {
         eprintln!("breve: no breve running this exe took the command");

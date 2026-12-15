@@ -11,7 +11,7 @@ use crate::autostart::RegString;
 use crate::frame::{Mode, PEEK};
 use crate::icons::{self, Icon};
 use crate::log::LogErr;
-use crate::win32::{battery, brightness, keys, volume};
+use crate::os::{battery, brightness, keys, volume};
 use crate::{Island, config, log};
 use model::archive::Verb;
 use model::hud::{Battery, BatteryWatch, Hud, Lock, LockKey, Power, SEGMENTS, Saver, lit};
@@ -85,7 +85,7 @@ pub fn takes_volume_keys() -> bool {
     VOLUME_KEYS.value().as_deref() != Some("off")
 }
 
-pub fn set_volume_keys(on: bool) -> windows::core::Result<()> {
+pub fn set_volume_keys(on: bool) -> crate::os::Result<()> {
     if on {
         VOLUME_KEYS.remove()?;
     } else {
@@ -100,7 +100,7 @@ pub fn shows_lock_keys() -> bool {
     LOCK_KEYS.value().as_deref() != Some("off")
 }
 
-pub fn set_lock_keys(on: bool) -> windows::core::Result<()> {
+pub fn set_lock_keys(on: bool) -> crate::os::Result<()> {
     if on {
         LOCK_KEYS.remove()?;
     } else {

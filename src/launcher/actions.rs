@@ -171,7 +171,10 @@ impl Palette {
     fn actions_at(&self, at: usize, query: &str) -> Option<Vec<Action>> {
         let entry = self.entry(at)?;
         let (favorite, first, last) = Self::favorite_state(&entry.id);
-        Some(matching(entry, favorite, first, last, query))
+        let mut actions = matching(entry, favorite, first, last, query);
+        // No elevation on Linux: the launcher runs apps as the user.
+        actions.retain(|action| cfg!(windows) || *action != Action::RunAsAdministrator);
+        Some(actions)
     }
 
     /// The panel's entry, where it is in the list, and the actions its search leaves.

@@ -5,7 +5,7 @@
 use std::time::Instant;
 
 use gpui::{
-    AnyElement, ClickEvent, Context, Div, FontWeight, ScrollWheelEvent, Stateful, Window,
+    AnyElement, ClickEvent, Context, Div, FontWeight, ScrollEvent, Stateful, Window,
     WindowControlArea, div, prelude::*, px, rgb, rgba,
 };
 
@@ -15,7 +15,7 @@ use crate::log;
 use crate::now_playing::bars;
 use crate::now_playing::parts::{DIM, control, picture, play_pause_glyph, timeline};
 use crate::now_playing::session::{self as media, Button};
-use crate::win32;
+use crate::os;
 use model::media::{Card, Controls};
 use model::pager::Step;
 use model::player::Size;
@@ -68,7 +68,7 @@ impl Render for Player {
         if std::mem::take(&mut self.grab)
             && let Some(hwnd) = self.hwnd
         {
-            cx.spawn(async move |_, _| win32::grab::move_with_pointer(hwnd))
+            cx.spawn(async move |_, _| os::grab::move_with_pointer(hwnd))
                 .detach();
         }
         let viewport = window.viewport_size();
@@ -91,7 +91,7 @@ impl Render for Player {
                     cx.notify();
                 }
             }))
-            .on_scroll_wheel(cx.listener(|this, event: &ScrollWheelEvent, _window, _cx| {
+            .on_scroll(cx.listener(|this, event: &ScrollEvent, _window, _cx| {
                 this.swiped(event);
             }))
     }
@@ -99,7 +99,7 @@ impl Render for Player {
 
 impl Player {
     /// A sideways swipe skips to the next track or back to the previous one, once per swipe.
-    fn swiped(&mut self, event: &ScrollWheelEvent) {
+    fn swiped(&mut self, event: &ScrollEvent) {
         let delta = event.delta.pixel_delta(px(16.0));
         let Some(step) = (self.swipe).scroll(delta.x.into(), delta.y.into(), Instant::now()) else {
             return;

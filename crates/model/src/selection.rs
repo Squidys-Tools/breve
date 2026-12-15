@@ -86,10 +86,11 @@ pub fn common_parent(paths: &[PathBuf]) -> Option<PathBuf> {
 mod tests {
     use super::*;
     use crate::ledge::Ledge;
+    use crate::test_paths::host;
 
     fn ledge(names: &[&str]) -> Ledge {
         let mut ledge = Ledge::default();
-        ledge.add(names.iter().map(|n| PathBuf::from(format!(r"C:\x\{n}"))));
+        ledge.add(names.iter().map(|n| host(&format!(r"C:\x\{n}"))));
         ledge
     }
 
@@ -139,12 +140,12 @@ mod tests {
         ledge.toggle_selected(1);
         ledge.remove(1);
         assert_eq!(picked(&ledge), ["a"]);
-        ledge.remove_path(Path::new(r"C:\X\A"));
+        ledge.remove_path(&host(r"C:\x\a"));
         assert!(ledge.selection().is_empty());
 
         // The anchor went with them, and the file coming back does not bring it back: the ledge is
         // now c, a, and a Shift-click with no anchor picks the chip alone.
-        ledge.add([PathBuf::from(r"C:\x\a")]);
+        ledge.add([host(r"C:\x\a")]);
         assert!(ledge.selection().is_empty());
         ledge.select_through(0);
         assert_eq!(picked(&ledge), ["c"]);
@@ -163,7 +164,7 @@ mod tests {
         ledge.select_through(0);
         assert_eq!(picked(&ledge), ["a"]);
         ledge.clear();
-        ledge.add([PathBuf::from(r"C:\x\a")]);
+        ledge.add([host(r"C:\x\a")]);
         assert!(ledge.selection().is_empty());
     }
 
@@ -171,7 +172,7 @@ mod tests {
     fn a_renamed_file_stays_picked() {
         let mut ledge = ledge(&["a", "b"]);
         ledge.toggle_selected(0);
-        ledge.rename(Path::new(r"C:\x\a"), PathBuf::from(r"C:\x\z"));
+        ledge.rename(&host(r"C:\x\a"), host(r"C:\x\z"));
         assert_eq!(picked(&ledge), ["z"]);
     }
 
@@ -191,11 +192,14 @@ mod tests {
 
     #[test]
     fn a_common_parent_is_one_folder_for_all() {
-        let paths = |list: &[&str]| list.iter().map(PathBuf::from).collect::<Vec<_>>();
+        let paths = crate::test_paths::hosts;
         assert_eq!(
-            common_parent(&paths(&[r"C:\x\a.txt", r"c:\X\b"])),
-            Some(PathBuf::from(r"C:\x"))
+            common_parent(&paths(&[r"C:\x\a.txt", r"C:\x\b"])),
+            Some(host(r"C:\x"))
         );
+        // As Windows compares names: without case.
+        let cased = common_parent(&paths(&[r"C:\x\a.txt", r"c:\X\b"]));
+        assert_eq!(cased.is_some(), cfg!(windows));
         assert_eq!(common_parent(&paths(&[r"C:\x\a.txt", r"C:\y\b"])), None);
         assert_eq!(common_parent(&paths(&[r"C:\"])), None);
         assert_eq!(common_parent(&[]), None);

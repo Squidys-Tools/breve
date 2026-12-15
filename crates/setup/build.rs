@@ -30,6 +30,9 @@ fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=../../build/res.rs");
     println!("cargo:rerun-if-env-changed=BREVE_SETUP_PAYLOAD");
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
+        return;
+    }
 
     let out_dir = PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR"));
     let payload = match std::env::var_os("BREVE_SETUP_PAYLOAD") {

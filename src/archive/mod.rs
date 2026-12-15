@@ -9,15 +9,13 @@ mod watch;
 
 use std::fs::{self, File, Metadata, OpenOptions};
 use std::io::{self, BufReader, BufWriter, Write};
-use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
-use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
-use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 use crate::log::{LogErr, MissingOk};
+use crate::os;
 use model::archive::{entry_name, entry_path, extract_paths, zip_paths};
 pub(crate) use watch::Watch;
 use watch::copy;
@@ -285,24 +283,14 @@ fn options(meta: &Metadata) -> SimpleFileOptions {
 /// When the file was last written, in local time: a zip's timestamps have no time zone, and
 /// Explorer reads them as local.
 fn modified(meta: &Metadata) -> Option<zip::DateTime> {
-    let written = meta.last_write_time();
-    let utc = FILETIME {
-        dwLowDateTime: written as u32,
-        dwHighDateTime: (written >> 32) as u32,
-    };
-    let (mut universal, mut local) = (SYSTEMTIME::default(), SYSTEMTIME::default());
-    unsafe {
-        FileTimeToSystemTime(&utc, &mut universal).ok()?;
-        SystemTimeToTzSpecificLocalTime(None, &universal, &mut local).ok()?;
-    }
-    let byte = |v: u16| u8::try_from(v).ok();
+    let local = os::clock::local(meta.modified().ok()?)?;
     zip::DateTime::from_date_and_time(
-        local.wYear,
-        byte(local.wMonth)?,
-        byte(local.wDay)?,
-        byte(local.wHour)?,
-        byte(local.wMinute)?,
-        byte(local.wSecond)?,
+        local.year,
+        local.month,
+        local.day,
+        local.hour,
+        local.minute,
+        local.second,
     )
     .ok()
 }

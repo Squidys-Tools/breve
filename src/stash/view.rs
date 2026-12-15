@@ -15,6 +15,7 @@ use super::rename::Rename;
 use super::{CARD, Grip, LIST, Stash, THUMB};
 use crate::icons::{Icon, icon};
 use crate::island::chip::DRAG_OUT_THRESHOLD;
+use crate::os;
 use model::ledge::Item;
 use model::stash::{shows_content, stack_depth, summary};
 
@@ -266,37 +267,45 @@ impl Stash {
 
     /// Press-and-move on `el` drags `grip`'s files out; a click without moving is left to `el`.
     fn grip(&self, el: Stateful<Div>, grip: Grip, cx: &mut Context<Self>) -> Stateful<Div> {
-        el.on_mouse_down(
-            MouseButton::Left,
-            cx.listener(move |this, event: &MouseDownEvent, _window, _cx| {
-                this.press = Some((grip, event.position));
-            }),
-        )
-        .on_mouse_move(
-            cx.listener(move |this, event: &MouseMoveEvent, _window, cx| {
-                if !event.dragging() {
-                    this.press = None;
-                    return;
-                }
-                let Some((pressed, start)) = this.press else {
-                    return;
-                };
-                let dx = f32::from(event.position.x - start.x);
-                let dy = f32::from(event.position.y - start.y);
-                if pressed == grip && dx * dx + dy * dy >= DRAG_OUT_THRESHOLD.powi(2) {
-                    this.press = None;
-                    this.begin_drag_out(grip, cx);
-                }
-            }),
-        )
-        .on_mouse_up(
-            MouseButton::Left,
-            cx.listener(|this, _: &MouseUpEvent, _window, _cx| this.press = None),
-        )
-        .on_mouse_up_out(
-            MouseButton::Left,
-            cx.listener(|this, _: &MouseUpEvent, _window, _cx| this.press = None),
-        )
+        let stash = cx.entity().downgrade();
+        let paths = move |cx: &gpui::App| {
+            let stash = stash.upgrade();
+            stash
+                .map(|stash| stash.read(cx).paths(grip))
+                .unwrap_or_default()
+        };
+        os::draggable(el, paths)
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, event: &MouseDownEvent, _window, _cx| {
+                    this.press = Some((grip, event.position));
+                }),
+            )
+            .on_mouse_move(
+                cx.listener(move |this, event: &MouseMoveEvent, _window, cx| {
+                    if !event.dragging() {
+                        this.press = None;
+                        return;
+                    }
+                    let Some((pressed, start)) = this.press else {
+                        return;
+                    };
+                    let dx = f32::from(event.position.x - start.x);
+                    let dy = f32::from(event.position.y - start.y);
+                    if pressed == grip && dx * dx + dy * dy >= DRAG_OUT_THRESHOLD.powi(2) {
+                        this.press = None;
+                        this.begin_drag_out(grip, cx);
+                    }
+                }),
+            )
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _: &MouseUpEvent, _window, _cx| this.press = None),
+            )
+            .on_mouse_up_out(
+                MouseButton::Left,
+                cx.listener(|this, _: &MouseUpEvent, _window, _cx| this.press = None),
+            )
     }
 
     /// How many, of what; opens the list, and closes it again.

@@ -13,8 +13,8 @@ use gpui::{
 use super::{Card, Kit, keep_press};
 use crate::icons::{self, Icon};
 use crate::log::LogErr;
-use crate::win32::http::{self, Response};
-use crate::win32::location;
+use crate::os::http::{self, Response};
+use crate::os::location;
 use crate::{Island, log};
 use model::kit_options::{Kind, Opt, Values};
 use model::weather::{self, Condition, Forecast, HOST, Hour, LIMIT, Problem, Show, Unit, Weather};

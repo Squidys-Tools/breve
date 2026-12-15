@@ -3,22 +3,30 @@
 //! plays, the peek's hint (art and title). With nothing playing it keeps its place, empty. Pulled
 //! out of the open notch, the player floats in a window of its own ([`floating`]). The rules are in `model::media`, the system session in `session`.
 
+#[cfg(windows)]
+mod art;
+#[cfg(target_os = "linux")]
+#[path = "../linux/now_playing/art.rs"]
 mod art;
 mod bars;
 mod buttons;
 pub(crate) mod floating;
 mod parts;
+#[cfg(windows)]
+pub(crate) mod session;
+#[cfg(target_os = "linux")]
+#[path = "../linux/now_playing/session.rs"]
 pub(crate) mod session;
 
 use std::cell::Cell;
 use std::sync::Arc;
 use std::time::Instant;
 
+use crate::os::HWND;
 use gpui::{
     AnyElement, App, Context, Div, Entity, FontWeight, MouseButton, MouseDownEvent, MouseMoveEvent,
     MouseUpEvent, Pixels, Point, RenderImage, ScrollHandle, div, point, prelude::*, px, rgba,
 };
-use windows::Win32::Foundation::HWND;
 
 use crate::booking::Booking;
 use crate::frame::Glass;
@@ -98,11 +106,14 @@ pub fn start(cx: &mut App, island: &Entity<Island>, glass: Glass, black: bool, p
         art: (ART * scale).round() as u32,
         cover: (floating::COVER * scale).round() as u32,
     };
-    let player = floating::open(cx, glass, black, previous);
-    island.update(cx, |island, _| island.media.floating = player);
-    crate::app::forward(cx, island, media::spawn(sizes), |island, update, cx| {
-        island.media_to_kits(&update.event, cx);
-        island.update_media(cx, |media, shown, cx| media.apply(update, shown, cx));
+    let island = island.clone();
+    // Watching starts once the player can hear the first track.
+    floating::open(cx, glass, black, previous, move |player, cx| {
+        island.update(cx, |island, _| island.media.floating = player);
+        crate::app::forward(cx, &island, media::spawn(sizes), |island, update, cx| {
+            island.media_to_kits(&update.event, cx);
+            island.update_media(cx, |media, shown, cx| media.apply(update, shown, cx));
+        });
     });
 }
 
@@ -349,7 +360,7 @@ impl Media {
         let fresh = self.title_shown.get().is_none();
         let shown = *self.title_shown.get().get_or_insert(now);
         self.title_shown.set(Some(shown));
-        let overflow = f32::from(self.title.max_offset().width);
+        let overflow = f32::from(self.title.max_offset().x);
         let next = match marquee::at(overflow, now - shown) {
             Some((x, next)) => {
                 self.title.set_offset(point(px(-x), px(0.0)));

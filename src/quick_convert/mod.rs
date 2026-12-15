@@ -3,7 +3,7 @@
 //! become at the pointer. A pick runs as a Transform job, whose result cards show it and whose
 //! results land beside the originals and on the ledge. Off until turned on. With no Explorer in
 //! front, the ledge's selected chips are used. The ring's rules are in `model::ring_menu`, the
-//! shortcut's in `model::hotkey`, the selection is read by `win32::explorer`.
+//! shortcut's in `model::hotkey`, the selection is read by `os::explorer`.
 
 mod hub;
 mod petal;
@@ -16,9 +16,9 @@ use gpui::{App, Entity, WeakEntity};
 
 use crate::autostart::RegString;
 use crate::log::LogErr;
+use crate::os::explorer::{self, Unread};
+use crate::os::{self, hotkey as keys};
 use crate::transform::{self, Options};
-use crate::win32::explorer::{self, Unread};
-use crate::win32::{self, hotkey as keys};
 use crate::{Island, archive, config, log};
 use model::archive::Verb;
 use model::explorer::Selected;
@@ -43,7 +43,7 @@ pub fn is_enabled() -> bool {
     ENABLED.value().as_deref() == Some("on")
 }
 
-pub fn set_enabled(on: bool) -> windows::core::Result<()> {
+pub fn set_enabled(on: bool) -> crate::os::Result<()> {
     if on {
         ENABLED.set("on")?;
     } else {
@@ -60,7 +60,7 @@ pub fn shortcut() -> Hotkey {
         .unwrap_or(DEFAULT)
 }
 
-pub fn set_shortcut(hotkey: Hotkey) -> windows::core::Result<()> {
+pub fn set_shortcut(hotkey: Hotkey) -> crate::os::Result<()> {
     if hotkey == DEFAULT {
         SHORTCUT.remove()?;
     } else {
@@ -89,7 +89,7 @@ fn arm() {
 
 /// On the shortcut's thread: what is selected now, before anything takes the foreground.
 fn pressed() {
-    let front = win32::foreground_window().0 as usize;
+    let front = os::foreground_window().0 as usize;
     let selected = explorer::selection(&mut |_| {});
     if let Some(presses) = PRESSES.get() {
         presses.try_send(Pressed { front, selected }).log_err();
@@ -107,9 +107,7 @@ pub fn start(cx: &mut App, island: &Entity<Island>) {
     let island = island.downgrade();
     cx.spawn(async move |cx| {
         while let Ok(pressed) = rx.recv().await {
-            if cx.update(|cx| on_press(cx, &island, pressed)).is_err() {
-                break;
-            }
+            cx.update(|cx| on_press(cx, &island, pressed));
         }
     })
     .detach();

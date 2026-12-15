@@ -6,7 +6,7 @@
 use std::time::Instant;
 
 use gpui::{
-    AnyElement, ClickEvent, Context, MouseButton, MouseDownEvent, ScrollHandle, ScrollWheelEvent,
+    AnyElement, ClickEvent, Context, MouseButton, MouseDownEvent, ScrollEvent, ScrollHandle,
     Window, div, prelude::*, px, rgb, rgba,
 };
 
@@ -101,7 +101,7 @@ impl Island {
     /// A sideways swipe turns the page, once the chips under the cursor can scroll no further.
     pub(crate) fn on_scroll(
         &mut self,
-        event: &ScrollWheelEvent,
+        event: &ScrollEvent,
         window: &Window,
         cx: &mut Context<Self>,
     ) {
@@ -114,7 +114,7 @@ impl Island {
         if self.pager.page == Page::Ledge && chips.bounds().contains(&event.position) {
             // The chips have already moved by this scroll: look at where they were.
             let before = f32::from(chips.offset().x) - dx;
-            let end = -f32::from(chips.max_offset().width);
+            let end = -f32::from(chips.max_offset().x);
             let room = if dx < 0.0 { before - end } else { -before };
             if room > 0.5 {
                 return;
@@ -193,7 +193,7 @@ impl Island {
                 .px(px(INSET))
                 .child(highlight)
                 .children(buttons)
-                .on_scroll_wheel(cx.listener(|this, event: &ScrollWheelEvent, window, cx| {
+                .on_scroll(cx.listener(|this, event: &ScrollEvent, window, cx| {
                     this.on_scroll(event, window, cx);
                 }))
                 .into_any_element(),

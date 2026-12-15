@@ -4,7 +4,8 @@
 
 use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, Read};
-use std::os::windows::process::CommandExt;
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -13,6 +14,7 @@ use std::time::Duration;
 use super::fetch::{Pinned, Status, root};
 
 use crate::log::{LogErr, MissingOk};
+use crate::os::process::Background;
 
 /// One downloadable tool: its archive, and the program inside it.
 pub struct Tool {
@@ -22,10 +24,6 @@ pub struct Tool {
     /// The program (or library) to use, relative to the archive's root.
     pub program: &'static str,
 }
-
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-/// A transform runs while the user carries on; it shouldn't make the rest of the PC stutter.
-const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x0000_4000;
 
 impl Tool {
     fn home(&self) -> io::Result<PathBuf> {
@@ -85,7 +83,8 @@ impl Tool {
 }
 
 /// Unpack the entries `keep` takes under `to`, by the archive's kind: `.zip`, `.tgz` or
-/// `.tar.gz`, or `.7z`. Names that would land outside `to` are skipped.
+/// `.tar.gz`, `.7z`, a single gzipped program, or an AppImage. Names that would land outside
+/// `to` are skipped.
 fn unpack(
     archive: &Path,
     to: &Path,
@@ -95,6 +94,10 @@ fn unpack(
     let name = archive.to_string_lossy().to_ascii_lowercase();
     if name.ends_with(".tgz") || name.ends_with(".tar.gz") {
         untar_gz(archive, to, keep, cancel)
+    } else if name.ends_with(".gz") {
+        gunzip(archive, to)
+    } else if name.ends_with(".appimage") {
+        unpack_appimage(archive, to)
     } else if name.ends_with(".7z") {
         un7z(archive, to, keep, cancel)
     } else {
@@ -146,8 +149,52 @@ fn untar_gz(
         };
         if keep(&name) {
             write_entry(to, &name, &mut entry)?;
+            if entry.header().mode()? & 0o111 != 0 {
+                executable(&to.join(&name))?;
+            }
         }
     }
+    Ok(())
+}
+
+/// One gzipped program, kept under `to` by the archive's name without `.gz`.
+fn gunzip(archive: &Path, to: &Path) -> io::Result<()> {
+    let stem = archive.file_stem().ok_or(io::ErrorKind::InvalidInput)?;
+    let mut data = flate2::read::GzDecoder::new(BufReader::new(File::open(archive)?));
+    write_entry(to, Path::new(stem), &mut data)?;
+    executable(&to.join(stem))
+}
+
+/// An AppImage unpacks itself: `--appimage-extract` writes `squashfs-root` where it runs.
+fn unpack_appimage(archive: &Path, to: &Path) -> io::Result<()> {
+    fs::create_dir_all(to)?;
+    let image = to.join("image.AppImage");
+    fs::copy(archive, &image)?;
+    executable(&image)?;
+    let status = Command::new(&image)
+        .arg("--appimage-extract")
+        .current_dir(to)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()?;
+    fs::remove_file(&image).missing_ok().log_err();
+    if !status.success() {
+        return Err(io::Error::other(format!(
+            "the AppImage didn't unpack ({status})"
+        )));
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+fn executable(path: &Path) -> io::Result<()> {
+    fs::set_permissions(path, fs::Permissions::from_mode(0o755))
+}
+
+/// Windows runs a program by its name, not a mode bit.
+#[cfg(windows)]
+fn executable(_path: &Path) -> io::Result<()> {
     Ok(())
 }
 
@@ -242,8 +289,7 @@ fn run_with(
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS)
-        .spawn()?;
+        .spawn_in_background()?;
     let (Some(stdout), Some(mut stderr)) = (child.stdout.take(), child.stderr.take()) else {
         return Err(io::Error::other("the tool's output isn't piped"));
     };
@@ -293,20 +339,23 @@ mod tests {
 
     #[test]
     fn a_tool_runs_without_a_window_and_reports_its_lines() {
-        let cmd = Path::new(r"C:\Windows\System32\cmd.exe");
+        #[cfg(windows)]
+        let (cmd, flag, name) = (Path::new(r"C:\Windows\System32\cmd.exe"), "/c", "cmd");
+        #[cfg(unix)]
+        let (cmd, flag, name) = (Path::new("/bin/sh"), "-c", "sh");
         let mut lines = Vec::new();
-        let args = ["/c", "echo one&& echo two"].map(std::ffi::OsStr::new);
+        let args = [flag, "echo one&& echo two"].map(std::ffi::OsStr::new);
         run(cmd, &args, &AtomicBool::new(false), &mut |l| {
             lines.push(l.trim().to_owned())
         })
         .unwrap();
         assert_eq!(lines, ["one", "two"]);
 
-        let args = ["/c", "echo broken 1>&2 && exit 3"].map(std::ffi::OsStr::new);
+        let args = [flag, "echo broken 1>&2 && exit 3"].map(std::ffi::OsStr::new);
         let err = run(cmd, &args, &AtomicBool::new(false), &mut |_| {}).unwrap_err();
-        assert_eq!(err.to_string(), "cmd: broken");
+        assert_eq!(err.to_string(), format!("{name}: broken"));
 
-        let args = ["/c", "echo bytes"].map(std::ffi::OsStr::new);
+        let args = [flag, "echo bytes"].map(std::ffi::OsStr::new);
         let out = read(cmd, &args, &AtomicBool::new(false)).unwrap();
         assert_eq!(out.trim_ascii(), b"bytes");
     }
@@ -327,10 +376,14 @@ mod tests {
             flate2::Compression::fast(),
         );
         let mut tar = tar::Builder::new(gz);
-        for (name, body) in [("bin/pdfium.dll", &b"dll"[..]), ("LICENSE", b"text")] {
+        for (name, body, mode) in [
+            ("bin/pdfium.dll", &b"dll"[..], 0o644),
+            ("bin/tool", b"run", 0o755),
+            ("LICENSE", b"text", 0o644),
+        ] {
             let mut header = tar::Header::new_gnu();
             header.set_size(body.len() as u64);
-            header.set_mode(0o644);
+            header.set_mode(mode);
             header.set_cksum();
             tar.append_data(&mut header, name, body).unwrap();
         }
@@ -339,7 +392,22 @@ mod tests {
         let keep = |p: &Path| p.starts_with("bin");
         unpack(&archive, &out, &keep, &AtomicBool::new(false)).unwrap();
         assert_eq!(fs::read(out.join("bin/pdfium.dll")).unwrap(), b"dll");
+        #[cfg(unix)]
+        for (name, mode) in [("bin/pdfium.dll", 0o644), ("bin/tool", 0o755)] {
+            let meta = fs::metadata(out.join(name)).unwrap();
+            assert_eq!(meta.permissions().mode() & 0o777, mode, "{name}");
+        }
         assert!(!out.join("LICENSE").exists());
+        // A program gzipped alone keeps its name, runnable.
+        let single = dir.join("ffmpeg-linux.gz");
+        let mut gz = flate2::write::GzEncoder::new(
+            File::create(&single).unwrap(),
+            flate2::Compression::fast(),
+        );
+        std::io::Write::write_all(&mut gz, b"elf").unwrap();
+        gz.finish().unwrap();
+        unpack(&single, &out, &keep, &AtomicBool::new(false)).unwrap();
+        assert_eq!(fs::read(out.join("ffmpeg-linux")).unwrap(), b"elf");
         assert_eq!(enclosed(Path::new("../evil")), None);
         assert_eq!(enclosed(Path::new("./a/b")), Some(PathBuf::from("a/b")));
         fs::remove_dir_all(&dir).missing_ok().log_err();
@@ -361,9 +429,15 @@ mod tests {
     #[test]
     fn cancel_ends_a_tool_that_prints_nothing() {
         let cancel = AtomicBool::new(true);
-        let ping = Path::new(r"C:\Windows\System32\ping.exe");
-        let args = ["-n", "30", "127.0.0.1"].map(std::ffi::OsStr::new);
-        let err = run(ping, &args, &cancel, &mut |_| {}).unwrap_err();
+        #[cfg(windows)]
+        let (quiet, args) = (
+            Path::new(r"C:\Windows\System32\ping.exe"),
+            ["-n", "30", "127.0.0.1"],
+        );
+        #[cfg(unix)]
+        let (quiet, args) = (Path::new("/bin/sleep"), ["30"]);
+        let args = args.map(std::ffi::OsStr::new);
+        let err = run(quiet, &args, &cancel, &mut |_| {}).unwrap_err();
         assert_eq!(err.kind(), io::ErrorKind::Interrupted);
     }
 }

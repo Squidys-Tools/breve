@@ -5,7 +5,7 @@ use std::time::Instant;
 
 use super::Event;
 use crate::log::LogErr;
-use crate::win32::folder;
+use crate::os::folder;
 use model::browser_download::{Downloads, Update};
 use model::glance::{Glance, Key};
 

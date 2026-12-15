@@ -18,6 +18,10 @@ With the *Volume HUD* setting on (the default), Breve takes the volume keys from
 flyout no longer shows, and steps the volume itself, as Windows does. Turn *Volume HUD* off in the settings
 window to give the keys back to Windows (see [Tray icon and settings](settings.md)).
 
+On Linux the desktop keeps its volume keys. Breve shows each change of the output's volume instead, from the
+keys, a slider or another app, and *Volume HUD* off stops showing it. The battery's saver there is the
+*Power Saver* power profile.
+
 ## Caps Lock and Num Lock
 
 Pressing Caps Lock or Num Lock shows whether it is now on or off. The keys still work as they always do; Breve

@@ -6,15 +6,15 @@ mod float;
 mod paint;
 mod window;
 
-pub(crate) use window::{Popup, Shape, open_glass, open_window};
+pub(crate) use window::{Popup, Shape, open_glass, open_window, when_open};
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use crate::os::HWND;
 use gpui::{App, Pixels, Size};
-use windows::Win32::Foundation::HWND;
 
 use crate::backdrop::{self, Backdrop, Outline};
-use crate::{log, win32};
+use crate::{log, os};
 use model::notch::Notch;
 
 /// The notch's body when it peeks down from the top edge, and when it is open: its least
@@ -189,7 +189,7 @@ impl Frame {
             glass,
             black,
             backdrop,
-            anchor: hwnd.and_then(win32::monitor_top_center),
+            anchor: hwnd.and_then(os::monitor_top_center),
             scale,
             place: Place::Notch,
             drawn_scale: scale,
@@ -224,7 +224,7 @@ impl Frame {
         // Reshape (or empty) the glass on the next frame.
         self.applied = None;
         if let (Glass::Acrylic, Some(hwnd)) = (self.glass, self.hwnd) {
-            cx.spawn(async move |_| win32::set_acrylic(hwnd, (!black).then_some(ACRYLIC_TINT)))
+            cx.spawn(async move |_| os::set_acrylic(hwnd, (!black).then_some(ACRYLIC_TINT)))
                 .detach();
         }
     }
@@ -275,7 +275,7 @@ impl Frame {
     ///
     /// The resize runs in a foreground task rather than here: this is called from `render`,
     /// and a resize mid-draw would reach GPUI's window handler where it cannot update the
-    /// window (see [`win32::move_window`]).
+    /// window (see [`os::move_window`]).
     /// `strip` is the room under the notch for the page capsule, as it springs out.
     pub fn sync(
         &mut self,
@@ -320,7 +320,7 @@ impl Frame {
         // below the notch.
         let capsule = (strip >= 0.5).then(|| {
             let top = h + strip - CAPSULE.1;
-            win32::Capsule {
+            os::Capsule {
                 left: px((w - CAPSULE.0) / 2.0),
                 top: px(top.max(h)),
                 width: px(CAPSULE.0),
@@ -360,17 +360,17 @@ impl Frame {
             notch.radius
         };
         let clip = if hidden {
-            win32::Clip::Nothing
+            os::Clip::Nothing
         } else if self.look() == Glass::Acrylic {
-            win32::Clip::Everything
+            os::Clip::Everything
         } else if floating {
-            win32::Clip::Rounded {
+            os::Clip::Rounded {
                 width: size.0,
                 height: size.1,
                 radius: px(radius),
             }
         } else {
-            win32::Clip::Notch {
+            os::Clip::Notch {
                 width: size.0,
                 height: px(h),
                 ear_slot: px(notch.ear_slot),
@@ -413,11 +413,11 @@ impl Frame {
             let on_top = ON_TOP.load(Ordering::Relaxed);
             if appearing && on_top != 0 && on_top != hwnd.0 as usize {
                 let above = HWND(on_top as *mut _);
-                win32::move_window_under(hwnd, origin.0, origin.1, size.0, size.1, above);
+                os::move_window_under(hwnd, origin.0, origin.1, size.0, size.1, above);
             } else {
-                win32::move_window(hwnd, origin.0, origin.1, size.0, size.1, appearing);
+                os::move_window(hwnd, origin.0, origin.1, size.0, size.1, appearing);
             }
-            win32::set_clip(hwnd, clip);
+            os::set_clip(hwnd, clip);
             if let Some(shape) = &shape {
                 shape.restack();
             }
@@ -435,7 +435,7 @@ impl Frame {
 /// the hook's gestures stay out of its way; `own` is the asking window. Read at the moment of the
 /// gesture rather than tracked, so nothing runs meanwhile.
 pub(crate) fn fullscreen(own: Option<HWND>) -> bool {
-    let fullscreen = own.is_some_and(win32::fullscreen_over);
+    let fullscreen = own.is_some_and(os::fullscreen_over);
     if fullscreen {
         log("fullscreen app in front: staying hidden");
     }

@@ -84,6 +84,9 @@ pub struct Config {
     /// a first launch says it, and never an update's restart or a run with `BREVE_STATE` set,
     /// so a live check never meets it.
     pub welcome: Welcome,
+    /// `BREVE_X11`: run on X11 through XWayland even where Wayland could hang the island (Linux).
+    #[cfg(target_os = "linux")]
+    pub x11: bool,
 }
 
 pub const REPLACES: &str = "BREVE_REPLACES";
@@ -126,6 +129,8 @@ impl Config {
             no_quick_convert: var("BREVE_NO_QUICK_CONVERT").is_some(),
             player: text("BREVE_PLAYER").and_then(|v| Size::parse(&v)),
             demo: var("BREVE_DEMO").is_some(),
+            #[cfg(target_os = "linux")]
+            x11: var("BREVE_X11").is_some(),
             seed: var("BREVE_SEED").map(|s| std::env::split_paths(&s).collect()),
             transform: var("BREVE_TRANSFORM").map(|s| std::env::split_paths(&s).collect()),
             exit_after: text("BREVE_EXIT_AFTER_MS")
@@ -134,7 +139,7 @@ impl Config {
             clipboard: match var("BREVE_CLIPBOARD") {
                 Some(dir) => (!dir.is_empty()).then(|| dir.into()),
                 None if var("BREVE_STATE").is_some() => None,
-                None => var("LOCALAPPDATA").map(|d| PathBuf::from(d).join(r"breve\clipboard")),
+                None => crate::os::data_home(&var).map(|d| d.join("breve").join("clipboard")),
             },
             state: var("BREVE_STATE"),
             fake_device: text("BREVE_FAKE_DEVICE").filter(|v| !v.is_empty()),
@@ -164,6 +169,7 @@ pub fn get() -> &'static Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use model::test_paths::host;
 
     fn config(vars: &[(&str, &str)]) -> Config {
         Config::parse(|name| {
@@ -200,10 +206,16 @@ mod tests {
 
     #[test]
     fn scripted_runs_keep_no_clipboard_history_unless_told_where() {
-        let home = ("LOCALAPPDATA", r"C:\Users\me\AppData\Local");
+        #[cfg(windows)]
+        let (home, data) = (
+            ("LOCALAPPDATA", r"C:\Users\me\AppData\Local"),
+            r"C:\Users\me\AppData\Local",
+        );
+        #[cfg(not(windows))]
+        let (home, data) = (("HOME", "/home/me"), "/home/me/.local/share");
         assert_eq!(
             config(&[home]).clipboard,
-            Some(PathBuf::from(r"C:\Users\me\AppData\Local\breve\clipboard"))
+            Some(PathBuf::from(data).join("breve").join("clipboard"))
         );
         assert_eq!(config(&[home, ("BREVE_STATE", "")]).clipboard, None);
         assert_eq!(config(&[home, ("BREVE_CLIPBOARD", "")]).clipboard, None);
@@ -254,7 +266,11 @@ mod tests {
             Some(Duration::from_millis(250))
         );
         assert_eq!(config(&[("BREVE_EXIT_AFTER_MS", "soon")]).exit_after, None);
-        let seed = config(&[("BREVE_SEED", r"C:\a.txt;C:\b")]).seed.unwrap();
-        assert_eq!(seed, [PathBuf::from(r"C:\a.txt"), PathBuf::from(r"C:\b")]);
+        let (a, b) = (host(r"C:\a.txt"), host(r"C:\b"));
+        let list = std::env::join_paths([&a, &b]).unwrap();
+        let seed = config(&[("BREVE_SEED", list.to_str().unwrap())])
+            .seed
+            .unwrap();
+        assert_eq!(seed, [a, b]);
     }
 }

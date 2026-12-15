@@ -3,6 +3,7 @@
 
 pub mod actions;
 pub mod cache;
+pub mod desktop;
 pub mod favorites;
 pub mod frecency;
 pub mod list;

@@ -17,6 +17,7 @@ use model::magick::{self, Info, Metadata};
 /// The official portable build (ImageMagick License). It reads HEIC and AVIF itself, through
 /// libheif, so no Windows extension is needed, but has no HEVC encoder, so it can't write HEIC.
 /// Its exes link the Visual C++ runtime (vcruntime140.dll, vcomp140.dll).
+#[cfg(windows)]
 pub const MAGICK: Tool = Tool {
     archive: Pinned {
         label: "ImageMagick",
@@ -30,6 +31,22 @@ pub const MAGICK: Tool = Tool {
     program: "magick.exe",
 };
 
+/// The official AppImage, unpacked by running it with `--appimage-extract` (no FUSE needed).
+/// Its `AppRun` sets the library and configuration paths, then runs `magick`.
+#[cfg(target_os = "linux")]
+pub const MAGICK: Tool = Tool {
+    archive: Pinned {
+        label: "ImageMagick",
+        host: "github.com",
+        path: "/ImageMagick/ImageMagick/releases/download/7.1.2-35/ImageMagick-7.1.2-35-gcc-x86_64.AppImage",
+        size: 33_352_184,
+        sha256: "f111044ed06b68cfb478df724c5a32d35145afa21073242f888d234a2f8cc002",
+        file: "tools/ImageMagick-7.1.2-35-gcc-x86_64.AppImage",
+    },
+    dir: "imagemagick-7.1.2-35",
+    program: "squashfs-root/AppRun",
+};
+
 /// The archive holds eight identical 32 MB exes; `magick.exe` does every job, so only it, its
 /// configuration and its licence are unpacked.
 pub fn magick_files(name: &Path) -> bool {
@@ -40,6 +57,7 @@ pub fn magick_files(name: &Path) -> bool {
 }
 
 /// MIT. Built with MSVC, so it also links vcruntime140.dll.
+#[cfg(windows)]
 pub const OXIPNG: Tool = Tool {
     archive: Pinned {
         label: "oxipng",
@@ -51,6 +69,21 @@ pub const OXIPNG: Tool = Tool {
     },
     dir: "oxipng-10.2.1",
     program: r"oxipng-10.2.1-x86_64-pc-windows-msvc\oxipng.exe",
+};
+
+/// MIT, statically linked against musl.
+#[cfg(target_os = "linux")]
+pub const OXIPNG: Tool = Tool {
+    archive: Pinned {
+        label: "oxipng",
+        host: "github.com",
+        path: "/oxipng/oxipng/releases/download/v10.2.1/oxipng-10.2.1-x86_64-unknown-linux-musl.tar.gz",
+        size: 528_412,
+        sha256: "1813750ef592c5350ca79c88f98b2c0876d05c826dc7156245256d4255c1ad17",
+        file: "tools/oxipng-10.2.1-x86_64-unknown-linux-musl.tar.gz",
+    },
+    dir: "oxipng-10.2.1",
+    program: "oxipng-10.2.1-x86_64-unknown-linux-musl/oxipng",
 };
 
 /// The tools an operation needs, fetched up front.

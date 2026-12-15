@@ -15,8 +15,8 @@ use gpui::{App, Entity};
 
 use crate::autostart::RegString;
 use crate::log::{LogErr, MissingOk};
+use crate::os::http::{self, Response};
 use crate::transform::fetch::{self, Pinned};
-use crate::win32::http::{self, Response};
 use crate::{Island, config, hud, log};
 use model::download::split_url;
 use model::update::{self, EXE, Nightly};
@@ -50,7 +50,7 @@ pub fn is_enabled() -> bool {
     SETTING.value().as_deref() != Some("off")
 }
 
-pub fn set_enabled(on: bool) -> windows::core::Result<()> {
+pub fn set_enabled(on: bool) -> crate::os::Result<()> {
     if on {
         SETTING.remove()
     } else {
@@ -161,7 +161,7 @@ pub fn restart(cx: &mut App) {
         let installed = installing.await;
         if installed.log_err().is_some() {
             RESTARTING.store(true, Ordering::Relaxed);
-            cx.update(|cx| cx.quit()).ok();
+            cx.update(|cx| cx.quit());
         } else {
             INSTALLING.store(false, Ordering::Relaxed);
         }

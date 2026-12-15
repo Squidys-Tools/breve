@@ -5,8 +5,8 @@ use gpui::{Context, Div, Stateful};
 
 use super::controls::{button, pressable};
 use super::page::{Effect, State};
-use crate::win32::hotkey::Slot;
-use crate::{Island, launcher, quick_convert, win32};
+use crate::os::hotkey::Slot;
+use crate::{Island, launcher, os, quick_convert};
 use model::hotkey::{DEFAULT, Heard, Hotkey, LAUNCHER_DEFAULT, Recorded, Refused};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -63,7 +63,7 @@ impl Shortcuts {
         }
     }
 
-    fn set(&mut self, slot: Slot, hotkey: Hotkey) -> windows::core::Result<()> {
+    fn set(&mut self, slot: Slot, hotkey: Hotkey) -> crate::os::Result<()> {
         match slot {
             Slot::QuickConvert => quick_convert::set_shortcut(hotkey)?,
             Slot::Launcher => launcher::set_shortcut(hotkey)?,
@@ -85,13 +85,13 @@ impl Shortcuts {
             Some(_) | None => Some(slot),
         };
         self.problem = None;
-        win32::hotkey::record(self.recording.is_some());
+        os::hotkey::record(self.recording.is_some());
     }
 
     fn stop(&mut self) {
         if self.recording.take().is_some() {
             self.problem = None;
-            win32::hotkey::record(false);
+            os::hotkey::record(false);
         }
     }
 
@@ -140,6 +140,7 @@ impl Shortcuts {
         }
         match slot {
             Slot::QuickConvert => "A ring of conversions for Explorer's files",
+            Slot::Launcher if cfg!(not(windows)) => "Change its keys in your desktop's settings",
             Slot::Launcher => "Open apps and Breve's commands",
         }
     }
@@ -192,6 +193,10 @@ impl State {
             Slot::QuickConvert => "quick-convert-shortcut",
             Slot::Launcher => "launcher-shortcut",
         };
+        // Wayland gives no app the keys to record: the desktop's own settings change them.
+        if cfg!(not(windows)) {
+            return button(id, label, false);
+        }
         let primary = self.shortcuts.recording(slot);
         pressable(button(id, label, primary), cx, move |state| {
             state.record_shortcut(slot)

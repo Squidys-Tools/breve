@@ -10,7 +10,7 @@ pub fn is_black() -> bool {
     LOOK.value().as_deref() == Some("black")
 }
 
-pub fn set_black(black: bool) -> windows::core::Result<()> {
+pub fn set_black(black: bool) -> crate::os::Result<()> {
     if black {
         LOOK.set("black")
     } else {
@@ -24,7 +24,7 @@ pub fn is_live_lens() -> bool {
     LENS.value().as_deref() == Some("live")
 }
 
-pub fn set_live_lens(live: bool) -> windows::core::Result<()> {
+pub fn set_live_lens(live: bool) -> crate::os::Result<()> {
     if live {
         LENS.set("live")
     } else {

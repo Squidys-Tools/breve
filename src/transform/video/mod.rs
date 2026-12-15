@@ -21,6 +21,7 @@ use model::video::{
 
 /// Gyan Doshi's "essentials" build of the FFmpeg 9.0.2 release, GPL v3, statically linked:
 /// libx264, libx265, libvpx, libopus and libmp3lame are all inside ffmpeg.exe.
+#[cfg(windows)]
 pub const FFMPEG: Tool = Tool {
     archive: Pinned {
         label: "FFmpeg",
@@ -34,7 +35,43 @@ pub const FFMPEG: Tool = Tool {
     program: r"ffmpeg-9.0.2-essentials_build\bin\ffmpeg.exe",
 };
 
+/// John Van Sickle's static build of FFmpeg 6.1.1, GPL v3, as ffmpeg-static republishes it on
+/// GitHub, gzipped alone: the same encoders are inside. FFmpeg's own Linux builds are only
+/// rolling ones, which can't be pinned.
+#[cfg(target_os = "linux")]
+pub const FFMPEG: Tool = Tool {
+    archive: Pinned {
+        label: "FFmpeg",
+        host: "github.com",
+        path: "/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-linux-x64.gz",
+        size: 29_354_986,
+        sha256: "bfe8a8fc511530457b528c48d77b5737527b504a3797a9bc4866aeca69c2dffa",
+        file: "downloads/ffmpeg-6.1.1-linux-x64.gz",
+    },
+    dir: "ffmpeg-6.1.1",
+    program: "ffmpeg-6.1.1-linux-x64",
+};
+
+/// The same build's ffprobe, published alone beside it.
+#[cfg(target_os = "linux")]
+const FFPROBE: Tool = Tool {
+    archive: Pinned {
+        label: "FFmpeg",
+        host: "github.com",
+        path: "/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffprobe-linux-x64.gz",
+        size: 29_276_839,
+        sha256: "25d9b6ccb05e3d9de9e04e31e2506d8dd7f9f0418981965ac6df12e8d3afd067",
+        file: "downloads/ffprobe-6.1.1-linux-x64.gz",
+    },
+    dir: "ffprobe-6.1.1",
+    program: "ffprobe-6.1.1-linux-x64",
+};
+
 pub fn status() -> Status {
+    #[cfg(target_os = "linux")]
+    if FFPROBE.status() != Status::Ready {
+        return FFPROBE.status();
+    }
     FFMPEG.status()
 }
 
@@ -44,6 +81,11 @@ pub fn prepare(progress: &dyn Fn(f32), cancel: &AtomicBool) -> io::Result<()> {
 }
 
 fn ffmpeg(progress: &dyn Fn(f32), cancel: &AtomicBool) -> io::Result<PathBuf> {
+    #[cfg(target_os = "linux")]
+    let progress = {
+        FFPROBE.get(&|p| progress(0.5 * p), cancel)?;
+        &|p| progress(0.5 + 0.5 * p)
+    };
     let program = FFMPEG.get(progress, cancel)?;
     // The build ships a player too, a 100 MB file nothing here runs.
     fs::remove_file(program.with_file_name("ffplay.exe"))
@@ -52,8 +94,15 @@ fn ffmpeg(progress: &dyn Fn(f32), cancel: &AtomicBool) -> io::Result<PathBuf> {
     Ok(program)
 }
 
+#[cfg(windows)]
 fn ffprobe(ffmpeg: &Path) -> PathBuf {
     ffmpeg.with_file_name("ffprobe.exe")
+}
+
+/// Fetched with FFmpeg (`ffmpeg`), in a folder of its own.
+#[cfg(target_os = "linux")]
+fn ffprobe(_ffmpeg: &Path) -> PathBuf {
+    FFPROBE.program().unwrap_or_default()
 }
 
 fn not_ready() -> io::Error {

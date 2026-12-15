@@ -270,7 +270,7 @@ impl State {
         log(&format!("focus {ended:?} over"));
         self.generation += 1;
         if self.chime {
-            crate::win32::sound::chime();
+            crate::os::sound::chime();
         }
         if self.keep_going {
             self.timer.start(now);

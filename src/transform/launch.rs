@@ -6,13 +6,13 @@
 use std::io;
 use std::path::PathBuf;
 
+use crate::os::HWND;
 use gpui::{App, AsyncApp, Context, Entity, WeakEntity};
-use windows::Win32::Foundation::HWND;
 
 use super::engines;
 use super::job::{Input, Outcome, spawn};
 use super::{MARGIN, Open, Options, Panel, State, cards};
-use crate::{Island, win32};
+use crate::{Island, os};
 use model::float::Rect;
 use model::transform::{Action, Kind, actions};
 
@@ -85,16 +85,15 @@ impl Panel {
             // The panel steps aside for the cards, where it stood.
             // Hidden first, so the focus goes back to what was under it before the cards
             // note who has it; shown again if they can't open.
-            let anchor = win32::window_rect(HWND(hwnd as *mut _));
-            win32::set_visible(HWND(hwnd as *mut _), false);
+            let anchor = os::window_rect(HWND(hwnd as *mut _));
+            os::set_visible(HWND(hwnd as *mut _), false);
             let cancel = running.cancel.clone();
-            let opened = anchor.and_then(|anchor| {
-                cx.update(|cx| cards::open(cx, anchor, action, sources, cancel))
-                    .ok()
-                    .flatten()
-            });
+            let opened = match anchor {
+                Some(anchor) => cards::open(cx, anchor, action, sources, cancel).await,
+                None => None,
+            };
             if opened.is_none() {
-                win32::set_visible(HWND(hwnd as *mut _), true);
+                os::set_visible(HWND(hwnd as *mut _), true);
             }
             if this.update(cx, |panel, _| panel.cards = opened).is_err() {
                 return;
@@ -144,9 +143,9 @@ impl Panel {
                 };
                 let hwnd = self.hwnd;
                 cx.spawn(async move |_, _: &mut AsyncApp| {
-                    win32::set_visible(HWND(hwnd as *mut _), true);
+                    os::set_visible(HWND(hwnd as *mut _), true);
                     if stopped {
-                        win32::bring_to_front(HWND(hwnd as *mut _));
+                        os::bring_to_front(HWND(hwnd as *mut _));
                     }
                 })
                 .detach();
@@ -192,10 +191,10 @@ pub fn run(
     cx.spawn(async move |cx: &mut AsyncApp| {
         let cancel = running.cancel.clone();
         let sources = paths.clone();
-        let cards = cx
-            .update(|cx| cards::open(cx, corner()?, action, sources, cancel))
-            .ok()
-            .flatten();
+        let cards = match corner() {
+            Some(corner) => cards::open(cx, corner, action, sources, cancel).await,
+            None => None,
+        };
         let Some(result) = running.next(cards, cx).await else {
             return;
         };
@@ -216,15 +215,14 @@ pub fn run(
                     open_on(cx, &island, paths, action, Some(err.to_string()));
                 }
             }
-        })
-        .ok();
+        });
     })
     .detach();
 }
 
 /// Where the panel's bottom-right corner stands on the cursor's monitor, for the cards.
 fn corner() -> Option<Rect> {
-    let (_, work, scale) = win32::cursor_monitor()?;
+    let (_, work, scale) = os::cursor_monitor()?;
     let margin = (MARGIN * scale).round() as i32;
     Some(Rect {
         right: work.right - margin,

@@ -6,7 +6,7 @@ use gpui::{Context, Div, FontWeight, ObjectFit, div, img, prelude::*, px, rgba};
 
 use super::controls::{DIM, HAIRLINE, button, grid, row};
 use crate::island::chip::on_thread;
-use crate::{Island, app_icon, log, update, win32};
+use crate::{Island, app_icon, log, os, update};
 
 const SOURCE: &str = env!("CARGO_PKG_REPOSITORY");
 const HELP: &str = concat!(env!("CARGO_PKG_REPOSITORY"), "/tree/main/docs/user");
@@ -83,7 +83,7 @@ pub(super) fn about(cx: &mut Context<Island>) -> Div {
 /// `ShellExecute` pumps messages: off the UI thread.
 fn open_url(url: &'static str) {
     on_thread("breve-open-url", move || {
-        if !win32::open_path(Path::new(url)) {
+        if !os::open_path(Path::new(url)) {
             log(&format!("open {url} failed"));
         }
     });

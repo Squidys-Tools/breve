@@ -11,8 +11,8 @@ mod store;
 
 pub(crate) use page::{Effect, Section, State, WIDTH};
 
-use crate::win32::sendto;
-use crate::{autostart, clipboard, glance, hud, look, quick_convert, screenshot, update};
+use crate::os::sendto;
+use crate::{autostart, clipboard, glance, hud, look, quick_convert, update};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Setting {
@@ -22,8 +22,6 @@ pub enum Setting {
     SendTo,
     /// Keep what is copied (`clipboard`).
     Clipboard,
-    /// Park each Win+Shift+S capture on the ledge (`screenshot`).
-    Screenshots,
     /// Take the volume keys and show breve's HUD for them (`hud`).
     VolumeHud,
     /// Show a HUD for Caps Lock and Num Lock (`hud`).
@@ -40,13 +38,12 @@ pub enum Setting {
 
 impl Setting {
     /// In the order the page shows them.
-    pub const ALL: [Setting; 11] = [
+    pub const ALL: [Setting; 10] = [
         Setting::Black,
         Setting::LiveGlass,
         Setting::Autostart,
         Setting::SendTo,
         Setting::Clipboard,
-        Setting::Screenshots,
         Setting::QuickConvert,
         Setting::VolumeHud,
         Setting::LockHud,
@@ -58,15 +55,31 @@ impl Setting {
         match self {
             Setting::Black => "Black notch",
             Setting::LiveGlass => "Live glass",
-            Setting::Autostart => "Start with Windows",
+            Setting::Autostart if cfg!(windows) => "Start with Windows",
+            Setting::Autostart => "Start at login",
             Setting::SendTo => "Show in Send to",
             Setting::Clipboard => "Clipboard history",
-            Setting::Screenshots => "Screenshots to the ledge",
             Setting::VolumeHud => "Volume HUD",
             Setting::LockHud => "Caps Lock HUD",
             Setting::Glance => "Glance",
             Setting::Updates => "Check for updates",
             Setting::QuickConvert => "Quick convert",
+        }
+    }
+
+    /// Whether the settings page offers it here: some wait for their Linux port.
+    pub fn is_available(self) -> bool {
+        match self {
+            Setting::Black
+            | Setting::Autostart
+            | Setting::Clipboard
+            | Setting::VolumeHud
+            | Setting::Glance => true,
+            Setting::LiveGlass
+            | Setting::SendTo
+            | Setting::LockHud
+            | Setting::Updates
+            | Setting::QuickConvert => cfg!(windows),
         }
     }
 
@@ -78,7 +91,6 @@ impl Setting {
             Setting::Autostart => "autostart",
             Setting::SendTo => "send-to",
             Setting::Clipboard => "clipboard",
-            Setting::Screenshots => "screenshots",
             Setting::VolumeHud => "volume-hud",
             Setting::LockHud => "lock-hud",
             Setting::Glance => "glance",
@@ -95,7 +107,6 @@ impl Setting {
             Setting::Autostart => autostart::is_enabled(),
             Setting::SendTo => sendto::is_enabled(),
             Setting::Clipboard => clipboard::is_enabled(),
-            Setting::Screenshots => screenshot::is_enabled(),
             Setting::VolumeHud => hud::takes_volume_keys(),
             Setting::LockHud => hud::shows_lock_keys(),
             Setting::Glance => glance::is_enabled(),
@@ -104,20 +115,15 @@ impl Setting {
         }
     }
 
-    pub fn set(self, on: bool) -> windows::core::Result<()> {
+    pub fn set(self, on: bool) -> crate::os::Result<()> {
         match self {
             Setting::Black => look::set_black(on),
             Setting::LiveGlass => look::set_live_lens(on),
-            Setting::Autostart if on => std::env::current_exe()
-                .map_err(windows::core::Error::from)
-                .and_then(|exe| autostart::enable(&exe)),
+            Setting::Autostart if on => autostart::enable(&std::env::current_exe()?),
             Setting::Autostart => autostart::disable(),
-            Setting::SendTo if on => std::env::current_exe()
-                .map_err(windows::core::Error::from)
-                .and_then(|exe| sendto::enable(&exe)),
+            Setting::SendTo if on => sendto::enable(&std::env::current_exe()?),
             Setting::SendTo => sendto::disable(),
             Setting::Clipboard => clipboard::set_enabled(on),
-            Setting::Screenshots => screenshot::set_enabled(on),
             Setting::VolumeHud => hud::set_volume_keys(on),
             Setting::LockHud => hud::set_lock_keys(on),
             Setting::Glance => glance::set_enabled(on),

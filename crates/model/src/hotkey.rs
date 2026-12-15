@@ -128,6 +128,38 @@ impl Hotkey {
     }
 }
 
+impl Hotkey {
+    /// In the XDG shortcuts spelling the desktop portal takes: `LOGO+CTRL+ALT+SHIFT+space`.
+    pub fn portal_trigger(self) -> String {
+        let Mods {
+            ctrl,
+            alt,
+            shift,
+            win,
+        } = self.mods;
+        let mut trigger = String::new();
+        for (held, name) in [
+            (win, "LOGO"),
+            (ctrl, "CTRL"),
+            (alt, "ALT"),
+            (shift, "SHIFT"),
+        ] {
+            if held {
+                trigger.push_str(name);
+                trigger.push('+');
+            }
+        }
+        let key = match self.key {
+            SPACE => "space".to_owned(),
+            letter @ 0x41..=0x5a => char::from_u32(letter + 0x20)
+                .map(String::from)
+                .unwrap_or_default(),
+            other => key_name(other).unwrap_or_default(),
+        };
+        trigger + &key
+    }
+}
+
 impl fmt::Display for Hotkey {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let Mods {
@@ -268,6 +300,11 @@ mod tests {
         );
         assert_eq!(Hotkey::parse("alt+f"), Some(DEFAULT));
         assert_eq!(Hotkey::parse("alt+space"), Some(LAUNCHER_DEFAULT));
+        let portal = |text: &str| Hotkey::parse(text).map(Hotkey::portal_trigger);
+        assert_eq!(LAUNCHER_DEFAULT.portal_trigger(), "ALT+space");
+        assert_eq!(portal("Win+Shift+S").as_deref(), Some("LOGO+SHIFT+s"));
+        assert_eq!(portal("Ctrl+Alt+F12").as_deref(), Some("CTRL+ALT+F12"));
+        assert_eq!(portal("Alt+7").as_deref(), Some("ALT+7"));
     }
 
     #[test]

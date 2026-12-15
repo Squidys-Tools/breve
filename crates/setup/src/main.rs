@@ -5,15 +5,21 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(windows)]
 use std::io;
+#[cfg(windows)]
 use std::process::{Command, ExitCode};
 
+#[cfg(windows)]
 use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW};
+#[cfg(windows)]
 use windows::core::{HSTRING, w};
 
 /// The breve.exe named by `BREVE_SETUP_PAYLOAD` when this was built; empty without it.
+#[cfg(windows)]
 static BREVE: &[u8] = include_bytes!(env!("BREVE_PAYLOAD"));
 
+#[cfg(windows)]
 fn main() -> ExitCode {
     match install() {
         Ok(()) => ExitCode::SUCCESS,
@@ -25,6 +31,7 @@ fn main() -> ExitCode {
     }
 }
 
+#[cfg(windows)]
 fn install() -> io::Result<()> {
     if BREVE.is_empty() {
         return Err(io::Error::other(
@@ -46,4 +53,10 @@ fn install() -> io::Result<()> {
     Err(io::Error::other(format!(
         "breve.exe --install ended with {status}."
     )))
+}
+
+#[cfg(not(windows))]
+fn main() -> std::process::ExitCode {
+    eprintln!("breve-setup installs breve on Windows only.");
+    std::process::ExitCode::FAILURE
 }

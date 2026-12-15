@@ -1,7 +1,7 @@
 //! The Stay Awake card, after Droppy's and Clock's timer: a mug that starts it, and beside it a
 //! wheel of lengths in steps of ten minutes. Once started, a ring of ticks sweeps in around the
 //! mug and the chosen length becomes the countdown, with Pause and Stop. The rules are in
-//! `model::stay_awake`; the keeping is a power request (`win32::power`), held while it is on and
+//! `model::stay_awake`; the keeping is a power request (`os::power`), held while it is on and
 //! dropped when it pauses or goes off, so quitting breve lets the computer sleep again. A timed
 //! stay books one timer for its end; the countdown and its ticks are redrawn only while the card is
 //! drawn, and the motion only while it moves.
@@ -19,7 +19,7 @@ use gpui::{
 use super::{Card, Effect, Kit, MenuItem, PeekLine, keep_press};
 use crate::booking::Booking;
 use crate::icons::Icon;
-use crate::win32::power::KeepAwake;
+use crate::os::power::KeepAwake;
 use crate::{Island, log};
 use model::glance::{Countdown, Glance};
 use model::kit_options::{Kind, Opt, Values};

@@ -1,0 +1,73 @@
+# Linux
+
+Shared code reaches the OS through `crate::os`, which is `src/linux/` on Linux (see
+[Features](features.md#one-os-layer-two-platforms)). This page covers what Wayland does differently from
+Win32, and the decisions that follow from it.
+
+- **Every window is a layer surface.** Wayland lets no app place its own windows, except through
+  `wlr-layer-shell`. `os::window_kind` makes each of breve's windows an overlay-layer surface. The island
+  is anchored to the top edge only, so the compositor centres it, and `move_window` only resizes. Every
+  other window is anchored top-left with its position as the margin, which can't change after it opens.
+  Only windows that take the keyboard ask for it, on demand. Without `WAYLAND_DISPLAY`, a plain popup is
+  made instead.
+- **A menu is a popup of the island.** A window that takes the keyboard (the notch's menu, a palette that
+  doesn't hang from the edge) is an `xdg_popup` of the island with a grab. A layer surface keeps keyboard
+  focus to itself until it is clicked, so it could never lose focus and close the way a menu does. The
+  popup is placed relative to the island, which is why the island's width is tracked.
+- **The tray icon's menu is the panel's own.** StatusNotifierItem hosts draw the menu natively from
+  DBusMenu, and ksni has no way to ask for the app's own menu instead. The tray icon's menu is built from the
+  same `lines` as the notch's, read again each time it opens.
+- **A clip is an input region.** The surface is transparent and GPUI draws the notch's rounded shape, so
+  `set_clip` only cuts where clicks land, in rectangles. Folded away, the window keeps one pixel, which
+  Win32's empty region would hide. Here `Frame::draw` draws nothing at all.
+- **Changes wait a turn.** Win32 changes a window by its handle from anywhere. GPUI changes one only
+  through the app, which the `os` calls don't carry. `src/linux/window.rs` keeps an `AsyncApp` and the
+  handles, and runs each change as its own task, never inside the update that asked for it.
+- **Hover is the surface's, not the pointer's.** Wayland never says where the pointer is, only which
+  surface it is over. `cursor_over` answers with what the window's last paint saw, and a hover change
+  repaints. After the pointer leaves, GPUI still hit-tests its last position, and an element can report a
+  hover that isn't there. So the island checks `cursor_over` before it lets a hover keep it open.
+- **GPUI carries a drag out.** Win32's drag loop is breve's own (`drag_files_out`). On Wayland the drag must
+  start on GPUI's own connection, so `os::draggable` gives a chip or a stash grip a GPUI drag with a file
+  payload, which GPUI hands to the compositor once it leaves the window. The compositor reports only that
+  the drag ended, so `drag_files_out` answers `Cancelled` and nothing leaves the ledge.
+- **No primary display.** GPUI's Wayland backend has none, so the first output stands in. Its outputs
+  arrive after startup and are read again on each window change. With no pointer position either,
+  `cursor_monitor` answers with the top centre, which is where the notch is.
+- **Now Playing follows MPRIS on its own thread.** `src/linux/now_playing/session.rs` matches the
+  shared media session of Windows with the MPRIS players on the session bus. MPRIS names no current
+  player, so the same rules that pick among Windows sessions pick one playing, then paused. Players
+  send `Position` only on a seek, so the timeline is read again on each change and runs on from there.
+- **The clipboard is watched over a connection of breve's own.** Wayland gives the clipboard only to the
+  focused window, which the island never is. `wlr-data-control` gives it to a client without focus, so
+  `src/linux/clipboard.rs` binds it on its own connection and thread, apart from GPUI's. That connection also
+  owns what breve puts back, since its thread must answer each paste, and so it can't read its own copies:
+  they carry `application/x-breve`, are skipped, and are reported to the history directly.
+- **The folded island is the top edge.** With no global mouse hook, the folded island keeps its one-pixel
+  row as its input region, the width of the peek, so the pointer resting at the top of the screen enters
+  it. Its paint reports that as the hook's `Edge` event (`note_edge`), and a file dragged there counts as
+  pressed, so the notch opens to take it. A Win32 region hides the same row on Windows.
+- **The lens is the only glass.** No compositor blurs behind a client here, so `Backdrop::new` succeeds for
+  the island alone, whose open notch gets the lens on a subsurface ([Glass](glass.md)); every other window
+  keeps the tint, as on Windows 10.
+- **Keys come from the desktop.** Wayland gives no app a global hotkey. The clipboard palette's Ctrl+Alt+V is
+  asked of the GlobalShortcuts portal, where the desktop picks the keys and may ask the user first. Sway has
+  no such portal; there a binding of its own runs `breve --do clipboard`, which the inbox, a Unix socket per
+  exe in the runtime folder, hands to the running breve. The same socket makes a second launch show the
+  first instead of starting another. The launcher's Alt+Space is asked for the same way, in a portal session of its own,
+  the first time its kit turns on; turning the kit off only stops answering, since the portal can't unbind.
+- **The HUDs follow the system, not the keys.** Wayland gives no app the keyboard outside its windows, so the
+  volume HUD shows each change of the default output that `pactl subscribe` reports, whatever made it, and the
+  lock keys show nothing. Battery, power profile and Bluetooth come from UPower, power-profiles-daemon and
+  BlueZ on the system bus. Their proxies don't cache properties: zbus updates a cache from the same
+  `PropertiesChanged` breve is handling, so a cached read can still return the old value.
+- **X11 where layer-shell is missing.** GNOME's Wayland has no `wlr-layer-shell`, so breve asks the compositor at
+  startup and, without it, starts GPUI on X11 (`x11::windowing`), which GNOME serves through XWayland. GPUI makes
+  each window override-redirect there, so no window manager places or focuses it, and moves none and cuts no
+  input region itself: `src/linux/x11.rs` does both over an X connection of its own, and gives a palette or menu
+  the keyboard with `SetInputFocus`, since `_NET_ACTIVE_WINDOW` is ignored for an override-redirect window.
+- **https goes through `curl`.** WinHTTP is the system's own client on Windows; on Linux the system's `curl`
+  plays that part, run without following redirects (`src/linux/http.rs`), so no TLS stack is compiled in.
+  Transform's tools are Linux builds pinned beside the Windows ones: FFmpeg's only pinnable static build comes
+  gzipped alone with ffprobe as a second download, and ImageMagick's AppImage unpacks itself with
+  `--appimage-extract` into `squashfs-root`, whose `AppRun` sets its library paths before running `magick`.

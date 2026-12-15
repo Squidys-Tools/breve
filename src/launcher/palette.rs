@@ -7,11 +7,11 @@ use std::ops::Range;
 use std::sync::Arc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
+use crate::os::HWND;
 use gpui::{
     App, Context, FocusHandle, Global, IntoElement, Render, ScrollHandle, Subscription, Window,
     WindowHandle, point, px,
 };
-use windows::Win32::Foundation::HWND;
 
 use super::actions::Panel;
 use super::icons::Icons;
@@ -20,7 +20,7 @@ use super::{commands, index, store};
 use crate::frame::{self, Frame, Popup, Shape, open_window};
 use crate::log;
 use crate::log::LogErr;
-use crate::win32;
+use crate::os;
 use model::launcher::list::{Prepared, Row, Section};
 use model::launcher::{Entry, Kind};
 use model::spring::{Spring, SpringConfig};
@@ -85,7 +85,7 @@ pub(crate) fn toggle(cx: &mut App, previous: usize) {
         return;
     }
     let started = Instant::now();
-    let Some((_, work, scale)) = win32::cursor_monitor() else {
+    let Some((_, work, scale)) = os::cursor_monitor() else {
         return;
     };
     log(&format!("launcher open {work:?}"));
@@ -103,12 +103,12 @@ pub(crate) fn toggle(cx: &mut App, previous: usize) {
         },
         move |hwnd, frame, window, cx| {
             if let Some(hwnd) = hwnd {
-                win32::bring_to_front(hwnd);
+                os::bring_to_front(hwnd);
                 // It hangs where the island does: an island appearing now goes under it.
                 frame::keep_on_top(hwnd);
             }
             let focus = cx.focus_handle();
-            window.focus(&focus);
+            window.focus(&focus, cx);
             let activation = cx.observe_window_activation(
                 window,
                 |palette: &mut Palette, window: &mut Window, _| {
@@ -145,10 +145,10 @@ pub(crate) fn toggle(cx: &mut App, previous: usize) {
             palette
         },
     );
-    match opened {
+    frame::when_open(cx, opened, |opened, cx| match opened {
         Ok(handle) => cx.set_global(Open(handle)),
         Err(err) => eprintln!("breve: could not open the launcher: {err}"),
-    }
+    });
 }
 
 /// Open the launcher; one already open stays.
@@ -389,8 +389,8 @@ impl Palette {
         self.folding = true;
         if restore {
             self._activation = None;
-            if self.hwnd == Some(win32::foreground_window()) {
-                win32::restore_foreground(HWND(self.previous as *mut _));
+            if self.hwnd == Some(os::foreground_window()) {
+                os::restore_foreground(HWND(self.previous as *mut _));
             }
         }
         self.height.set_target(0.0);

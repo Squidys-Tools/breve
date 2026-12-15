@@ -4,7 +4,15 @@
 mod app;
 mod app_icon;
 mod archive;
+#[cfg(windows)]
 mod autostart;
+#[cfg(target_os = "linux")]
+#[path = "linux/autostart.rs"]
+mod autostart;
+#[cfg(windows)]
+mod backdrop;
+#[cfg(target_os = "linux")]
+#[path = "linux/backdrop/mod.rs"]
 mod backdrop;
 mod booking;
 mod clipboard;
@@ -17,18 +25,31 @@ mod headset;
 mod hud;
 mod icon;
 mod icons;
+#[cfg(windows)]
+mod install;
+#[cfg(target_os = "linux")]
+#[path = "linux/install.rs"]
 mod install;
 mod island;
 mod kits;
 mod launcher;
 mod log;
 mod look;
+#[cfg(windows)]
+mod migrate;
+#[cfg(target_os = "linux")]
+#[path = "linux/migrate.rs"]
 mod migrate;
 mod new_folder;
 mod now_playing;
+#[cfg(windows)]
+#[path = "win32/mod.rs"]
+mod os;
+#[cfg(target_os = "linux")]
+#[path = "linux/mod.rs"]
+mod os;
 mod quick_convert;
 mod ring;
-mod screenshot;
 mod settings;
 mod stash;
 mod state;
@@ -36,7 +57,6 @@ mod transform;
 mod tray;
 mod update;
 mod welcome;
-mod win32;
 
 use crate::frame::Mode;
 use crate::island::Island;

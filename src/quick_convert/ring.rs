@@ -11,19 +11,19 @@
 use std::path::PathBuf;
 use std::time::Instant;
 
+use crate::os::HWND;
 use gpui::{
     App, Context, FocusHandle, FontWeight, Global, KeyDownEvent, MouseButton, MouseDownEvent,
     MouseMoveEvent, Pixels, Point, Size, Subscription, WeakEntity, Window, WindowHandle, canvas,
     div, point, prelude::*, px,
 };
-use windows::Win32::Foundation::HWND;
 
 use super::hub::{Hub, Preview, glyph, load, words};
 use super::petal::{INNER, OUTER, PUSH, Petal, ink};
-use crate::frame::{Frame, Popup, Shape, open_window};
+use crate::frame::{Frame, Popup, Shape, open_window, when_open};
 use crate::icons::icon;
 use crate::log::LogErr;
-use crate::{Island, win32};
+use crate::{Island, os};
 use model::float::center_under;
 use model::ring_menu::{Choice, Click, Pick, REVEAL, Ring, middle, reveal, sector_at};
 use model::spring::{Spring, SpringConfig};
@@ -90,7 +90,7 @@ pub(super) fn open(cx: &mut App, island: WeakEntity<Island>, files: Vec<PathBuf>
     if let Some(handle) = cx.try_global::<Open>().map(|open| open.0) {
         handle.update(cx, |ring, _, cx| ring.close(false, cx)).ok();
     }
-    let Some((cursor, work, scale)) = win32::cursor_monitor() else {
+    let Some((cursor, work, scale)) = os::cursor_monitor() else {
         return;
     };
     let side = (SIZE * scale).round() as i32;
@@ -108,10 +108,10 @@ pub(super) fn open(cx: &mut App, island: WeakEntity<Island>, files: Vec<PathBuf>
         },
         move |hwnd, frame, window, cx| {
             if let Some(hwnd) = hwnd {
-                win32::bring_to_front(hwnd);
+                os::bring_to_front(hwnd);
             }
             let focus = cx.focus_handle();
-            window.focus(&focus);
+            window.focus(&focus, cx);
             let activation =
                 cx.observe_window_activation(window, |ring: &mut RingView, window, cx| {
                     if !window.is_window_active() {
@@ -152,10 +152,10 @@ pub(super) fn open(cx: &mut App, island: WeakEntity<Island>, files: Vec<PathBuf>
             }
         },
     );
-    match opened {
+    when_open(cx, opened, |opened, cx| match opened {
         Ok(handle) => cx.set_global(Open(handle)),
         Err(err) => eprintln!("breve: could not open Quick convert's ring: {err}"),
-    }
+    });
 }
 
 fn lights(ring: &Ring) -> Vec<Spring> {
@@ -174,7 +174,7 @@ impl RingView {
         self.closing = true;
         self._activation = None;
         if give_back {
-            win32::restore_foreground(HWND(self.previous as *mut _));
+            os::restore_foreground(HWND(self.previous as *mut _));
         }
         self.disc = Spring::new(self.disc.value, FOLD);
         self.disc.set_target(SIZE * TO);

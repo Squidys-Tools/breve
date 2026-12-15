@@ -9,8 +9,8 @@ use super::controls::{PAD_Y, button, dot, grid, keep_press, pressable, row, segm
 use super::shortcuts::Shortcuts;
 use super::store::{self, Store};
 use crate::kits::{CATALOG, options};
+use crate::os::hotkey::Slot;
 use crate::settings::Setting;
-use crate::win32::hotkey::Slot;
 use crate::{Island, app_icon, clipboard, config, kits, update};
 use model::icon_choice::Choice;
 use model::kit_options::Values;
@@ -241,7 +241,7 @@ impl State {
         let section = self.section;
         let mut rows: Vec<Div> = Vec::new();
         for setting in Setting::ALL {
-            if setting.section() != section {
+            if setting.section() != section || !setting.is_available() {
                 continue;
             }
             rows.push(self.switch_row(setting, cx));
@@ -330,11 +330,9 @@ impl Setting {
             | Setting::LockHud
             | Setting::Glance => Section::Notch,
             Setting::Clipboard => Section::Clipboard,
-            Setting::Autostart
-            | Setting::SendTo
-            | Setting::Screenshots
-            | Setting::QuickConvert
-            | Setting::Updates => Section::General,
+            Setting::Autostart | Setting::SendTo | Setting::QuickConvert | Setting::Updates => {
+                Section::General
+            }
         }
     }
 
@@ -346,7 +344,6 @@ impl Setting {
             Setting::Autostart => "Start Breve when you sign in",
             Setting::SendTo => "In Explorer's right-click menu",
             Setting::Clipboard => "Keep what you copy, to paste it again later",
-            Setting::Screenshots => "Win+Shift+S captures wait on the ledge",
             Setting::VolumeHud => "The volume keys' level, in the notch",
             Setting::LockHud => "Caps Lock and Num Lock, on or off",
             Setting::Glance => "Downloads, Bluetooth audio and timers",

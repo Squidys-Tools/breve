@@ -21,7 +21,10 @@ pub struct Persistence {
 /// Resolve the state files, read the ledge and the stash back, and start their writers.
 /// `breve_state` is the `BREVE_STATE` switch: a path, or empty to turn saving off.
 pub fn start(breve_state: Option<&OsStr>) -> (Persistence, Persistence) {
-    let ledge = resolve(breve_state, std::env::var_os("LOCALAPPDATA").as_deref());
+    let ledge = resolve(
+        breve_state,
+        crate::os::data_home(|name| std::env::var_os(name)).as_deref(),
+    );
     let stash = ledge.as_deref().map(stash_path);
     let open = |path: Option<PathBuf>| Persistence {
         ledge: path.as_deref().map(load).unwrap_or_default(),
@@ -41,13 +44,12 @@ fn stash_path(ledge: &Path) -> PathBuf {
 }
 
 /// Where the ledge lives between runs: `BREVE_STATE` when set (an empty value turns
-/// saving off, for scripted runs), else `%LOCALAPPDATA%\breve\shelf.txt`.
-fn resolve(breve_state: Option<&OsStr>, local_app_data: Option<&OsStr>) -> Option<PathBuf> {
+/// saving off, for scripted runs), else `breve\shelf.txt` in the user's data folder.
+fn resolve(breve_state: Option<&OsStr>, data_home: Option<&Path>) -> Option<PathBuf> {
     if let Some(path) = breve_state {
         return (!path.is_empty()).then_some(PathBuf::from(path));
     }
-    let dir = local_app_data?;
-    Some(PathBuf::from(dir).join("breve").join("shelf.txt"))
+    Some(data_home?.join("breve").join("shelf.txt"))
 }
 
 /// Read the state file back into a ledge. No file, an unreadable file or pure noise are
@@ -135,6 +137,7 @@ fn write_file(path: &Path, text: &str) -> std::io::Result<()> {
 mod tests {
     use super::*;
     use crate::log::MissingOk;
+    use model::test_paths::host;
 
     /// A scratch directory under %TEMP%, removed on drop.
     struct Scratch(PathBuf);
@@ -185,7 +188,7 @@ mod tests {
         // Startup must not wait on the disk: gone files are pruned later, off the UI thread.
         let scratch = Scratch::new("untouched");
         let file = scratch.path("shelf.txt");
-        let gone = PathBuf::from(format!(r"C:\definitely\not\there-{}", std::process::id()));
+        let gone = host(&format!(r"C:\definitely\not\there-{}", std::process::id()));
         std::fs::write(&file, format!("{}\n", gone.display())).unwrap();
 
         let back = load(&file);
@@ -228,16 +231,17 @@ mod tests {
 
     #[test]
     fn resolve_prefers_the_override_and_honours_empty() {
-        let local = OsStr::new(r"C:\Users\me\AppData\Local");
-        let override_ = OsStr::new(r"D:\scratch\state.txt");
+        let local = host(r"C:\Users\me\AppData\Local");
+        let local = local.as_path();
+        let override_ = host(r"D:\scratch\state.txt");
         assert_eq!(
-            resolve(Some(override_), Some(local)),
-            Some(PathBuf::from(r"D:\scratch\state.txt"))
+            resolve(Some(override_.as_os_str()), Some(local)),
+            Some(override_.clone())
         );
         assert_eq!(resolve(Some(OsStr::new("")), Some(local)), None);
         assert_eq!(
             resolve(None, Some(local)),
-            Some(PathBuf::from(r"C:\Users\me\AppData\Local\breve\shelf.txt"))
+            Some(local.join("breve").join("shelf.txt"))
         );
         assert_eq!(resolve(None, None), None);
     }
@@ -245,12 +249,12 @@ mod tests {
     #[test]
     fn the_stash_saves_beside_the_ledge() {
         assert_eq!(
-            stash_path(Path::new(r"C:\Users\me\AppData\Local\breve\shelf.txt")),
-            PathBuf::from(r"C:\Users\me\AppData\Local\breve\basket.txt")
+            stash_path(&host(r"C:\Users\me\AppData\Local\breve\shelf.txt")),
+            host(r"C:\Users\me\AppData\Local\breve\basket.txt")
         );
         assert_eq!(
-            stash_path(Path::new(r"D:\scratch\ledge.state")),
-            PathBuf::from(r"D:\scratch\ledge.basket")
+            stash_path(&host(r"D:\scratch\ledge.state")),
+            host(r"D:\scratch\ledge.basket")
         );
     }
 }

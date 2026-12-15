@@ -3,13 +3,12 @@
 
 use std::path::PathBuf;
 
-use windows::Win32::System::Com::COINIT_APARTMENTTHREADED;
 use windows::Win32::UI::Shell::{SEE_MASK_FLAG_NO_UI, SHELLEXECUTEINFOW, ShellExecuteExW};
 use windows::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow, SW_SHOWNORMAL};
 use windows::core::{HSTRING, PCWSTR, w};
 
 use crate::log::LogErr;
-use crate::win32;
+use crate::os;
 use model::launcher::{Entry, Kind};
 
 /// Open the app as a click in the Start menu does, and let it take the foreground.
@@ -50,7 +49,7 @@ pub(crate) fn open_location(entry: &Entry) {
     allow_foreground();
     let name = entry.name.clone();
     spawn(format!("open {name}'s location"), move || {
-        if !win32::show_in_folder(&path) {
+        if !os::show_in_folder(&path) {
             eprintln!("breve: could not show {} in Explorer", path.display());
         }
     });
@@ -102,7 +101,7 @@ fn execute(target: Target, verb: Verb, name: &str) {
         Verb::Open => PCWSTR::null(),
         Verb::RunAs => w!("runas"),
     };
-    win32::with_com(COINIT_APARTMENTTHREADED, || {
+    os::with_sta(|| {
         let mut info = SHELLEXECUTEINFOW {
             cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
             fMask: SEE_MASK_FLAG_NO_UI,
