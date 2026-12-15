@@ -16,7 +16,7 @@ use windows::Win32::Foundation::HWND;
 use crate::autostart::RegString;
 use crate::booking::Booking;
 use crate::config::Lens;
-use crate::frame::{Frame, Glass, open_glass};
+use crate::frame::{Frame, Glass, open_glass, when_open};
 use crate::log::LogErr;
 use crate::now_playing::bars::Bars;
 use crate::now_playing::session::Update;
@@ -79,9 +79,15 @@ pub(crate) struct Player {
     moves: u64,
 }
 
-/// Make the floating player's window, hidden, and bring it back if it was left out. `None`
-/// when the window can't be made: the open notch's player stays in the notch.
-pub(crate) fn open(cx: &mut App, glass: Glass, black: bool, previous: HWND) -> Option<Handle> {
+/// Make the floating player's window, hidden, and bring it back if it was left out; `then` gets
+/// it, or `None` when it can't be made: the open notch's player stays in the notch.
+pub(crate) fn open(
+    cx: &mut App,
+    glass: Glass,
+    black: bool,
+    previous: HWND,
+    then: impl FnOnce(Option<Handle>, &mut App) + 'static,
+) {
     let config = config::get();
     let persist = config.state.is_none() && config.player.is_none();
     let saved = persist
@@ -108,7 +114,15 @@ pub(crate) fn open(cx: &mut App, glass: Glass, black: bool, previous: HWND) -> O
             })
         }
     });
-    let player = window.and_then(|window| window.entity(cx)).log_err()?;
+    when_open(cx, window, move |window, cx| {
+        let player = window.and_then(|window| window.entity(cx)).log_err();
+        let handle = player.map(|player| show(player, out, saved, cx));
+        then(handle, cx);
+    });
+}
+
+fn show(player: Entity<Player>, out: Rc<Cell<bool>>, saved: Option<Saved>, cx: &mut App) -> Handle {
+    let config = config::get();
     tray::set_player_out(false);
     let start = match (config.player, saved) {
         (Some(size), _) => Some((size, None)),
@@ -121,7 +135,7 @@ pub(crate) fn open(cx: &mut App, glass: Glass, black: bool, previous: HWND) -> O
             player.open_at(center.or_else(screen_middle), cx);
         });
     }
-    Some(Handle { player, out })
+    Handle { player, out }
 }
 
 /// The middle of the work area under the pointer.

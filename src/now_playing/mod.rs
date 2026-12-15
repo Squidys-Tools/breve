@@ -98,11 +98,14 @@ pub fn start(cx: &mut App, island: &Entity<Island>, glass: Glass, black: bool, p
         art: (ART * scale).round() as u32,
         cover: (floating::COVER * scale).round() as u32,
     };
-    let player = floating::open(cx, glass, black, previous);
-    island.update(cx, |island, _| island.media.floating = player);
-    crate::app::forward(cx, island, media::spawn(sizes), |island, update, cx| {
-        island.media_to_kits(&update.event, cx);
-        island.update_media(cx, |media, shown, cx| media.apply(update, shown, cx));
+    let island = island.clone();
+    // Watching starts once the player can hear the first track.
+    floating::open(cx, glass, black, previous, move |player, cx| {
+        island.update(cx, |island, _| island.media.floating = player);
+        crate::app::forward(cx, &island, media::spawn(sizes), |island, update, cx| {
+            island.media_to_kits(&update.event, cx);
+            island.update_media(cx, |media, shown, cx| media.apply(update, shown, cx));
+        });
     });
 }
 
@@ -349,7 +352,7 @@ impl Media {
         let fresh = self.title_shown.get().is_none();
         let shown = *self.title_shown.get().get_or_insert(now);
         self.title_shown.set(Some(shown));
-        let overflow = f32::from(self.title.max_offset().width);
+        let overflow = f32::from(self.title.max_offset().x);
         let next = match marquee::at(overflow, now - shown) {
             Some((x, next)) => {
                 self.title.set_offset(point(px(-x), px(0.0)));

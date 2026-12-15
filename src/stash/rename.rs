@@ -49,7 +49,7 @@ impl Stash {
         if let Ok(Some(hwnd)) = hwnd {
             win32::bring_to_front(hwnd);
         }
-        this.update_in(cx, |this, window, _| window.focus(&this.focus))
+        this.update_in(cx, |this, window, cx| window.focus(&this.focus, cx))
             .log_err();
     }
 

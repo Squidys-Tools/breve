@@ -5,7 +5,7 @@ mod ledge_view;
 
 use std::time::{Duration, Instant};
 
-use gpui::{AnyElement, Context, Div, ScrollWheelEvent, Window, div, prelude::*, px};
+use gpui::{AnyElement, Context, Div, ScrollEvent, Window, div, prelude::*, px};
 
 use crate::island::PEEK_LINGER;
 use crate::kits::{self, Effect, Kit};
@@ -149,7 +149,7 @@ impl Island {
         self.fold(cx);
         cx.spawn(async move |_, cx| {
             cx.background_executor().timer(UPDATE_CLOSE).await;
-            cx.update(update::restart).ok();
+            cx.update(update::restart);
         })
         .detach();
     }
@@ -391,7 +391,7 @@ impl Island {
             .relative()
             .left(px(slide))
             .opacity(1.0 - (slide.abs() / 60.0).min(0.7))
-            .on_scroll_wheel(cx.listener(|this, event: &ScrollWheelEvent, window, cx| {
+            .on_scroll(cx.listener(|this, event: &ScrollEvent, window, cx| {
                 this.on_scroll(event, window, cx);
             }))
             .child(page)

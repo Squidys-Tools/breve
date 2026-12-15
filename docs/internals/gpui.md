@@ -20,5 +20,7 @@ The mistakes that keep biting in breve's GPUI code. Each one compiles; most abor
   and GPUI never learns the new size. Do it from a foreground task. See [Glass](glass.md).
 - **Call `cx.notify()` only when what is drawn changed.** Every notify is a render; breve should render nothing
   at idle (`scripts/count-renders.ps1`).
-- **gpui 0.2.2 ignores `WindowOptions::focus` on Windows** and `show: false` never paints; see
-  [Findings](findings.md).
+- **A window opens on a later turn.** `open_window` returns a `Task`, and the window, its `HWND` and its
+  entity exist only once it resolves; `frame::when_open` runs what needs them then. Code that checks whether
+  one is open (a `Global` holding its handle) can see none while one is still opening.
+- **Don't trust `WindowOptions::focus` to keep a window inactive** on Windows; see [Findings](findings.md).

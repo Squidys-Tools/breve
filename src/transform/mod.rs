@@ -37,7 +37,7 @@ use windows::Win32::System::Com::COINIT_MULTITHREADED;
 
 use crate::log::LogErr;
 use crate::win32::{self, MenuEntry};
-use crate::{Island, icon, log};
+use crate::{Island, frame, icon, log};
 use model::transform::{Action, Kind, actions};
 
 pub(crate) use launch::run;
@@ -168,7 +168,7 @@ pub fn open(cx: &mut App, island: &Entity<Island>, paths: Vec<PathBuf>) {
         ..Default::default()
     };
     let island = island.downgrade();
-    let opened = cx.open_window(options, |window, cx| {
+    let opened = cx.open_window(options, move |window, cx| {
         let raw = hwnd(window).map_or(0, |hwnd| hwnd.0 as usize);
         if let Some(hwnd) = hwnd(window) {
             win32::apply_focus_styles(hwnd);
@@ -181,7 +181,7 @@ pub fn open(cx: &mut App, island: &Entity<Island>, paths: Vec<PathBuf>) {
         }
         let panel = cx.new(|cx| {
             let focus = cx.focus_handle();
-            window.focus(&focus);
+            window.focus(&focus, cx);
             let mut panel = Panel {
                 island,
                 files: Vec::new(),
@@ -206,10 +206,10 @@ pub fn open(cx: &mut App, island: &Entity<Island>, paths: Vec<PathBuf>) {
         });
         panel
     });
-    match opened {
+    frame::when_open(cx, opened, |opened, cx| match opened {
         Ok(handle) => cx.set_global(Open(handle)),
         Err(err) => eprintln!("breve: could not open Transform: {err}"),
-    }
+    });
 }
 
 impl Panel {

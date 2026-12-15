@@ -6,7 +6,7 @@
 //! across; each motion books frames only until it settles.
 
 use gpui::{
-    Context, Div, FontWeight, ScrollWheelEvent, Stateful, div, linear_color_stop, linear_gradient,
+    Context, Div, FontWeight, ScrollEvent, Stateful, div, linear_color_stop, linear_gradient,
     prelude::*, px, rgb, rgba,
 };
 
@@ -169,7 +169,7 @@ impl State {
             .flex_1()
             .min_h_0()
             .overflow_hidden()
-            .on_scroll_wheel(cx.listener(|island, event: &ScrollWheelEvent, window, cx| {
+            .on_scroll(cx.listener(|island, event: &ScrollEvent, window, cx| {
                 let delta = event.delta.pixel_delta(window.line_height());
                 let (dx, dy) = (f32::from(delta.x), f32::from(delta.y));
                 // Up and down is the list's; sideways still turns the open notch's page.

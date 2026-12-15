@@ -82,8 +82,7 @@ pub fn listen(cx: &mut App, events: async_channel::Receiver<Event>) {
             cx.update(|cx| match event {
                 Event::Hotkey(previous) => toggle(cx, previous),
                 Event::Changed => refresh(cx),
-            })
-            .log_err();
+            });
         }
     })
     .detach();
@@ -130,7 +129,7 @@ fn toggle(cx: &mut App, previous: usize) {
                 frame::keep_on_top(hwnd);
             }
             let focus = cx.focus_handle();
-            window.focus(&focus);
+            window.focus(&focus, cx);
             let activation = cx.observe_window_activation(
                 window,
                 |palette: &mut Palette, window: &mut Window, _| {
@@ -167,10 +166,10 @@ fn toggle(cx: &mut App, previous: usize) {
             palette
         },
     );
-    match opened {
+    frame::when_open(cx, opened, |opened, cx| match opened {
         Ok(handle) => cx.set_global(Open(handle)),
         Err(err) => eprintln!("breve: could not open the clipboard palette: {err}"),
-    }
+    });
 }
 
 fn refresh(cx: &mut App) {

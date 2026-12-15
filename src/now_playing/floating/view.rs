@@ -5,7 +5,7 @@
 use std::time::Instant;
 
 use gpui::{
-    AnyElement, ClickEvent, Context, Div, FontWeight, ScrollWheelEvent, Stateful, Window,
+    AnyElement, ClickEvent, Context, Div, FontWeight, ScrollEvent, Stateful, Window,
     WindowControlArea, div, prelude::*, px, rgb, rgba,
 };
 
@@ -91,7 +91,7 @@ impl Render for Player {
                     cx.notify();
                 }
             }))
-            .on_scroll_wheel(cx.listener(|this, event: &ScrollWheelEvent, _window, _cx| {
+            .on_scroll(cx.listener(|this, event: &ScrollEvent, _window, _cx| {
                 this.swiped(event);
             }))
     }
@@ -99,7 +99,7 @@ impl Render for Player {
 
 impl Player {
     /// A sideways swipe skips to the next track or back to the previous one, once per swipe.
-    fn swiped(&mut self, event: &ScrollWheelEvent) {
+    fn swiped(&mut self, event: &ScrollEvent) {
         let delta = event.delta.pixel_delta(px(16.0));
         let Some(step) = (self.swipe).scroll(delta.x.into(), delta.y.into(), Instant::now()) else {
             return;
