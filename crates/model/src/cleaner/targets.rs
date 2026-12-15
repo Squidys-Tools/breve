@@ -93,7 +93,6 @@ fn windows(roots: &Roots) -> Vec<Target> {
 }
 
 /// Folders in `~/.cache` that belong to a category of their own, and so are not "App caches".
-
 const BROWSER_CACHES: [&str; 8] = [
     "google-chrome",
     "chromium",

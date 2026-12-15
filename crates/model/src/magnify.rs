@@ -86,8 +86,9 @@ impl Screen<'_> {
     }
 }
 
-/// The lens as `size` by `size` premultiplied BGRA pixels: the part of `screen` around `center`
-/// (its pixels) at `zoom` times, inside a circle with a lit rim, and clear outside it.
+/// The lens as `size` by `size` BGRA pixels with straight alpha, as GPUI draws them: the part of
+/// `screen` around `center` (its pixels) at `zoom` times, inside a circle with a lit rim, and
+/// clear outside it.
 pub fn render(screen: &Screen, center: (f32, f32), zoom: f32, size: u32) -> Vec<u8> {
     let size = size.max(1);
     let radius = size as f32 / 2.0;
@@ -111,7 +112,7 @@ pub fn render(screen: &Screen, center: (f32, f32), zoom: f32, size: u32) -> Vec<
             }
             let at = (row as usize * size as usize + column as usize) * 4;
             for (byte, channel) in out[at..at + 3].iter_mut().zip(color) {
-                *byte = (channel * coverage).round() as u8;
+                *byte = channel.round() as u8;
             }
             out[at + 3] = (coverage * 255.0).round() as u8;
         }

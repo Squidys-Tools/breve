@@ -1,32 +1,45 @@
-//! The shortcuts the settings page records: Quick convert's and the launcher's. One recorder
-//! listens at a time; a combination the other feature already has is refused rather than saved.
+//! The shortcuts the settings page records: Quick convert's, the launcher's and Magnify's. One
+//! recorder listens at a time; a combination another feature already has is refused rather than saved.
 
 use gpui::{Context, Div, Stateful};
 
 use super::controls::{button, pressable};
 use super::page::{Effect, State};
+use crate::kits::magnify;
 use crate::os::hotkey::Slot;
 use crate::{Island, launcher, os, quick_convert};
-use model::hotkey::{DEFAULT, Heard, Hotkey, LAUNCHER_DEFAULT, Recorded, Refused};
+use model::hotkey::{DEFAULT, Heard, Hotkey, LAUNCHER_DEFAULT, MAGNIFY_DEFAULT, Recorded, Refused};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Problem {
     Refused(Refused),
-    Conflict(&'static str),
+    Conflict(Slot),
 }
 
 impl Problem {
     fn message(self) -> &'static str {
         match self {
             Problem::Refused(refused) => refused.message(),
-            Problem::Conflict(message) => message,
+            Problem::Conflict(slot) => has_it(slot),
         }
     }
 }
 
+/// What is said of the feature that already has a shortcut.
+fn has_it(slot: Slot) -> &'static str {
+    match slot {
+        Slot::QuickConvert => "Quick convert has this shortcut",
+        Slot::Launcher => "The app launcher has this shortcut",
+        Slot::Magnify => "Magnify has this shortcut",
+    }
+}
+
+const SLOTS: [Slot; 3] = [Slot::QuickConvert, Slot::Launcher, Slot::Magnify];
+
 pub(super) struct Shortcuts {
     quick_convert: Hotkey,
     launcher: Hotkey,
+    magnify: Hotkey,
     recording: Option<Slot>,
     problem: Option<(Slot, Problem)>,
 }
@@ -36,6 +49,7 @@ impl Default for Shortcuts {
         Self {
             quick_convert: DEFAULT,
             launcher: LAUNCHER_DEFAULT,
+            magnify: MAGNIFY_DEFAULT,
             recording: None,
             problem: None,
         }
@@ -46,6 +60,7 @@ impl Shortcuts {
     fn reload(&mut self) {
         self.quick_convert = quick_convert::shortcut();
         self.launcher = launcher::shortcut();
+        self.magnify = magnify::shortcut();
         self.problem = None;
     }
 
@@ -53,24 +68,25 @@ impl Shortcuts {
         match slot {
             Slot::QuickConvert => self.quick_convert,
             Slot::Launcher => self.launcher,
+            Slot::Magnify => self.magnify,
         }
     }
 
-    fn other(&self, slot: Slot) -> Hotkey {
-        match slot {
-            Slot::QuickConvert => self.launcher,
-            Slot::Launcher => self.quick_convert,
-        }
+    /// The feature that has `hotkey` already, if it isn't `slot` itself.
+    fn held_by(&self, slot: Slot, hotkey: Hotkey) -> Option<Slot> {
+        (SLOTS.into_iter()).find(|other| *other != slot && self.shortcut(*other) == hotkey)
     }
 
     fn set(&mut self, slot: Slot, hotkey: Hotkey) -> crate::os::Result<()> {
         match slot {
             Slot::QuickConvert => quick_convert::set_shortcut(hotkey)?,
             Slot::Launcher => launcher::set_shortcut(hotkey)?,
+            Slot::Magnify => magnify::set_shortcut(hotkey)?,
         }
         match slot {
             Slot::QuickConvert => self.quick_convert = hotkey,
             Slot::Launcher => self.launcher = hotkey,
+            Slot::Magnify => self.magnify = hotkey,
         }
         Ok(())
     }
@@ -109,15 +125,15 @@ impl Shortcuts {
         let Recorded::Hotkey(hotkey) = recorded else {
             return;
         };
-        if hotkey == self.other(slot) {
-            let message = conflict(slot, hotkey, self.quick_convert, self.launcher);
-            self.problem = message.map(|message| (slot, Problem::Conflict(message)));
+        if let Some(holder) = self.held_by(slot, hotkey) {
+            self.problem = Some((slot, Problem::Conflict(holder)));
             return;
         }
         if let Err(err) = self.set(slot, hotkey) {
             let feature = match slot {
                 Slot::QuickConvert => "Quick convert's",
                 Slot::Launcher => "the launcher's",
+                Slot::Magnify => "Magnify's",
             };
             eprintln!("breve: could not change {feature} shortcut: {err}");
         }
@@ -130,10 +146,10 @@ impl Shortcuts {
                 Some(_) | None => "Press the new shortcut, or Esc",
             };
         }
-        if let Some((at, Problem::Conflict(message))) = self.problem
+        if let Some((at, Problem::Conflict(holder))) = self.problem
             && at == slot
         {
-            return message;
+            return has_it(holder);
         }
         if on && taken(slot) {
             return "Another app has this shortcut";
@@ -142,6 +158,8 @@ impl Shortcuts {
             Slot::QuickConvert => "A ring of conversions for Explorer's files",
             Slot::Launcher if cfg!(not(windows)) => "Change its keys in your desktop's settings",
             Slot::Launcher => "Open apps and Breve's commands",
+            Slot::Magnify if cfg!(not(windows)) => "Change its keys in your desktop's settings",
+            Slot::Magnify => "A glass that magnifies what is under the pointer",
         }
     }
 }
@@ -150,20 +168,8 @@ fn taken(slot: Slot) -> bool {
     match slot {
         Slot::QuickConvert => quick_convert::taken(),
         Slot::Launcher => launcher::taken(),
+        Slot::Magnify => magnify::taken(),
     }
-}
-
-fn conflict(
-    slot: Slot,
-    hotkey: Hotkey,
-    quick_convert: Hotkey,
-    launcher: Hotkey,
-) -> Option<&'static str> {
-    let (other, message) = match slot {
-        Slot::QuickConvert => (launcher, "The app launcher has this shortcut"),
-        Slot::Launcher => (quick_convert, "Quick convert has this shortcut"),
-    };
-    (hotkey == other).then_some(message)
 }
 
 impl State {
@@ -192,6 +198,7 @@ impl State {
         let id = match slot {
             Slot::QuickConvert => "quick-convert-shortcut",
             Slot::Launcher => "launcher-shortcut",
+            Slot::Magnify => "magnify-shortcut",
         };
         // Wayland gives no app the keys to record: the desktop's own settings change them.
         if cfg!(not(windows)) {
@@ -216,36 +223,39 @@ impl State {
 mod tests {
     use super::*;
 
+    fn keys(text: &str) -> Hotkey {
+        Hotkey::parse(text).unwrap()
+    }
+
     #[test]
-    fn a_shortcut_the_other_feature_has_is_refused() {
-        let quick = Hotkey::parse("Alt+F").unwrap();
-        let launcher = Hotkey::parse("Alt+Space").unwrap();
+    fn a_shortcut_another_feature_has_is_refused_and_one_of_its_own_is_not() {
+        let shortcuts = Shortcuts::default();
         assert_eq!(
-            conflict(Slot::Launcher, quick, quick, launcher),
-            Some("Quick convert has this shortcut")
+            shortcuts.held_by(Slot::Launcher, keys("Alt+F")),
+            Some(Slot::QuickConvert)
         );
         assert_eq!(
-            conflict(Slot::QuickConvert, launcher, quick, launcher),
-            Some("The app launcher has this shortcut")
+            shortcuts.held_by(Slot::QuickConvert, keys("Alt+Space")),
+            Some(Slot::Launcher)
         );
-        assert_eq!(conflict(Slot::Launcher, launcher, quick, launcher), None);
-        assert_eq!(conflict(Slot::QuickConvert, quick, quick, launcher), None);
+        assert_eq!(
+            shortcuts.held_by(Slot::Launcher, keys("Alt+Shift+M")),
+            Some(Slot::Magnify)
+        );
+        assert_eq!(shortcuts.held_by(Slot::Launcher, keys("Alt+Space")), None);
+        assert_eq!(shortcuts.held_by(Slot::Magnify, keys("Alt+Shift+M")), None);
     }
 
     #[test]
     fn a_conflict_stays_visible_after_recording_ends() {
-        let quick = Hotkey::parse("Alt+F").unwrap();
-        let launcher = Hotkey::parse("Alt+Space").unwrap();
         let mut shortcuts = Shortcuts {
-            quick_convert: quick,
-            launcher,
             recording: Some(Slot::Launcher),
-            problem: None,
+            ..Shortcuts::default()
         };
         shortcuts.heard(Heard {
             keep: true,
             refused: None,
-            recorded: Some(Recorded::Hotkey(quick)),
+            recorded: Some(Recorded::Hotkey(keys("Alt+F"))),
         });
         assert!(!shortcuts.recording(Slot::Launcher));
         assert_eq!(

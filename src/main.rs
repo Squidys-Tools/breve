@@ -56,6 +56,7 @@ mod state;
 mod transform;
 mod tray;
 mod update;
+mod veil;
 mod welcome;
 
 use crate::frame::Mode;

@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 /// Escape presses that end a wipe early.
 pub const ESCAPES: u8 = 5;
 /// The longest a press may come after the one before it, or the count starts over.
-const PATIENCE: Duration = Duration::from_millis(1500);
+pub const PATIENCE: Duration = Duration::from_millis(1500);
 const LEAST: u32 = 1;
 const MOST: u32 = 10;
 const FIRST: u32 = 2;
@@ -27,13 +27,6 @@ impl Escapes {
         self.count = if patient { self.count + 1 } else { 1 };
         self.last = Some(now);
         ESCAPES.saturating_sub(self.count)
-    }
-
-    /// The presses still to come while a run of them is going on.
-    pub fn left(&self, now: Instant) -> Option<u8> {
-        let last = self.last?;
-        (now.saturating_duration_since(last) <= PATIENCE)
-            .then(|| ESCAPES.saturating_sub(self.count))
     }
 }
 
@@ -127,14 +120,6 @@ impl Keywipe {
         Some(left)
     }
 
-    /// The Escape presses still needed while a run of them is going on.
-    pub fn escapes_left(&self, now: Instant) -> Option<u8> {
-        match &self.wipe {
-            Wipe::Locked { escapes, .. } => escapes.left(now),
-            Wipe::Idle => None,
-        }
-    }
-
     /// Ends a wipe whose time is up; true if it did.
     pub fn finish(&mut self, now: Instant) -> bool {
         let up = self.is_locked() && self.remaining(now).is_zero();
@@ -214,8 +199,6 @@ mod tests {
         for press in 0..4 {
             keywipe.escape(secs(origin, 1.0 + 0.5 * press as f32));
         }
-        assert_eq!(keywipe.escapes_left(secs(origin, 3.0)), Some(1));
-        assert_eq!(keywipe.escapes_left(secs(origin, 4.5)), None);
         assert_eq!(keywipe.escape(secs(origin, 5.0)), Some(4));
         assert!(keywipe.is_locked());
     }

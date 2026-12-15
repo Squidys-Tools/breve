@@ -13,6 +13,7 @@ use model::hotkey::{Heard, Hotkey};
 pub enum Slot {
     QuickConvert,
     Launcher,
+    Magnify,
 }
 
 /// A slot's state: whether it was offered to the portal, and what its press runs while on.
@@ -23,6 +24,7 @@ struct Bound {
 
 static QUICK_CONVERT: Bound = Bound::new();
 static LAUNCHER: Bound = Bound::new();
+static MAGNIFY: Bound = Bound::new();
 
 impl Bound {
     const fn new() -> Bound {
@@ -38,6 +40,7 @@ impl Slot {
         match self {
             Slot::QuickConvert => &QUICK_CONVERT,
             Slot::Launcher => &LAUNCHER,
+            Slot::Magnify => &MAGNIFY,
         }
     }
 
@@ -45,6 +48,7 @@ impl Slot {
         match self {
             Slot::QuickConvert => "quick_convert",
             Slot::Launcher => "launcher",
+            Slot::Magnify => "magnify",
         }
     }
 
@@ -52,6 +56,7 @@ impl Slot {
         match self {
             Slot::QuickConvert => "Quick convert",
             Slot::Launcher => "App launcher",
+            Slot::Magnify => "Magnify",
         }
     }
 }

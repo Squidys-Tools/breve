@@ -13,8 +13,10 @@ mod catalog;
 mod checksum;
 mod cleaner;
 mod focus;
+mod keywipe;
 mod launcher;
 mod lyrics;
+pub(crate) mod magnify;
 mod notifications;
 pub(crate) mod options;
 mod page;
@@ -450,6 +452,8 @@ mod tests {
         assert!(state.get_mut::<ai_stats::State>().is_some());
         assert!(state.get_mut::<launcher::State>().is_some());
         assert!(state.get_mut::<cleaner::State>().is_some());
+        assert!(state.get_mut::<keywipe::State>().is_some());
+        assert!(state.get_mut::<magnify::State>().is_some());
     }
 
     #[test]

@@ -205,6 +205,50 @@ pub fn monitor_at(_at: (i32, i32)) -> Option<(Rect, f32)> {
     Some((work, scale))
 }
 
+/// Every output GPUI knows, as the compositor names them, with its area in physical pixels and the
+/// scale breve's windows last drew at.
+pub fn all_displays(cx: &App) -> Vec<(Option<gpui::DisplayId>, Rect, f32)> {
+    let scale = SCALE.get();
+    let physical = |v: Pixels| (f32::from(v) * scale).round() as i32;
+    (cx.displays().into_iter())
+        .map(|display| {
+            let bounds = display.bounds();
+            let area = Rect {
+                left: physical(bounds.origin.x),
+                top: physical(bounds.origin.y),
+                right: physical(bounds.origin.x + bounds.size.width),
+                bottom: physical(bounds.origin.y + bounds.size.height),
+            };
+            (Some(display.id()), area, scale)
+        })
+        .collect()
+}
+
+/// How a window that covers a whole output is made: a layer surface over everything, panels
+/// included, that takes the keyboard from every other app for as long as it is up if `keyboard`.
+/// Without a layer shell, a plain popup.
+pub fn veil_kind(keyboard: bool) -> WindowKind {
+    if std::env::var_os("WAYLAND_DISPLAY").is_none() {
+        return WindowKind::PopUp;
+    }
+    WindowKind::LayerShell(LayerShellOptions {
+        namespace: "breve-veil".into(),
+        layer: Layer::Overlay,
+        anchor: Anchor::TOP | Anchor::BOTTOM | Anchor::LEFT | Anchor::RIGHT,
+        // -1: reach the edges whatever other surfaces have claimed.
+        exclusive_zone: Some(px(-1.0)),
+        keyboard_interactivity: if keyboard {
+            KeyboardInteractivity::Exclusive
+        } else {
+            KeyboardInteractivity::None
+        },
+        ..Default::default()
+    })
+}
+
+/// The compositor sizes a veil to its output: nothing to place.
+pub fn place_veil(_hwnd: HWND, _area: Rect, _focus: bool) {}
+
 pub fn fullscreen_over(_island: HWND) -> bool {
     false
 }
