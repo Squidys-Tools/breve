@@ -23,7 +23,8 @@ RUSTUP_TOOLCHAIN=stable cargo test --workspace
 RUSTUP_TOOLCHAIN=stable cargo run
 ```
 
-The island needs a Wayland compositor with `wlr-layer-shell` (Sway, Hyprland, KDE, COSMIC; not GNOME).
+The island hangs from a Wayland compositor with `wlr-layer-shell` (Sway, Hyprland, KDE, COSMIC). Elsewhere
+(GNOME, an X session) it runs on X11, through XWayland on GNOME.
 
 ## What you need
 

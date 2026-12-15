@@ -35,6 +35,7 @@ pub mod sysinfo;
 pub mod thumbnail;
 pub mod volume;
 mod window;
+pub mod x11;
 
 pub use dragdrop::{DragOutcome, DropEvent, drag_files_out, draggable, watch_drop_refusals};
 pub use hook::{HookEvent, set_edge, spawn_mouse_hook};

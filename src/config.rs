@@ -88,6 +88,9 @@ pub struct Config {
     /// place of `breve-lock` where the system has one and `login` where it doesn't.
     #[cfg(target_os = "linux")]
     pub lock_pam_service: Option<String>,
+    /// `BREVE_X11`: run on X11 through XWayland even where Wayland could hang the island (Linux).
+    #[cfg(target_os = "linux")]
+    pub x11: bool,
 }
 
 pub const REPLACES: &str = "BREVE_REPLACES";
@@ -130,6 +133,8 @@ impl Config {
             no_quick_convert: var("BREVE_NO_QUICK_CONVERT").is_some(),
             player: text("BREVE_PLAYER").and_then(|v| Size::parse(&v)),
             demo: var("BREVE_DEMO").is_some(),
+            #[cfg(target_os = "linux")]
+            x11: var("BREVE_X11").is_some(),
             seed: var("BREVE_SEED").map(|s| std::env::split_paths(&s).collect()),
             transform: var("BREVE_TRANSFORM").map(|s| std::env::split_paths(&s).collect()),
             exit_after: text("BREVE_EXIT_AFTER_MS")

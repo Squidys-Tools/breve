@@ -4,6 +4,8 @@
 
 use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, Read};
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -81,7 +83,8 @@ impl Tool {
 }
 
 /// Unpack the entries `keep` takes under `to`, by the archive's kind: `.zip`, `.tgz` or
-/// `.tar.gz`, or `.7z`. Names that would land outside `to` are skipped.
+/// `.tar.gz`, `.7z`, a single gzipped program, or an AppImage. Names that would land outside
+/// `to` are skipped.
 fn unpack(
     archive: &Path,
     to: &Path,
@@ -91,6 +94,10 @@ fn unpack(
     let name = archive.to_string_lossy().to_ascii_lowercase();
     if name.ends_with(".tgz") || name.ends_with(".tar.gz") {
         untar_gz(archive, to, keep, cancel)
+    } else if name.ends_with(".gz") {
+        gunzip(archive, to)
+    } else if name.ends_with(".appimage") {
+        unpack_appimage(archive, to)
     } else if name.ends_with(".7z") {
         un7z(archive, to, keep, cancel)
     } else {
@@ -142,8 +149,52 @@ fn untar_gz(
         };
         if keep(&name) {
             write_entry(to, &name, &mut entry)?;
+            if entry.header().mode()? & 0o111 != 0 {
+                executable(&to.join(&name))?;
+            }
         }
     }
+    Ok(())
+}
+
+/// One gzipped program, kept under `to` by the archive's name without `.gz`.
+fn gunzip(archive: &Path, to: &Path) -> io::Result<()> {
+    let stem = archive.file_stem().ok_or(io::ErrorKind::InvalidInput)?;
+    let mut data = flate2::read::GzDecoder::new(BufReader::new(File::open(archive)?));
+    write_entry(to, Path::new(stem), &mut data)?;
+    executable(&to.join(stem))
+}
+
+/// An AppImage unpacks itself: `--appimage-extract` writes `squashfs-root` where it runs.
+fn unpack_appimage(archive: &Path, to: &Path) -> io::Result<()> {
+    fs::create_dir_all(to)?;
+    let image = to.join("image.AppImage");
+    fs::copy(archive, &image)?;
+    executable(&image)?;
+    let status = Command::new(&image)
+        .arg("--appimage-extract")
+        .current_dir(to)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()?;
+    fs::remove_file(&image).missing_ok().log_err();
+    if !status.success() {
+        return Err(io::Error::other(format!(
+            "the AppImage didn't unpack ({status})"
+        )));
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+fn executable(path: &Path) -> io::Result<()> {
+    fs::set_permissions(path, fs::Permissions::from_mode(0o755))
+}
+
+/// Windows runs a program by its name, not a mode bit.
+#[cfg(windows)]
+fn executable(_path: &Path) -> io::Result<()> {
     Ok(())
 }
 
@@ -325,10 +376,14 @@ mod tests {
             flate2::Compression::fast(),
         );
         let mut tar = tar::Builder::new(gz);
-        for (name, body) in [("bin/pdfium.dll", &b"dll"[..]), ("LICENSE", b"text")] {
+        for (name, body, mode) in [
+            ("bin/pdfium.dll", &b"dll"[..], 0o644),
+            ("bin/tool", b"run", 0o755),
+            ("LICENSE", b"text", 0o644),
+        ] {
             let mut header = tar::Header::new_gnu();
             header.set_size(body.len() as u64);
-            header.set_mode(0o644);
+            header.set_mode(mode);
             header.set_cksum();
             tar.append_data(&mut header, name, body).unwrap();
         }
@@ -337,7 +392,22 @@ mod tests {
         let keep = |p: &Path| p.starts_with("bin");
         unpack(&archive, &out, &keep, &AtomicBool::new(false)).unwrap();
         assert_eq!(fs::read(out.join("bin/pdfium.dll")).unwrap(), b"dll");
+        #[cfg(unix)]
+        for (name, mode) in [("bin/pdfium.dll", 0o644), ("bin/tool", 0o755)] {
+            let meta = fs::metadata(out.join(name)).unwrap();
+            assert_eq!(meta.permissions().mode() & 0o777, mode, "{name}");
+        }
         assert!(!out.join("LICENSE").exists());
+        // A program gzipped alone keeps its name, runnable.
+        let single = dir.join("ffmpeg-linux.gz");
+        let mut gz = flate2::write::GzEncoder::new(
+            File::create(&single).unwrap(),
+            flate2::Compression::fast(),
+        );
+        std::io::Write::write_all(&mut gz, b"elf").unwrap();
+        gz.finish().unwrap();
+        unpack(&single, &out, &keep, &AtomicBool::new(false)).unwrap();
+        assert_eq!(fs::read(out.join("ffmpeg-linux")).unwrap(), b"elf");
         assert_eq!(enclosed(Path::new("../evil")), None);
         assert_eq!(enclosed(Path::new("./a/b")), Some(PathBuf::from("a/b")));
         fs::remove_dir_all(&dir).missing_ok().log_err();
