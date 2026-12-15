@@ -74,7 +74,7 @@ cargo run --release
 [MIT](LICENSE). The crates this builds on (GPUI and its dependency tree, 485 packages on Windows) are all
 permissively licensed (MIT, Apache-2.0, BSD, Zlib, ISC and similar); a distributed binary should ship their
 notices. The tools Transform downloads on first use (FFmpeg under the GPL, ImageMagick, oxipng, pdfium) are
-separate programs fetched from their own releases, never shipped with Breve. The icons are
-[Hugeicons](https://hugeicons.com)' free set (`@hugeicons/core-free-icons` 4.4.0, MIT, `assets/icons/LICENSE.md`),
-their path data written out as SVG; play, pause, skip and the pin star are filled. A distributed binary should
-ship that licence too.
+separate programs fetched from their own releases, never shipped with Breve. The icons in `assets/icons/` are
+from [Lunicons](https://lunicons.app) and are not covered by this project's license (`assets/icons/LICENSE.md`):
+you may use them as part of this project and its forks; to use them anywhere else, get a license at
+https://lunicons.app/license. The media controls (play, pause, skip, stop) are the solid style, the rest outline.
