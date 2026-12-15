@@ -1,5 +1,6 @@
 //! Placing and shaping breve's windows. On Wayland each is a layer surface: the compositor places
-//! it from its anchor, so a move only resizes, and a clip is the surface's input region.
+//! it from its anchor, so a move only resizes, and a clip is the surface's input region. On X11
+//! (`x11`) each is override-redirect, and breve moves and shapes it itself.
 
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -14,8 +15,8 @@ use gpui::{
 use model::float::Rect;
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle};
 
-use super::HWND;
 use super::hook::HookEvent;
+use super::{HWND, x11};
 use crate::log::LogErr;
 
 thread_local! {
@@ -82,11 +83,11 @@ pub fn hwnd_of(window: &Window) -> Option<HWND> {
 /// instead, with a grab, so a click outside dismisses it as a menu's would. Elsewhere, a plain
 /// popup.
 pub fn window_kind(hanging: bool, at: Point<Pixels>, activates: bool) -> WindowKind {
-    if std::env::var_os("WAYLAND_DISPLAY").is_none() {
-        return WindowKind::PopUp;
-    }
     if hanging && !activates {
         ISLAND_NEXT.set(true);
+    }
+    if x11::on() {
+        return WindowKind::PopUp;
     }
     if activates
         && !hanging
@@ -255,19 +256,30 @@ pub fn fullscreen_over(_island: HWND) -> bool {
 
 pub fn apply_overlay_styles(_hwnd: HWND) {}
 
-pub fn apply_focus_styles(_hwnd: HWND) {}
+/// A window that takes typing gets the keyboard once it is on screen.
+pub fn apply_focus_styles(hwnd: HWND) {
+    if x11::on() {
+        later(hwnd, move |_| x11::focus(xid(hwnd)));
+    }
+}
 
 pub fn set_acrylic(_hwnd: HWND, _tint: Option<u32>) {}
 
 pub fn round_corners(_hwnd: HWND) {}
 
-/// The compositor centres a top-anchored surface itself, so any point does.
+/// On Wayland the compositor centres a top-anchored surface itself, so any point does; on X11
+/// it is the primary display's top centre.
 pub fn monitor_top_center(_hwnd: HWND) -> Option<(i32, i32)> {
-    Some((0, 0))
+    if !x11::on() {
+        return Some((0, 0));
+    }
+    let (work, _) = monitor_at((0, 0))?;
+    Some(((work.left + work.right) / 2, work.top))
 }
 
-/// Resizes to `w` by `h` physical pixels; where it sits is the compositor's (see [`window_kind`]).
-pub fn move_window(hwnd: HWND, _x: i32, _y: i32, w: i32, h: i32, _raise: bool) {
+/// Resizes to `w` by `h` physical pixels. On Wayland where it sits is the compositor's (see
+/// [`window_kind`]); on X11 it moves to `x`, `y`.
+pub fn move_window(hwnd: HWND, x: i32, y: i32, w: i32, h: i32, raise: bool) {
     later(hwnd, move |window| {
         let scale = window.scale_factor();
         let width = w as f32 / scale;
@@ -275,54 +287,70 @@ pub fn move_window(hwnd: HWND, _x: i32, _y: i32, w: i32, h: i32, _raise: bool) {
             ISLAND_WIDTH.set(width);
         }
         window.resize(size(px(width), px(h as f32 / scale)));
+        if x11::on() {
+            x11::place(xid(hwnd), x, y, raise);
+        }
     });
 }
 
-/// Every layer surface is on the overlay layer already.
+fn xid(hwnd: HWND) -> u32 {
+    hwnd.0 as usize as u32
+}
+
+/// Every layer surface is on the overlay layer already, and every X11 window of breve's is
+/// override-redirect, above the managed ones.
 pub fn move_window_under(hwnd: HWND, x: i32, y: i32, w: i32, h: i32, _above: HWND) {
     move_window(hwnd, x, y, w, h, false);
 }
 
-/// The clip's shape as the surface's input region, in rectangles: the notch's ears and rounded
+/// The clip's shape as the window's input region, in rectangles: the notch's ears and rounded
 /// corners are drawn see-through by GPUI, so only clicks need cutting.
 pub fn set_clip(hwnd: HWND, clip: Clip) {
+    let region = input_region(hwnd, clip);
     later(hwnd, move |window| {
-        let scale = window.scale_factor();
-        let rect = |left: i32, top: i32, width: i32, height: i32| {
-            let logical = |v: i32| px(v as f32 / scale);
-            Bounds::new(
-                point(logical(left), logical(top)),
-                size(logical(width), logical(height)),
-            )
-        };
-        match clip {
-            // The folded island keeps its row at the top of the screen to catch the pointer.
-            Clip::Nothing if is_island(hwnd) => window.set_input_region(None),
-            Clip::Nothing => window.set_input_region(Some(&[])),
-            Clip::Everything => window.set_input_region(None),
-            Clip::Rounded { width, height, .. } | Clip::Column { width, height, .. } => {
-                window.set_input_region(Some(&[rect(0, 0, width, height)]))
-            }
-            Clip::Notch {
-                width,
-                height,
-                ear_slot,
-                capsule,
-                ..
-            } => {
-                let mut region = vec![rect(ear_slot, 0, width - 2 * ear_slot, height)];
-                if let Some(capsule) = capsule {
-                    region.push(rect(
-                        capsule.left,
-                        capsule.top,
-                        capsule.width,
-                        capsule.height,
-                    ));
-                }
-                window.set_input_region(Some(&region));
-            }
+        if x11::on() {
+            return x11::set_input(xid(hwnd), region.as_deref());
         }
+        let scale = window.scale_factor();
+        let logical = |v: i32| px(v as f32 / scale);
+        let rects = region.map(|region| {
+            (region.into_iter())
+                .map(|(left, top, width, height)| {
+                    Bounds::new(
+                        point(logical(left), logical(top)),
+                        size(logical(width), logical(height)),
+                    )
+                })
+                .collect::<Vec<_>>()
+        });
+        window.set_input_region(rects.as_deref());
     });
+}
+
+/// The clip's input region, physical (left, top, width, height); `None` is the whole window.
+fn input_region(hwnd: HWND, clip: Clip) -> Option<Vec<(i32, i32, i32, i32)>> {
+    match clip {
+        // The folded island keeps its row at the top of the screen to catch the pointer.
+        Clip::Nothing if is_island(hwnd) => None,
+        Clip::Nothing => Some(Vec::new()),
+        Clip::Everything => None,
+        Clip::Rounded { width, height, .. } | Clip::Column { width, height, .. } => {
+            Some(vec![(0, 0, width, height)])
+        }
+        Clip::Notch {
+            width,
+            height,
+            ear_slot,
+            capsule,
+            ..
+        } => {
+            let mut region = vec![(ear_slot, 0, width - 2 * ear_slot, height)];
+            if let Some(capsule) = capsule {
+                region.push((capsule.left, capsule.top, capsule.width, capsule.height));
+            }
+            Some(region)
+        }
+    }
 }
 
 pub fn cursor_over(hwnd: HWND) -> bool {
@@ -363,9 +391,17 @@ pub fn window_rect(_hwnd: HWND) -> Option<Rect> {
 
 pub fn set_visible(_hwnd: HWND, _visible: bool) {}
 
-/// Wayland keeps which window is in front to itself.
+/// Wayland keeps which window is in front to itself; X11 says which has the keyboard.
 pub fn foreground_window() -> HWND {
-    HWND::default()
+    if !x11::on() {
+        return HWND::default();
+    }
+    HWND(x11::focused() as usize as *mut c_void)
 }
 
-pub fn restore_foreground(_previous: HWND) {}
+/// Give the keyboard back to the window that had it before a palette took it (X11 only).
+pub fn restore_foreground(previous: HWND) {
+    if x11::on() && !previous.0.is_null() {
+        x11::focus(xid(previous));
+    }
+}

@@ -2,8 +2,9 @@
 
 Keep this honest: remove a gap you close, add one you find and leave.
 
-- **Linux.** The island runs on Wayland compositors with `wlr-layer-shell` only: no X11 or GNOME window yet, and
-  no jiggle, since Wayland shows no app a drag outside its own windows. The notch also reveals over a fullscreen
+- **Linux.** On X11 (GNOME through XWayland, X sessions) the island hangs from the very top of the first
+  display, where GNOME's top bar also is (GPUI's X11 displays have no work area), and has no glass and no
+  clipboard history; it is tested under Xvfb with Openbox only, not GNOME. Everywhere there is no jiggle, since Wayland shows no app a drag outside its own windows. The notch also reveals over a fullscreen
   app. The notch's right-click menu opens under the notch rather than at the pointer. The tray icon's native
   menu leaves out the kits' lines. A file dragged off the ledge stays on it, since Wayland never says whether
   the target took it. Floating windows (the stash, the player) open where they are made and can't be moved yet.
@@ -19,6 +20,10 @@ Keep this honest: remove a gap you close, add one you find and leave.
   The launcher finds app icons in the hicolor theme and `pixmaps` only, not the desktop's icon theme; it
   leaves out terminal apps and desktop actions, and a shortcut changed in breve's settings never reaches the
   portal, which keeps the keys it first offered.
+  The volume HUD needs `pactl`
+  (PulseAudio's or PipeWire's) and also shows changes made by other apps; there is no lock-key or
+  brightness HUD. Battery, power-saver and Bluetooth glances are tested against stand-in UPower,
+  power-profiles-daemon and BlueZ services, not real hardware.
 - **Cleaner, Keywipe, Magnify.** The Windows side is compiled and unit tested, not run on a real desktop: the
   keyboard hook, the Recycle Bin move and the GDI capture. Cleaner lists known cache folders only: no app
   uninstall or leftovers, and no sizes while it cleans. Keywipe on Wayland leaves compositor shortcuts working.
@@ -137,7 +142,9 @@ Keep this honest: remove a gap you close, add one you find and leave.
 - **Transform.** ImageMagick's and oxipng's builds link the Visual C++ runtime (`vcruntime140.dll`,
   `vcomp140.dll`), so a PC without it can't run the image actions (FFmpeg and pdfium don't need it). Writing HEIC
   needs FFmpeg too. A video keeps its main picture and its sound: subtitles, data tracks and cover art are
-  dropped. An animated GIF or WebP comes out as its first frame.
+  dropped. An animated GIF or WebP comes out as its first frame. On Linux the tools are their own Linux
+  builds (FFmpeg 6.1.1 rather than 9.0.2, ImageMagick's AppImage), downloaded through the system's `curl`;
+  their downloads and unpacking are tested, the conversions themselves only on Windows.
 - **Compress PDF** leaves alone the pictures it can't re-encode without changing them: black-and-white scans
   (CCITT, JBIG2), JPEG 2000, CMYK that isn't an Adobe-style JPEG, pictures under 8 bits a component, image
   masks, and pictures with a colour-key mask. A PDF that is mostly text or vector art only has its structure

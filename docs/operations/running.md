@@ -15,6 +15,7 @@ row here.
 | `BREVE_NO_KITS=1` | An empty Kits page that can't be edited, whatever the settings say. |
 | `BREVE_NO_KEYS=1` | Leave the volume keys to Windows, whatever the *Volume HUD* setting says. |
 | `BREVE_NO_QUICK_CONVERT=1` | Never register Quick convert's shortcut, whatever the setting says. |
+| `BREVE_X11=1` | Linux: run on X11 through XWayland even where Wayland has `wlr-layer-shell`. |
 | `BREVE_NO_LOCK_HUD=1` | No Caps Lock or Num Lock HUD, whatever the *Caps Lock HUD* setting says. With `BREVE_NO_KEYS` too, the HUDs install no keyboard hook. |
 | `BREVE_IDLE=peek\|open` | What the notch rests as, instead of hidden. The live checks use it. |
 | `BREVE_SEED=<path;path>` | Start with these files on the ledge. |
