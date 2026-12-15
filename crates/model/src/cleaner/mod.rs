@@ -5,6 +5,10 @@
 
 use std::path::{Component, Path, PathBuf};
 
+mod targets;
+
+pub use targets::{Roots, System, Target, targets};
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Category {
     Temp,

@@ -11,6 +11,7 @@ mod audio;
 mod calendar;
 mod catalog;
 mod checksum;
+mod cleaner;
 mod focus;
 mod launcher;
 mod lyrics;
@@ -448,6 +449,7 @@ mod tests {
         assert!(state.get_mut::<notifications::State>().is_some());
         assert!(state.get_mut::<ai_stats::State>().is_some());
         assert!(state.get_mut::<launcher::State>().is_some());
+        assert!(state.get_mut::<cleaner::State>().is_some());
     }
 
     #[test]

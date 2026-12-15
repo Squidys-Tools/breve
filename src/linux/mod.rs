@@ -5,6 +5,7 @@
 pub mod apps;
 pub mod battery;
 pub mod brightness;
+pub mod cleaner;
 pub mod clipboard;
 pub mod clock;
 pub mod displays;

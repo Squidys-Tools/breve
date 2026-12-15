@@ -2,8 +2,8 @@
 //! reaches for, and what it can be set to.
 
 use super::{
-    Kit, ai_stats, audio, calendar, checksum, focus, launcher, lyrics, notifications, stats,
-    stay_awake, weather,
+    Kit, ai_stats, audio, calendar, checksum, cleaner, focus, launcher, lyrics, notifications,
+    stats, stay_awake, weather,
 };
 use crate::icons::Icon;
 use model::kit_options::Opt;
@@ -12,7 +12,7 @@ use model::kit_options::Opt;
 /// Weather is off at first, since finding where you are asks Windows for your location; Audio and
 /// Stay Awake too, three tiles fill a row; and Lyrics, Notifications and AI stats wait to be asked
 /// for.
-pub(crate) const CATALOG: [Entry; 11] = [
+pub(crate) const CATALOG: [Entry; 12] = [
     Entry::new::<calendar::State>("calendar", "Calendar", true)
         .about(
             Category::Focus,
@@ -87,6 +87,12 @@ pub(crate) const CATALOG: [Entry; 11] = [
         Icon::CheckCircle,
         "Copy a file's SHA-256 from its right-click menu",
         None,
+    ),
+    Entry::new::<cleaner::State>("cleaner", "Cleaner", false).about(
+        Category::System,
+        Icon::Delete,
+        "Move caches and temporary files to the trash",
+        Some("Looks through your cache folders"),
     ),
 ];
 
