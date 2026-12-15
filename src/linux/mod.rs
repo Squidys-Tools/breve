@@ -11,6 +11,7 @@ pub mod clock;
 pub mod displays;
 mod dragdrop;
 pub mod earbuds;
+pub mod emoji;
 pub mod escape;
 pub mod explorer;
 pub mod folder;

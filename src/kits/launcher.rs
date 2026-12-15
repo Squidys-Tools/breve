@@ -19,7 +19,7 @@ impl State {
         let refreshed = index::refresh();
         cx.spawn(async move |_, _| while refreshed.recv().await.is_ok() {})
             .detach();
-        let presses = launcher::activate();
+        let presses = launcher::SHORTCUT.activate();
         let task = cx.spawn(async move |_, cx| {
             while let Ok(previous) = presses.recv().await {
                 cx.update(|cx| palette::toggle(cx, previous));
@@ -39,7 +39,7 @@ impl Kit for State {
     }
 
     fn switched_off(&mut self, _cx: &mut Context<Island>) {
-        launcher::deactivate();
+        launcher::SHORTCUT.deactivate();
         self.listening = None;
     }
 }

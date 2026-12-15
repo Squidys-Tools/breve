@@ -18,10 +18,10 @@ pub(crate) fn set_island(cx: &mut App, island: &Entity<Island>) {
 
 /// The commands the launcher lists, each `Kind::Command` with the id `breve:<--do words>`.
 pub(crate) fn entries() -> Vec<Entry> {
-    entries_for(crate::clipboard::is_enabled())
+    entries_for(crate::clipboard::is_enabled(), super::emoji::enabled())
 }
 
-fn entries_for(clipboard: bool) -> Vec<Entry> {
+fn entries_for(clipboard: bool, emoji: bool) -> Vec<Entry> {
     [
         ("open ledge", "Show Ledge"),
         ("clear-ledge", "Clear Ledge"),
@@ -31,10 +31,13 @@ fn entries_for(clipboard: bool) -> Vec<Entry> {
         ("store", "Kit Store"),
         ("add-headset", "Add My Headset"),
         ("clipboard", "Clipboard History"),
+        // The launcher turns to its emoji page rather than running this.
+        ("emoji", "Emojis"),
         ("quit", "Quit Breve"),
     ]
     .into_iter()
     .filter(|(words, _)| clipboard || *words != "clipboard")
+    .filter(|(words, _)| emoji || *words != "emoji")
     // Pairing a headset reads Windows' Bluetooth.
     .filter(|(words, _)| cfg!(windows) || *words != "add-headset")
     .map(|(words, name)| Entry {
@@ -71,6 +74,7 @@ pub(crate) fn run(id: &str, previous: usize, cx: &mut App) {
         | Command::Set(_, _)
         | Command::Tray(_)
         | Command::Launcher
+        | Command::Emoji
         | Command::Magnify
         | Command::Spotless => {
             let Some(island) = cx
@@ -93,8 +97,8 @@ mod tests {
 
     #[test]
     fn every_entry_is_a_real_command() {
-        let entries = entries_for(true);
-        assert_eq!(entries.len(), if cfg!(windows) { 9 } else { 8 });
+        let entries = entries_for(true, true);
+        assert_eq!(entries.len(), if cfg!(windows) { 10 } else { 9 });
         for entry in entries {
             assert_eq!(entry.kind, Kind::Command);
             let words: Vec<String> = (entry.id.strip_prefix("breve:").unwrap())
@@ -106,17 +110,15 @@ mod tests {
     }
 
     #[test]
-    fn clipboard_history_is_listed_only_while_clipboard_is_on() {
-        assert_eq!(entries_for(false).len(), entries_for(true).len() - 1);
-        assert!(
-            entries_for(false)
+    fn clipboard_history_and_emojis_are_listed_only_while_they_are_on() {
+        let listed = |clipboard, emoji, id: &str| {
+            entries_for(clipboard, emoji)
                 .iter()
-                .all(|entry| entry.id != "breve:clipboard")
-        );
-        assert!(
-            entries_for(true)
-                .iter()
-                .any(|entry| entry.id == "breve:clipboard")
-        );
+                .any(|entry| entry.id == id)
+        };
+        assert!(!listed(false, true, "breve:clipboard"));
+        assert!(listed(true, false, "breve:clipboard"));
+        assert!(!listed(true, false, super::super::emoji::ID));
+        assert!(listed(false, true, super::super::emoji::ID));
     }
 }

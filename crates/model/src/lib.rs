@@ -16,6 +16,7 @@ pub mod clipboard;
 pub mod dib;
 pub mod download;
 pub mod edge;
+pub mod emoji;
 pub mod escape;
 pub mod exif;
 pub mod explorer;

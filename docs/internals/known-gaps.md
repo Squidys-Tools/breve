@@ -19,7 +19,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   live on wlroots (`wlr-screencopy`) only, not the ext protocol, rotated outputs or COSMIC.
   The launcher finds app icons in the hicolor theme and `pixmaps` only, not the desktop's icon theme; it
   leaves out terminal apps and desktop actions, and a shortcut changed in breve's settings never reaches the
-  portal, which keeps the keys it first offered.
+  portal, which keeps the keys it first offered. The emoji picker copies rather than types, and shows emoji in
+  colour only where Noto Color Emoji is installed.
   The volume HUD needs `pactl`
   (PulseAudio's or PipeWire's) and also shows changes made by other apps; there is no lock-key or
   brightness HUD. Battery, power-saver and Bluetooth glances are tested against stand-in UPower,

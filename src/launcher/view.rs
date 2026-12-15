@@ -10,6 +10,7 @@ use gpui::{
     SharedString, Window, div, img, prelude::*, px, rgba,
 };
 
+use super::emoji;
 use super::palette::{Item, Palette};
 use crate::clipboard::motion::{enter, fade_in};
 use crate::clipboard::view::{DIM, TEXT};
@@ -41,7 +42,7 @@ pub(super) const KEYCAP: u32 = 0xffffff1f;
 /// White at 45%, for the search icon, kind labels and empty states.
 pub(super) const MUTED: u32 = 0xffffff73;
 /// White at 50%, for section headers.
-const SECTION: u32 = 0xffffff80;
+pub(super) const SECTION: u32 = 0xffffff80;
 /// White at 40%, for placeholders.
 const PLACEHOLDER: u32 = 0xffffff66;
 const HAIRLINE: u32 = 0xffffff14;
@@ -90,8 +91,7 @@ impl Palette {
             .opacity(shown)
             .text_color(rgba(TEXT))
             .text_size(px(13.0))
-            .child(self.search())
-            .child(self.body(cx))
+            .children(self.page(cx))
             .children(self.panel_layer(cx));
         let content = div()
             .size_full()
@@ -120,39 +120,54 @@ impl Palette {
         ));
     }
 
-    fn search(&self) -> Div {
-        let field = if self.query.is_empty() {
-            div()
-                .text_color(rgba(PLACEHOLDER))
-                .child("Search for apps and commands\u{2026}")
-        } else {
-            div().child(format!("{}\u{258f}", self.query))
-        };
-        div()
-            .h(px(SEARCH))
-            .flex_none()
-            .relative()
-            .child(
-                div()
-                    .h_full()
-                    .flex()
-                    .items_center()
-                    .gap(px(12.0))
-                    .px(px(16.0))
-                    .child(icon(Icon::Search, 18.0, rgba(MUTED)))
-                    .child(div().flex_1().text_size(px(18.0)).child(field)),
-            )
-            .child(
-                div()
-                    .absolute()
-                    .bottom_0()
-                    .left(px(16.0))
-                    .right(px(16.0))
-                    .h(px(1.0))
-                    .bg(rgba(HAIRLINE)),
-            )
+    /// The search field and what is under it: the list, or the emoji page.
+    fn page(&mut self, cx: &mut Context<Self>) -> [AnyElement; 2] {
+        if self.emoji.is_some() {
+            return self.emoji_page(cx);
+        }
+        let search = search_bar(&self.query, "Search for apps and commands\u{2026}", None);
+        [search.into_any_element(), self.body(cx)]
     }
+}
 
+/// The search field across the top, with `leading` before the search icon.
+pub(super) fn search_bar(
+    query: &str,
+    placeholder: &'static str,
+    leading: Option<AnyElement>,
+) -> Div {
+    let field = if query.is_empty() {
+        div().text_color(rgba(PLACEHOLDER)).child(placeholder)
+    } else {
+        div().child(format!("{query}\u{258f}"))
+    };
+    div()
+        .h(px(SEARCH))
+        .flex_none()
+        .relative()
+        .child(
+            div()
+                .h_full()
+                .flex()
+                .items_center()
+                .gap(px(12.0))
+                .px(px(16.0))
+                .children(leading)
+                .child(icon(Icon::Search, 18.0, rgba(MUTED)))
+                .child(div().flex_1().text_size(px(18.0)).child(field)),
+        )
+        .child(
+            div()
+                .absolute()
+                .bottom_0()
+                .left(px(16.0))
+                .right(px(16.0))
+                .h(px(1.0))
+                .bg(rgba(HAIRLINE)),
+        )
+}
+
+impl Palette {
     /// The row's picture: an app's shell icon once it arrives, a placeholder meanwhile; breve's
     /// own commands get a glyph rather than a shell icon.
     fn row_icon(&self, entry: &Entry) -> AnyElement {
@@ -162,7 +177,14 @@ impl Palette {
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(icon(Icon::Sparkles, 17.0, rgba(DIM)))
+                .child(icon(
+                    match entry.id == emoji::ID {
+                        true => Icon::Smile,
+                        false => Icon::Sparkles,
+                    },
+                    17.0,
+                    rgba(DIM),
+                ))
                 .into_any_element(),
             Kind::App => {
                 let size = (ICON * self.scale).round().max(1.0) as u32;
@@ -334,6 +356,9 @@ impl Palette {
         let entry = self.entry(self.selected);
         let has_entry = entry.is_some();
         let open_label = match entry.map(|entry| entry.kind) {
+            Some(Kind::Command) if entry.is_some_and(|entry| entry.id == emoji::ID) => {
+                "Open Emojis"
+            }
             Some(Kind::Command) => "Run Command",
             Some(Kind::App) | None => "Open Application",
         };
