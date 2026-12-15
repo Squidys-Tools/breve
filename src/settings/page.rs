@@ -6,6 +6,9 @@ use gpui::{Context, Div, FontWeight, MouseButton, div, prelude::*, px, rgb, rgba
 
 use super::about::about;
 use super::controls::{PAD_Y, button, dot, grid, keep_press, pressable, row, segments, switch};
+use super::lock::HEIGHT as LOCK_HEIGHT;
+#[cfg(target_os = "linux")]
+use super::lock::LockPage;
 use super::shortcuts::Shortcuts;
 use super::store::{self, Store};
 use crate::kits::{CATALOG, options};
@@ -26,11 +29,23 @@ pub enum Section {
     Notch,
     Store,
     Clipboard,
+    /// The lock screen's (Linux).
+    Lock,
     General,
     About,
 }
 
 impl Section {
+    #[cfg(target_os = "linux")]
+    const ALL: [Section; 6] = [
+        Section::Notch,
+        Section::Store,
+        Section::Clipboard,
+        Section::Lock,
+        Section::General,
+        Section::About,
+    ];
+    #[cfg(not(target_os = "linux"))]
     const ALL: [Section; 5] = [
         Section::Notch,
         Section::Store,
@@ -44,6 +59,7 @@ impl Section {
             Section::Notch => "Notch",
             Section::Store => "Store",
             Section::Clipboard => "Clipboard",
+            Section::Lock => "Lock",
             Section::General => "General",
             Section::About => "About",
         }
@@ -56,6 +72,9 @@ pub enum Effect {
     Lineup(Lineup),
     /// Kit `at` (its place in the catalog) was set to these.
     Options(usize, Values),
+    /// The lock screen's file dialog should open (Linux).
+    #[cfg(target_os = "linux")]
+    PickFile,
     /// The page wants another height: the open notch springs to it.
     Refit,
     Redraw,
@@ -71,6 +90,8 @@ pub struct State {
     pub(super) options: Vec<Values>,
     pub(super) store: Store,
     pub(super) shortcuts: Shortcuts,
+    #[cfg(target_os = "linux")]
+    pub(super) lock: LockPage,
 }
 
 impl Default for State {
@@ -84,6 +105,8 @@ impl Default for State {
             options: Vec::new(),
             store: Store::default(),
             shortcuts: Shortcuts::default(),
+            #[cfg(target_os = "linux")]
+            lock: LockPage::default(),
         }
     }
 }
@@ -98,6 +121,7 @@ impl State {
         self.lineup = kits::saved();
         self.options = CATALOG.iter().map(options::saved).collect();
         self.reload_shortcuts();
+        self.reload_lock();
     }
 
     /// The page was turned to: what it shows is read again, and the Store's rows come in.
@@ -109,7 +133,7 @@ impl State {
     }
 
     pub fn show(&mut self, section: Section) -> Option<Effect> {
-        let refit = (self.section == Section::Store) != (section == Section::Store);
+        let refit = height_of(self.section, 0.0) != height_of(section, 0.0);
         if section == Section::Store && self.section != section {
             self.store.shown();
         }
@@ -123,12 +147,9 @@ impl State {
         self.store.shown();
     }
 
-    /// The page's height, over an open notch `tray` tall: the Store's is taller, for its list.
+    /// The page's height, over an open notch `tray` tall.
     pub fn height(&self, tray: f32) -> f32 {
-        match self.section {
-            Section::Store => store::HEIGHT,
-            Section::Notch | Section::Clipboard | Section::General | Section::About => tray,
-        }
+        height_of(self.section, tray)
     }
 
     /// Advance the page's motion; true while any of it still moves.
@@ -185,6 +206,7 @@ impl State {
             Section::Notch | Section::General => self.switch_grid(cx),
             Section::Store => self.store(cx),
             Section::Clipboard => self.clipboard(cx),
+            Section::Lock => self.lock_page(cx),
             Section::About => about(cx),
         };
         div()
@@ -275,7 +297,7 @@ impl State {
         grid(rows)
     }
 
-    fn switch_row(&self, setting: Setting, cx: &mut Context<Island>) -> Div {
+    pub(super) fn switch_row(&self, setting: Setting, cx: &mut Context<Island>) -> Div {
         let on = self.is_on(setting);
         let toggle = pressable(div().id(("setting", setting as usize)), cx, move |state| {
             state.toggle(setting)
@@ -348,6 +370,7 @@ impl Setting {
             Setting::Autostart | Setting::SendTo | Setting::QuickConvert | Setting::Updates => {
                 Section::General
             }
+            Setting::LockScreen => Section::Lock,
         }
     }
 
@@ -364,8 +387,30 @@ impl Setting {
             Setting::Glance => "Downloads, Bluetooth audio and timers",
             Setting::Updates => "Newer nightlies, installed on restart",
             Setting::QuickConvert => "A ring of conversions for Explorer's files",
+            Setting::LockScreen => {
+                "Lock with Breve when the system asks to, as loginctl lock-session does"
+            }
         }
     }
+}
+
+/// A section's height, over an open notch `tray` tall: the Store and Lock are taller, for their rows.
+fn height_of(section: Section, tray: f32) -> f32 {
+    match section {
+        Section::Store => store::HEIGHT,
+        Section::Lock => LOCK_HEIGHT,
+        Section::Notch | Section::Clipboard | Section::General | Section::About => {
+            tray.max(nav_height())
+        }
+    }
+}
+
+/// What the section list needs, so a longer one is never cut off.
+fn nav_height() -> f32 {
+    const ITEM: f32 = 24.0;
+    const GAP: f32 = 2.0;
+    let count = Section::ALL.len() as f32;
+    count * ITEM + (count - 1.0) * GAP + 2.0 * PAD_Y
 }
 
 fn days_label(days: u32) -> String {

@@ -40,7 +40,11 @@ pub(super) fn pressable(
 }
 
 /// A label with a dim line under it, and its control on the right.
-pub(super) fn row(label: &str, description: &'static str, control: impl IntoElement) -> Div {
+pub(super) fn row(
+    label: &str,
+    description: impl Into<SharedString>,
+    control: impl IntoElement,
+) -> Div {
     div()
         .flex()
         .items_center()
@@ -61,7 +65,7 @@ pub(super) fn row(label: &str, description: &'static str, control: impl IntoElem
                         .text_size(px(10.5))
                         .text_color(rgba(DIM))
                         .truncate()
-                        .child(description),
+                        .child(description.into()),
                 ),
         )
         .child(control)

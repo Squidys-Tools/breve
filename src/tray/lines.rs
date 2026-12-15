@@ -21,6 +21,8 @@ pub(super) enum Item {
     Player(bool),
     Clipboard,
     Launcher,
+    /// Lock the screen (Linux).
+    Lock,
     Settings,
     /// A kit's line, by its place in the menu's kit lines.
     Kit(usize),
@@ -37,6 +39,7 @@ impl Item {
             Item::Player(out) => ["Show floating &player", "Hide floating &player"][out as usize],
             Item::Clipboard => "Clipboard &history",
             Item::Launcher => "App &launcher",
+            Item::Lock => "L&ock screen",
             Item::Settings => "Se&ttings…",
             Item::Kit(_) => "",
             Item::Update(_) => "&Restart to update",
@@ -88,6 +91,9 @@ pub(super) fn lines(
     if launcher {
         lines.push(Line::Item(Item::Launcher));
     }
+    if cfg!(target_os = "linux") {
+        lines.push(Line::Item(Item::Lock));
+    }
     if kits > 0 {
         lines.push(Line::Gap);
         lines.extend((0..kits).map(|at| Line::Item(Item::Kit(at))));
@@ -124,6 +130,7 @@ mod tests {
             Item::Player(false),
             Item::Clipboard,
             Item::Launcher,
+            Item::Lock,
             Item::Settings,
             Item::Quit,
         ]

@@ -33,6 +33,8 @@ mod install;
 mod island;
 mod kits;
 mod launcher;
+#[cfg(target_os = "linux")]
+mod lock;
 mod log;
 mod look;
 #[cfg(windows)]

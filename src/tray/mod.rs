@@ -54,6 +54,8 @@ pub enum TrayEvent {
     Clipboard(usize),
     /// "App launcher": open the launcher, to act in `previous`.
     Launcher(usize),
+    /// "Lock screen": start `breve --lock` (Linux).
+    Lock,
     /// Hand the user's headsets to a coding agent (`headset::report`, `--do add-headset`).
     AddHeadset,
     /// "Restart to update": install the downloaded nightly and start it.
