@@ -1,8 +1,8 @@
 //! Opening files, the file manager and the few dialogs breve asks for.
 
-use std::ffi::CString;
+use std::ffi::{CString, OsString};
 use std::io;
-use std::os::unix::ffi::OsStrExt;
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -34,7 +34,7 @@ fn show_items(path: &Path) -> zbus::Result<()> {
 }
 
 /// `path` as a `file://` URI, every byte but the unreserved ones and `/` escaped.
-fn file_uri(path: &Path) -> String {
+pub(super) fn file_uri(path: &Path) -> String {
     let mut uri = String::from("file://");
     for &byte in path.as_os_str().as_bytes() {
         match byte {
@@ -45,6 +45,31 @@ fn file_uri(path: &Path) -> String {
         }
     }
     uri
+}
+
+/// The local file a `file://` URI names; `None` for any other address.
+pub(crate) fn file_path(url: &str) -> Option<PathBuf> {
+    let encoded = url.strip_prefix("file://")?;
+    let bytes = encoded.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while at < bytes.len() {
+        let hex = bytes
+            .get(at + 1..at + 3)
+            .and_then(|hex| std::str::from_utf8(hex).ok())
+            .and_then(|hex| u8::from_str_radix(hex, 16).ok());
+        match (bytes[at], hex) {
+            (b'%', Some(byte)) => {
+                decoded.push(byte);
+                at += 3;
+            }
+            (byte, _) => {
+                decoded.push(byte);
+                at += 1;
+            }
+        }
+    }
+    Some(PathBuf::from(OsString::from_vec(decoded)))
 }
 
 fn xdg_open(path: &Path) -> bool {
@@ -112,11 +137,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_file_uri_escapes_spaces_and_non_ascii() {
+    fn a_file_uri_escapes_spaces_and_non_ascii_and_reads_back() {
         let path = Path::new("/home/me/My Files/naïve#1.txt");
         assert_eq!(
             file_uri(path),
             "file:///home/me/My%20Files/na%C3%AFve%231.txt"
         );
+        assert_eq!(file_path(&file_uri(path)), Some(path.to_path_buf()));
+        assert_eq!(file_path("https://i.scdn.co/image/ab67"), None);
     }
 }

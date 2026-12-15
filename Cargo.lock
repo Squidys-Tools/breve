@@ -663,6 +663,8 @@ dependencies = [
  "sevenz-rust2",
  "sha2 0.10.9",
  "tar",
+ "wayland-client",
+ "wayland-protocols-wlr",
  "windows 0.62.2",
  "windows-collections 0.3.2",
  "windows-core 0.62.2",

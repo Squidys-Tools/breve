@@ -38,6 +38,7 @@ mod window;
 pub use dragdrop::{DragOutcome, DropEvent, drag_files_out, draggable, watch_drop_refusals};
 pub use hook::{HookEvent, set_edge, spawn_mouse_hook};
 pub use process::window_exe;
+pub(crate) use shell::file_path;
 pub use shell::{
     MenuEntry, bring_to_front, exe_description, move_new, open_path, pick_files, popup_menu,
     show_in_folder,

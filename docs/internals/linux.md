@@ -38,3 +38,8 @@ Win32, and the decisions that follow from it.
   shared media session of Windows with the MPRIS players on the session bus. MPRIS names no current
   player, so the same rules that pick among Windows sessions pick one playing, then paused. Players
   send `Position` only on a seek, so the timeline is read again on each change and runs on from there.
+- **The clipboard is watched over a connection of breve's own.** Wayland gives the clipboard only to the
+  focused window, which the island never is. `wlr-data-control` gives it to a client without focus, so
+  `src/linux/clipboard.rs` binds it on its own connection and thread, apart from GPUI's. That connection also
+  owns what breve puts back, since its thread must answer each paste, and so it can't read its own copies:
+  they carry `application/x-breve`, are skipped, and are reported to the history directly.
