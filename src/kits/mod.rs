@@ -20,9 +20,9 @@ mod notifications;
 pub(crate) mod options;
 mod page;
 mod peek_line;
+pub(crate) mod spotless;
 mod stats;
 mod stay_awake;
-pub(crate) mod wipedown;
 #[cfg(test)]
 pub(crate) use stay_awake::MENU_LABELS as STAY_AWAKE_LABELS;
 mod weather;
@@ -452,7 +452,7 @@ mod tests {
         assert!(state.get_mut::<ai_stats::State>().is_some());
         assert!(state.get_mut::<launcher::State>().is_some());
         assert!(state.get_mut::<cleaner::State>().is_some());
-        assert!(state.get_mut::<wipedown::State>().is_some());
+        assert!(state.get_mut::<spotless::State>().is_some());
         assert!(state.get_mut::<magnify::State>().is_some());
     }
 

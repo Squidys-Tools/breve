@@ -1,4 +1,4 @@
-//! Windows that cover a whole monitor (Wipedown's, Magnify's).
+//! Windows that cover a whole monitor (Spotless's, Magnify's).
 
 use windows::Win32::Foundation::HWND;
 

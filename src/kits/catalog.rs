@@ -3,14 +3,14 @@
 
 use super::{
     Kit, ai_stats, audio, calendar, checksum, cleaner, focus, launcher, lyrics, magnify,
-    notifications, stats, stay_awake, weather, wipedown,
+    notifications, spotless, stats, stay_awake, weather,
 };
 use crate::icons::Icon;
 use model::kit_options::Opt;
 
 /// Every kit breve has, in the order a new lineup offers them and the Store lists them.
 /// Weather is off at first, since finding where you are asks Windows for your location; Audio and
-/// Stay Awake too, three tiles fill a row; and Lyrics, Notifications, AI stats, Cleaner, Wipedown and
+/// Stay Awake too, three tiles fill a row; and Lyrics, Notifications, AI stats, Cleaner, Spotless and
 /// Magnify wait to be asked for.
 pub(crate) const CATALOG: [Entry; 14] = [
     Entry::new::<calendar::State>("calendar", "Calendar", true)
@@ -94,14 +94,14 @@ pub(crate) const CATALOG: [Entry; 14] = [
         "Move caches and temporary files to the trash",
         Some("Looks through your cache folders"),
     ),
-    Entry::new::<wipedown::State>("wipedown", "Wipedown", false)
+    Entry::new::<spotless::State>("spotless", "Spotless", false)
         .about(
             Category::System,
             Icon::Lock,
             "Locks the keyboard and dims the screens while you wipe them",
             None,
         )
-        .options(wipedown::OPTIONS),
+        .options(spotless::OPTIONS),
     Entry::new::<magnify::State>("magnify", "Magnify", false).about(
         Category::System,
         Icon::Search,

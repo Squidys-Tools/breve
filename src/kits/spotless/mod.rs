@@ -1,5 +1,5 @@
-//! The Wipedown card, after Droppy's KeyWipe: lock the keyboard for a few minutes so the keys can
-//! be wiped, with the screens dimmed or black. The rules are in `model::wipedown`. While it lasts
+//! The Spotless card, after Droppy's KeyWipe: lock the keyboard for a few minutes so the keys can
+//! be wiped, with the screens dimmed or black. The rules are in `model::spotless`. While it lasts
 //! `os::inputlock` keeps the keys from every app on Windows, a veil over each display (`veil`)
 //! takes them on Wayland, and five quick presses of Escape end it. Nothing runs while it is off.
 
@@ -18,7 +18,7 @@ use crate::icons::{self, Icon};
 use crate::{Island, log, os};
 use model::focus::clock;
 use model::kit_options::{Kind, Opt, Values};
-use model::wipedown::{ESCAPES, Wipe, Wipedown};
+use model::spotless::{ESCAPES, Spotless, Wipe};
 use veil::{Update, Veil};
 
 const WIDTH: f32 = 184.0;
@@ -36,7 +36,7 @@ pub(super) const OPTIONS: &[Opt] = &[Opt {
 
 #[derive(Default)]
 pub struct State {
-    wipedown: Wipedown,
+    spotless: Spotless,
     black: bool,
     ticking: Booking,
     /// Bumped on every start and stop, so only the latest wipe's timer and keys count.
@@ -68,7 +68,7 @@ impl Kit for State {
     }
 
     fn menu(&self) -> Vec<MenuItem> {
-        if self.wipedown.is_locked() {
+        if self.spotless.is_locked() {
             return Vec::new();
         }
         vec![MenuItem {
@@ -89,7 +89,7 @@ impl State {
         match press {
             Press::Start => self.start(cx),
             Press::Adjust(steps) => {
-                self.wipedown.adjust(steps);
+                self.spotless.adjust(steps);
             }
         }
         cx.notify();
@@ -97,15 +97,15 @@ impl State {
 
     pub(crate) fn start(&mut self, cx: &mut Context<Island>) {
         let now = Instant::now();
-        self.wipedown.start(now);
-        let Wipe::Locked { ends, .. } = self.wipedown.wipe() else {
+        self.spotless.start(now);
+        let Wipe::Locked { ends, .. } = self.spotless.wipe() else {
             return;
         };
         self.generation += 1;
         let generation = self.generation;
         log(&format!(
-            "wipedown locked for {} min",
-            self.wipedown.minutes()
+            "spotless locked for {} min",
+            self.spotless.minutes()
         ));
         let (escapes, pressed) = async_channel::unbounded();
         os::inputlock::lock(ends, escapes.clone());
@@ -164,7 +164,7 @@ impl State {
 
     /// An Escape was pressed: the veils say how many more, or the wipe is over.
     fn escaped(&mut self, cx: &mut Context<Island>) {
-        match self.wipedown.escape(Instant::now()) {
+        match self.spotless.escape(Instant::now()) {
             Some(0) => self.stop(cx),
             Some(left) => {
                 for veil in &self.veils {
@@ -176,7 +176,7 @@ impl State {
     }
 
     fn time_up(&mut self, cx: &mut Context<Island>) {
-        if self.wipedown.finish(Instant::now()) {
+        if self.spotless.finish(Instant::now()) {
             self.stop(cx);
             os::sound::chime();
         }
@@ -184,10 +184,10 @@ impl State {
 
     /// Give the keyboard back and close the veils. Safe to call with nothing locked.
     fn stop(&mut self, cx: &mut Context<Island>) {
-        if self.wipedown.is_locked() {
-            log("wipedown unlocked");
+        if self.spotless.is_locked() {
+            log("spotless unlocked");
         }
-        self.wipedown.stop();
+        self.spotless.stop();
         self.generation += 1;
         self.veils.clear();
         os::inputlock::unlock();
@@ -202,7 +202,7 @@ impl Card for State {
 
     fn render(&self, _visible: bool, cx: &mut Context<Island>) -> AnyElement {
         let now = Instant::now();
-        if let Some(after) = self.wipedown.until_next_second(now) {
+        if let Some(after) = self.spotless.until_next_second(now) {
             self.tick(after, cx);
         }
         let title = div()
@@ -215,9 +215,9 @@ impl Card for State {
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(rgba(DIM))
             .child(icons::icon(Icon::Lock, 12.0, rgba(DIM)))
-            .child("Wipedown");
-        let body = if self.wipedown.is_locked() {
-            let left = clock(self.wipedown.remaining(now));
+            .child("Spotless");
+        let body = if self.spotless.is_locked() {
+            let left = clock(self.spotless.remaining(now));
             div()
                 .flex()
                 .flex_col()
@@ -231,7 +231,7 @@ impl Card for State {
                         .child(format!("Esc {ESCAPES} times to unlock")),
                 )
         } else {
-            let minutes = self.wipedown.minutes();
+            let minutes = self.spotless.minutes();
             div()
                 .flex()
                 .flex_row()
@@ -242,9 +242,9 @@ impl Card for State {
                 .child(self.step(1, cx))
         };
         let start = div().flex().justify_center().child(button(
-            "wipedown-start",
+            "spotless-start",
             "Lock the keyboard",
-            !self.wipedown.is_locked(),
+            !self.spotless.is_locked(),
             cx,
         ));
         div()
@@ -263,9 +263,9 @@ impl Card for State {
 impl State {
     fn step(&self, steps: i32, cx: &mut Context<Island>) -> Stateful<Div> {
         let (id, glyph) = if steps < 0 {
-            ("wipedown-less", Icon::Minus)
+            ("spotless-less", Icon::Minus)
         } else {
-            ("wipedown-more", Icon::Add)
+            ("spotless-more", Icon::Add)
         };
         let base = div()
             .id(id)
@@ -277,7 +277,7 @@ impl State {
             .justify_center()
             .bg(rgba(FAINT))
             .child(icons::icon(glyph, 12.0, rgb(0xffffff)));
-        if self.wipedown.can_adjust(steps) {
+        if self.spotless.can_adjust(steps) {
             pressable(base, Press::Adjust(steps), cx)
         } else {
             base.opacity(0.3)

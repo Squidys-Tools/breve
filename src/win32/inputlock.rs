@@ -1,4 +1,4 @@
-//! Keeping keys from the app in front, for Wipedown: a low-level keyboard hook on a thread of its
+//! Keeping keys from the app in front, for Spotless: a low-level keyboard hook on a thread of its
 //! own, installed only while a wipe lasts. It swallows every key press, tells the UI thread about
 //! Escape, and lets everything through once the wipe's time is up, whatever else happens, so a
 //! stuck UI can never leave the keyboard dead.
@@ -36,7 +36,7 @@ pub fn lock(until: Instant, escapes: async_channel::Sender<()>) {
     unlock();
     let (ready, installed) = mpsc::channel();
     let spawned = std::thread::Builder::new()
-        .name("breve-wipedown".into())
+        .name("breve-spotless".into())
         .spawn(move || unsafe {
             let hook = match SetWindowsHookExW(WH_KEYBOARD_LL, Some(key_proc), None, 0) {
                 Ok(hook) => hook,

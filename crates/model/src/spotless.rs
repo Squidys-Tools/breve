@@ -1,4 +1,4 @@
-//! Wipedown's rules, after Droppy's KeyWipe: lock the keyboard (and the pointer) for a few minutes
+//! Spotless's rules, after Droppy's KeyWipe: lock the keyboard (and the pointer) for a few minutes
 //! so the keys can be wiped without typing anything. It ends when the time is up, or when Escape is
 //! pressed five times, each press soon after the one before.
 
@@ -39,21 +39,21 @@ pub enum Wipe {
 
 /// The minutes set, and the wipe under way.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Wipedown {
+pub struct Spotless {
     minutes: u32,
     wipe: Wipe,
 }
 
-impl Default for Wipedown {
+impl Default for Spotless {
     fn default() -> Self {
-        Wipedown {
+        Spotless {
             minutes: FIRST,
             wipe: Wipe::Idle,
         }
     }
 }
 
-impl Wipedown {
+impl Spotless {
     pub fn minutes(&self) -> u32 {
         self.minutes
     }
@@ -154,57 +154,57 @@ mod tests {
 
     #[test]
     fn minutes_are_set_while_idle_within_their_range() {
-        let mut wipedown = Wipedown::default();
-        assert_eq!(wipedown.minutes(), 2);
-        assert!(wipedown.adjust(-1));
-        assert!(!wipedown.adjust(-1), "one minute is the least");
-        assert!(wipedown.adjust(9));
-        assert!(!wipedown.adjust(1), "ten minutes is the most");
-        wipedown.start(Instant::now());
-        assert!(!wipedown.adjust(-1), "a wipe under way keeps its length");
+        let mut spotless = Spotless::default();
+        assert_eq!(spotless.minutes(), 2);
+        assert!(spotless.adjust(-1));
+        assert!(!spotless.adjust(-1), "one minute is the least");
+        assert!(spotless.adjust(9));
+        assert!(!spotless.adjust(1), "ten minutes is the most");
+        spotless.start(Instant::now());
+        assert!(!spotless.adjust(-1), "a wipe under way keeps its length");
     }
 
     #[test]
     fn it_ends_when_the_time_is_up() {
         let origin = Instant::now();
-        let mut wipedown = Wipedown::default();
-        wipedown.start(origin);
+        let mut spotless = Spotless::default();
+        spotless.start(origin);
         assert_eq!(
-            wipedown.remaining(secs(origin, 30.0)),
+            spotless.remaining(secs(origin, 30.0)),
             Duration::from_secs(90)
         );
-        assert!(!wipedown.finish(secs(origin, 119.0)));
-        assert!(wipedown.finish(secs(origin, 120.0)));
-        assert!(!wipedown.is_locked());
-        assert_eq!(wipedown.remaining(secs(origin, 130.0)), Duration::ZERO);
+        assert!(!spotless.finish(secs(origin, 119.0)));
+        assert!(spotless.finish(secs(origin, 120.0)));
+        assert!(!spotless.is_locked());
+        assert_eq!(spotless.remaining(secs(origin, 130.0)), Duration::ZERO);
     }
 
     #[test]
     fn five_escapes_in_a_row_unlock() {
         let origin = Instant::now();
-        let mut wipedown = Wipedown::default();
-        wipedown.start(origin);
+        let mut spotless = Spotless::default();
+        spotless.start(origin);
         let lefts: Vec<_> = (0..5)
-            .map(|press| wipedown.escape(secs(origin, 1.0 + 0.5 * press as f32)))
+            .map(|press| spotless.escape(secs(origin, 1.0 + 0.5 * press as f32)))
             .collect();
         assert_eq!(lefts, [Some(4), Some(3), Some(2), Some(1), Some(0)]);
-        assert!(!wipedown.is_locked());
+        assert!(!spotless.is_locked());
     }
 
     #[test]
     fn a_pause_starts_the_escapes_over() {
         let origin = Instant::now();
-        let mut wipedown = Wipedown::default();
-        wipedown.start(origin);
+        let mut spotless = Spotless::default();
+        spotless.start(origin);
         for press in 0..4 {
-            wipedown.escape(secs(origin, 1.0 + 0.5 * press as f32));
+            spotless.escape(secs(origin, 1.0 + 0.5 * press as f32));
         }
-        assert_eq!(wipedown.escape(secs(origin, 5.0)), Some(4));
-        assert!(wipedown.is_locked());
+        assert_eq!(spotless.escape(secs(origin, 5.0)), Some(4));
+        assert!(spotless.is_locked());
     }
 
     #[test]
     fn escapes_do_nothing_while_idle() {
-        assert_eq!(Wipedown::default().escape(Instant::now()), None);
+        assert_eq!(Spotless::default().escape(Instant::now()), None);
     }
 }

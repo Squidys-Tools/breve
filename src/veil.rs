@@ -1,4 +1,4 @@
-//! A window that covers a whole display, for what takes the screen over for a while: Wipedown's
+//! A window that covers a whole display, for what takes the screen over for a while: Spotless's
 //! black-out, Magnify's frozen picture. On Windows a topmost popup placed over the monitor; on
 //! Wayland a layer surface over every other, panels too, which can take the keyboard from all apps.
 
