@@ -55,7 +55,8 @@ impl Setting {
         match self {
             Setting::Black => "Black notch",
             Setting::LiveGlass => "Live glass",
-            Setting::Autostart => "Start with Windows",
+            Setting::Autostart if cfg!(windows) => "Start with Windows",
+            Setting::Autostart => "Start at login",
             Setting::SendTo => "Show in Send to",
             Setting::Clipboard => "Clipboard history",
             Setting::VolumeHud => "Volume HUD",
@@ -63,6 +64,21 @@ impl Setting {
             Setting::Glance => "Glance",
             Setting::Updates => "Check for updates",
             Setting::QuickConvert => "Quick convert",
+        }
+    }
+
+    /// Whether the settings page offers it here: some wait for their Linux port.
+    pub fn is_available(self) -> bool {
+        match self {
+            Setting::Black | Setting::Autostart => true,
+            Setting::LiveGlass
+            | Setting::SendTo
+            | Setting::Clipboard
+            | Setting::VolumeHud
+            | Setting::LockHud
+            | Setting::Glance
+            | Setting::Updates
+            | Setting::QuickConvert => cfg!(windows),
         }
     }
 
