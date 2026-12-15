@@ -2,7 +2,10 @@
 
 Keep this honest: remove a gap you close, add one you find and leave.
 
-- **Linux.** Only the workspace builds there; the app is a stub. The model's path rules are Windows rules
+- **Linux.** The workspace builds there and `crates/glass` has the lens shader and the screen read (X11, and
+  Wayland through `ext-image-copy-capture` or `wlr-screencopy`), but nothing draws them yet: the app is a stub. The
+  Wayland read is tested live on wlroots (`wlr-screencopy`) only, not the ext protocol, rotated outputs or COSMIC; the
+  `Painter` surface is untested on a real window; GNOME and KDE have no screen read and keep the tinted fill. The model's path rules are Windows rules
   (drive letters, backslashes, case-insensitive names), so their tests are ignored on Linux until it gets its
   own.
 - **Jiggle.** Real jiggle thresholds are untuned (tested only with synthetic input). The ledge takes files only,
