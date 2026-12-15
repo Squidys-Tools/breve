@@ -56,6 +56,7 @@ impl Command {
             ["store"] => Command::Tray(TrayEvent::OpenStore),
             ["add-headset"] => Command::Tray(TrayEvent::AddHeadset),
             ["quit"] => Command::Tray(TrayEvent::Quit),
+            ["lock"] => Command::Tray(TrayEvent::Lock),
             ["launcher"] => Command::Launcher,
             ["clipboard"] => Command::Clipboard,
             ["set", setting, value] => {

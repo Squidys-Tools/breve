@@ -25,6 +25,7 @@ row here.
 | `BREVE_LENS=off\|snapshot\|live` | The open notch's lens: none, the screen read once as it opens, or following the screen, whatever the *Live glass* setting says. `off` takes the floating player's lens away too. See [Glass](../internals/glass.md). |
 | `BREVE_FAKE_DEVICE=<slug>[:<power>]` | Show a headset connecting at startup, for screenshots without the device. The slug is a catalog entry's (`airpods-pro-2`) or a shape's (`stem-buds`, `buds`, `over-ear`, `speaker`); the power is `80`, or `L80,R75,C40` for each bud and the case. See [Devices](devices.md). |
 | `BREVE_WELCOME=1\|0` | Drop the notch down shortly after launch to say where it is (the first-run hint) on every launch, recording nothing, or never. Unset, only a first launch says it, and never an update's restart or a run with `BREVE_STATE` set. |
+| `BREVE_LOCK_PAM=<service>` | Linux. The PAM service `breve --lock` checks the password with, in place of `breve-lock` where `/etc/pam.d` has one and `login` where it doesn't. |
 | `BREVE_REPLACES=<pid>` | Wait for that process to exit before starting. An update's restart sets it on the new breve; nothing else needs it. |
 | `BREVE_GLASS=host\|acrylic\|tint\|solid\|clear` | Force a fill and ignore the *Black notch* setting; the default is the notch-shaped live blur, and `host` holds it to the system's host backdrop. See [Glass](../internals/glass.md). |
 
@@ -43,8 +44,9 @@ that exe, 2 no such command. A script or an agent drives the island with it, and
 | `toggle` | Left click on the tray icon. |
 | `stash`, `player`, `quit` | *Show stash* (nothing if it is empty), *Show* or *Hide floating player* (it toggles), *Quit Breve* in the tray icon's menu. |
 | `clear-ledge`, `store`, `add-headset` | Clearing the ledge, the settings page's Store, and *Add My Headset* ([Devices](devices.md#adding-a-headset)), as the launcher lists them. |
+| `lock` | *Lock screen* in the tray icon's menu (Linux): starts `breve --lock`. |
 | `clipboard`, `launcher` | *Clipboard history* and *App launcher* in the tray icon's menu, with the window in front as the one to hand back to. |
-| `set <setting> on\|off` | The switch on the settings page. Settings: `black`, `live-glass`, `autostart`, `send-to`, `clipboard`, `quick-convert`, `volume-hud`, `lock-hud`, `glance`, `updates`. |
+| `set <setting> on\|off` | The switch on the settings page. Settings: `black`, `live-glass`, `autostart`, `send-to`, `clipboard`, `quick-convert`, `volume-hud`, `lock-hud`, `glance`, `updates`, `lock-screen` (Linux). |
 
 Files go on the ledge as Explorer's Send to puts them: `breve <path>...`. A new action a person can take gets a
 name here too (`src/command.rs`).

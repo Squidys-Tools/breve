@@ -84,6 +84,10 @@ pub struct Config {
     /// a first launch says it, and never an update's restart or a run with `BREVE_STATE` set,
     /// so a live check never meets it.
     pub welcome: Welcome,
+    /// `BREVE_LOCK_PAM=<service>`: the PAM service the lock screen checks the password with, in
+    /// place of `breve-lock` where the system has one and `login` where it doesn't.
+    #[cfg(target_os = "linux")]
+    pub lock_pam_service: Option<String>,
     /// `BREVE_X11`: run on X11 through XWayland even where Wayland could hang the island (Linux).
     #[cfg(target_os = "linux")]
     pub x11: bool,
@@ -157,6 +161,8 @@ impl Config {
                 }
                 _ => Welcome::FirstRun,
             },
+            #[cfg(target_os = "linux")]
+            lock_pam_service: text("BREVE_LOCK_PAM").filter(|v| !v.is_empty()),
         }
     }
 }
@@ -198,6 +204,13 @@ mod tests {
         assert_eq!(config(&[("BREVE_PLAYER", "huge")]).player, None);
         assert_eq!(config(&[("BREVE_REPLACES", "4242")]).replaces, Some(4242));
         assert_eq!(config(&[("TOPSY_REPLACES", "4242")]).replaces, Some(4242));
+        #[cfg(target_os = "linux")]
+        assert_eq!(
+            config(&[("BREVE_LOCK_PAM", "other")])
+                .lock_pam_service
+                .as_deref(),
+            Some("other")
+        );
         assert_eq!(c.lens, Lens::Setting);
         assert_eq!(config(&[("BREVE_LENS", "off")]).lens, Lens::Off);
         assert_eq!(config(&[("BREVE_LENS", "live")]).lens, Lens::Live);
