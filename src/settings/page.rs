@@ -241,7 +241,7 @@ impl State {
         let section = self.section;
         let mut rows: Vec<Div> = Vec::new();
         for setting in Setting::ALL {
-            if setting.section() != section {
+            if setting.section() != section || !setting.is_available() {
                 continue;
             }
             rows.push(self.switch_row(setting, cx));
