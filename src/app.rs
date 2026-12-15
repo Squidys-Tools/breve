@@ -57,6 +57,10 @@ impl Island {
                     stash.update(cx, |stash, cx| stash.show(cx));
                 }
             }
+            TrayEvent::Lock => {
+                #[cfg(target_os = "linux")]
+                crate::lock::start();
+            }
             TrayEvent::AddHeadset => headset::report::start(),
             TrayEvent::Player => self.update_media(cx, |media, _, cx| {
                 media.toggle_floating(cx);
@@ -116,7 +120,8 @@ impl Island {
             | Setting::VolumeHud
             | Setting::LockHud
             | Setting::Updates
-            | Setting::QuickConvert => {}
+            | Setting::QuickConvert
+            | Setting::LockScreen => {}
         }
     }
 
@@ -408,6 +413,8 @@ pub fn run() {
                 });
                 update::start(cx, &island);
                 crate::quick_convert::start(cx, &island);
+                #[cfg(target_os = "linux")]
+                crate::lock::listen_if_enabled();
                 forward(cx, &island, os::hotkey::heard(), |island, heard, cx| {
                     island.update_settings(cx, |state, _| state.heard(heard));
                 });

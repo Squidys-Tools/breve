@@ -26,3 +26,8 @@ KDE's KWin don't implement the protocol; their lock screens are the shell's, and
   200 and 500. `fc-match sans-serif` names the real one.
 - **It wakes only when something changes:** a track event, a key, the minute, and each second while the card is
   playing (the progress). The static backdrop is kept between frames.
+- **What starts it.** The tray line and `--do lock` spawn `breve --lock` as a child, reaped by a thread. The
+  system's request is logind's `Lock` signal on this session (found with `GetSessionByPID`), heard on a thread
+  that blocks on the system bus. It is opt-in (`LockOnRequest`), because an idle daemon that already runs another
+  locker on that signal would race it. Switching it off only stops answering; a thread blocked on a signal costs
+  nothing and the bus can't be unsubscribed from cleanly.

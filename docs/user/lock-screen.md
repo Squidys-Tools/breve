@@ -6,9 +6,13 @@ to unlock.
 
 ## Using it
 
-- **Start it** with `breve --lock`. Breve doesn't lock by itself, so point whatever locks your screen at it: a
-  Sway binding (`bindsym $mod+l exec breve --lock`), `swayidle -w timeout 300 'breve --lock' before-sleep
-  'breve --lock'`, or hypridle's `lock_cmd`.
+- **Start it** from *Lock screen* in the tray icon's menu, with `breve --lock`, or with `breve --do lock`.
+  To lock on a timer or a key, point whatever you use at `breve --lock`: a Sway binding
+  (`bindsym $mod+l exec breve --lock`), `swayidle -w timeout 300 'breve --lock' before-sleep 'breve --lock'`, or
+  hypridle's `lock_cmd`.
+- **Let the system ask for it.** Switch on *Lock screen* in the settings and a running Breve starts the lock screen
+  whenever logind asks to lock the session (`loginctl lock-session`, a laptop lid or an idle daemon that uses
+  it). It's off by default, so it never races a locker you already use.
 - **Type** to unlock: any key brings up the password field (so does a click). Backspace edits, Escape puts the
   field away, and it puts itself away after 20 seconds. After three wrong passwords each one costs a longer wait.
 - **The player** shows whatever your media players report, with the buttons of its card working on the lock

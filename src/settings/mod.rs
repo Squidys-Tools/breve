@@ -34,11 +34,13 @@ pub enum Setting {
     Updates,
     /// A shortcut opens a ring of conversions for Explorer's selection (`quick_convert`).
     QuickConvert,
+    /// The system's lock request starts `breve --lock` (`lock`, Linux).
+    LockScreen,
 }
 
 impl Setting {
     /// In the order the page shows them.
-    pub const ALL: [Setting; 10] = [
+    pub const ALL: [Setting; 11] = [
         Setting::Black,
         Setting::LiveGlass,
         Setting::Autostart,
@@ -49,6 +51,7 @@ impl Setting {
         Setting::LockHud,
         Setting::Glance,
         Setting::Updates,
+        Setting::LockScreen,
     ];
 
     pub fn label(self) -> &'static str {
@@ -64,6 +67,7 @@ impl Setting {
             Setting::Glance => "Glance",
             Setting::Updates => "Check for updates",
             Setting::QuickConvert => "Quick convert",
+            Setting::LockScreen => "Lock screen",
         }
     }
 
@@ -71,6 +75,7 @@ impl Setting {
     pub fn is_available(self) -> bool {
         match self {
             Setting::Black | Setting::Autostart | Setting::Clipboard => true,
+            Setting::LockScreen => cfg!(target_os = "linux"),
             Setting::LiveGlass
             | Setting::SendTo
             | Setting::VolumeHud
@@ -94,6 +99,7 @@ impl Setting {
             Setting::Glance => "glance",
             Setting::Updates => "updates",
             Setting::QuickConvert => "quick-convert",
+            Setting::LockScreen => "lock-screen",
         }
     }
 
@@ -110,6 +116,10 @@ impl Setting {
             Setting::Glance => glance::is_enabled(),
             Setting::Updates => update::is_enabled(),
             Setting::QuickConvert => quick_convert::is_enabled(),
+            #[cfg(target_os = "linux")]
+            Setting::LockScreen => crate::lock::is_enabled(),
+            #[cfg(not(target_os = "linux"))]
+            Setting::LockScreen => false,
         }
     }
 
@@ -127,6 +137,10 @@ impl Setting {
             Setting::Glance => glance::set_enabled(on),
             Setting::Updates => update::set_enabled(on),
             Setting::QuickConvert => quick_convert::set_enabled(on),
+            #[cfg(target_os = "linux")]
+            Setting::LockScreen => crate::lock::set_enabled(on),
+            #[cfg(not(target_os = "linux"))]
+            Setting::LockScreen => Ok(()),
         }
     }
 

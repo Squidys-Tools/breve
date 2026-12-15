@@ -82,6 +82,7 @@ fn entry(item: Item) -> Option<MenuItem<Icon>> {
         Item::Player(_) => TrayEvent::Player,
         Item::Clipboard => TrayEvent::Clipboard(0),
         Item::Launcher => TrayEvent::Launcher(0),
+        Item::Lock => TrayEvent::Lock,
         Item::Settings => TrayEvent::OpenSettings,
         Item::Update(_) => TrayEvent::Update,
         Item::Quit => TrayEvent::Quit,

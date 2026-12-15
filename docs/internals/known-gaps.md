@@ -22,8 +22,9 @@ Keep this honest: remove a gap you close, add one you find and leave.
 - **Lock screen** (Linux, `breve --lock`). Compositors with `ext-session-lock-v1` only (Sway, Hyprland, niri,
   river, labwc, COSMIC); not GNOME or KDE. Tested live on a headless Sway with one and two outputs, one of them
   scaled, and a fake MPRIS player; not on real hardware, other compositors, a laptop lid, fingerprint or other
-  PAM prompts (only the password is answered), or a keyboard layout besides US. Nothing starts it by itself: bind
-  it or point an idle daemon at it. The player shows only its card (no lyrics, queue or Pomodoro and Stay Awake
+  PAM prompts (only the password is answered), or a keyboard layout besides US. Starting it from the tray icon's
+  menu, `--do lock` and logind's `Lock` signal (tested against a stand-in logind, not a real one) all work; a
+  suspend isn't a trigger (breve takes no logind inhibitor, so the screen may not be covered before sleep). The player shows only its card (no lyrics, queue or Pomodoro and Stay Awake
   cards, which Droppy's lock screen has); the backdrop is the track's art or a plain gradient, never the
   wallpaper; the clock is 24-hour and English; the pointer is the compositor's default. The password is held in a
   `String` that is overwritten when cleared but not locked in memory. If breve dies while locked the session stays

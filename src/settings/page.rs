@@ -330,9 +330,11 @@ impl Setting {
             | Setting::LockHud
             | Setting::Glance => Section::Notch,
             Setting::Clipboard => Section::Clipboard,
-            Setting::Autostart | Setting::SendTo | Setting::QuickConvert | Setting::Updates => {
-                Section::General
-            }
+            Setting::Autostart
+            | Setting::SendTo
+            | Setting::QuickConvert
+            | Setting::Updates
+            | Setting::LockScreen => Section::General,
         }
     }
 
@@ -349,6 +351,9 @@ impl Setting {
             Setting::Glance => "Downloads, Bluetooth audio and timers",
             Setting::Updates => "Newer nightlies, installed on restart",
             Setting::QuickConvert => "A ring of conversions for Explorer's files",
+            Setting::LockScreen => {
+                "Lock with Breve when the system asks to, as loginctl lock-session does"
+            }
         }
     }
 }

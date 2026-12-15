@@ -12,6 +12,7 @@ mod draw;
 mod handlers;
 mod shapes;
 mod text;
+mod trigger;
 
 use std::time::{Duration, Instant, SystemTime};
 
@@ -36,6 +37,8 @@ use crate::os::clock;
 use model::lock::{self, Effect, Key, Prompt};
 use model::lock_layout::{self, Layout};
 use model::media::{Event, NowPlaying};
+
+pub(crate) use self::trigger::{is_enabled, listen_if_enabled, set_enabled, start};
 
 /// The player's art, as the card and the backdrop use it: the card's square and the larger
 /// cover that is blurred behind.
