@@ -117,7 +117,7 @@ pub fn spawn(
     let shortcut = Shortcut {
         id: "clipboard",
         description: "Clipboard history",
-        keys: "CTRL+ALT+v",
+        keys: "CTRL+ALT+v".into(),
     };
     shortcuts::bind(vec![shortcut], move |id| {
         if id == "clipboard" {

@@ -54,4 +54,5 @@ Win32, and the decisions that follow from it.
   asked of the GlobalShortcuts portal, where the desktop picks the keys and may ask the user first. Sway has
   no such portal; there a binding of its own runs `breve --do clipboard`, which the inbox, a Unix socket per
   exe in the runtime folder, hands to the running breve. The same socket makes a second launch show the
-  first instead of starting another.
+  first instead of starting another. The launcher's Alt+Space is asked for the same way, in a portal session of its own,
+  the first time its kit turns on; turning the kit off only stops answering, since the portal can't unbind.
