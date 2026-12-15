@@ -50,3 +50,8 @@ Win32, and the decisions that follow from it.
 - **The lens is the only glass.** No compositor blurs behind a client here, so `Backdrop::new` succeeds for
   the island alone, whose open notch gets the lens on a subsurface ([Glass](glass.md)); every other window
   keeps the tint, as on Windows 10.
+- **https goes through `curl`.** WinHTTP is the system's own client on Windows; on Linux the system's `curl`
+  plays that part, run without following redirects (`src/linux/http.rs`), so no TLS stack is compiled in.
+  Transform's tools are Linux builds pinned beside the Windows ones: FFmpeg's only pinnable static build comes
+  gzipped alone with ffprobe as a second download, and ImageMagick's AppImage unpacks itself with
+  `--appimage-extract` into `squashfs-root`, whose `AppRun` sets its library paths before running `magick`.

@@ -127,7 +127,9 @@ Keep this honest: remove a gap you close, add one you find and leave.
 - **Transform.** ImageMagick's and oxipng's builds link the Visual C++ runtime (`vcruntime140.dll`,
   `vcomp140.dll`), so a PC without it can't run the image actions (FFmpeg and pdfium don't need it). Writing HEIC
   needs FFmpeg too. A video keeps its main picture and its sound: subtitles, data tracks and cover art are
-  dropped. An animated GIF or WebP comes out as its first frame.
+  dropped. An animated GIF or WebP comes out as its first frame. On Linux the tools are their own Linux
+  builds (FFmpeg 6.1.1 rather than 9.0.2, ImageMagick's AppImage), downloaded through the system's `curl`;
+  their downloads and unpacking are tested, the conversions themselves only on Windows.
 - **Compress PDF** leaves alone the pictures it can't re-encode without changing them: black-and-white scans
   (CCITT, JBIG2), JPEG 2000, CMYK that isn't an Adobe-style JPEG, pictures under 8 bits a component, image
   masks, and pictures with a colour-key mask. A PDF that is mostly text or vector art only has its structure

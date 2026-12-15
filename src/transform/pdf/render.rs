@@ -18,6 +18,7 @@ use model::pdf::{PageFormat, fit_square};
 
 /// pdfium as Chromium builds it, from bblanchon/pdfium-binaries (BSD-3-Clause and Apache-2.0),
 /// matching the `pdfium_8125` API that pdfium-render is built against.
+#[cfg(windows)]
 pub const PDFIUM: Tool = Tool {
     archive: Pinned {
         label: "pdfium",
@@ -29,6 +30,20 @@ pub const PDFIUM: Tool = Tool {
     },
     dir: "pdfium-8125",
     program: r"bin\pdfium.dll",
+};
+
+#[cfg(target_os = "linux")]
+pub const PDFIUM: Tool = Tool {
+    archive: Pinned {
+        label: "pdfium",
+        host: "github.com",
+        path: "/bblanchon/pdfium-binaries/releases/download/chromium/8125/pdfium-linux-x64.tgz",
+        size: 3_828_800,
+        sha256: "e1c3ce6e270cb5e0c20816b379ad9f2c1309972697c505f508de92bf5e7d6659",
+        file: "tools/pdfium-linux-x64-8125.tgz",
+    },
+    dir: "pdfium-8125",
+    program: "lib/libpdfium.so",
 };
 
 /// The largest side a page is drawn at, whatever its size and the dpi asked for.
@@ -65,7 +80,7 @@ fn pdf_error(e: PdfiumError) -> io::Error {
 }
 
 fn keep(p: &Path) -> bool {
-    p.extension().is_some_and(|e| e == "dll") || p.starts_with("LICENSE")
+    p.extension().is_some_and(|e| e == "dll" || e == "so") || p.starts_with("LICENSE")
 }
 
 /// Fetches pdfium if it isn't here yet.
