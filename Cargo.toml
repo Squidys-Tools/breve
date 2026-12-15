@@ -52,6 +52,8 @@ wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 # The lens's subsurface is made on GPUI's own Wayland connection, which only libwayland can share.
 wayland-backend = { version = "0.3", features = ["client_system"] }
 glass = { package = "breve-glass", path = "crates/glass" }
+# The emoji picker's emoji, drawn from Noto Color Emoji: GPUI's own text falls back to outline faces.
+swash = "0.2.10"
 # The lock screen (`breve --lock`): ext-session-lock on its own connection, drawn in software, and PAM to unlock.
 smithay-client-toolkit = { version = "0.21", default-features = false, features = ["calloop", "xkbcommon"] }
 tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }

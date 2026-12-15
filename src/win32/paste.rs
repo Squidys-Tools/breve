@@ -1,5 +1,6 @@
 //! Putting a history entry back on the clipboard and pasting it into the app that was in
-//! front. Both wait on other apps, so call them from a worker thread, never the UI thread.
+//! front, or typing text into it. Each waits on other apps, so call them from a worker thread,
+//! never the UI thread.
 
 use std::os::windows::ffi::OsStrExt;
 use std::path::PathBuf;
@@ -11,7 +12,7 @@ use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, SetCl
 use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY,
-    KEYEVENTF_KEYUP, SendInput, VIRTUAL_KEY, VK_CONTROL, VK_INSERT, VK_SHIFT,
+    KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, SendInput, VIRTUAL_KEY, VK_CONTROL, VK_INSERT, VK_SHIFT,
 };
 use windows::Win32::UI::WindowsAndMessaging::GetClassNameW;
 
@@ -122,15 +123,8 @@ const FRONT_TIMEOUT: Duration = Duration::from_millis(500);
 /// If it never comes to the front the keys would land somewhere else, so none are sent; the
 /// entry stays on the clipboard.
 pub fn paste_into(previous: HWND) -> bool {
-    restore_foreground(previous);
-    // Windows says nothing to a thread with no window when the foreground changes, so look,
-    // briefly, until it has.
-    let deadline = Instant::now() + FRONT_TIMEOUT;
-    while foreground_window() != previous {
-        if Instant::now() >= deadline {
-            return false;
-        }
-        std::thread::sleep(Duration::from_millis(10));
+    if !bring_back(previous) {
+        return false;
     }
     let key = |vk: VIRTUAL_KEY, extended: bool, up: bool| {
         let mut flags = KEYBD_EVENT_FLAGS(0);
@@ -163,6 +157,47 @@ pub fn paste_into(previous: HWND) -> bool {
         key(modifier, false, true),
     ];
     unsafe { SendInput(&keys, size_of::<INPUT>() as i32) == keys.len() as u32 }
+}
+
+/// Bring `previous` back to the front and type `text` into it as Unicode keystrokes, leaving
+/// the clipboard alone; whether the keys went. None go if it never comes to the front.
+pub fn type_into(previous: HWND, text: &str) -> bool {
+    if !bring_back(previous) {
+        return false;
+    }
+    let unit = |unit: u16, up: bool| INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wScan: unit,
+                dwFlags: if up {
+                    KEYEVENTF_UNICODE | KEYEVENTF_KEYUP
+                } else {
+                    KEYEVENTF_UNICODE
+                },
+                ..Default::default()
+            },
+        },
+    };
+    let keys: Vec<INPUT> = (text.encode_utf16())
+        .flat_map(|code| [unit(code, false), unit(code, true)])
+        .collect();
+    unsafe { SendInput(&keys, size_of::<INPUT>() as i32) == keys.len() as u32 }
+}
+
+/// Bring `previous` back to the front; whether it got there in time for keys to reach it.
+fn bring_back(previous: HWND) -> bool {
+    restore_foreground(previous);
+    // Windows says nothing to a thread with no window when the foreground changes, so look,
+    // briefly, until it has.
+    let deadline = Instant::now() + FRONT_TIMEOUT;
+    while foreground_window() != previous {
+        if Instant::now() >= deadline {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    true
 }
 
 fn class_name(window: HWND) -> String {

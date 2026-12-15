@@ -79,6 +79,7 @@ icons! {
     Search => "search",
     Settings => "settings",
     Shrink => "shrink",
+    Smile => "smile",
     Snow => "snow",
     Sparkles => "sparkles",
     Speaker => "speaker",

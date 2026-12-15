@@ -31,6 +31,7 @@ mod install;
 #[path = "linux/install.rs"]
 mod install;
 mod island;
+mod kit_shortcut;
 mod kits;
 mod launcher;
 #[cfg(target_os = "linux")]

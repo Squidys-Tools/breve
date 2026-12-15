@@ -1,5 +1,5 @@
-//! Putting things on the clipboard, through the clipboard watcher's own connection. Pasting
-//! into another app isn't here yet: Wayland lets no app send keys to another.
+//! Putting things on the clipboard, through the clipboard watcher's own connection. Pasting or
+//! typing into another app isn't here yet: Wayland lets no app send keys to another.
 
 use std::path::PathBuf;
 
@@ -68,6 +68,10 @@ pub fn put_owned(data: &Data, _fallback: HWND) -> bool {
 }
 
 pub fn paste_into(_previous: HWND) -> bool {
+    false
+}
+
+pub fn type_into(_previous: HWND, _text: &str) -> bool {
     false
 }
 

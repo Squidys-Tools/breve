@@ -46,6 +46,18 @@ impl Frecency {
         })
     }
 
+    /// The `limit` ids that score best now, best first; equal scores, the most recent first.
+    pub fn top(&self, now: u64, limit: usize) -> Vec<String> {
+        let mut ids: Vec<(&String, f64, u64)> = (self.entries.iter())
+            .map(|(id, launch)| (id, self.score(id, now), launch.last_used))
+            .collect();
+        ids.sort_by(|a, b| b.1.total_cmp(&a.1).then(b.2.cmp(&a.2)));
+        ids.into_iter()
+            .take(limit)
+            .map(|(id, _, _)| id.clone())
+            .collect()
+    }
+
     pub fn to_json(&self) -> String {
         serde_json::to_string(self).unwrap_or_default()
     }
@@ -123,6 +135,20 @@ mod tests {
             },
         );
         frecency.score("app", NOW + age)
+    }
+
+    #[test]
+    fn top_lists_the_best_scores_first_and_ties_by_recency() {
+        let mut frecency = Frecency::default();
+        let now = 1_800_000_000;
+        frecency.record("old", now - 2 * WEEK_SECS);
+        frecency.record("old", now - 2 * WEEK_SECS);
+        frecency.record("once", now - 10);
+        frecency.record("twice", now - 20);
+        frecency.record("twice", now - 20);
+        frecency.record("latest", now);
+        assert_eq!(frecency.top(now, 3), ["twice", "latest", "once"]);
+        assert_eq!(frecency.top(now, 9).len(), 4);
     }
 
     #[test]

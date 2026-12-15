@@ -667,6 +667,7 @@ dependencies = [
  "sevenz-rust2",
  "sha2 0.10.9",
  "smithay-client-toolkit",
+ "swash",
  "tar",
  "tiny-skia",
  "wayland-backend",
@@ -720,6 +721,7 @@ dependencies = [
 name = "breve-model"
 version = "0.1.0"
 dependencies = [
+ "emojis",
  "image",
  "rayon",
  "serde",
@@ -1398,6 +1400,15 @@ dependencies = [
  "toml 1.1.8+spec-1.1.0",
  "vswhom",
  "winreg",
+]
+
+[[package]]
+name = "emojis"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "589871e639330783bc20ad89d32ac1b049e02c273d96c907ca27478c8bc674a2"
+dependencies = [
+ "phf",
 ]
 
 [[package]]
