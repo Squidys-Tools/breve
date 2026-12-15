@@ -361,6 +361,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn results_sit_beside_the_original_and_never_clash() {
         let mut names = result_paths(Path::new(r"C:\in\IMG_2041.jpg"), Action::Compress, "jpg")
             .unwrap()

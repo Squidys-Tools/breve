@@ -2,6 +2,9 @@
 
 Keep this honest: remove a gap you close, add one you find and leave.
 
+- **Linux.** Only the workspace builds there; the app is a stub. The model's path rules are Windows rules
+  (drive letters, backslashes, case-insensitive names), so their tests are ignored on Linux until it gets its
+  own.
 - **Jiggle.** Real jiggle thresholds are untuned (tested only with synthetic input). The ledge takes files only,
   by choice: a jiggled text or link drag still opens the stash (the hook can't tell what is being dragged), the
   drop target refuses the payload at once, the stash closes itself, and further jiggles of that drag are ignored

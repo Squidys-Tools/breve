@@ -101,6 +101,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn ctrl_click_picks_and_puts_back() {
         let mut ledge = ledge(&["a", "b", "c"]);
         ledge.toggle_selected(0);
@@ -113,6 +114,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn shift_click_picks_the_run_from_the_anchor_either_way() {
         let mut ledge = ledge(&["a", "b", "c", "d", "e"]);
         ledge.toggle_selected(2);
@@ -124,6 +126,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn shift_click_with_no_anchor_picks_the_chip_alone() {
         let mut ledge = ledge(&["a", "b", "c"]);
         ledge.select_through(1);
@@ -133,6 +136,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn chips_that_leave_leave_the_selection() {
         let mut ledge = ledge(&["a", "b", "c"]);
         ledge.toggle_selected(0);
@@ -154,6 +158,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn clearing_the_ledge_or_the_selection_forgets_it() {
         let mut ledge = ledge(&["a", "b"]);
         ledge.toggle_selected(1);
@@ -168,6 +173,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn a_renamed_file_stays_picked() {
         let mut ledge = ledge(&["a", "b"]);
         ledge.toggle_selected(0);
@@ -176,6 +182,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn actions_take_the_selection_when_the_chip_is_in_it() {
         let mut ledge = ledge(&["a", "b", "c"]);
         let names = |items: Vec<Item>| items.iter().map(Item::name).collect::<Vec<_>>();
@@ -190,6 +197,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn a_common_parent_is_one_folder_for_all() {
         let paths = |list: &[&str]| list.iter().map(PathBuf::from).collect::<Vec<_>>();
         assert_eq!(
