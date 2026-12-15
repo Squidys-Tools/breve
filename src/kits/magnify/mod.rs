@@ -12,7 +12,7 @@ pub(crate) use shortcut::{set_shortcut, shortcut, taken};
 use std::cell::Cell;
 use std::rc::Rc;
 
-use gpui::{Context, WindowHandle};
+use gpui::{Context, WindowHandle, point, px};
 
 use super::{Effect, Kit, MenuItem};
 use crate::icons::Icon;
@@ -86,7 +86,7 @@ impl State {
     }
 
     /// Put the glass up, or away if it is up.
-    fn toggle(&mut self, cx: &mut Context<Island>) {
+    pub(crate) fn toggle(&mut self, cx: &mut Context<Island>) {
         if self.close(cx) {
             return;
         }
@@ -102,6 +102,11 @@ impl State {
             return;
         };
         let (_, area, scale) = display;
+        let at = cursor.unwrap_or(((area.left + area.right) / 2, (area.top + area.bottom) / 2));
+        let start = point(
+            px((at.0 - area.left) as f32 / scale),
+            px((at.1 - area.top) as f32 / scale),
+        );
         // Before the glass's window is up, so the picture has nothing of ours in it.
         let shot = match os::screen::read(area) {
             Ok(shot) => shot,
@@ -112,7 +117,7 @@ impl State {
         };
         let lens = Rc::clone(&self.lens);
         let opening = crate::veil::open(cx, display, true, move |window, cx| {
-            View::new(shot, scale, lens, window, cx)
+            View::new(shot, scale, start, lens, window, cx)
         });
         cx.spawn(async move |this, cx| {
             let Some(handle) = opening.await.log_err() else {

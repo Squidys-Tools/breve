@@ -6,6 +6,7 @@ use std::ffi::OsString;
 
 use gpui::Context;
 
+use crate::kits::{keywipe, magnify};
 use crate::settings::Setting;
 use crate::tray::{self, TrayEvent};
 use crate::{Island, Mode, log, os};
@@ -31,14 +32,22 @@ pub(crate) enum Command {
     Launcher,
     /// Open the clipboard palette.
     Clipboard,
+    /// Put Magnify's glass up, or away if it is up.
+    Magnify,
+    /// Lock the keyboard with Keywipe, for the minutes it is set to.
+    Keywipe,
 }
 
 impl Command {
     /// Whether applying it opens a window meant to take the foreground itself.
     pub(crate) fn opens_focused_window(self) -> bool {
         match self {
-            Command::Launcher | Command::Clipboard => true,
-            Command::Open(_) | Command::Fold | Command::Set(_, _) | Command::Tray(_) => false,
+            Command::Launcher | Command::Clipboard | Command::Magnify => true,
+            Command::Open(_)
+            | Command::Fold
+            | Command::Set(_, _)
+            | Command::Tray(_)
+            | Command::Keywipe => false,
         }
     }
 
@@ -58,6 +67,8 @@ impl Command {
             ["quit"] => Command::Tray(TrayEvent::Quit),
             ["launcher"] => Command::Launcher,
             ["clipboard"] => Command::Clipboard,
+            ["magnify"] => Command::Magnify,
+            ["keywipe"] => Command::Keywipe,
             ["set", setting, value] => {
                 let setting = Setting::ALL.into_iter().find(|s| s.id() == *setting)?;
                 let on = match *value {
@@ -102,6 +113,20 @@ impl Command {
                 island.on_tray(TrayEvent::Clipboard(previous), cx);
             }
             Command::Clipboard => log("clipboard command ignored: clipboard history is off"),
+            Command::Magnify if island.kits.is_on("magnify") => {
+                island.update_kit(cx, |magnify: &mut magnify::State, _, cx| {
+                    magnify.toggle(cx);
+                    None
+                });
+            }
+            Command::Magnify => log("magnify command ignored: its kit is off"),
+            Command::Keywipe if island.kits.is_on("keywipe") => {
+                island.update_kit(cx, |keywipe: &mut keywipe::State, _, cx| {
+                    keywipe.start(cx);
+                    None
+                });
+            }
+            Command::Keywipe => log("keywipe command ignored: its kit is off"),
         }
     }
 }
@@ -151,6 +176,8 @@ mod tests {
         assert_eq!(parse("fold"), Some(Command::Fold));
         assert_eq!(parse("launcher"), Some(Command::Launcher));
         assert_eq!(parse("clipboard"), Some(Command::Clipboard));
+        assert_eq!(parse("magnify"), Some(Command::Magnify));
+        assert_eq!(parse("keywipe"), Some(Command::Keywipe));
         assert_eq!(
             parse("clear-ledge"),
             Some(Command::Tray(TrayEvent::ClearLedge))

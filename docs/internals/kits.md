@@ -38,6 +38,24 @@ the Kits page are the first kits; their own decisions are in [The Kits page](kit
   registry value the kits row always used, so a saved row reads the same. An id is never renamed once it
   ships; a saved id this breve doesn't know is dropped.
 
+## Kits that take the whole screen
+
+Keywipe and Magnify cover every display with a transparent window of their own (`src/veil.rs`), because a kit
+has no other surface that big. A veil is not the island: it takes the keyboard (Wayland's exclusive layer-shell
+keyboard, a foreground popup on Windows) and is closed by dropping the sender its task holds, so a kit that
+dies leaves no veil behind.
+
+- **Keywipe can't trap you.** The Windows hook (`WH_KEYBOARD_LL`, on its own thread) swallows keys only until
+  the deadline plus a grace period, and passes everything if it can't take its lock: a stuck hook can't outlast
+  the timer. Wayland needs no hook, since the veil owns the keyboard; its Esc count is shared with the hook's
+  through one channel and the pure rules in `model::keywipe`.
+- **Magnify is a snapshot.** The screen is read once, before the veil exists, and the lens is drawn from that
+  picture on the CPU (`model::magnify::render`) only when the pointer or wheel moves, so an idle lens costs
+  nothing and the screen is never read again. Reading it live would need a capture session held open, which breaks
+  the idle budget. Wayland gives no app the pointer position, so the lens starts at the top centre.
+- **Cleaner never deletes.** It moves to the Recycle Bin or the FreeDesktop Trash. `model::cleaner::removable`
+  refuses short or relative paths, so a bad root can't send a whole drive there.
+
 ## Adding a kit
 
 1. **Rules** in `crates/model`, with their tests, as for any feature.

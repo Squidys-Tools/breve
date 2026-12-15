@@ -95,7 +95,7 @@ impl State {
         cx.notify();
     }
 
-    fn start(&mut self, cx: &mut Context<Island>) {
+    pub(crate) fn start(&mut self, cx: &mut Context<Island>) {
         let now = Instant::now();
         self.keywipe.start(now);
         let Wipe::Locked { ends, .. } = self.keywipe.wipe() else {

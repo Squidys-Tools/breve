@@ -27,6 +27,18 @@ after another as the page turns.
 - **AI stats**: a receipt of your time with Claude Code and Codex, after Droppy's: time spent, tokens used, what
   Claude's tokens would have cost at API prices, and how many days in a row you've used them. Click it to see
   the last 7 days, the last 30, then Codex's plan limits when Codex reports them.
+- **Cleaner**: finds what your PC keeps only to be quick again, in four groups: temporary files, app caches,
+  browser caches and developer caches (npm, pip, NuGet, Cargo, Gradle). Click **Scan** to see each group's size,
+  untick the ones to keep, then **Clean**. Everything goes to the Recycle Bin (the Trash on Linux), so a cleaning
+  can be undone, and the card says how much it freed and how many files it could not move.
+- **Keywipe**: locks the keyboard so you can wipe it. Pick one to ten minutes with − and +, then **Lock the
+  keyboard**: the screens go black (or dim, in the kit's settings) with a countdown, and no key reaches any app.
+  Press Esc five times in quick succession to unlock early. It also unlocks by itself with a chime when the time
+  is up. The tray icon's menu has *Wipe the keyboard* for it too.
+- **Magnify**: a magnifying glass for the screen, after Droppy's. It has no card: press Alt+Shift+M (changed
+  beside the other shortcuts on the settings page) or choose *Magnify the screen* in the tray icon's menu. The
+  display holding the pointer freezes, and a round lens follows the pointer over it. Scroll to zoom from 1.5× to
+  8×, Ctrl+scroll to change its size, click or press Esc to put it away. Breve remembers the zoom and size.
 
 ## Choosing them
 
@@ -58,6 +70,19 @@ Some kits reach beyond the Kits page while they are on:
   changed beside Quick convert's on the settings page.
 
 ## Good to know
+
+- **Cleaner** only looks inside known cache folders and never uninstalls apps or touches documents. Folders in
+  use are skipped file by file; those it could not move are counted, not retried. On Linux it follows the
+  FreeDesktop Trash, so a file cleaned from `~/.cache` can be restored from your file manager.
+- **Keywipe** stops keys, not the mouse. On Windows it holds the keyboard for at most the chosen time plus a
+  couple of seconds, even if Breve stops responding; Ctrl+Alt+Delete still works. On Linux (Wayland) the black
+  screen takes the keyboard from every app, but a compositor's own shortcuts, such as switching to another
+  workspace, still work, and it covers every screen.
+- **Magnify** shows a picture taken the moment you ask, so what moves on the screen stays still while the lens is
+  up. On Wayland, the screen can only be read on compositors that allow it (Sway, Hyprland and other wlroots
+  ones, COSMIC; not GNOME or KDE), the lens starts at the top centre of the primary display until the pointer
+  moves, and Alt+Shift+M needs the desktop's GlobalShortcuts portal; on Sway bind `breve --do magnify` instead.
+  `breve --do keywipe` does the same for Keywipe.
 
 - The cards only measure while you are looking at them: the stats are sampled once a second and the weather is
   fetched while the Kits page is up, never in the background. The graphs start where you last left them. What a

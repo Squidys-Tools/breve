@@ -13,7 +13,7 @@ mod catalog;
 mod checksum;
 mod cleaner;
 mod focus;
-mod keywipe;
+pub(crate) mod keywipe;
 mod launcher;
 mod lyrics;
 pub(crate) mod magnify;

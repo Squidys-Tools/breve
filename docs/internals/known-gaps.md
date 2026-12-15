@@ -19,6 +19,12 @@ Keep this honest: remove a gap you close, add one you find and leave.
   The launcher finds app icons in the hicolor theme and `pixmaps` only, not the desktop's icon theme; it
   leaves out terminal apps and desktop actions, and a shortcut changed in breve's settings never reaches the
   portal, which keeps the keys it first offered.
+- **Cleaner, Keywipe, Magnify.** The Windows side is compiled and unit tested, not run on a real desktop: the
+  keyboard hook, the Recycle Bin move and the GDI capture. Cleaner lists known cache folders only: no app
+  uninstall or leftovers, and no sizes while it cleans. Keywipe on Wayland leaves compositor shortcuts working.
+  Magnify is a frozen picture, not live, with no pass-through mode that keeps clicks for the app below; on Wayland
+  it opens at the top centre of the primary display, and its picture and zoom are untested with scroll and pointer
+  input there. Wayland capture is tested on wlroots only.
 - **Jiggle.** Real jiggle thresholds are untuned (tested only with synthetic input). The ledge takes files only,
   by choice: a jiggled text or link drag still opens the stash (the hook can't tell what is being dragged), the
   drop target refuses the payload at once, the stash closes itself, and further jiggles of that drag are ignored

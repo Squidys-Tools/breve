@@ -43,6 +43,7 @@ that exe, 2 no such command. A script or an agent drives the island with it, and
 | `stash`, `player`, `quit` | *Show stash* (nothing if it is empty), *Show* or *Hide floating player* (it toggles), *Quit Breve* in the tray icon's menu. |
 | `clear-ledge`, `store`, `add-headset` | Clearing the ledge, the settings page's Store, and *Add My Headset* ([Devices](devices.md#adding-a-headset)), as the launcher lists them. |
 | `clipboard`, `launcher` | *Clipboard history* and *App launcher* in the tray icon's menu, with the window in front as the one to hand back to. |
+| `magnify`, `keywipe` | *Magnify the screen* and *Wipe the keyboard* in the tray icon's menu, when their kits are on (otherwise logged and ignored). Magnify toggles; Keywipe starts a lock for the chosen minutes. |
 | `set <setting> on\|off` | The switch on the settings page. Settings: `black`, `live-glass`, `autostart`, `send-to`, `clipboard`, `quick-convert`, `volume-hud`, `lock-hud`, `glance`, `updates`. |
 
 Files go on the ledge as Explorer's Send to puts them: `breve <path>...`. A new action a person can take gets a

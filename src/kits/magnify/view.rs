@@ -36,6 +36,7 @@ impl View {
     pub(super) fn new(
         shot: (u32, u32, Vec<u8>),
         scale: f32,
+        start: Point<Pixels>,
         lens: Rc<Cell<Lens>>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -53,7 +54,7 @@ impl View {
             height,
             scale,
             lens,
-            pointer: None,
+            pointer: Some(start),
             glass: None,
             focus,
         }
@@ -108,10 +109,9 @@ impl View {
 }
 
 impl Render for View {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        // The first frame: the glass under a pointer that hasn't moved yet.
-        if self.pointer.is_none() {
-            self.pointer = Some(window.mouse_position());
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // The first frame: the glass where the pointer was when it was asked for.
+        if self.glass.is_none() {
             self.refresh(cx);
         }
         let diameter = self.lens.get().diameter();

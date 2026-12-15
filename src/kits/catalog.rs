@@ -10,8 +10,8 @@ use model::kit_options::Opt;
 
 /// Every kit breve has, in the order a new lineup offers them and the Store lists them.
 /// Weather is off at first, since finding where you are asks Windows for your location; Audio and
-/// Stay Awake too, three tiles fill a row; and Lyrics, Notifications and AI stats wait to be asked
-/// for.
+/// Stay Awake too, three tiles fill a row; and Lyrics, Notifications, AI stats, Cleaner, Keywipe and
+/// Magnify wait to be asked for.
 pub(crate) const CATALOG: [Entry; 14] = [
     Entry::new::<calendar::State>("calendar", "Calendar", true)
         .about(
