@@ -659,6 +659,7 @@ dependencies = [
  "pdfium-render",
  "raw-window-handle",
  "rayon",
+ "resvg",
  "serde",
  "serde_json",
  "sevenz-rust2",

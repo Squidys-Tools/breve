@@ -29,6 +29,7 @@ pub mod process;
 pub mod sendto;
 pub mod share;
 mod shell;
+mod shortcuts;
 pub mod sound;
 pub mod sysinfo;
 pub mod thumbnail;

@@ -140,6 +140,7 @@ impl Shortcuts {
         }
         match slot {
             Slot::QuickConvert => "A ring of conversions for Explorer's files",
+            Slot::Launcher if cfg!(not(windows)) => "Change its keys in your desktop's settings",
             Slot::Launcher => "Open apps and Breve's commands",
         }
     }
@@ -192,6 +193,10 @@ impl State {
             Slot::QuickConvert => "quick-convert-shortcut",
             Slot::Launcher => "launcher-shortcut",
         };
+        // Wayland gives no app the keys to record: the desktop's own settings change them.
+        if cfg!(not(windows)) {
+            return button(id, label, false);
+        }
         let primary = self.shortcuts.recording(slot);
         pressable(button(id, label, primary), cx, move |state| {
             state.record_shortcut(slot)
