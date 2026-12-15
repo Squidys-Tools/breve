@@ -6,6 +6,7 @@ use std::collections::{HashMap, HashSet};
 use std::ffi::c_void;
 
 use gpui::layer_shell::{Anchor, KeyboardInteractivity, Layer, LayerShellOptions};
+use gpui::popup::{PopupAnchor, PopupConstraintAdjustment, PopupGravity, PopupOptions};
 use gpui::{
     AnyWindowHandle, App, AsyncApp, Bounds, Pixels, Point, Window, WindowKind, point, px, size,
 };
@@ -25,6 +26,11 @@ thread_local! {
     // The primary display's work area, logical, and the scale breve's windows last drew at.
     static WORK: Cell<Option<Bounds<Pixels>>> = const { Cell::new(None) };
     static SCALE: Cell<f32> = const { Cell::new(1.0) };
+    // The island, which a menu is a popup of, and its width, logical. It is the one hanging
+    // window that never takes the keyboard, and opens alone before any other.
+    static ISLAND_NEXT: Cell<bool> = const { Cell::new(false) };
+    static ISLAND: Cell<Option<(HWND, AnyWindowHandle)>> = const { Cell::new(None) };
+    static ISLAND_WIDTH: Cell<f32> = const { Cell::new(0.0) };
 }
 
 /// Lets the calls below reach GPUI's windows.
@@ -52,15 +58,43 @@ pub fn hwnd_of(window: &Window) -> Option<HWND> {
     };
     WINDOWS.with_borrow_mut(|windows| windows.insert(hwnd, window.window_handle()));
     SCALE.set(window.scale_factor());
+    if ISLAND_NEXT.take() {
+        ISLAND.set(Some((hwnd, window.window_handle())));
+        ISLAND_WIDTH.set(window.bounds().size.width.into());
+    }
     Some(hwnd)
 }
 
 /// How a window of breve's is made: on Wayland a layer surface over everything that never takes
-/// the keyboard unless it is a window that `activates`. `hanging` ones are centred on the top
-/// edge by the compositor; the rest sit `at` from the top left. Elsewhere, a plain popup.
+/// the keyboard. `hanging` ones are centred on the top edge by the compositor; the rest sit `at`
+/// from the top left. A window that `activates` (a menu, a palette) is a popup of the island
+/// instead, with a grab, so a click outside dismisses it as a menu's would. Elsewhere, a plain
+/// popup.
 pub fn window_kind(hanging: bool, at: Point<Pixels>, activates: bool) -> WindowKind {
     if std::env::var_os("WAYLAND_DISPLAY").is_none() {
         return WindowKind::PopUp;
+    }
+    if hanging && !activates {
+        ISLAND_NEXT.set(true);
+    }
+    if activates
+        && !hanging
+        && let Some((_, island)) = ISLAND.get()
+        && let Some(work) = WORK.get()
+    {
+        let width = ISLAND_WIDTH.get();
+        let left = work.origin.x + (work.size.width - px(width)) / 2.0;
+        let corner = point(at.x - left, at.y - work.origin.y);
+        return WindowKind::AnchoredPopup(PopupOptions {
+            parent: island,
+            anchor_rect: Bounds::new(corner, size(px(1.0), px(1.0))),
+            anchor: PopupAnchor::TopLeft,
+            gravity: PopupGravity::BottomRight,
+            constraint_adjustment: PopupConstraintAdjustment::SLIDE_X
+                | PopupConstraintAdjustment::SLIDE_Y,
+            offset: point(px(0.0), px(0.0)),
+            grab: true,
+        });
     }
     WindowKind::LayerShell(LayerShellOptions {
         namespace: "breve".into(),
@@ -181,7 +215,11 @@ pub fn monitor_top_center(_hwnd: HWND) -> Option<(i32, i32)> {
 pub fn move_window(hwnd: HWND, _x: i32, _y: i32, w: i32, h: i32, _raise: bool) {
     later(hwnd, move |window| {
         let scale = window.scale_factor();
-        window.resize(size(px(w as f32 / scale), px(h as f32 / scale)));
+        let width = w as f32 / scale;
+        if ISLAND.get().is_some_and(|(island, _)| island == hwnd) {
+            ISLAND_WIDTH.set(width);
+        }
+        window.resize(size(px(width), px(h as f32 / scale)));
     });
 }
 
