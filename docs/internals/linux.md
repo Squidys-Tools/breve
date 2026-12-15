@@ -10,6 +10,13 @@ Win32, and the decisions that follow from it.
   other window is anchored top-left with its position as the margin, which can't change after it opens.
   Only windows that take the keyboard ask for it, on demand. Without `WAYLAND_DISPLAY`, a plain popup is
   made instead.
+- **A menu is a popup of the island.** A window that takes the keyboard (the notch's menu, a palette that
+  doesn't hang from the edge) is an `xdg_popup` of the island with a grab. A layer surface keeps keyboard
+  focus to itself until it is clicked, so it could never lose focus and close the way a menu does. The
+  popup is placed relative to the island, which is why the island's width is tracked.
+- **The tray icon's menu is the panel's own.** StatusNotifierItem hosts draw the menu natively from
+  DBusMenu, and ksni has no way to ask for the app's own menu instead. The tray icon's menu is built from the
+  same `lines` as the notch's, read again each time it opens.
 - **A clip is an input region.** The surface is transparent and GPUI draws the notch's rounded shape, so
   `set_clip` only cuts where clicks land, in rectangles. Folded away, the window keeps one pixel, which
   Win32's empty region would hide. Here `Frame::draw` draws nothing at all.

@@ -54,6 +54,19 @@ pub fn render_image(side: u32) -> Option<Arc<RenderImage>> {
     Some(image)
 }
 
+/// The chosen icon, `side` pixels square, straight RGBA.
+#[cfg_attr(
+    windows,
+    expect(
+        dead_code,
+        reason = "the Windows tray icon shows the exe's own resource"
+    )
+)]
+pub(crate) fn rgba(side: u32) -> Option<RgbaImage> {
+    let style = choice().style(update::STAMP.is_some(), light_taskbar());
+    Some(resize(&decoded(style)?, side))
+}
+
 /// The style's icon `side` pixels square, in GPUI's byte order.
 fn pixels(style: Style, side: u32) -> Option<RgbaImage> {
     let mut frame = resize(&decoded(style)?, side);

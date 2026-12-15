@@ -1,5 +1,6 @@
 //! What the tray icon's menu lists, top to bottom, and how tall each line is.
 
+use crate::settings::Setting;
 use crate::update;
 use model::update::Nightly;
 
@@ -84,7 +85,9 @@ pub(super) fn lines(
         lines.push(Line::Item(Item::Stash));
     }
     lines.extend(player.map(|out| Line::Item(Item::Player(out))));
-    lines.push(Line::Item(Item::Clipboard));
+    if Setting::Clipboard.is_available() {
+        lines.push(Line::Item(Item::Clipboard));
+    }
     if launcher {
         lines.push(Line::Item(Item::Launcher));
     }
@@ -109,11 +112,16 @@ mod tests {
     #[test]
     fn the_ledge_and_the_stash_are_listed_only_while_they_hold_files() {
         let first = |ledge, stash| lines(ledge, stash, None, 0, false)[2..4].to_vec();
-        let (show, stash, clipboard) = (Item::Show, Item::Stash, Item::Clipboard);
-        assert_eq!(first(false, false)[0], Line::Item(clipboard));
-        assert_eq!(first(true, false), [show, clipboard].map(Line::Item));
-        assert_eq!(first(false, true), [stash, clipboard].map(Line::Item));
-        assert_eq!(first(true, true), [show, stash].map(Line::Item));
+        let (show, stash) = (Line::Item(Item::Show), Line::Item(Item::Stash));
+        // Clipboard history, where it is ported, else the gap before Settings.
+        let next = match Setting::Clipboard.is_available() {
+            true => Line::Item(Item::Clipboard),
+            false => Line::Gap,
+        };
+        assert_eq!(first(false, false)[0], next);
+        assert_eq!(first(true, false), [show, next]);
+        assert_eq!(first(false, true), [stash, next]);
+        assert_eq!(first(true, true), [show, stash]);
     }
 
     #[test]
