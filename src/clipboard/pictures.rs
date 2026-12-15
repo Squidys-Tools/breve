@@ -7,11 +7,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use gpui::{Context, RenderImage};
-use windows::Win32::System::Com::COINIT_MULTITHREADED;
 
 use super::favicon;
 use super::link::{self, LinkPreview};
-use crate::{icon, win32};
+use crate::{icon, os};
 
 /// Something the palette wants looked up.
 pub enum Want {
@@ -64,7 +63,7 @@ impl Want {
                 icon::load(path, (size * scale).round() as i32).map(Got::Picture)
             }
             Want::Site(path, host) => favicon::load(path, host).map(Got::Picture),
-            Want::Name(exe) => win32::exe_description(exe).map(Got::Name),
+            Want::Name(exe) => os::exe_description(exe).map(Got::Name),
             Want::Link(path, url) => link::load(path, url).map(Got::Link),
         }
     }
@@ -131,7 +130,7 @@ impl Pictures {
         wanted.sort_by_key(Want::order);
         let (tx, rx) = async_channel::unbounded();
         std::thread::spawn(move || {
-            win32::with_com(COINIT_MULTITHREADED, || {
+            os::with_mta(|| {
                 for want in wanted {
                     if tx.send_blocking((want.key(), want.load(scale))).is_err() {
                         break;

@@ -12,30 +12,24 @@ use model::app_icon::Style;
 use model::icon_choice::Choice;
 
 use crate::autostart::RegString;
-use crate::win32::{sendto, user_dword};
+use crate::os::{light_taskbar, sendto};
 use crate::{install, tray, update};
 
 type CachedIcons = Mutex<HashMap<(u16, u32), Arc<RenderImage>>>;
 
 const CHOICE: RegString<'static> = RegString::new(r"Software\breve", "Icon");
-const PERSONALIZE: &str = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
 
 pub fn choice() -> Choice {
     Choice::parse(CHOICE.value().as_deref())
 }
 
-pub fn set_choice(choice: Choice) -> windows::core::Result<()> {
+pub fn set_choice(choice: Choice) -> crate::os::Result<()> {
     match choice.saved() {
         Some(saved) => CHOICE.set(saved)?,
         None => CHOICE.remove()?,
     }
     show();
     Ok(())
-}
-
-// The taskbar follows the system theme, not the apps' one.
-fn light_taskbar() -> bool {
-    user_dword(PERSONALIZE, "SystemUsesLightTheme") == Some(1)
 }
 
 /// The icon resource to show now.

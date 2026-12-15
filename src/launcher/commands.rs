@@ -1,10 +1,10 @@
 //! Breve's own commands, listed in the launcher as "Command" rows.
 
+use crate::os::HWND;
 use gpui::{App, Entity, Global, WeakEntity};
-use windows::Win32::Foundation::HWND;
 
 use crate::command::Command;
-use crate::{Island, log, win32};
+use crate::{Island, log, os};
 use model::launcher::{Entry, Kind};
 
 struct IslandHandle(WeakEntity<Island>);
@@ -76,7 +76,7 @@ pub(crate) fn run(id: &str, previous: usize, cx: &mut App) {
                 return;
             };
             if !command.opens_focused_window() {
-                win32::restore_foreground(HWND(previous as *mut _));
+                os::restore_foreground(HWND(previous as *mut _));
             }
             island.update(cx, |island, cx| command.apply(island, cx));
         }

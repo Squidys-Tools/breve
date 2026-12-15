@@ -8,7 +8,7 @@ use super::{copy_as_paths, file_job, names, on_thread, share, show_in_folder, zi
 use crate::island::COLLAPSE_AFTER_LEAVE;
 use crate::kits::LedgeAction;
 use crate::log::LogErr;
-use crate::win32::{self, MenuEntry};
+use crate::os::{self, MenuEntry};
 use crate::{Island, archive, log, new_folder};
 use model::archive::Verb;
 use model::ledge::{Item, Kind};
@@ -90,7 +90,7 @@ impl Island {
     /// cursor and carry out the choice.
     ///
     /// The menu runs its own message loop, so it runs on a thread of its own (see
-    /// [`win32::popup_menu`]) and the choice comes back here. The open notch stays open meanwhile.
+    /// [`os::popup_menu`]) and the choice comes back here. The open notch stays open meanwhile.
     pub(super) fn chip_menu(&mut self, index: usize, cx: &mut Context<Self>) {
         let items = self.ledge.targets(index);
         if items.is_empty() || self.chip_menu || self.drag_out {
@@ -100,7 +100,7 @@ impl Island {
         let kits = self.kits.ledge_actions(&items);
         let menu = entries(&items, &kits);
         if !on_thread("breve-chip-menu", move || {
-            tx.send_blocking(win32::popup_menu(&menu)).log_err();
+            tx.send_blocking(os::popup_menu(&menu)).log_err();
         }) {
             return;
         }

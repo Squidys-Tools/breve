@@ -15,7 +15,7 @@ use crate::log;
 use crate::now_playing::bars;
 use crate::now_playing::parts::{DIM, control, picture, play_pause_glyph, timeline};
 use crate::now_playing::session::{self as media, Button};
-use crate::win32;
+use crate::os;
 use model::media::{Card, Controls};
 use model::pager::Step;
 use model::player::Size;
@@ -68,7 +68,7 @@ impl Render for Player {
         if std::mem::take(&mut self.grab)
             && let Some(hwnd) = self.hwnd
         {
-            cx.spawn(async move |_, _| win32::grab::move_with_pointer(hwnd))
+            cx.spawn(async move |_, _| os::grab::move_with_pointer(hwnd))
                 .detach();
         }
         let viewport = window.viewport_size();

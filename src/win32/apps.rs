@@ -12,7 +12,7 @@ use windows::Win32::UI::Shell::{
 };
 use windows::core::{GUID, Interface, PWSTR};
 
-use crate::win32::with_com;
+use crate::os::with_com;
 use model::launcher::{Entry, Kind};
 
 /// `PKEY_Link_TargetParsingPath`: the file a shortcut starts.

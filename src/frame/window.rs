@@ -2,22 +2,22 @@
 //! as the tray icon's menu does, or hanging from the top edge as the clipboard palette does;
 //! and the windows made at launch (the island's, the stash's, the floating player's).
 
+use crate::os::HWND;
 use gpui::{
     App, Bounds, Context, Entity, Pixels, Task, TitlebarOptions, Window,
     WindowBackgroundAppearance, WindowBounds, WindowHandle, WindowKind, WindowOptions, point,
     prelude::*, px, size,
 };
 use raw_window_handle::HasWindowHandle;
-use windows::Win32::Foundation::HWND;
 
 use super::{ACRYLIC_TINT, Frame, Glass};
 use crate::backdrop::Backdrop;
-use crate::win32::DropEvent;
-use crate::{config, log, look, win32};
+use crate::os::DropEvent;
+use crate::{config, log, look, os};
 
 fn hwnd(window: &Window) -> Option<HWND> {
     let handle = HasWindowHandle::window_handle(window).ok()?;
-    win32::hwnd_from_raw(handle.as_raw())
+    os::hwnd_from_raw(handle.as_raw())
 }
 
 /// How an [`open_window`] sits and is glazed.
@@ -101,9 +101,9 @@ pub(crate) fn open_window<V: 'static + Render>(
         let mut backdrop = None;
         if let Some(hwnd) = hwnd {
             if activate {
-                win32::apply_focus_styles(hwnd);
+                os::apply_focus_styles(hwnd);
             } else {
-                win32::apply_overlay_styles(hwnd);
+                os::apply_overlay_styles(hwnd);
             }
             if let Some(kind) = glass.backdrop() {
                 match Backdrop::new(hwnd, kind, cx) {
@@ -115,9 +115,9 @@ pub(crate) fn open_window<V: 'static + Render>(
                 }
             }
             if glass == Glass::Acrylic {
-                win32::round_corners(hwnd);
+                os::round_corners(hwnd);
                 if !black {
-                    win32::set_acrylic(hwnd, Some(ACRYLIC_TINT));
+                    os::set_acrylic(hwnd, Some(ACRYLIC_TINT));
                 }
             }
         }
@@ -184,10 +184,10 @@ pub(crate) fn open_glass<V: 'static + Render>(
             let hwnd = window
                 .window_handle()
                 .ok()
-                .and_then(|h| win32::hwnd_from_raw(h.as_raw()));
+                .and_then(|h| os::hwnd_from_raw(h.as_raw()));
             let mut backdrop = None;
             if let Some(hwnd) = hwnd {
-                win32::apply_overlay_styles(hwnd);
+                os::apply_overlay_styles(hwnd);
                 if let Some(kind) = glass.backdrop() {
                     match Backdrop::new(hwnd, kind, cx) {
                         Ok(b) => backdrop = Some(b),
@@ -198,16 +198,16 @@ pub(crate) fn open_glass<V: 'static + Render>(
                     }
                 }
                 if glass == Glass::Acrylic {
-                    win32::round_corners(hwnd);
+                    os::round_corners(hwnd);
                     // After GPUI has applied its own background appearance, so ours wins.
                     if !black {
-                        win32::set_acrylic(hwnd, Some(ACRYLIC_TINT));
+                        os::set_acrylic(hwnd, Some(ACRYLIC_TINT));
                     }
                 }
                 if let Some(refusals) = refusals {
-                    win32::watch_drop_refusals(hwnd, refusals);
+                    os::watch_drop_refusals(hwnd, refusals);
                 }
-                win32::restore_foreground(previous_foreground);
+                os::restore_foreground(previous_foreground);
             }
             build(hwnd, glass, backdrop, window, cx)
         },

@@ -26,8 +26,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use crate::autostart::RegString;
 use crate::log;
 use crate::log::{LogErr, MissingOk};
-use crate::win32::clipboard::{self as watcher, Copy};
-use crate::win32::paste::Data;
+use crate::os::clipboard::{self as watcher, Copy};
+use crate::os::paste::Data;
 use model::clip_kind::Kind;
 use model::clipboard::{Added, Content, Entry, History, fingerprint, leftovers};
 use model::dib::{self, Rgba};
@@ -73,7 +73,7 @@ pub fn is_enabled() -> bool {
     ENABLED.value().as_deref() != Some("off")
 }
 
-pub fn set_enabled(on: bool) -> windows::core::Result<()> {
+pub fn set_enabled(on: bool) -> crate::os::Result<()> {
     if on {
         ENABLED.remove()?;
     } else {
@@ -91,7 +91,7 @@ pub fn keep_days() -> u32 {
         .unwrap_or(DEFAULT_DAYS)
 }
 
-pub fn set_keep_days(days: u32) -> windows::core::Result<()> {
+pub fn set_keep_days(days: u32) -> crate::os::Result<()> {
     KEEP_DAYS.set(&days.to_string())?;
     send(Command::Wake);
     Ok(())

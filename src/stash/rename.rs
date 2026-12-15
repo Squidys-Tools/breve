@@ -5,12 +5,12 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::os::HWND;
 use gpui::{AsyncWindowContext, ClipboardItem, Context, KeyDownEvent, WeakEntity, Window};
-use windows::Win32::Foundation::HWND;
 
 use super::Stash;
 use crate::log::LogErr;
-use crate::{log, win32};
+use crate::{log, os};
 use model::ledge::{Item, Kind};
 use model::name_field::NameField;
 use model::transform::name_problem;
@@ -40,14 +40,14 @@ impl Stash {
                 field: NameField::new(&item.name(), item.kind == Kind::Dir),
                 path: item.path,
                 problem: None,
-                previous: win32::foreground_window().0 as usize,
+                previous: os::foreground_window().0 as usize,
                 busy: false,
             });
             cx.notify();
             this.hwnd
         });
         if let Ok(Some(hwnd)) = hwnd {
-            win32::bring_to_front(hwnd);
+            os::bring_to_front(hwnd);
         }
         this.update_in(cx, |this, window, cx| window.focus(&this.focus, cx))
             .log_err();
@@ -64,8 +64,8 @@ impl Stash {
         };
         let (raw, previous) = (hwnd.0 as usize, rename.previous);
         cx.spawn(async move |_, _| {
-            if win32::foreground_window().0 as usize == raw {
-                win32::restore_foreground(HWND(previous as *mut _));
+            if os::foreground_window().0 as usize == raw {
+                os::restore_foreground(HWND(previous as *mut _));
             }
         })
         .detach();
@@ -202,7 +202,7 @@ fn move_to(from: &Path, to: &Path) -> io::Result<()> {
     if !same && to.exists() {
         return Err(io::ErrorKind::AlreadyExists.into());
     }
-    win32::move_new(from, to)
+    os::move_new(from, to)
 }
 
 fn why(err: &io::Error) -> &'static str {

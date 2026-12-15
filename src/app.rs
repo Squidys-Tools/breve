@@ -9,14 +9,14 @@ use crate::config::Lens;
 pub(crate) use crate::forward::forward;
 use crate::frame::{Frame, Glass, PEEK, open_glass, when_open};
 use crate::log::LogErr;
+use crate::os::inbox::Delivery;
+use crate::os::sendto;
 use crate::settings::Setting;
 use crate::stash::Stash;
 use crate::tray::{self, TrayEvent};
-use crate::win32::inbox::Delivery;
-use crate::win32::sendto;
 use crate::{
     Island, Mode, app_icon, autostart, command, config, glance, headset, install, log, look,
-    migrate, state, update, win32,
+    migrate, os, state, update,
 };
 
 use model::edge::EdgeZone;
@@ -123,7 +123,7 @@ impl Island {
     /// The displays changed: hang from the primary monitor again, at its scale, and reveal from
     /// the top row above it.
     pub(crate) fn follow_displays(&mut self, cx: &mut Context<Self>) {
-        let Some((anchor, scale)) = win32::displays::primary_top_center() else {
+        let Some((anchor, scale)) = os::displays::primary_top_center() else {
             return;
         };
         if self.frame.anchor == Some(anchor) && self.scale == scale {
@@ -134,7 +134,7 @@ impl Island {
         ));
         self.scale = scale;
         self.frame.hang_from(anchor, scale);
-        win32::set_edge(edge_zone(anchor, scale));
+        os::set_edge(edge_zone(anchor, scale));
         cx.notify();
     }
 
@@ -170,11 +170,11 @@ pub fn run() {
     // An update's restart: the breve it replaces lets go of the hooks, the tray icon and the
     // ledge's file first.
     if let Some(pid) = config.replaces {
-        win32::process::wait_for_exit(pid);
+        os::process::wait_for_exit(pid);
     }
     match std::env::args_os().nth(1) {
         Some(arg) if arg == "--add-headset" => return headset::report::run(),
-        Some(arg) if arg == "--check-selection" => return win32::explorer::check(),
+        Some(arg) if arg == "--check-selection" => return os::explorer::check(),
         Some(arg) if arg == "--do" => std::process::exit(command::run(std::env::args_os().skip(2))),
         Some(_) | None => {}
     }
@@ -188,18 +188,18 @@ pub fn run() {
         .skip(1)
         .filter_map(|arg| std::path::absolute(arg).ok())
         .collect();
-    if !sent.is_empty() && win32::inbox::hand_off(&sent) {
+    if !sent.is_empty() && os::inbox::hand_off(&sent) {
         return;
     }
     // Started again from Start or a launcher: the island already up is shown instead.
-    if sent.is_empty() && win32::inbox::show() {
+    if sent.is_empty() && os::inbox::show() {
         return;
     }
     if update::install_downloaded() {
         return;
     }
     // Up before GPUI, so a second Send to during startup is buffered rather than missed.
-    let inbox = win32::inbox::spawn();
+    let inbox = os::inbox::spawn();
     // The ledge comes back before the window opens, without touching the disk for its files
     // (a dead share would stall launch); `settle_restored` checks them in the background.
     let (persistence, saved_stash) = state::start(config.state.as_deref());
@@ -223,7 +223,7 @@ pub fn run() {
         );
         let bounds = Bounds::new(origin, size(px(PEEK.0), px(PEEK.1)));
 
-        let previous_foreground = win32::foreground_window();
+        let previous_foreground = os::foreground_window();
         let glass = config.glass.unwrap_or(Glass::Blur);
         // A forced glass (the live checks) wins over the setting.
         let black = config.glass.is_none() && look::is_black();
@@ -387,7 +387,7 @@ pub fn run() {
                     .detach();
                 }
 
-                forward(cx, &island, win32::escape::presses(), |island, (), cx| {
+                forward(cx, &island, os::escape::presses(), |island, (), cx| {
                     island.fold(cx)
                 });
                 crate::now_playing::start(cx, &island, glass, black, previous_foreground);
@@ -401,7 +401,7 @@ pub fn run() {
                 });
                 update::start(cx, &island);
                 crate::quick_convert::start(cx, &island);
-                forward(cx, &island, win32::hotkey::heard(), |island, heard, cx| {
+                forward(cx, &island, os::hotkey::heard(), |island, heard, cx| {
                     island.update_settings(cx, |state, _| state.heard(heard));
                 });
                 crate::welcome::start(cx, &island);
@@ -418,9 +418,9 @@ pub fn run() {
                 } else {
                     let island = island.read(cx);
                     let zone = (island.frame.anchor).map(|anchor| edge_zone(anchor, island.scale));
-                    win32::spawn_mouse_hook(JiggleConfig::default(), zone)
+                    os::spawn_mouse_hook(JiggleConfig::default(), zone)
                 };
-                forward(cx, &island, win32::displays::changes(), |island, (), cx| {
+                forward(cx, &island, os::displays::changes(), |island, (), cx| {
                     island.follow_displays(cx)
                 });
                 // Both hear the hook: the island the top edge, the stash the jiggle.

@@ -1,10 +1,14 @@
 //! The local date and time of day and the user's first day of the week, for the calendar kit
 //! and the clipboard palette's sections. All are cheap enough to read on every render.
 
-use windows::Win32::Foundation::FILETIME;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
 use windows::Win32::Globalization::{GetLocaleInfoEx, LOCALE_IFIRSTDAYOFWEEK};
 use windows::Win32::System::SystemInformation::{GetLocalTime, GetSystemTime};
-use windows::Win32::System::Time::SystemTimeToFileTime;
+use windows::Win32::System::Time::{
+    FileTimeToSystemTime, SystemTimeToFileTime, SystemTimeToTzSpecificLocalTime,
+};
 use windows::core::PCWSTR;
 
 use model::calendar::{Date, Weekday};
@@ -48,4 +52,40 @@ pub fn first_weekday() -> Weekday {
         (1.., Some(digit @ 0..=6)) => Weekday::from_index(digit),
         _ => Weekday::Monday,
     }
+}
+
+/// A moment in local time, to the second.
+pub struct Local {
+    pub year: u16,
+    pub month: u8,
+    pub day: u8,
+    pub hour: u8,
+    pub minute: u8,
+    pub second: u8,
+}
+
+/// `time` in local time, as it was then (daylight saving included).
+pub fn local(time: SystemTime) -> Option<Local> {
+    // 100 ns ticks since 1601, the epoch FILETIME counts from.
+    const UNIX_IN_TICKS: u64 = 116_444_736_000_000_000;
+    let since_unix = time.duration_since(UNIX_EPOCH).ok()?;
+    let ticks = UNIX_IN_TICKS + u64::try_from(since_unix.as_nanos() / 100).ok()?;
+    let utc = FILETIME {
+        dwLowDateTime: ticks as u32,
+        dwHighDateTime: (ticks >> 32) as u32,
+    };
+    let (mut universal, mut local) = (SYSTEMTIME::default(), SYSTEMTIME::default());
+    unsafe {
+        FileTimeToSystemTime(&utc, &mut universal).ok()?;
+        SystemTimeToTzSpecificLocalTime(None, &universal, &mut local).ok()?;
+    }
+    let byte = |v: u16| u8::try_from(v).ok();
+    Some(Local {
+        year: local.wYear,
+        month: byte(local.wMonth)?,
+        day: byte(local.wDay)?,
+        hour: byte(local.wHour)?,
+        minute: byte(local.wMinute)?,
+        second: byte(local.wSecond)?,
+    })
 }

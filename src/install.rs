@@ -17,7 +17,7 @@ use windows::core::{HSTRING, w};
 
 use crate::autostart::{self, RegString, command_for, exe_in};
 use crate::log::LogErr;
-use crate::win32::{inbox, same_path, sendto, shortcut};
+use crate::os::{inbox, same_path, sendto, shortcut};
 use crate::{app_icon, update};
 
 const INSTALL: &str = "--install";

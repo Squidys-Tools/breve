@@ -11,7 +11,7 @@ use gpui::{
 use crate::frame::OPEN;
 use crate::icons::{Icon, icon};
 use crate::island::chip::{self, ACCENT, CHIP};
-use crate::{Island, win32};
+use crate::{Island, os};
 use model::ledge::{Item, Kind};
 
 /// Between chips.
@@ -206,7 +206,7 @@ impl Island {
                 if let Some(stash) = self.stash.clone() {
                     self.take_off_ledge(&targets, cx);
                     let paths = paths(&targets);
-                    let below = self.hwnd.and_then(win32::window_rect).map(|r| r.bottom);
+                    let below = self.hwnd.and_then(os::window_rect).map(|r| r.bottom);
                     stash.update(cx, |stash, cx| stash.take(paths, below, cx));
                 }
             }

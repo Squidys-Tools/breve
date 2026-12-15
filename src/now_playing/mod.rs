@@ -3,22 +3,30 @@
 //! plays, the peek's hint (art and title). With nothing playing it keeps its place, empty. Pulled
 //! out of the open notch, the player floats in a window of its own ([`floating`]). The rules are in `model::media`, the system session in `session`.
 
+#[cfg(windows)]
+mod art;
+#[cfg(target_os = "linux")]
+#[path = "../linux/now_playing/art.rs"]
 mod art;
 mod bars;
 mod buttons;
 pub(crate) mod floating;
 mod parts;
+#[cfg(windows)]
+pub(crate) mod session;
+#[cfg(target_os = "linux")]
+#[path = "../linux/now_playing/session.rs"]
 pub(crate) mod session;
 
 use std::cell::Cell;
 use std::sync::Arc;
 use std::time::Instant;
 
+use crate::os::HWND;
 use gpui::{
     AnyElement, App, Context, Div, Entity, FontWeight, MouseButton, MouseDownEvent, MouseMoveEvent,
     MouseUpEvent, Pixels, Point, RenderImage, ScrollHandle, div, point, prelude::*, px, rgba,
 };
-use windows::Win32::Foundation::HWND;
 
 use crate::booking::Booking;
 use crate::frame::Glass;

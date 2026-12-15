@@ -18,7 +18,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use crate::log::LogErr;
-use crate::win32::volume;
+use crate::os::volume;
 use model::hud::{Lock, LockKey, LockWatch};
 
 static VOLUME: AtomicBool = AtomicBool::new(false);

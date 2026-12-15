@@ -134,7 +134,7 @@ impl Config {
             clipboard: match var("BREVE_CLIPBOARD") {
                 Some(dir) => (!dir.is_empty()).then(|| dir.into()),
                 None if var("BREVE_STATE").is_some() => None,
-                None => var("LOCALAPPDATA").map(|d| PathBuf::from(d).join(r"breve\clipboard")),
+                None => crate::os::data_home(&var).map(|d| d.join("breve").join("clipboard")),
             },
             state: var("BREVE_STATE"),
             fake_device: text("BREVE_FAKE_DEVICE").filter(|v| !v.is_empty()),
@@ -164,6 +164,7 @@ pub fn get() -> &'static Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use model::test_paths::host;
 
     fn config(vars: &[(&str, &str)]) -> Config {
         Config::parse(|name| {
@@ -200,10 +201,16 @@ mod tests {
 
     #[test]
     fn scripted_runs_keep_no_clipboard_history_unless_told_where() {
-        let home = ("LOCALAPPDATA", r"C:\Users\me\AppData\Local");
+        #[cfg(windows)]
+        let (home, data) = (
+            ("LOCALAPPDATA", r"C:\Users\me\AppData\Local"),
+            r"C:\Users\me\AppData\Local",
+        );
+        #[cfg(not(windows))]
+        let (home, data) = (("HOME", "/home/me"), "/home/me/.local/share");
         assert_eq!(
             config(&[home]).clipboard,
-            Some(PathBuf::from(r"C:\Users\me\AppData\Local\breve\clipboard"))
+            Some(PathBuf::from(data).join("breve").join("clipboard"))
         );
         assert_eq!(config(&[home, ("BREVE_STATE", "")]).clipboard, None);
         assert_eq!(config(&[home, ("BREVE_CLIPBOARD", "")]).clipboard, None);
@@ -254,7 +261,11 @@ mod tests {
             Some(Duration::from_millis(250))
         );
         assert_eq!(config(&[("BREVE_EXIT_AFTER_MS", "soon")]).exit_after, None);
-        let seed = config(&[("BREVE_SEED", r"C:\a.txt;C:\b")]).seed.unwrap();
-        assert_eq!(seed, [PathBuf::from(r"C:\a.txt"), PathBuf::from(r"C:\b")]);
+        let (a, b) = (host(r"C:\a.txt"), host(r"C:\b"));
+        let list = std::env::join_paths([&a, &b]).unwrap();
+        let seed = config(&[("BREVE_SEED", list.to_str().unwrap())])
+            .seed
+            .unwrap();
+        assert_eq!(seed, [a, b]);
     }
 }

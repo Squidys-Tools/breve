@@ -1,6 +1,6 @@
 //! The system stats card, after Droppy's: CPU on the left and memory on the right, each a ring
 //! gauge, its percentage and a rolling graph. It samples once a second only while it is drawn;
-//! the rules are in `model::stats`, the readings in `win32::sysinfo`.
+//! the rules are in `model::stats`, the readings in `os::sysinfo`.
 
 use std::time::Instant;
 
@@ -13,7 +13,7 @@ use super::{Card, Kit};
 use crate::booking::Booking;
 use crate::icons::{self, Icon};
 use crate::log::LogErr;
-use crate::win32::sysinfo;
+use crate::os::sysinfo;
 use crate::{Island, ring};
 use model::stats::{CAPACITY, History, Stats, percent};
 

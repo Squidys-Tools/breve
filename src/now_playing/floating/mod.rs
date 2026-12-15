@@ -10,8 +10,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use crate::os::HWND;
 use gpui::{App, Bounds, Context, Entity, RenderImage, point, prelude::*, px, size};
-use windows::Win32::Foundation::HWND;
 
 use crate::autostart::RegString;
 use crate::booking::Booking;
@@ -20,7 +20,7 @@ use crate::frame::{Frame, Glass, open_glass, when_open};
 use crate::log::LogErr;
 use crate::now_playing::bars::Bars;
 use crate::now_playing::session::Update;
-use crate::{config, icon, log, tray, win32};
+use crate::{config, icon, log, os, tray};
 use model::float::{self, MARGIN};
 use model::media::{Event, NowPlaying};
 use model::pager::Swipe;
@@ -140,7 +140,7 @@ fn show(player: Entity<Player>, out: Rc<Cell<bool>>, saved: Option<Saved>, cx: &
 
 /// The middle of the work area under the pointer.
 fn screen_middle() -> Option<(i32, i32)> {
-    let (_, work, _) = win32::cursor_monitor()?;
+    let (_, work, _) = os::cursor_monitor()?;
     Some(((work.left + work.right) / 2, (work.top + work.bottom) / 2))
 }
 
@@ -211,8 +211,8 @@ impl Player {
     /// that monitor.
     fn open_at(&mut self, center: Option<(i32, i32)>, cx: &mut Context<Self>) {
         let place = match center {
-            Some(at) => win32::monitor_at(at).map(|(work, scale)| (at, work, scale)),
-            None => win32::cursor_monitor(),
+            Some(at) => os::monitor_at(at).map(|(work, scale)| (at, work, scale)),
+            None => os::cursor_monitor(),
         };
         let Some((at, work, scale)) = place else {
             return;
@@ -231,7 +231,7 @@ impl Player {
     /// Pulled out of the notch: up at once at its full size with its art under the pointer,
     /// then moved by the button still held.
     pub(crate) fn pull_out(&mut self, cx: &mut Context<Self>) {
-        let Some((cursor, _, scale)) = win32::cursor_monitor() else {
+        let Some((cursor, _, scale)) = os::cursor_monitor() else {
             return;
         };
         let (w, h) = view::dims(self.size);
@@ -280,7 +280,7 @@ impl Player {
         self.size = size;
         let (w, h) = view::dims(size);
         if let Some(center) = self.frame.center()
-            && let Some((work, scale)) = win32::monitor_at(center)
+            && let Some((work, scale)) = os::monitor_at(center)
         {
             let px = |v: f32| (v * scale).round() as i32;
             let center = float::center_under(center, (px(w), px(h)), work, px(MARGIN));
@@ -336,7 +336,7 @@ impl Player {
 
     fn meter_frame(&mut self, cx: &mut Context<Self>) {
         // A hover whose "leave" went missing must not keep the bars, and the meter, going.
-        let live = self.bars_live() && self.hwnd.is_some_and(win32::cursor_over);
+        let live = self.bars_live() && self.hwnd.is_some_and(os::cursor_over);
         if self.bars.frame(live) && self.open {
             cx.notify();
         }

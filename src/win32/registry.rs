@@ -9,7 +9,7 @@ use windows::Win32::System::Registry::{
 use windows::core::{PCWSTR, Result};
 
 use crate::log::LogErr;
-use crate::win32::wide;
+use crate::os::wide;
 
 pub fn check(status: WIN32_ERROR) -> Result<()> {
     if status == ERROR_SUCCESS {

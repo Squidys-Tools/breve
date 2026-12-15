@@ -12,7 +12,7 @@ use crate::island::chip::{self, ACTIONS, Action};
 use crate::kits::LedgeAction;
 use crate::log;
 use crate::log::LogErr;
-use crate::win32::{self, MenuEntry};
+use crate::os::{self, MenuEntry};
 use model::ledge::{Item, Kind};
 
 const TILE: [MenuEntry; 8] = [
@@ -92,7 +92,7 @@ impl Stash {
             .collect();
         let (tx, rx) = async_channel::bounded(1);
         if !chip::on_thread("breve-stash-menu", move || {
-            tx.send_blocking(win32::popup_menu(&entries)).log_err();
+            tx.send_blocking(os::popup_menu(&entries)).log_err();
         }) {
             return;
         }

@@ -12,12 +12,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use crate::os::HWND;
 use gpui::{Context, FocusHandle, Pixels, Point, RenderImage, WeakEntity};
-use windows::Win32::Foundation::HWND;
 
 use crate::frame::{self, Frame};
+use crate::os::{self, DragOutcome, DropEvent, HookEvent};
 use crate::state::{Persistence, Writer};
-use crate::win32::{self, DragOutcome, DropEvent, HookEvent};
 use crate::{Island, log, tray};
 use model::float::{self, MARGIN};
 use model::ledge::{self, Ledge};
@@ -164,7 +164,7 @@ impl Stash {
         if self.open || frame::fullscreen(self.hwnd) {
             return;
         }
-        let Some((mut cursor, work, scale)) = win32::cursor_monitor() else {
+        let Some((mut cursor, work, scale)) = os::cursor_monitor() else {
             return;
         };
         let px = |v: f32| (v * scale).round() as i32;
@@ -330,8 +330,7 @@ impl Stash {
         self.list = !self.list;
         // Grown about its centre, then nudged back whole onto its monitor.
         let (w, h) = self.size();
-        if let (Some(center), Some((_, work, scale))) =
-            (self.frame.center(), win32::cursor_monitor())
+        if let (Some(center), Some((_, work, scale))) = (self.frame.center(), os::cursor_monitor())
         {
             let px = |v: f32| (v * scale).round() as i32;
             let center = float::center_under(center, (px(w), px(h)), work, px(MARGIN));
@@ -363,7 +362,7 @@ impl Stash {
         self.drag_out = true;
         log(&format!("stash dragout start {}", paths.len()));
         cx.spawn(async move |this, cx| {
-            let outcome = win32::drag_files_out(hwnd, &paths);
+            let outcome = os::drag_files_out(hwnd, &paths);
             this.update(cx, |this, cx| {
                 this.drag_out = false;
                 this.press = None;

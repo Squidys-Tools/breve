@@ -5,7 +5,6 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use gpui::{AnyElement, FontWeight, ObjectFit, RenderImage, div, img, prelude::*, px, rgba};
-use windows::Win32::System::Com::COINIT_MULTITHREADED;
 
 use super::petal::{HUB, white};
 use crate::icon;
@@ -28,9 +27,8 @@ pub(super) struct Preview {
 pub(super) fn load(files: Vec<PathBuf>, side: i32) -> async_channel::Receiver<Preview> {
     let (tx, rx) = async_channel::bounded(1);
     let work = move || {
-        let picture = (files.first()).and_then(|first| {
-            crate::win32::with_com(COINIT_MULTITHREADED, || icon::load(first, side))
-        });
+        let picture =
+            (files.first()).and_then(|first| crate::os::with_mta(|| icon::load(first, side)));
         let bytes = (files.iter())
             .filter_map(|file| file.metadata().ok())
             .map(|meta| meta.len())

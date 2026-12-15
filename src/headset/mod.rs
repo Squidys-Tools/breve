@@ -4,6 +4,10 @@
 //! devices to a coding agent to add them to the catalog. Their glance is in `glance`.
 
 pub mod art;
+#[cfg(windows)]
+pub mod report;
+#[cfg(target_os = "linux")]
+#[path = "../linux/report.rs"]
 pub mod report;
 
 use std::sync::OnceLock;

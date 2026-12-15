@@ -17,7 +17,7 @@ use self::view::{Glide, Look, column, header, note};
 use super::{Card, Effect, Kit, PeekLine, keep_press};
 use crate::icons::Icon;
 use crate::log::LogErr;
-use crate::win32::http::{self, Response};
+use crate::os::http::{self, Response};
 use crate::{Island, log};
 use model::lyrics::{self, HOST, LIMIT, Sheet, Song, Words};
 use model::media::{Event, NowPlaying};

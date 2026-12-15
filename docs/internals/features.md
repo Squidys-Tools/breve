@@ -26,7 +26,8 @@ A small feature that is switched on and off by itself and shows as a tile on the
 
 1. **Rules** in `crates/model`, with their tests (`cargo test -p breve-model`). No clock reads: take `now`.
 2. **Glue** for the Win32 or WinRT source on a thread of its own, sending plain events over an `async_channel`
-   (`app::forward`), in `src/win32/` or the feature's folder.
+   (`app::forward`), in `src/win32/` or the feature's folder. Callers reach it as `crate::os::…`, so give it a
+   twin in `src/linux/` with the same signatures (see below).
 3. **State and view** in the feature's own module, with its entry point and `Effect` in `open_view.rs`.
 4. **Room on screen.** A page of the open notch is a `model::pager::Page` and an arm of `size_for` and `open_content`; a
    peek is a branch of `peek_content`.
@@ -37,3 +38,12 @@ A small feature that is switched on and off by itself and shows as a tile on the
    settings page (an arm in `Setting::section` and `description`); a `BREVE_NO_*` field in `src/config.rs` and a row in
    [Running](../operations/running.md), and the live checks that click the open notch turn it off.
 7. **Docs**: a section in `docs/user/`, and an internals page only for a decision the code can't show.
+
+## One OS layer, two platforms
+
+Shared code never names `win32` or `linux`: `main.rs` mounts `src/win32/` or `src/linux/` as `os`, and a
+module that is native on one side (the tray icon thread, `backdrop`, `autostart`, `install`, `migrate`, the
+media session) gets a twin mounted by `#[path]` under the same name. A twin keeps the Windows signatures so the
+shared code compiles unchanged; `os::HWND` and `os::Result` are the only types that differ. Until a Linux
+feature is written, its twin answers as a machine without that hardware or service would (no battery, no
+media session, no hotkey), never with a panic, so the rest of the app runs.

@@ -16,7 +16,7 @@ pub(crate) fn saved(entry: &Entry) -> Values {
     }
 }
 
-pub(crate) fn save(entry: &Entry, values: &Values) -> windows::core::Result<()> {
+pub(crate) fn save(entry: &Entry, values: &Values) -> crate::os::Result<()> {
     let setting = RegString::new(KEY, entry.id);
     match values.serialize() {
         saved if saved.is_empty() => setting.remove(),

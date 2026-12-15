@@ -9,8 +9,8 @@ use windows::Win32::System::Registry::{
 };
 use windows::core::{PCWSTR, Result};
 
-use crate::win32::registry::{Key, check};
-use crate::win32::{same_path, wide};
+use crate::os::registry::{Key, check};
+use crate::os::{same_path, wide};
 
 pub(crate) const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const VALUE_NAME: &str = "breve";

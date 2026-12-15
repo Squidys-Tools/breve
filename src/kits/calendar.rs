@@ -11,7 +11,7 @@ use super::{Card, Kit, keep_press};
 use crate::Island;
 use crate::hud::RED;
 use crate::icons::{self, Icon};
-use crate::win32::clock;
+use crate::os::clock;
 use model::calendar::{Browse, Date, Weekday, YearMonth, week_from};
 use model::kit_options::{Kind, Opt, Values};
 

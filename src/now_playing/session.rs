@@ -18,11 +18,10 @@ use windows::Media::Control::{
     GlobalSystemMediaTransportControlsSessionManager as Manager,
     GlobalSystemMediaTransportControlsSessionPlaybackStatus as PlaybackStatus,
 };
-use windows::Win32::System::Com::COINIT_MULTITHREADED;
 
 use crate::log::LogErr;
 use crate::now_playing::art::{self, Art, ArtSizes};
-use crate::win32;
+use crate::os;
 use model::media::{Controls, Event, Status, Timeline, Track};
 use model::sessions::{self, Sessions, Source};
 
@@ -64,7 +63,7 @@ pub fn spawn(art_size: ArtSizes) -> async_channel::Receiver<Update> {
     let spawned = std::thread::Builder::new()
         .name("breve-media".into())
         .spawn(move || {
-            win32::with_com(COINIT_MULTITHREADED, || {
+            os::with_mta(|| {
                 if let Err(err) = run(&tx, &wake, &woken, art_size) {
                     eprintln!("breve: no media controls: {err}");
                 }
@@ -266,7 +265,7 @@ impl Watch<'_> {
         let source = app.map(|app| {
             (self.names.entry(app))
                 .or_insert_with_key(|app| {
-                    win32::app_name(app).unwrap_or_else(|| sessions::app_name(app))
+                    os::app_name(app).unwrap_or_else(|| sessions::app_name(app))
                 })
                 .clone()
         });

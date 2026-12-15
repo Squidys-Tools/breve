@@ -76,7 +76,7 @@ impl Watch {
         let spawned = std::thread::Builder::new()
             .name("breve-mixer".into())
             .spawn(move || {
-                crate::win32::with_com(COINIT_MULTITHREADED, || run(&own, messages, &events));
+                crate::os::with_com(COINIT_MULTITHREADED, || run(&own, messages, &events));
             });
         if let Err(err) = spawned {
             eprintln!("breve: no audio sessions: {err}");

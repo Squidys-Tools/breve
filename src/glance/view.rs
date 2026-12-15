@@ -14,7 +14,7 @@ use crate::frame::PEEK;
 use crate::headset::art::Turn;
 use crate::hud::{GREEN, RED, cell};
 use crate::icons::{self, Icon};
-use crate::win32::notifications;
+use crate::os::notifications;
 use model::archive::Verb;
 use model::focus::{self, Phase};
 use model::glance::{Countdown, Glance, Key};
