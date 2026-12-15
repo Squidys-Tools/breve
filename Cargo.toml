@@ -54,7 +54,7 @@ wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 model = { package = "breve-model", path = "crates/model", features = ["test-support"] }
 
 [workspace]
-members = ["crates/model", "crates/devices", "crates/icon-gen", "crates/setup"]
+members = ["crates/model", "crates/devices", "crates/icon-gen", "crates/setup", "crates/glass"]
 
 # CI and scripts/check.ps1 deny warnings, so these fail the build there.
 [workspace.lints.clippy]

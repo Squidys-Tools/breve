@@ -683,6 +683,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "breve-glass"
+version = "0.1.0"
+dependencies = [
+ "breve-model",
+ "bytemuck",
+ "image",
+ "naga",
+ "pollster",
+ "rustix",
+ "thiserror 2.0.21",
+ "wayland-client",
+ "wayland-protocols",
+ "wayland-protocols-wlr",
+ "wgpu",
+ "x11rb",
+]
+
+[[package]]
 name = "breve-icon-gen"
 version = "0.1.0"
 dependencies = [
