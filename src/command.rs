@@ -6,7 +6,7 @@ use std::ffi::OsString;
 
 use gpui::Context;
 
-use crate::kits::{keywipe, magnify};
+use crate::kits::{magnify, wipedown};
 use crate::settings::Setting;
 use crate::tray::{self, TrayEvent};
 use crate::{Island, Mode, log, os};
@@ -34,8 +34,8 @@ pub(crate) enum Command {
     Clipboard,
     /// Put Magnify's glass up, or away if it is up.
     Magnify,
-    /// Lock the keyboard with Keywipe, for the minutes it is set to.
-    Keywipe,
+    /// Lock the keyboard with Wipedown, for the minutes it is set to.
+    Wipedown,
 }
 
 impl Command {
@@ -47,7 +47,7 @@ impl Command {
             | Command::Fold
             | Command::Set(_, _)
             | Command::Tray(_)
-            | Command::Keywipe => false,
+            | Command::Wipedown => false,
         }
     }
 
@@ -68,7 +68,7 @@ impl Command {
             ["launcher"] => Command::Launcher,
             ["clipboard"] => Command::Clipboard,
             ["magnify"] => Command::Magnify,
-            ["keywipe"] => Command::Keywipe,
+            ["wipedown"] => Command::Wipedown,
             ["set", setting, value] => {
                 let setting = Setting::ALL.into_iter().find(|s| s.id() == *setting)?;
                 let on = match *value {
@@ -120,13 +120,13 @@ impl Command {
                 });
             }
             Command::Magnify => log("magnify command ignored: its kit is off"),
-            Command::Keywipe if island.kits.is_on("keywipe") => {
-                island.update_kit(cx, |keywipe: &mut keywipe::State, _, cx| {
-                    keywipe.start(cx);
+            Command::Wipedown if island.kits.is_on("wipedown") => {
+                island.update_kit(cx, |wipedown: &mut wipedown::State, _, cx| {
+                    wipedown.start(cx);
                     None
                 });
             }
-            Command::Keywipe => log("keywipe command ignored: its kit is off"),
+            Command::Wipedown => log("wipedown command ignored: its kit is off"),
         }
     }
 }
@@ -177,7 +177,7 @@ mod tests {
         assert_eq!(parse("launcher"), Some(Command::Launcher));
         assert_eq!(parse("clipboard"), Some(Command::Clipboard));
         assert_eq!(parse("magnify"), Some(Command::Magnify));
-        assert_eq!(parse("keywipe"), Some(Command::Keywipe));
+        assert_eq!(parse("wipedown"), Some(Command::Wipedown));
         assert_eq!(
             parse("clear-ledge"),
             Some(Command::Tray(TrayEvent::ClearLedge))

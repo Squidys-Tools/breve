@@ -1,4 +1,4 @@
-//! What covers a display while Keywipe has the keyboard: black, or the screen dimmed, with the time
+//! What covers a display while Wipedown has the keyboard: black, or the screen dimmed, with the time
 //! left and how to leave. It is a window of its own per display (`crate::veil`); the kit tells it
 //! about Escapes through `updates`, and it closes when the kit drops that channel's sender.
 
@@ -11,7 +11,7 @@ use gpui::{
 use crate::booking::Booking;
 use crate::icons::{self, Icon};
 use model::focus::clock;
-use model::keywipe::{ESCAPES, PATIENCE};
+use model::wipedown::{ESCAPES, PATIENCE};
 
 /// What the kit tells a veil.
 pub(super) enum Update {
@@ -93,7 +93,7 @@ impl Render for Veil {
             Some(_) | None => format!("Press Esc {ESCAPES} times to unlock"),
         };
         let veil = div()
-            .id("keywipe-veil")
+            .id("wipedown-veil")
             .size_full()
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::on_key))

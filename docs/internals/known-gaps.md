@@ -24,9 +24,9 @@ Keep this honest: remove a gap you close, add one you find and leave.
   (PulseAudio's or PipeWire's) and also shows changes made by other apps; there is no lock-key or
   brightness HUD. Battery, power-saver and Bluetooth glances are tested against stand-in UPower,
   power-profiles-daemon and BlueZ services, not real hardware.
-- **Cleaner, Keywipe, Magnify.** The Windows side is compiled and unit tested, not run on a real desktop: the
+- **Cleaner, Wipedown, Magnify.** The Windows side is compiled and unit tested, not run on a real desktop: the
   keyboard hook, the Recycle Bin move and the GDI capture. Cleaner lists known cache folders only: no app
-  uninstall or leftovers, and no sizes while it cleans. Keywipe on Wayland leaves compositor shortcuts working.
+  uninstall or leftovers, and no sizes while it cleans. Wipedown on Wayland leaves compositor shortcuts working.
   Magnify is a frozen picture, not live, with no pass-through mode that keeps clicks for the app below; on Wayland
   it opens at the top centre of the primary display, and its picture and zoom are untested with scroll and pointer
   input there. Wayland capture is tested on wlroots only.

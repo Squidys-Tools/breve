@@ -13,7 +13,6 @@ mod catalog;
 mod checksum;
 mod cleaner;
 mod focus;
-pub(crate) mod keywipe;
 mod launcher;
 mod lyrics;
 pub(crate) mod magnify;
@@ -23,6 +22,7 @@ mod page;
 mod peek_line;
 mod stats;
 mod stay_awake;
+pub(crate) mod wipedown;
 #[cfg(test)]
 pub(crate) use stay_awake::MENU_LABELS as STAY_AWAKE_LABELS;
 mod weather;
@@ -452,7 +452,7 @@ mod tests {
         assert!(state.get_mut::<ai_stats::State>().is_some());
         assert!(state.get_mut::<launcher::State>().is_some());
         assert!(state.get_mut::<cleaner::State>().is_some());
-        assert!(state.get_mut::<keywipe::State>().is_some());
+        assert!(state.get_mut::<wipedown::State>().is_some());
         assert!(state.get_mut::<magnify::State>().is_some());
     }
 

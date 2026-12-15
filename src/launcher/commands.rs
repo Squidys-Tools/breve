@@ -72,7 +72,7 @@ pub(crate) fn run(id: &str, previous: usize, cx: &mut App) {
         | Command::Tray(_)
         | Command::Launcher
         | Command::Magnify
-        | Command::Keywipe => {
+        | Command::Wipedown => {
             let Some(island) = cx
                 .try_global::<IslandHandle>()
                 .and_then(|handle| handle.0.upgrade())

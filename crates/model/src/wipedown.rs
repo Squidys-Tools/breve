@@ -1,4 +1,4 @@
-//! Keywipe's rules, after Droppy's KeyWipe: lock the keyboard (and the pointer) for a few minutes
+//! Wipedown's rules, after Droppy's KeyWipe: lock the keyboard (and the pointer) for a few minutes
 //! so the keys can be wiped without typing anything. It ends when the time is up, or when Escape is
 //! pressed five times, each press soon after the one before.
 
@@ -39,21 +39,21 @@ pub enum Wipe {
 
 /// The minutes set, and the wipe under way.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Keywipe {
+pub struct Wipedown {
     minutes: u32,
     wipe: Wipe,
 }
 
-impl Default for Keywipe {
+impl Default for Wipedown {
     fn default() -> Self {
-        Keywipe {
+        Wipedown {
             minutes: FIRST,
             wipe: Wipe::Idle,
         }
     }
 }
 
-impl Keywipe {
+impl Wipedown {
     pub fn minutes(&self) -> u32 {
         self.minutes
     }
@@ -154,57 +154,57 @@ mod tests {
 
     #[test]
     fn minutes_are_set_while_idle_within_their_range() {
-        let mut keywipe = Keywipe::default();
-        assert_eq!(keywipe.minutes(), 2);
-        assert!(keywipe.adjust(-1));
-        assert!(!keywipe.adjust(-1), "one minute is the least");
-        assert!(keywipe.adjust(9));
-        assert!(!keywipe.adjust(1), "ten minutes is the most");
-        keywipe.start(Instant::now());
-        assert!(!keywipe.adjust(-1), "a wipe under way keeps its length");
+        let mut wipedown = Wipedown::default();
+        assert_eq!(wipedown.minutes(), 2);
+        assert!(wipedown.adjust(-1));
+        assert!(!wipedown.adjust(-1), "one minute is the least");
+        assert!(wipedown.adjust(9));
+        assert!(!wipedown.adjust(1), "ten minutes is the most");
+        wipedown.start(Instant::now());
+        assert!(!wipedown.adjust(-1), "a wipe under way keeps its length");
     }
 
     #[test]
     fn it_ends_when_the_time_is_up() {
         let origin = Instant::now();
-        let mut keywipe = Keywipe::default();
-        keywipe.start(origin);
+        let mut wipedown = Wipedown::default();
+        wipedown.start(origin);
         assert_eq!(
-            keywipe.remaining(secs(origin, 30.0)),
+            wipedown.remaining(secs(origin, 30.0)),
             Duration::from_secs(90)
         );
-        assert!(!keywipe.finish(secs(origin, 119.0)));
-        assert!(keywipe.finish(secs(origin, 120.0)));
-        assert!(!keywipe.is_locked());
-        assert_eq!(keywipe.remaining(secs(origin, 130.0)), Duration::ZERO);
+        assert!(!wipedown.finish(secs(origin, 119.0)));
+        assert!(wipedown.finish(secs(origin, 120.0)));
+        assert!(!wipedown.is_locked());
+        assert_eq!(wipedown.remaining(secs(origin, 130.0)), Duration::ZERO);
     }
 
     #[test]
     fn five_escapes_in_a_row_unlock() {
         let origin = Instant::now();
-        let mut keywipe = Keywipe::default();
-        keywipe.start(origin);
+        let mut wipedown = Wipedown::default();
+        wipedown.start(origin);
         let lefts: Vec<_> = (0..5)
-            .map(|press| keywipe.escape(secs(origin, 1.0 + 0.5 * press as f32)))
+            .map(|press| wipedown.escape(secs(origin, 1.0 + 0.5 * press as f32)))
             .collect();
         assert_eq!(lefts, [Some(4), Some(3), Some(2), Some(1), Some(0)]);
-        assert!(!keywipe.is_locked());
+        assert!(!wipedown.is_locked());
     }
 
     #[test]
     fn a_pause_starts_the_escapes_over() {
         let origin = Instant::now();
-        let mut keywipe = Keywipe::default();
-        keywipe.start(origin);
+        let mut wipedown = Wipedown::default();
+        wipedown.start(origin);
         for press in 0..4 {
-            keywipe.escape(secs(origin, 1.0 + 0.5 * press as f32));
+            wipedown.escape(secs(origin, 1.0 + 0.5 * press as f32));
         }
-        assert_eq!(keywipe.escape(secs(origin, 5.0)), Some(4));
-        assert!(keywipe.is_locked());
+        assert_eq!(wipedown.escape(secs(origin, 5.0)), Some(4));
+        assert!(wipedown.is_locked());
     }
 
     #[test]
     fn escapes_do_nothing_while_idle() {
-        assert_eq!(Keywipe::default().escape(Instant::now()), None);
+        assert_eq!(Wipedown::default().escape(Instant::now()), None);
     }
 }

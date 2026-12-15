@@ -31,7 +31,7 @@ after another as the page turns.
   browser caches and developer caches (npm, pip, NuGet, Cargo, Gradle). Click **Scan** to see each group's size,
   untick the ones to keep, then **Clean**. Everything goes to the Recycle Bin (the Trash on Linux), so a cleaning
   can be undone, and the card says how much it freed and how many files it could not move.
-- **Keywipe**: locks the keyboard so you can wipe it. Pick one to ten minutes with − and +, then **Lock the
+- **Wipedown**: locks the keyboard so you can wipe it. Pick one to ten minutes with − and +, then **Lock the
   keyboard**: the screens go black (or dim, in the kit's settings) with a countdown, and no key reaches any app.
   Press Esc five times in quick succession to unlock early. It also unlocks by itself with a chime when the time
   is up. The tray icon's menu has *Wipe the keyboard* for it too.
@@ -74,7 +74,7 @@ Some kits reach beyond the Kits page while they are on:
 - **Cleaner** only looks inside known cache folders and never uninstalls apps or touches documents. Folders in
   use are skipped file by file; those it could not move are counted, not retried. On Linux it follows the
   FreeDesktop Trash, so a file cleaned from `~/.cache` can be restored from your file manager.
-- **Keywipe** stops keys, not the mouse. On Windows it holds the keyboard for at most the chosen time plus a
+- **Wipedown** stops keys, not the mouse. On Windows it holds the keyboard for at most the chosen time plus a
   couple of seconds, even if Breve stops responding; Ctrl+Alt+Delete still works. On Linux (Wayland) the black
   screen takes the keyboard from every app, but a compositor's own shortcuts, such as switching to another
   workspace, still work, and it covers every screen.
@@ -82,7 +82,7 @@ Some kits reach beyond the Kits page while they are on:
   up. On Wayland, the screen can only be read on compositors that allow it (Sway, Hyprland and other wlroots
   ones, COSMIC; not GNOME or KDE), the lens starts at the top centre of the primary display until the pointer
   moves, and Alt+Shift+M needs the desktop's GlobalShortcuts portal; on Sway bind `breve --do magnify` instead.
-  `breve --do keywipe` does the same for Keywipe.
+  `breve --do wipedown` does the same for Wipedown.
 
 - The cards only measure while you are looking at them: the stats are sampled once a second and the weather is
   fetched while the Kits page is up, never in the background. The graphs start where you last left them. What a
