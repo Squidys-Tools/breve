@@ -219,8 +219,8 @@ impl Island {
             if !hovered && !self.hud.is_shown() {
                 self.schedule_collapse(PEEK_LINGER, cx);
             }
-        } else if hovered {
-            // The cursor is here; don't fold away under it.
+        } else if hovered && self.hwnd.is_some_and(os::cursor_over) {
+            // Here: don't fold. Asked, as GPUI hit-tests a stale point after a Wayland leave.
             self.collapse_generation += 1;
         } else {
             self.schedule_collapse(COLLAPSE_AFTER_LEAVE, cx);

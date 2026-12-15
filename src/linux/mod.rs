@@ -43,10 +43,10 @@ pub use shell::{
     show_in_folder,
 };
 pub use window::{
-    Capsule, Clip, apply_focus_styles, apply_overlay_styles, cursor_monitor, cursor_over,
-    foreground_window, fullscreen_over, monitor_at, monitor_top_center, move_window,
-    move_window_under, restore_foreground, round_corners, set_acrylic, set_clip, set_visible,
-    window_rect,
+    Capsule, Clip, apply_focus_styles, apply_overlay_styles, attach, cursor_monitor, cursor_over,
+    foreground_window, fullscreen_over, hwnd_of, monitor_at, monitor_top_center, move_window,
+    move_window_under, note_hover, restore_foreground, round_corners, set_acrylic, set_clip,
+    set_visible, window_kind, window_rect,
 };
 
 use std::ffi::c_void;
@@ -65,17 +65,6 @@ pub struct HWND(pub *mut c_void);
 impl Default for HWND {
     fn default() -> Self {
         HWND(std::ptr::null_mut())
-    }
-}
-
-pub fn hwnd_from_raw(handle: raw_window_handle::RawWindowHandle) -> Option<HWND> {
-    match handle {
-        raw_window_handle::RawWindowHandle::Wayland(h) => Some(HWND(h.surface.as_ptr())),
-        raw_window_handle::RawWindowHandle::Xlib(h) => Some(HWND(h.window as *mut c_void)),
-        raw_window_handle::RawWindowHandle::Xcb(h) => {
-            Some(HWND(h.window.get() as usize as *mut c_void))
-        }
-        _ => None,
     }
 }
 

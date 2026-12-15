@@ -1,0 +1,25 @@
+# Linux
+
+Shared code reaches the OS through `crate::os`, which is `src/linux/` on Linux (see
+[Features](features.md#one-os-layer-two-platforms)). This page covers what Wayland does differently from
+Win32, and the decisions that follow from it.
+
+- **Every window is a layer surface.** Wayland lets no app place its own windows, except through
+  `wlr-layer-shell`. `os::window_kind` makes each of breve's windows an overlay-layer surface. The island
+  is anchored to the top edge only, so the compositor centres it, and `move_window` only resizes. Every
+  other window is anchored top-left with its position as the margin, which can't change after it opens.
+  Only windows that take the keyboard ask for it, on demand. Without `WAYLAND_DISPLAY`, a plain popup is
+  made instead.
+- **A clip is an input region.** The surface is transparent and GPUI draws the notch's rounded shape, so
+  `set_clip` only cuts where clicks land, in rectangles. Folded away, the window keeps one pixel, which
+  Win32's empty region would hide. Here `Frame::draw` draws nothing at all.
+- **Changes wait a turn.** Win32 changes a window by its handle from anywhere. GPUI changes one only
+  through the app, which the `os` calls don't carry. `src/linux/window.rs` keeps an `AsyncApp` and the
+  handles, and runs each change as its own task, never inside the update that asked for it.
+- **Hover is the surface's, not the pointer's.** Wayland never says where the pointer is, only which
+  surface it is over. `cursor_over` answers with what the window's last paint saw, and a hover change
+  repaints. After the pointer leaves, GPUI still hit-tests its last position, and an element can report a
+  hover that isn't there. So the island checks `cursor_over` before it lets a hover keep it open.
+- **No primary display.** GPUI's Wayland backend has none, so the first output stands in. Its outputs
+  arrive after startup and are read again on each window change. With no pointer position either,
+  `cursor_monitor` answers with the top centre, which is where the notch is.

@@ -1,12 +1,111 @@
-//! Placing and shaping breve's windows. GPUI places them on Linux; what Win32 does by hand here
-//! is done there, or not yet at all.
+//! Placing and shaping breve's windows. On Wayland each is a layer surface: the compositor places
+//! it from its anchor, so a move only resizes, and a clip is the surface's input region.
 
+use std::cell::{Cell, OnceCell, RefCell};
+use std::collections::{HashMap, HashSet};
+use std::ffi::c_void;
+
+use gpui::layer_shell::{Anchor, KeyboardInteractivity, Layer, LayerShellOptions};
+use gpui::{
+    AnyWindowHandle, App, AsyncApp, Bounds, Pixels, Point, Window, WindowKind, point, px, size,
+};
 use model::float::Rect;
+use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
 use super::HWND;
+use crate::log::LogErr;
+
+thread_local! {
+    // Win32 changes a window by its handle from anywhere; GPUI only through the app, which
+    // these calls don't carry. Both live on the UI thread.
+    static APP: OnceCell<AsyncApp> = const { OnceCell::new() };
+    static WINDOWS: RefCell<HashMap<HWND, AnyWindowHandle>> = RefCell::new(HashMap::new());
+    // Wayland never says where the pointer is, only which surface it is over.
+    static HOVERED: RefCell<HashSet<HWND>> = RefCell::new(HashSet::new());
+    // The primary display's work area, logical, and the scale breve's windows last drew at.
+    static WORK: Cell<Option<Bounds<Pixels>>> = const { Cell::new(None) };
+    static SCALE: Cell<f32> = const { Cell::new(1.0) };
+}
+
+/// Lets the calls below reach GPUI's windows.
+pub fn attach(cx: &App) {
+    APP.with(|app| {
+        app.get_or_init(|| cx.to_async());
+    });
+    remember_display(cx);
+}
+
+/// Wayland names no primary display; the first output stands in. Read again as windows change,
+/// since outputs arrive after startup.
+fn remember_display(cx: &App) {
+    if let Some(display) = cx.displays().first() {
+        WORK.set(Some(display.visible_bounds()));
+    }
+}
+
+pub fn hwnd_of(window: &Window) -> Option<HWND> {
+    let hwnd = match HasWindowHandle::window_handle(window).ok()?.as_raw() {
+        RawWindowHandle::Wayland(h) => HWND(h.surface.as_ptr()),
+        RawWindowHandle::Xlib(h) => HWND(h.window as *mut c_void),
+        RawWindowHandle::Xcb(h) => HWND(h.window.get() as usize as *mut c_void),
+        _ => return None,
+    };
+    WINDOWS.with_borrow_mut(|windows| windows.insert(hwnd, window.window_handle()));
+    SCALE.set(window.scale_factor());
+    Some(hwnd)
+}
+
+/// How a window of breve's is made: on Wayland a layer surface over everything that never takes
+/// the keyboard unless it is a window that `activates`. `hanging` ones are centred on the top
+/// edge by the compositor; the rest sit `at` from the top left. Elsewhere, a plain popup.
+pub fn window_kind(hanging: bool, at: Point<Pixels>, activates: bool) -> WindowKind {
+    if std::env::var_os("WAYLAND_DISPLAY").is_none() {
+        return WindowKind::PopUp;
+    }
+    WindowKind::LayerShell(LayerShellOptions {
+        namespace: "breve".into(),
+        layer: Layer::Overlay,
+        anchor: if hanging {
+            Anchor::TOP
+        } else {
+            Anchor::TOP | Anchor::LEFT
+        },
+        margin: (!hanging).then_some((at.y, px(0.0), px(0.0), at.x)),
+        keyboard_interactivity: if activates {
+            KeyboardInteractivity::OnDemand
+        } else {
+            KeyboardInteractivity::None
+        },
+        ..Default::default()
+    })
+}
+
+/// Runs `change` on `hwnd`'s window on a later turn, so it never re-enters GPUI mid-update.
+fn later(hwnd: HWND, change: impl FnOnce(&mut Window) + 'static) {
+    let Some(handle) = WINDOWS.with_borrow(|windows| windows.get(&hwnd).copied()) else {
+        return;
+    };
+    APP.with(|app| {
+        let Some(app) = app.get() else {
+            return;
+        };
+        let cx = app.clone();
+        app.foreground_executor()
+            .spawn(async move {
+                cx.update(|cx| {
+                    remember_display(cx);
+                    handle.update(cx, |_, window, _| change(window)).log_err()
+                });
+            })
+            .detach();
+    });
+}
 
 /// What part of a window takes drawing and clicks.
-#[expect(dead_code, reason = "windows aren't clipped on Linux yet")]
+#[expect(
+    dead_code,
+    reason = "an input region is rectangles; the rounding and ears are drawn see-through"
+)]
 pub enum Clip {
     Nothing,
     Everything,
@@ -40,13 +139,25 @@ pub struct Capsule {
 }
 
 /// The pointer, the work area of its monitor and that monitor's scale. Wayland doesn't tell an
-/// app where the pointer is outside its own windows.
+/// app where the pointer is outside its own windows, so it stands at the notch: the top centre
+/// of the primary display.
 pub fn cursor_monitor() -> Option<((i32, i32), Rect, f32)> {
-    None
+    let (work, scale) = monitor_at((0, 0))?;
+    Some((((work.left + work.right) / 2, work.top), work, scale))
 }
 
+/// The primary display: breve's surfaces open on the output the compositor picks for them.
 pub fn monitor_at(_at: (i32, i32)) -> Option<(Rect, f32)> {
-    None
+    let bounds = WORK.get()?;
+    let scale = SCALE.get();
+    let physical = |v: Pixels| (f32::from(v) * scale).round() as i32;
+    let work = Rect {
+        left: physical(bounds.origin.x),
+        top: physical(bounds.origin.y),
+        right: physical(bounds.origin.x + bounds.size.width),
+        bottom: physical(bounds.origin.y + bounds.size.height),
+    };
+    Some((work, scale))
 }
 
 pub fn fullscreen_over(_island: HWND) -> bool {
@@ -61,18 +172,77 @@ pub fn set_acrylic(_hwnd: HWND, _tint: Option<u32>) {}
 
 pub fn round_corners(_hwnd: HWND) {}
 
+/// The compositor centres a top-anchored surface itself, so any point does.
 pub fn monitor_top_center(_hwnd: HWND) -> Option<(i32, i32)> {
-    None
+    Some((0, 0))
 }
 
-pub fn move_window(_hwnd: HWND, _x: i32, _y: i32, _w: i32, _h: i32, _raise: bool) {}
+/// Resizes to `w` by `h` physical pixels; where it sits is the compositor's (see [`window_kind`]).
+pub fn move_window(hwnd: HWND, _x: i32, _y: i32, w: i32, h: i32, _raise: bool) {
+    later(hwnd, move |window| {
+        let scale = window.scale_factor();
+        window.resize(size(px(w as f32 / scale), px(h as f32 / scale)));
+    });
+}
 
-pub fn move_window_under(_hwnd: HWND, _x: i32, _y: i32, _w: i32, _h: i32, _above: HWND) {}
+/// Every layer surface is on the overlay layer already.
+pub fn move_window_under(hwnd: HWND, x: i32, y: i32, w: i32, h: i32, _above: HWND) {
+    move_window(hwnd, x, y, w, h, false);
+}
 
-pub fn set_clip(_hwnd: HWND, _clip: Clip) {}
+/// The clip's shape as the surface's input region, in rectangles: the notch's ears and rounded
+/// corners are drawn see-through by GPUI, so only clicks need cutting.
+pub fn set_clip(hwnd: HWND, clip: Clip) {
+    later(hwnd, move |window| {
+        let scale = window.scale_factor();
+        let rect = |left: i32, top: i32, width: i32, height: i32| {
+            let logical = |v: i32| px(v as f32 / scale);
+            Bounds::new(
+                point(logical(left), logical(top)),
+                size(logical(width), logical(height)),
+            )
+        };
+        match clip {
+            Clip::Nothing => window.set_input_region(Some(&[])),
+            Clip::Everything => window.set_input_region(None),
+            Clip::Rounded { width, height, .. } | Clip::Column { width, height, .. } => {
+                window.set_input_region(Some(&[rect(0, 0, width, height)]))
+            }
+            Clip::Notch {
+                width,
+                height,
+                ear_slot,
+                capsule,
+                ..
+            } => {
+                let mut region = vec![rect(ear_slot, 0, width - 2 * ear_slot, height)];
+                if let Some(capsule) = capsule {
+                    region.push(rect(
+                        capsule.left,
+                        capsule.top,
+                        capsule.width,
+                        capsule.height,
+                    ));
+                }
+                window.set_input_region(Some(&region));
+            }
+        }
+    });
+}
 
-pub fn cursor_over(_hwnd: HWND) -> bool {
-    false
+pub fn cursor_over(hwnd: HWND) -> bool {
+    HOVERED.with_borrow(|hovered| hovered.contains(&hwnd))
+}
+
+/// Whether the pointer is over `hwnd`'s input region, as its last paint saw it.
+pub fn note_hover(hwnd: HWND, hovered: bool) {
+    HOVERED.with_borrow_mut(|set| {
+        if hovered {
+            set.insert(hwnd);
+        } else {
+            set.remove(&hwnd);
+        }
+    });
 }
 
 pub fn window_rect(_hwnd: HWND) -> Option<Rect> {

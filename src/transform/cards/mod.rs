@@ -115,7 +115,7 @@ pub async fn open(
     let previous = os::foreground_window();
     let opening = cx.update(|cx| {
         cx.open_window(options, move |window, cx| {
-            let hwnd = super::hwnd(window);
+            let hwnd = os::hwnd_of(window);
             if let Some(hwnd) = hwnd {
                 os::apply_overlay_styles(hwnd);
                 let (raw, previous) = (hwnd.0 as usize, previous.0 as usize);

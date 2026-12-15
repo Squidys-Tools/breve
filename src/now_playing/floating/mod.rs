@@ -95,7 +95,7 @@ pub(crate) fn open(
         .flatten();
     let out = Rc::new(Cell::new(false));
     let tiny = Bounds::new(point(px(0.0), px(0.0)), size(px(1.0), px(1.0)));
-    let window = open_glass(cx, tiny, glass, black, None, previous, {
+    let window = open_glass(cx, tiny, glass, black, false, None, previous, {
         let out = out.clone();
         move |hwnd, glass, backdrop, window, cx| {
             let scale = window.scale_factor();

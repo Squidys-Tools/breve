@@ -49,10 +49,10 @@ pub use picker::pick_files;
 pub use process::window_exe;
 pub use shell::{app_name, exe_description, move_new, open_path, show_in_folder};
 pub use window::{
-    Capsule, Clip, apply_focus_styles, apply_overlay_styles, cursor_monitor, cursor_over,
+    Capsule, Clip, apply_focus_styles, apply_overlay_styles, attach, cursor_monitor, cursor_over,
     foreground_window, fullscreen_over, monitor_at, monitor_top_center, move_window,
-    move_window_under, restore_foreground, round_corners, set_acrylic, set_clip, set_visible,
-    window_rect,
+    move_window_under, note_hover, restore_foreground, round_corners, set_acrylic, set_clip,
+    set_visible, window_kind, window_rect,
 };
 
 use std::ffi::c_void;
@@ -70,8 +70,9 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 use windows::core::HSTRING;
 pub use windows::core::Result;
 
-pub fn hwnd_from_raw(handle: raw_window_handle::RawWindowHandle) -> Option<HWND> {
-    match handle {
+pub fn hwnd_of(window: &gpui::Window) -> Option<HWND> {
+    let handle = raw_window_handle::HasWindowHandle::window_handle(window).ok()?;
+    match handle.as_raw() {
         raw_window_handle::RawWindowHandle::Win32(h) => Some(HWND(h.hwnd.get() as *mut c_void)),
         _ => None,
     }

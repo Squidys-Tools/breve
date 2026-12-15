@@ -30,13 +30,6 @@ pub enum TrayEvent {
     /// Right click on the icon, or on the notch: open the menu at `at` (physical screen
     /// pixels). `previous` is the window that was foreground before (as an address: `HWND` can't
     /// cross threads).
-    #[cfg_attr(
-        target_os = "linux",
-        expect(
-            dead_code,
-            reason = "only the Windows tray icon asks for the menu so far"
-        )
-    )]
     Menu {
         at: (i32, i32),
         previous: usize,

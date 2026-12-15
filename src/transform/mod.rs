@@ -32,7 +32,6 @@ use gpui::{
     TitlebarOptions, WeakEntity, Window, WindowBackgroundAppearance, WindowBounds, WindowHandle,
     WindowKind, WindowOptions, point, prelude::*, px, size,
 };
-use raw_window_handle::HasWindowHandle;
 
 use crate::log::LogErr;
 use crate::os::{self, MenuEntry};
@@ -114,18 +113,13 @@ fn rounded(width: i32, height: i32, scale: f32) -> os::Clip {
     }
 }
 
-fn hwnd(window: &Window) -> Option<HWND> {
-    let handle = HasWindowHandle::window_handle(window).ok()?;
-    os::hwnd_from_raw(handle.as_raw())
-}
-
 /// Open the panel with `paths`, or add them to the one that is open and bring it forward.
 pub fn open(cx: &mut App, island: &Entity<Island>, paths: Vec<PathBuf>) {
     if let Some(handle) = cx.try_global::<Open>().map(|open| open.0)
         && handle
             .update(cx, |panel, window, cx| {
                 panel.add(paths.clone(), cx);
-                if let Some(hwnd) = hwnd(window) {
+                if let Some(hwnd) = os::hwnd_of(window) {
                     os::bring_to_front(hwnd);
                 }
             })
@@ -168,8 +162,8 @@ pub fn open(cx: &mut App, island: &Entity<Island>, paths: Vec<PathBuf>) {
     };
     let island = island.downgrade();
     let opened = cx.open_window(options, move |window, cx| {
-        let raw = hwnd(window).map_or(0, |hwnd| hwnd.0 as usize);
-        if let Some(hwnd) = hwnd(window) {
+        let raw = os::hwnd_of(window).map_or(0, |hwnd| hwnd.0 as usize);
+        if let Some(hwnd) = os::hwnd_of(window) {
             os::apply_focus_styles(hwnd);
             os::bring_to_front(hwnd);
             cx.defer(move |_| {
@@ -444,7 +438,9 @@ impl Panel {
             return;
         }
         self.height = wanted;
-        let Some(hwnd) = hwnd(window) else { return };
+        let Some(hwnd) = os::hwnd_of(window) else {
+            return;
+        };
         let scale = window.scale_factor();
         let (w, h) = (
             (WIDTH * scale).round() as i32,

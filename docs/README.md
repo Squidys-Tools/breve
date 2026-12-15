@@ -38,6 +38,7 @@ not explain. Most code changes need no internal doc change. Follow the
 - [Clipboard history](./internals/clipboard-history.md)
 - [HUDs](./internals/huds.md)
 - [Glance](./internals/glance.md)
+- [Linux](./internals/linux.md): Wayland's layer surfaces and what changes from Win32
 - [Kits](./internals/kits.md): the framework small features are built on
 - [App launcher](./internals/launcher.md)
 - [The Kits page](./internals/kit-page.md)
