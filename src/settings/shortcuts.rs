@@ -1,14 +1,16 @@
-//! The shortcuts the settings page records: Quick convert's, the launcher's and Magnify's. One
-//! recorder listens at a time; a combination another feature already has is refused rather than saved.
+//! The shortcuts the settings page records: Quick convert's, and those of the kits that have one
+//! (the launcher's, the emoji picker's, Magnify's). One recorder listens at a time; a combination
+//! another feature already has is refused rather than saved.
 
 use gpui::{Context, Div, Stateful};
 
 use super::controls::{button, pressable};
 use super::page::{Effect, State};
-use crate::kits::magnify;
 use crate::os::hotkey::Slot;
-use crate::{Island, launcher, os, quick_convert};
-use model::hotkey::{DEFAULT, Heard, Hotkey, LAUNCHER_DEFAULT, MAGNIFY_DEFAULT, Recorded, Refused};
+use crate::{Island, kit_shortcut, os, quick_convert};
+use model::hotkey::{
+    DEFAULT, EMOJI_DEFAULT, Heard, Hotkey, LAUNCHER_DEFAULT, MAGNIFY_DEFAULT, Recorded, Refused,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Problem {
@@ -30,16 +32,30 @@ fn has_it(slot: Slot) -> &'static str {
     match slot {
         Slot::QuickConvert => "Quick convert has this shortcut",
         Slot::Launcher => "The app launcher has this shortcut",
+        Slot::Emoji => "The emoji picker has this shortcut",
         Slot::Magnify => "Magnify has this shortcut",
     }
 }
 
-const SLOTS: [Slot; 3] = [Slot::QuickConvert, Slot::Launcher, Slot::Magnify];
+const SLOTS: [Slot; 4] = [
+    Slot::QuickConvert,
+    Slot::Launcher,
+    Slot::Emoji,
+    Slot::Magnify,
+];
+
+fn at(slot: Slot) -> usize {
+    match slot {
+        Slot::QuickConvert => 0,
+        Slot::Launcher => 1,
+        Slot::Emoji => 2,
+        Slot::Magnify => 3,
+    }
+}
 
 pub(super) struct Shortcuts {
-    quick_convert: Hotkey,
-    launcher: Hotkey,
-    magnify: Hotkey,
+    /// Each slot's shortcut, in [`SLOTS`] order.
+    keys: [Hotkey; 4],
     recording: Option<Slot>,
     problem: Option<(Slot, Problem)>,
 }
@@ -47,9 +63,7 @@ pub(super) struct Shortcuts {
 impl Default for Shortcuts {
     fn default() -> Self {
         Self {
-            quick_convert: DEFAULT,
-            launcher: LAUNCHER_DEFAULT,
-            magnify: MAGNIFY_DEFAULT,
+            keys: [DEFAULT, LAUNCHER_DEFAULT, EMOJI_DEFAULT, MAGNIFY_DEFAULT],
             recording: None,
             problem: None,
         }
@@ -58,18 +72,15 @@ impl Default for Shortcuts {
 
 impl Shortcuts {
     fn reload(&mut self) {
-        self.quick_convert = quick_convert::shortcut();
-        self.launcher = launcher::shortcut();
-        self.magnify = magnify::shortcut();
+        self.keys = SLOTS.map(|slot| match kit_shortcut::of(slot) {
+            Some(shortcut) => shortcut.get(),
+            None => quick_convert::shortcut(),
+        });
         self.problem = None;
     }
 
     fn shortcut(&self, slot: Slot) -> Hotkey {
-        match slot {
-            Slot::QuickConvert => self.quick_convert,
-            Slot::Launcher => self.launcher,
-            Slot::Magnify => self.magnify,
-        }
+        self.keys[at(slot)]
     }
 
     /// The feature that has `hotkey` already, if it isn't `slot` itself.
@@ -78,16 +89,11 @@ impl Shortcuts {
     }
 
     fn set(&mut self, slot: Slot, hotkey: Hotkey) -> crate::os::Result<()> {
-        match slot {
-            Slot::QuickConvert => quick_convert::set_shortcut(hotkey)?,
-            Slot::Launcher => launcher::set_shortcut(hotkey)?,
-            Slot::Magnify => magnify::set_shortcut(hotkey)?,
+        match kit_shortcut::of(slot) {
+            Some(shortcut) => shortcut.set(hotkey)?,
+            None => quick_convert::set_shortcut(hotkey)?,
         }
-        match slot {
-            Slot::QuickConvert => self.quick_convert = hotkey,
-            Slot::Launcher => self.launcher = hotkey,
-            Slot::Magnify => self.magnify = hotkey,
-        }
+        self.keys[at(slot)] = hotkey;
         Ok(())
     }
 
@@ -133,6 +139,7 @@ impl Shortcuts {
             let feature = match slot {
                 Slot::QuickConvert => "Quick convert's",
                 Slot::Launcher => "the launcher's",
+                Slot::Emoji => "the emoji picker's",
                 Slot::Magnify => "Magnify's",
             };
             eprintln!("breve: could not change {feature} shortcut: {err}");
@@ -158,6 +165,8 @@ impl Shortcuts {
             Slot::QuickConvert => "A ring of conversions for Explorer's files",
             Slot::Launcher if cfg!(not(windows)) => "Change its keys in your desktop's settings",
             Slot::Launcher => "Open apps and Breve's commands",
+            Slot::Emoji if cfg!(not(windows)) => "Change its keys in your desktop's settings",
+            Slot::Emoji => "Search emoji and type one where you were",
             Slot::Magnify if cfg!(not(windows)) => "Change its keys in your desktop's settings",
             Slot::Magnify => "A glass that magnifies what is under the pointer",
         }
@@ -165,10 +174,9 @@ impl Shortcuts {
 }
 
 fn taken(slot: Slot) -> bool {
-    match slot {
-        Slot::QuickConvert => quick_convert::taken(),
-        Slot::Launcher => launcher::taken(),
-        Slot::Magnify => magnify::taken(),
+    match kit_shortcut::of(slot) {
+        Some(shortcut) => shortcut.taken(),
+        None => quick_convert::taken(),
     }
 }
 
@@ -198,6 +206,7 @@ impl State {
         let id = match slot {
             Slot::QuickConvert => "quick-convert-shortcut",
             Slot::Launcher => "launcher-shortcut",
+            Slot::Emoji => "emoji-shortcut",
             Slot::Magnify => "magnify-shortcut",
         };
         // Wayland gives no app the keys to record: the desktop's own settings change them.
@@ -243,6 +252,10 @@ mod tests {
             Some(Slot::Magnify)
         );
         assert_eq!(shortcuts.held_by(Slot::Launcher, keys("Alt+Space")), None);
+        assert_eq!(
+            shortcuts.held_by(Slot::Magnify, keys("Alt+Shift+E")),
+            Some(Slot::Emoji)
+        );
         assert_eq!(shortcuts.held_by(Slot::Magnify, keys("Alt+Shift+M")), None);
     }
 

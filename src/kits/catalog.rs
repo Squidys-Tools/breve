@@ -2,7 +2,7 @@
 //! reaches for, and what it can be set to.
 
 use super::{
-    Kit, ai_stats, audio, calendar, checksum, cleaner, focus, launcher, lyrics, magnify,
+    Kit, ai_stats, audio, calendar, checksum, cleaner, emoji, focus, launcher, lyrics, magnify,
     notifications, spotless, stats, stay_awake, weather,
 };
 use crate::icons::Icon;
@@ -10,9 +10,9 @@ use model::kit_options::Opt;
 
 /// Every kit breve has, in the order a new lineup offers them and the Store lists them.
 /// Weather is off at first, since finding where you are asks Windows for your location; Audio and
-/// Stay Awake too, three tiles fill a row; and Lyrics, Notifications, AI stats, Cleaner, Spotless and
-/// Magnify wait to be asked for.
-pub(crate) const CATALOG: [Entry; 14] = [
+/// Stay Awake too, three tiles fill a row; and Lyrics, Notifications, AI stats, Cleaner, Spotless,
+/// Magnify and the Emoji picker wait to be asked for.
+pub(crate) const CATALOG: [Entry; 15] = [
     Entry::new::<calendar::State>("calendar", "Calendar", true)
         .about(
             Category::Focus,
@@ -108,6 +108,14 @@ pub(crate) const CATALOG: [Entry; 14] = [
         "A round glass that magnifies what is under the pointer",
         Some("Reads the screen when you ask"),
     ),
+    Entry::new::<emoji::State>("emoji", "Emoji picker", false)
+        .about(
+            Category::System,
+            Icon::Smile,
+            "Search every emoji from a shortcut or the launcher",
+            None,
+        )
+        .options(emoji::OPTIONS),
 ];
 
 /// A kit as the catalog lists it, and as the Store shows it.

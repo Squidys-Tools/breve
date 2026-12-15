@@ -46,6 +46,17 @@ pub const MAGNIFY_DEFAULT: Hotkey = Hotkey {
     key: b'M' as u32,
 };
 
+/// The emoji picker's shortcut: Alt+Shift+E, beside Magnify's.
+pub const EMOJI_DEFAULT: Hotkey = Hotkey {
+    mods: Mods {
+        ctrl: false,
+        alt: true,
+        shift: true,
+        win: false,
+    },
+    key: b'E' as u32,
+};
+
 /// The launcher's shortcut until the user changes it.
 pub const LAUNCHER_DEFAULT: Hotkey = Hotkey {
     mods: Mods {
@@ -294,6 +305,7 @@ mod tests {
     fn text_round_trips() {
         assert_eq!(DEFAULT.to_string(), "Alt+F");
         assert_eq!(LAUNCHER_DEFAULT.to_string(), "Alt+Space");
+        assert_eq!(EMOJI_DEFAULT.to_string(), "Alt+Shift+E");
         for text in [
             "Alt+F",
             "Ctrl+Alt+F",

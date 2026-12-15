@@ -267,17 +267,21 @@ impl State {
                 continue;
             }
             rows.push(self.switch_row(setting, cx));
-            if section == Section::General
-                && setting == Setting::QuickConvert
-                && self.lineup.contains("launcher")
-            {
-                rows.push(self.launcher_row(cx));
-            }
-            if section == Section::General
-                && setting == Setting::QuickConvert
-                && self.lineup.contains("magnify")
-            {
-                rows.push(self.magnify_row(cx));
+            if section == Section::General && setting == Setting::QuickConvert {
+                // The shortcuts of the kits that are on, beside Quick convert's.
+                for (slot, kit, label) in [
+                    (Slot::Launcher, "launcher", "App launcher"),
+                    (Slot::Emoji, "emoji", "Emoji picker"),
+                    (Slot::Magnify, "magnify", "Magnify"),
+                ] {
+                    if self.lineup.contains(kit) {
+                        rows.push(row(
+                            label,
+                            self.shortcut_line(slot, true),
+                            self.shortcut_button(slot, cx),
+                        ));
+                    }
+                }
             }
         }
         if section == Section::General {
@@ -313,24 +317,6 @@ impl State {
             .children(shortcut)
             .child(switch(on));
         div().child(toggle.child(row(setting.label(), description, control)))
-    }
-
-    /// The launcher's shortcut, while its kit is on.
-    fn launcher_row(&self, cx: &mut Context<Island>) -> Div {
-        row(
-            "App launcher",
-            self.shortcut_line(Slot::Launcher, true),
-            self.shortcut_button(Slot::Launcher, cx),
-        )
-    }
-
-    /// Magnify's shortcut, while its kit is on.
-    fn magnify_row(&self, cx: &mut Context<Island>) -> Div {
-        row(
-            "Magnify",
-            self.shortcut_line(Slot::Magnify, true),
-            self.shortcut_button(Slot::Magnify, cx),
-        )
     }
 
     fn clipboard(&self, cx: &mut Context<Island>) -> Div {

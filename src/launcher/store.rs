@@ -1,5 +1,5 @@
-//! The launcher's favorites and frecency, read once and kept beside its index. Scripted runs
-//! have no cache folder; there they live in memory only.
+//! The launcher's favorites and frecency, and how often each emoji was picked, read once and kept
+//! beside its index. Scripted runs have no cache folder; there they live in memory only.
 
 use std::path::Path;
 use std::sync::{Mutex, OnceLock};
@@ -12,6 +12,8 @@ use model::launcher::frecency::Frecency;
 struct Store {
     favorites: Favorites,
     frecency: Frecency,
+    /// By each emoji's default-tone glyph.
+    emoji: Frecency,
 }
 
 static STORE: OnceLock<Mutex<Store>> = OnceLock::new();
@@ -36,6 +38,16 @@ pub(crate) fn record(id: &str, now: u64) {
     let mut store = lock();
     store.frecency.record(id, now);
     save("frecency.json", &store.frecency.to_json());
+}
+
+pub(crate) fn emoji_frecency() -> Frecency {
+    lock().emoji.clone()
+}
+
+pub(crate) fn record_emoji(id: &str, now: u64) {
+    let mut store = lock();
+    store.emoji.record(id, now);
+    save("emoji.json", &store.emoji.to_json());
 }
 
 /// Toggle `id` as a favorite; whether it is one now.
@@ -64,6 +76,7 @@ fn load() -> Store {
     Store {
         favorites: read(&folder.join("favorites.json"), Favorites::from_json),
         frecency: read(&folder.join("frecency.json"), Frecency::from_json),
+        emoji: read(&folder.join("emoji.json"), Frecency::from_json),
     }
 }
 

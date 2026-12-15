@@ -14,6 +14,7 @@ use gpui::{
 };
 
 use super::actions::Panel;
+use super::emoji::Picker;
 use super::icons::Icons;
 use super::view::{HEIGHT, ICON, LIST, ROW, WIDTH};
 use super::{commands, index, store};
@@ -68,6 +69,10 @@ pub(crate) struct Palette {
     pub(super) icons: Icons,
     /// The actions panel, over the list, while it is open.
     pub(super) panel: Option<Panel>,
+    /// The emoji page, in place of the list while it shows.
+    pub(super) emoji: Option<Picker>,
+    /// The apps and commands were read: not for a launcher opened on the emoji page.
+    loaded: bool,
     pub(super) opened_at: Instant,
     pub(super) logged_first_render: bool,
     _activation: Option<Subscription>,
@@ -76,10 +81,15 @@ pub(crate) struct Palette {
 /// Open the launcher on the monitor under the cursor, or fold it if it is open. `previous` is
 /// the window that was in front, which gets the focus back on Esc.
 pub(crate) fn toggle(cx: &mut App, previous: usize) {
+    toggle_page(cx, previous, false);
+}
+
+/// As [`toggle`], on the emoji page with `emoji`. Open on the other page, it turns to this one.
+pub(crate) fn toggle_page(cx: &mut App, previous: usize, emoji: bool) {
     let open = cx.try_global::<Open>().map(|open| open.0);
     if let Some(handle) = open
         && handle
-            .update(cx, |palette, _, cx| palette.fold(cx, true))
+            .update(cx, |palette, _, cx| palette.answer(emoji, cx))
             .unwrap_or(false)
     {
         return;
@@ -137,11 +147,15 @@ pub(crate) fn toggle(cx: &mut App, previous: usize) {
                 scale,
                 icons: Icons::default(),
                 panel: None,
+                emoji: emoji.then(|| Picker::new(false)),
+                loaded: false,
                 opened_at: started,
                 logged_first_render: false,
                 _activation: Some(activation),
             };
-            palette.load(cx);
+            if !emoji {
+                palette.load(cx);
+            }
             palette
         },
     );
@@ -159,6 +173,23 @@ pub(crate) fn show(cx: &mut App, previous: usize) {
     }
 }
 
+/// Open the launcher on the emoji page; one already open turns to it.
+pub(crate) fn show_emoji(cx: &mut App, previous: usize) {
+    let open = cx.try_global::<Open>().map(|open| open.0);
+    let turned = open.is_some_and(|handle| {
+        handle
+            .update(cx, |palette, _, cx| {
+                if palette.emoji.is_none() {
+                    palette.show_emoji(true, cx);
+                }
+            })
+            .is_ok()
+    });
+    if !turned {
+        toggle_page(cx, previous, true);
+    }
+}
+
 pub(super) fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -173,8 +204,32 @@ fn item_height(item: Item) -> f32 {
 }
 
 impl Palette {
+    /// A shortcut was pressed while open: the launcher's, or with `emoji` the emoji picker's. On
+    /// its page, fold; on the other, turn to it. False if it was already folding.
+    fn answer(&mut self, emoji: bool, cx: &mut Context<Self>) -> bool {
+        if self.folding {
+            return false;
+        }
+        match (self.emoji.is_some(), emoji) {
+            (true, true) | (false, false) => return self.fold(cx, true),
+            (false, true) => self.show_emoji(true, cx),
+            (true, false) => self.leave_emoji(cx),
+        }
+        true
+    }
+
+    /// Turn back to the list from the emoji page, reading the apps if it opened there.
+    pub(super) fn leave_emoji(&mut self, cx: &mut Context<Self>) {
+        self.emoji = None;
+        if !self.loaded {
+            self.load(cx);
+        }
+        cx.notify();
+    }
+
     /// Read the cached index now, list it, and refresh it once on a worker thread.
     fn load(&mut self, cx: &mut Context<Self>) {
+        self.loaded = true;
         index::load();
         self.reload_index(cx);
         let refresh = index::refresh();
@@ -404,9 +459,11 @@ impl Palette {
         let dt =
             (self.last_frame).map_or(1.0 / 120.0, |then| now.duration_since(then).as_secs_f32());
         // Every spring steps: `||` would skip the rest while one moves.
+        let picker = self.emoji.as_mut().is_some_and(|picker| picker.step(dt));
         let moving = [&mut self.height, &mut self.cursor]
             .map(|spring| spring.step(dt))
-            .contains(&true);
+            .contains(&true)
+            || picker;
         self.last_frame = moving.then_some(now);
         if moving {
             window.request_animation_frame();

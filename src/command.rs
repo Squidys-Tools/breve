@@ -30,6 +30,8 @@ pub(crate) enum Command {
     Tray(TrayEvent),
     /// Open the app launcher.
     Launcher,
+    /// Open the emoji picker.
+    Emoji,
     /// Open the clipboard palette.
     Clipboard,
     /// Put Magnify's glass up, or away if it is up.
@@ -42,7 +44,7 @@ impl Command {
     /// Whether applying it opens a window meant to take the foreground itself.
     pub(crate) fn opens_focused_window(self) -> bool {
         match self {
-            Command::Launcher | Command::Clipboard | Command::Magnify => true,
+            Command::Launcher | Command::Emoji | Command::Clipboard | Command::Magnify => true,
             Command::Open(_)
             | Command::Fold
             | Command::Set(_, _)
@@ -67,6 +69,7 @@ impl Command {
             ["quit"] => Command::Tray(TrayEvent::Quit),
             ["lock"] => Command::Tray(TrayEvent::Lock),
             ["launcher"] => Command::Launcher,
+            ["emoji"] => Command::Emoji,
             ["clipboard"] => Command::Clipboard,
             ["magnify"] => Command::Magnify,
             ["spotless"] => Command::Spotless,
@@ -109,6 +112,11 @@ impl Command {
                 cx.defer(move |cx| crate::launcher::palette::show(cx, previous));
             }
             Command::Launcher => log("launcher command ignored: its kit is off"),
+            Command::Emoji if island.kits.is_on("emoji") => {
+                let previous = os::foreground_window().0 as usize;
+                cx.defer(move |cx| crate::launcher::palette::show_emoji(cx, previous));
+            }
+            Command::Emoji => log("emoji command ignored: its kit is off"),
             Command::Clipboard if crate::clipboard::is_enabled() => {
                 let previous = os::foreground_window().0 as usize;
                 island.on_tray(TrayEvent::Clipboard(previous), cx);
@@ -176,6 +184,7 @@ mod tests {
         assert_eq!(parse("open kits"), Some(Command::Open(Some(Page::Kits))));
         assert_eq!(parse("fold"), Some(Command::Fold));
         assert_eq!(parse("launcher"), Some(Command::Launcher));
+        assert_eq!(parse("emoji"), Some(Command::Emoji));
         assert_eq!(parse("clipboard"), Some(Command::Clipboard));
         assert_eq!(parse("magnify"), Some(Command::Magnify));
         assert_eq!(parse("spotless"), Some(Command::Spotless));

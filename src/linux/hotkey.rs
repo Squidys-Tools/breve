@@ -13,6 +13,7 @@ use model::hotkey::{Heard, Hotkey};
 pub enum Slot {
     QuickConvert,
     Launcher,
+    Emoji,
     Magnify,
 }
 
@@ -24,6 +25,7 @@ struct Bound {
 
 static QUICK_CONVERT: Bound = Bound::new();
 static LAUNCHER: Bound = Bound::new();
+static EMOJI: Bound = Bound::new();
 static MAGNIFY: Bound = Bound::new();
 
 impl Bound {
@@ -40,6 +42,7 @@ impl Slot {
         match self {
             Slot::QuickConvert => &QUICK_CONVERT,
             Slot::Launcher => &LAUNCHER,
+            Slot::Emoji => &EMOJI,
             Slot::Magnify => &MAGNIFY,
         }
     }
@@ -48,6 +51,7 @@ impl Slot {
         match self {
             Slot::QuickConvert => "quick_convert",
             Slot::Launcher => "launcher",
+            Slot::Emoji => "emoji",
             Slot::Magnify => "magnify",
         }
     }
@@ -56,6 +60,7 @@ impl Slot {
         match self {
             Slot::QuickConvert => "Quick convert",
             Slot::Launcher => "App launcher",
+            Slot::Emoji => "Emoji picker",
             Slot::Magnify => "Magnify",
         }
     }

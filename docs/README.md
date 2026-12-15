@@ -13,7 +13,7 @@
   Stay Awake, lyrics, notifications, AI stats, Checksum and the app launcher
 - [Transform](./user/transform.md): compress, convert, resize, trim
 - [Quick convert](./user/quick-convert.md): a shortcut opens a ring of conversions for Explorer's selection
-- [App launcher](./user/launcher.md): Alt+Space opens apps and Breve's commands
+- [App launcher](./user/launcher.md): Alt+Space opens apps and Breve's commands, and an emoji search
 - [Lock screen](./user/lock-screen.md): `breve --lock` on Linux, the clock and the player over a locked session
 - [Tray icon and settings](./user/settings.md): the menu, start with Windows, Send to, updates
 
