@@ -55,6 +55,7 @@ mod ring;
 mod settings;
 mod stash;
 mod state;
+mod switcher;
 mod transform;
 mod tray;
 mod update;

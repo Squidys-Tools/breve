@@ -33,6 +33,12 @@ impl Frame {
         frame
     }
 
+    /// The same, with corners of `radius` logical pixels: the window switcher's panel.
+    pub fn with_radius(mut self, radius: f32) -> Self {
+        self.radius = radius;
+        self
+    }
+
     /// A notch of its own hanging from the top edge, glazed down to the stash's darker floor so
     /// the text low in it reads over any backdrop: the clipboard palette.
     pub fn hanging(mut self) -> Self {

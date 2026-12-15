@@ -10,10 +10,11 @@
 - [HUDs](./user/huds.md): volume, brightness and battery
 - [Glance](./user/glance.md): downloads and Bluetooth audio
 - [Kits](./user/kits.md): the Kits page and the Kit Store: calendar, Focus mode, stats, weather, audio,
-  Stay Awake, lyrics, notifications, AI stats, Checksum and the app launcher
+  Stay Awake, lyrics, notifications, AI stats, Checksum, the app launcher and the window switcher
 - [Transform](./user/transform.md): compress, convert, resize, trim
 - [Quick convert](./user/quick-convert.md): a shortcut opens a ring of conversions for Explorer's selection
 - [App launcher](./user/launcher.md): Alt+Space opens apps and Breve's commands
+- [Window switcher](./user/switcher.md): Alt+Tab as a grid of live window pictures
 - [Lock screen](./user/lock-screen.md): `breve --lock` on Linux, the clock and the player over a locked session
 - [Tray icon and settings](./user/settings.md): the menu, start with Windows, Send to, updates
 
@@ -43,6 +44,7 @@ not explain. Most code changes need no internal doc change. Follow the
 - [Lock screen](./internals/lock-screen.md): why breve is the locker, and what keeps that safe
 - [Kits](./internals/kits.md): the framework small features are built on
 - [App launcher](./internals/launcher.md)
+- [Window switcher](./internals/switcher.md): taking Alt+Tab without the focus, and DWM's thumbnails
 - [The Kits page](./internals/kit-page.md)
 - [Transform](./internals/transform.md)
 - [GNU toolchain and build.rs](./internals/toolchain.md)

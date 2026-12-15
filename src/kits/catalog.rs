@@ -3,7 +3,7 @@
 
 use super::{
     Kit, ai_stats, audio, calendar, checksum, cleaner, focus, launcher, lyrics, magnify,
-    notifications, spotless, stats, stay_awake, weather,
+    notifications, spotless, stats, stay_awake, switcher, weather,
 };
 use crate::icons::Icon;
 use model::kit_options::Opt;
@@ -12,7 +12,7 @@ use model::kit_options::Opt;
 /// Weather is off at first, since finding where you are asks Windows for your location; Audio and
 /// Stay Awake too, three tiles fill a row; and Lyrics, Notifications, AI stats, Cleaner, Spotless and
 /// Magnify wait to be asked for.
-pub(crate) const CATALOG: [Entry; 14] = [
+pub(crate) const CATALOG: [Entry; 15] = [
     Entry::new::<calendar::State>("calendar", "Calendar", true)
         .about(
             Category::Focus,
@@ -41,6 +41,12 @@ pub(crate) const CATALOG: [Entry; 14] = [
         Icon::Search,
         "Open apps and Breve's commands from the keyboard",
         None,
+    ),
+    Entry::new::<switcher::State>("switcher", "Window switcher", true).about(
+        Category::System,
+        Icon::Copy,
+        "Alt+Tab as a grid of live thumbnails of every window",
+        Some("Takes Alt+Tab from Windows"),
     ),
     Entry::new::<weather::State>("weather", "Weather", false)
         .about(
