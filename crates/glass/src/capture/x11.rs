@@ -94,8 +94,8 @@ fn to_bgra(data: &[u8], masks: (u32, u32, u32), big_endian: bool) -> Result<Vec<
     };
     let scale = |value: u32, (_, max): (u32, u32)| (value * 255 / max.max(1)) as u8;
     let mut out = Vec::with_capacity(data.len());
-    for pixel in data.chunks_exact(4) {
-        let bytes = [pixel[0], pixel[1], pixel[2], pixel[3]];
+    let (pixels, _) = data.as_chunks::<4>();
+    for bytes in pixels.iter().copied() {
         let value = if big_endian {
             u32::from_be_bytes(bytes)
         } else {

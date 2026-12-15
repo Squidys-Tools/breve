@@ -64,8 +64,9 @@ pub(super) fn convert(
     for row in 0..height_px {
         let source_row = if y_invert { height_px - 1 - row } else { row };
         let line = &bytes[source_row * stride_bytes..][..width_px * 4];
-        for chunk in line.chunks_exact(4) {
-            bgra.extend_from_slice(&pixel([chunk[0], chunk[1], chunk[2], chunk[3]]));
+        let (pixels, _) = line.as_chunks::<4>();
+        for chunk in pixels {
+            bgra.extend_from_slice(&pixel(*chunk));
         }
     }
     Ok(Image {
