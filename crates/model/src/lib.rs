@@ -59,7 +59,6 @@ pub mod pdf_image;
 pub mod pdf_place;
 pub mod player;
 pub mod ring_menu;
-pub mod screenshot;
 pub mod selection;
 pub mod sessions;
 pub mod size_search;

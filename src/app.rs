@@ -1,6 +1,6 @@
 //! The app's wiring: opening the island, and connecting the threads and the tray icon to it.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use gpui::{App, Application, Bounds, Context, point, prelude::*, px, size};
@@ -16,7 +16,7 @@ use crate::win32::inbox::Delivery;
 use crate::win32::sendto;
 use crate::{
     Island, Mode, app_icon, autostart, command, config, glance, headset, install, log, look,
-    migrate, screenshot, state, update, win32,
+    migrate, state, update, win32,
 };
 
 use model::edge::EdgeZone;
@@ -113,7 +113,6 @@ impl Island {
             Setting::Autostart
             | Setting::SendTo
             | Setting::Clipboard
-            | Setting::Screenshots
             | Setting::VolumeHud
             | Setting::LockHud
             | Setting::Updates
@@ -209,16 +208,6 @@ pub fn run() {
         persistence.ledge.len(),
         saved_stash.ledge.len()
     ));
-    let parked = (persistence.writer.is_some()).then(|| {
-        (persistence.ledge.items().iter())
-            .chain(saved_stash.ledge.items())
-            .map(|item| item.path.clone())
-            .collect()
-    });
-    // Beside the clipboard's folder; no watcher, no screenshots.
-    let screenshots = (config.clipboard.as_deref())
-        .and_then(Path::parent)
-        .map(|dir| screenshot::start(dir.join("screenshots"), parked));
     let app = Application::new().with_assets(crate::icons::Assets);
     app.run(move |cx: &mut App| {
         let display = cx.primary_display();
@@ -415,19 +404,8 @@ pub fn run() {
         if let Some(files) = config.transform.clone() {
             crate::transform::open(cx, &island, files);
         }
-        let (shots, saved) = match screenshots {
-            Some((shots, saved)) => (shots, Some(saved)),
-            None => (async_channel::bounded(1).0, None),
-        };
-        if let Some(events) = crate::clipboard::start(config.clipboard.clone(), shots) {
+        if let Some(events) = crate::clipboard::start(config.clipboard.clone()) {
             crate::clipboard::palette::listen(cx, events);
-        }
-        if let Some(saved) = saved {
-            // A screenshot was saved: park it and open the notch, as for Send to.
-            forward(cx, &island, saved, |island, path, cx| {
-                log(&format!("screenshot {}", path.display()));
-                island.on_sent(vec![path], cx);
-            });
         }
 
         // Real input: the global mouse hook reports jiggles, the top edge and button releases.

@@ -33,8 +33,6 @@ section) and links to the source and this help. *Quit Breve* is under General.
   `%APPDATA%\Microsoft\Windows\SendTo`). Sending files to Breve parks them on the [ledge](ledge.md) and opens
   the notch, whether Breve is running or not. Off until you turn it on.
 - **Clipboard history** and how long it is kept; see [Clipboard history](clipboard-history.md).
-- **Screenshots to the ledge** parks each Win+Shift+S capture on the ledge; see [Screenshots](ledge.md#screenshots).
-  On until you turn it off. Saved in `HKCU\Software\breve\Screenshots`.
 - **Quick convert** opens a ring of conversions for the files selected in Explorer when you press its shortcut,
   Alt+F unless you change it beside the switch; see [Quick convert](quick-convert.md). Off until you turn it on.
 - **Volume HUD** lets Breve take the volume keys; see [HUDs](huds.md).
