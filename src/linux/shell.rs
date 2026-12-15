@@ -107,7 +107,10 @@ pub fn exe_description(_exe: &Path) -> Option<String> {
     None
 }
 
-pub fn bring_to_front(_hwnd: HWND) {}
+/// On X11 a palette asks for the keyboard; Wayland's popups have it already.
+pub fn bring_to_front(hwnd: HWND) {
+    super::window::apply_focus_styles(hwnd);
+}
 
 /// No file dialog on Linux yet: nothing is picked.
 pub fn pick_files() -> Vec<PathBuf> {

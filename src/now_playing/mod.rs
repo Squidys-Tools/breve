@@ -7,7 +7,7 @@
 mod art;
 #[cfg(target_os = "linux")]
 #[path = "../linux/now_playing/art.rs"]
-mod art;
+pub(crate) mod art;
 mod bars;
 mod buttons;
 pub(crate) mod floating;

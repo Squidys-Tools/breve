@@ -1,5 +1,6 @@
-//! The interface's icons: Hugeicons' free set (MIT, `assets/icons/LICENSE.md`), built into the exe
-//! and drawn by GPUI as SVG masks in the colour each use gives.
+//! The interface's icons: Lunicons (https://lunicons.app, `assets/icons/LICENSE.md`), built into
+//! the exe and drawn by GPUI as SVG masks in the colour each use gives. Outline style but the
+//! media controls, which are solid.
 
 use std::borrow::Cow;
 

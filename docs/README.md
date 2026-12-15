@@ -14,6 +14,7 @@
 - [Transform](./user/transform.md): compress, convert, resize, trim
 - [Quick convert](./user/quick-convert.md): a shortcut opens a ring of conversions for Explorer's selection
 - [App launcher](./user/launcher.md): Alt+Space opens apps and Breve's commands
+- [Lock screen](./user/lock-screen.md): `breve --lock` on Linux, the clock and the player over a locked session
 - [Tray icon and settings](./user/settings.md): the menu, start with Windows, Send to, updates
 
 ---
@@ -39,6 +40,7 @@ not explain. Most code changes need no internal doc change. Follow the
 - [HUDs](./internals/huds.md)
 - [Glance](./internals/glance.md)
 - [Linux](./internals/linux.md): Wayland's layer surfaces and what changes from Win32
+- [Lock screen](./internals/lock-screen.md): why breve is the locker, and what keeps that safe
 - [Kits](./internals/kits.md): the framework small features are built on
 - [App launcher](./internals/launcher.md)
 - [The Kits page](./internals/kit-page.md)

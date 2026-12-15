@@ -169,6 +169,7 @@ impl Menu {
             | Item::Player(_)
             | Item::Clipboard
             | Item::Launcher
+            | Item::Lock
             | Item::Settings
             | Item::Update(_)
             | Item::Quit => item.label(),
@@ -182,6 +183,7 @@ impl Menu {
             Item::Show
             | Item::Stash
             | Item::Player(_)
+            | Item::Lock
             | Item::Settings
             | Item::Kit(_)
             | Item::Update(_)
@@ -250,6 +252,7 @@ impl Menu {
             Item::Player(_) => (Hand::Back, TrayEvent::Player),
             Item::Clipboard => (Hand::Keep, TrayEvent::Clipboard(previous)),
             Item::Launcher => (Hand::Keep, TrayEvent::Launcher(previous)),
+            Item::Lock => (Hand::Back, TrayEvent::Lock),
             Item::Settings => (Hand::Back, TrayEvent::OpenSettings),
             Item::Kit(at) => {
                 let Some((kit, line)) = self.kits.get(at) else {

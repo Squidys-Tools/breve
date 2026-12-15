@@ -2,8 +2,9 @@
 
 Keep this honest: remove a gap you close, add one you find and leave.
 
-- **Linux.** The island runs on Wayland compositors with `wlr-layer-shell` only: no X11 or GNOME window yet, and
-  no jiggle, since Wayland shows no app a drag outside its own windows. The notch also reveals over a fullscreen
+- **Linux.** On X11 (GNOME through XWayland, X sessions) the island hangs from the very top of the first
+  display, where GNOME's top bar also is (GPUI's X11 displays have no work area), and has no glass and no
+  clipboard history; it is tested under Xvfb with Openbox only, not GNOME. Everywhere there is no jiggle, since Wayland shows no app a drag outside its own windows. The notch also reveals over a fullscreen
   app. The notch's right-click menu opens under the notch rather than at the pointer. The tray icon's native
   menu leaves out the kits' lines. A file dragged off the ledge stays on it, since Wayland never says whether
   the target took it. Floating windows (the stash, the player) open where they are made and can't be moved yet.
@@ -23,6 +24,17 @@ Keep this honest: remove a gap you close, add one you find and leave.
   (PulseAudio's or PipeWire's) and also shows changes made by other apps; there is no lock-key or
   brightness HUD. Battery, power-saver and Bluetooth glances are tested against stand-in UPower,
   power-profiles-daemon and BlueZ services, not real hardware.
+- **Lock screen** (Linux, `breve --lock`). Compositors with `ext-session-lock-v1` only (Sway, Hyprland, niri,
+  river, labwc, COSMIC); not GNOME or KDE. Tested live on a headless Sway with one and two outputs, one of them
+  scaled, and a fake MPRIS player; not on real hardware, other compositors, a laptop lid, fingerprint or other
+  PAM prompts (only the password is answered), or a keyboard layout besides US. Starting it from the tray icon's
+  menu, `--do lock` and logind's `Lock` signal (tested against a stand-in logind, not a real one) all work; a
+  suspend isn't a trigger (breve takes no logind inhibitor, so the screen may not be covered before sleep). The player shows only its card (no lyrics, queue or Pomodoro and Stay Awake
+  cards, which Droppy's lock screen has); the file dialog behind *Choose…* is GPUI's (the desktop portal) and was not exercised on the headless
+  Sway here, a video costs about half a core on two screens while playing and has no sound, a gradient
+  doesn't animate, and the dimming is one strength for the whole screen; the clock is 24-hour and English; the pointer is the compositor's default. The password is held in a
+  `String` that is overwritten when cleared but not locked in memory. If breve dies while locked the session stays
+  locked, as the protocol says; another locker (or `breve --lock` from a VT) takes over.
 - **Jiggle.** Real jiggle thresholds are untuned (tested only with synthetic input). The ledge takes files only,
   by choice: a jiggled text or link drag still opens the stash (the hook can't tell what is being dragged), the
   drop target refuses the payload at once, the stash closes itself, and further jiggles of that drag are ignored
@@ -135,7 +147,9 @@ Keep this honest: remove a gap you close, add one you find and leave.
 - **Transform.** ImageMagick's and oxipng's builds link the Visual C++ runtime (`vcruntime140.dll`,
   `vcomp140.dll`), so a PC without it can't run the image actions (FFmpeg and pdfium don't need it). Writing HEIC
   needs FFmpeg too. A video keeps its main picture and its sound: subtitles, data tracks and cover art are
-  dropped. An animated GIF or WebP comes out as its first frame.
+  dropped. An animated GIF or WebP comes out as its first frame. On Linux the tools are their own Linux
+  builds (FFmpeg 6.1.1 rather than 9.0.2, ImageMagick's AppImage), downloaded through the system's `curl`;
+  their downloads and unpacking are tested, the conversions themselves only on Windows.
 - **Compress PDF** leaves alone the pictures it can't re-encode without changing them: black-and-white scans
   (CCITT, JBIG2), JPEG 2000, CMYK that isn't an Adobe-style JPEG, pictures under 8 bits a component, image
   masks, and pictures with a colour-key mask. A PDF that is mostly text or vector art only has its structure
@@ -145,7 +159,7 @@ Keep this honest: remove a gap you close, add one you find and leave.
 - **Idle CPU** is ~1–2% of a core on a busy machine, not close to 0%, and the cause was never found; see
   [Measurements](../operations/measurements.md).
 - **Kits** are compiled into breve: there is no way to load one someone else built. Unlike Droppy's, none can
-  show on the lock screen: Windows lets no app draw there. Options are switches and choices only, no text.
+  show on the lock screen: Windows lets no app draw there, and on Linux the lock screen is breve's own and shows the player only. Options are switches and choices only, no text.
 - **Updates.** A nightly trusts what it downloads over HTTPS from the GitHub release, and the `SHA256SUMS` beside
   it comes from the same release: nothing is signed, so a tampered release would be installed. The check thread
   sleeps 4 hours at a time, so after the PC sleeps the next check can come late.
