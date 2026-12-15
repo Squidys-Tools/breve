@@ -158,6 +158,7 @@ impl Progress {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_paths::host;
 
     #[test]
     fn progress_waits_out_the_quiet_then_speaks_only_on_whole_percents() {
@@ -189,30 +190,26 @@ mod tests {
     }
 
     fn first(source: &str, is_dir: bool, n: usize) -> Vec<PathBuf> {
-        zip_paths(Path::new(source), is_dir)
-            .unwrap()
-            .take(n)
-            .collect()
+        zip_paths(&host(source), is_dir).unwrap().take(n).collect()
     }
 
     #[test]
-    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn a_file_is_zipped_beside_itself_without_its_extension() {
         assert_eq!(
             first(r"C:\work\report.pdf", false, 3),
             [
-                PathBuf::from(r"C:\work\report.zip"),
-                PathBuf::from(r"C:\work\report (2).zip"),
-                PathBuf::from(r"C:\work\report (3).zip"),
+                host(r"C:\work\report.zip"),
+                host(r"C:\work\report (2).zip"),
+                host(r"C:\work\report (3).zip"),
             ]
         );
         assert_eq!(
             first(r"C:\work\a.tar.gz", false, 1),
-            [PathBuf::from(r"C:\work\a.tar.zip")]
+            [host(r"C:\work\a.tar.zip")]
         );
         assert_eq!(
             first(r"C:\work\.env", false, 1),
-            [PathBuf::from(r"C:\work\.env.zip")]
+            [host(r"C:\work\.env.zip")]
         );
     }
 
@@ -221,8 +218,8 @@ mod tests {
         assert_eq!(
             first(r"C:\work\v1.2 photos", true, 2),
             [
-                PathBuf::from(r"C:\work\v1.2 photos.zip"),
-                PathBuf::from(r"C:\work\v1.2 photos (2).zip"),
+                host(r"C:\work\v1.2 photos.zip"),
+                host(r"C:\work\v1.2 photos (2).zip"),
             ]
         );
     }
@@ -230,90 +227,77 @@ mod tests {
     #[test]
     fn a_zip_of_a_zip_does_not_name_itself() {
         // `a.zip` is the source, so the first free candidate is the numbered one.
-        let source = Path::new(r"C:\work\a.zip");
+        let source = &host(r"C:\work\a.zip");
         let free = zip_paths(source, false).unwrap().find(|p| p != source);
-        assert_eq!(free, Some(PathBuf::from(r"C:\work\a (2).zip")));
+        assert_eq!(free, Some(host(r"C:\work\a (2).zip")));
     }
 
     #[test]
     fn the_names_run_out() {
-        let names = zip_paths(Path::new(r"C:\work\x.txt"), false).unwrap();
+        let source = host(r"C:\work\x.txt");
+        let names = zip_paths(&source, false).unwrap();
         assert_eq!(names.count(), MAX_TRIES as usize);
     }
 
     #[test]
-    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn a_drive_root_has_nowhere_to_put_a_zip() {
-        assert!(zip_paths(Path::new(r"C:\"), true).is_none());
+        assert!(zip_paths(&host(r"C:\"), true).is_none());
     }
 
     #[test]
     fn a_zip_extracts_to_a_folder_named_after_it() {
-        let names: Vec<_> = (extract_paths(Path::new(r"C:\work\photos.v2.zip")).unwrap())
+        let names: Vec<_> = (extract_paths(&host(r"C:\work\photos.v2.zip")).unwrap())
             .take(2)
             .collect();
         assert_eq!(
             names,
-            [
-                PathBuf::from(r"C:\work\photos.v2"),
-                PathBuf::from(r"C:\work\photos.v2 (2)")
-            ]
+            [host(r"C:\work\photos.v2"), host(r"C:\work\photos.v2 (2)")]
         );
     }
 
     #[test]
-    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn new_folders_are_numbered_as_explorer_numbers_them() {
-        let names: Vec<_> = new_folder_paths(Path::new(r"C:\work")).take(3).collect();
+        let names: Vec<_> = new_folder_paths(&host(r"C:\work")).take(3).collect();
         assert_eq!(
             names,
             [
-                PathBuf::from(r"C:\work\New folder"),
-                PathBuf::from(r"C:\work\New folder (2)"),
-                PathBuf::from(r"C:\work\New folder (3)"),
+                host(r"C:\work\New folder"),
+                host(r"C:\work\New folder (2)"),
+                host(r"C:\work\New folder (3)"),
             ]
         );
     }
 
     #[test]
-    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn entries_use_forward_slashes() {
         assert_eq!(
-            entry_name(Path::new(r"photos\2024\a.jpg")).as_deref(),
+            entry_name(&host(r"photos\2024\a.jpg")).as_deref(),
             Some("photos/2024/a.jpg")
         );
         assert_eq!(
-            entry_name(Path::new("report.pdf")).as_deref(),
+            entry_name(&host("report.pdf")).as_deref(),
             Some("report.pdf")
         );
     }
 
     #[test]
-    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn entries_never_climb_out() {
-        assert_eq!(entry_name(Path::new(r"..\secret")), None);
-        assert_eq!(entry_name(Path::new(r"C:\abs")), None);
-        assert_eq!(entry_name(Path::new("")), None);
+        assert_eq!(entry_name(&host(r"..\secret")), None);
+        assert_eq!(entry_name(&host(r"C:\abs")), None);
+        assert_eq!(entry_name(&host("")), None);
     }
 
     #[test]
-    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn extracted_entries_land_inside_their_folder() {
         let lands = |name: &str| entry_path(name);
-        assert_eq!(lands("a.txt"), Some(PathBuf::from("a.txt")));
-        assert_eq!(
-            lands("photos/2024/b.jpg"),
-            Some(PathBuf::from(r"photos\2024\b.jpg"))
-        );
-        assert_eq!(lands(r"photos\b.jpg"), Some(PathBuf::from(r"photos\b.jpg")));
-        assert_eq!(lands("photos/"), Some(PathBuf::from("photos")));
-        assert_eq!(lands("./a/./b"), Some(PathBuf::from(r"a\b")));
-        assert_eq!(
-            lands("v1.2 notes.txt"),
-            Some(PathBuf::from("v1.2 notes.txt"))
-        );
-        assert_eq!(lands("console.log"), Some(PathBuf::from("console.log")));
-        assert_eq!(lands("COM10.txt"), Some(PathBuf::from("COM10.txt")));
+        assert_eq!(lands("a.txt"), Some(host("a.txt")));
+        assert_eq!(lands("photos/2024/b.jpg"), Some(host(r"photos\2024\b.jpg")));
+        assert_eq!(lands(r"photos\b.jpg"), Some(host(r"photos\b.jpg")));
+        assert_eq!(lands("photos/"), Some(host("photos")));
+        assert_eq!(lands("./a/./b"), Some(host(r"a\b")));
+        assert_eq!(lands("v1.2 notes.txt"), Some(host("v1.2 notes.txt")));
+        assert_eq!(lands("console.log"), Some(host("console.log")));
+        assert_eq!(lands("COM10.txt"), Some(host("COM10.txt")));
     }
 
     #[test]

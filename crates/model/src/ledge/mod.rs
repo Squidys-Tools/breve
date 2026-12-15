@@ -221,19 +221,21 @@ pub fn parse(text: &str) -> Vec<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_paths::host;
 
     fn paths(list: &[&str]) -> Vec<PathBuf> {
-        list.iter().map(PathBuf::from).collect()
+        crate::test_paths::hosts(list)
     }
 
     /// Stat answers as the background read returns them: `(path, is_dir, size)`.
     fn resolved(list: &[(&str, bool)]) -> Vec<(PathBuf, bool, Option<u64>)> {
         list.iter()
-            .map(|(p, d)| (PathBuf::from(p), *d, Some(2_400_000)))
+            .map(|(p, d)| (host(p), *d, Some(2_400_000)))
             .collect()
     }
 
     #[test]
+    #[cfg(windows)]
     fn add_skips_duplicates_even_with_different_case() {
         let mut ledge = Ledge::default();
         assert_eq!(
@@ -248,11 +250,25 @@ mod tests {
     }
 
     #[test]
+    #[cfg(not(windows))]
+    fn another_case_is_another_file() {
+        let mut ledge = Ledge::default();
+        assert_eq!(
+            ledge
+                .add(paths(&[r"C:\a\Photo.PNG", r"C:\a\photo.png"]))
+                .len(),
+            2
+        );
+        assert!(!ledge.remove_path(&host(r"C:\a\PHOTO.png")));
+    }
+
+    #[test]
+    #[cfg(windows)]
     fn duplicates_are_found_across_accented_case_too() {
         let mut ledge = Ledge::default();
         ledge.add(paths(&[r"C:\Users\Élodie\a.txt"]));
         assert_eq!(ledge.add(paths(&[r"C:\Users\élodie\A.TXT"])).len(), 0);
-        assert!(ledge.remove_path(Path::new(r"c:\users\éLODIE\a.txt")));
+        assert!(ledge.remove_path(&host(r"c:\users\éLODIE\a.txt")));
     }
 
     #[test]
@@ -284,11 +300,10 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn a_late_stat_for_a_chip_that_left_is_ignored() {
         let mut ledge = Ledge::default();
         ledge.add(paths(&[r"C:\a.txt", r"C:\b"]));
-        ledge.remove_path(Path::new(r"C:\a.txt"));
+        ledge.remove_path(&host(r"C:\a.txt"));
         assert_eq!(
             ledge.resolve_kinds(resolved(&[(r"C:\a.txt", false), (r"C:\b", true)])),
             1
@@ -308,24 +323,22 @@ mod tests {
         ledge.add(paths(&[r"C:\dir"]));
         ledge.resolve_kinds(resolved(&[(r"C:\dir", true)]));
         // A duplicate drop adds nothing, so nothing is re-statted or sent back to Unknown.
-        assert!(ledge.add(paths(&[r"C:\DIR"])).is_empty());
+        assert!(ledge.add(paths(&[r"C:\dir"])).is_empty());
         assert_eq!(ledge.items()[0].kind, Kind::Dir);
     }
 
     #[test]
-    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn remove_by_index_and_by_path() {
         let mut ledge = Ledge::default();
         ledge.add(paths(&[r"C:\a.txt", r"C:\b.txt", r"C:\c.txt"]));
         assert_eq!(ledge.remove(1).unwrap().name(), "b.txt");
         assert!(ledge.remove(9).is_none());
-        assert!(ledge.remove_path(Path::new(r"c:\C.TXT")));
-        assert!(!ledge.remove_path(Path::new(r"C:\nope.txt")));
+        assert!(ledge.remove_path(&host(r"C:\c.txt")));
+        assert!(!ledge.remove_path(&host(r"C:\nope.txt")));
         assert_eq!(ledge.len(), 1);
     }
 
     #[test]
-    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn prune_drops_only_missing_files() {
         let mut ledge = Ledge::default();
         ledge.add(paths(&[r"C:\keep.txt", r"C:\gone.txt"]));
@@ -335,7 +348,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn picking_turns_a_click_into_a_pick_until_let_go() {
         let mut ledge = Ledge::default();
         ledge.add(paths(&[r"C:\a.txt", r"C:\b.txt", r"C:\c.txt"]));
@@ -382,26 +394,44 @@ mod tests {
         assert!(ledge.is_empty());
     }
 
+    /// Each path as the host writes it, on a line of its own.
+    fn lines(list: &[&str]) -> String {
+        (paths(list).iter())
+            .map(|path| format!("{}\n", path.display()))
+            .collect()
+    }
+
     #[test]
-    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn serialize_and_parse_round_trip() {
         let mut ledge = Ledge::default();
-        ledge.add(paths(&[r"C:\a.txt", r"D:\dir", r"C:\Users\Zoë\b ü.txt"]));
+        let list = [r"C:\a.txt", r"D:\dir", r"C:\Users\Zoë\b ü.txt"];
+        ledge.add(paths(&list));
         let text = serialize(ledge.items());
-        assert_eq!(text, "C:\\a.txt\nD:\\dir\nC:\\Users\\Zoë\\b ü.txt\n");
+        assert_eq!(text, lines(&list));
 
         // A restored ledge is rebuilt with `add`, so a hand-edited file's duplicates collapse.
         let mut back = Ledge::default();
         assert_eq!(back.add(parse(&text)).len(), 3);
         assert_eq!(ledge.items(), back.items());
-        assert_eq!(back.add(parse("C:\\B.TXT\nC:\\b.txt\n")).len(), 1);
+        assert_eq!(
+            back.add(parse(&lines(&[r"C:\b.txt", r"C:\b.txt"]))).len(),
+            1
+        );
     }
 
     #[test]
-    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn parse_skips_blank_junk_and_relative_lines() {
-        let text = "C:\\a.txt\r\n\n  \nnot a path\nrelative\\b.txt\nD:\\b.txt\n";
-        assert_eq!(parse(text), paths(&[r"C:\a.txt", r"D:\b.txt"]));
+        let text = lines(&[
+            r"C:\a.txt",
+            "",
+            "  ",
+            "not a path",
+            r"relative\b.txt",
+            r"D:\b.txt",
+        ]);
+        // A line may end in a carriage return, as a file edited on Windows does.
+        let text = text.replacen('\n', "\r\n", 1);
+        assert_eq!(parse(&text), paths(&[r"C:\a.txt", r"D:\b.txt"]));
     }
 
     /// `C:\` followed by a lone surrogate: a legal file name, but not writable as text.
@@ -428,21 +458,21 @@ mod tests {
                 bytes: None,
             },
             Item {
-                path: PathBuf::from(r"C:\ok.txt"),
+                path: host(r"C:\ok.txt"),
                 kind: Kind::File,
                 bytes: None,
             },
         ];
-        assert_eq!(serialize(&items), "C:\\ok.txt\n");
+        assert_eq!(serialize(&items), lines(&[r"C:\ok.txt"]));
     }
 
     #[test]
     fn a_renamed_file_keeps_its_place() {
         let mut ledge = Ledge::default();
-        ledge.add([PathBuf::from(r"C:\a.jpg"), PathBuf::from(r"C:\b.jpg")]);
-        assert!(ledge.rename(Path::new(r"C:\A.JPG"), PathBuf::from(r"C:\Trip 1.jpg")));
-        assert_eq!(ledge.items()[0].path, PathBuf::from(r"C:\Trip 1.jpg"));
-        assert_eq!(ledge.items()[1].path, PathBuf::from(r"C:\b.jpg"));
-        assert!(!ledge.rename(Path::new(r"C:\gone.jpg"), PathBuf::from(r"C:\x.jpg")));
+        ledge.add([host(r"C:\a.jpg"), host(r"C:\b.jpg")]);
+        assert!(ledge.rename(&host(r"C:\a.jpg"), host(r"C:\Trip 1.jpg")));
+        assert_eq!(ledge.items()[0].path, host(r"C:\Trip 1.jpg"));
+        assert_eq!(ledge.items()[1].path, host(r"C:\b.jpg"));
+        assert!(!ledge.rename(&host(r"C:\gone.jpg"), host(r"C:\x.jpg")));
     }
 }
