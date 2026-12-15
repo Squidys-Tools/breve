@@ -196,6 +196,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn a_file_is_zipped_beside_itself_without_its_extension() {
         assert_eq!(
             first(r"C:\work\report.pdf", false, 3),
@@ -241,6 +242,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn a_drive_root_has_nowhere_to_put_a_zip() {
         assert!(zip_paths(Path::new(r"C:\"), true).is_none());
     }
@@ -260,6 +262,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn new_folders_are_numbered_as_explorer_numbers_them() {
         let names: Vec<_> = new_folder_paths(Path::new(r"C:\work")).take(3).collect();
         assert_eq!(
@@ -273,6 +276,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn entries_use_forward_slashes() {
         assert_eq!(
             entry_name(Path::new(r"photos\2024\a.jpg")).as_deref(),
@@ -285,6 +289,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn entries_never_climb_out() {
         assert_eq!(entry_name(Path::new(r"..\secret")), None);
         assert_eq!(entry_name(Path::new(r"C:\abs")), None);
@@ -292,6 +297,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn extracted_entries_land_inside_their_folder() {
         let lands = |name: &str| entry_path(name);
         assert_eq!(lands("a.txt"), Some(PathBuf::from("a.txt")));

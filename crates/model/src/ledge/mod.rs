@@ -284,6 +284,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn a_late_stat_for_a_chip_that_left_is_ignored() {
         let mut ledge = Ledge::default();
         ledge.add(paths(&[r"C:\a.txt", r"C:\b"]));
@@ -312,6 +313,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn remove_by_index_and_by_path() {
         let mut ledge = Ledge::default();
         ledge.add(paths(&[r"C:\a.txt", r"C:\b.txt", r"C:\c.txt"]));
@@ -323,6 +325,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn prune_drops_only_missing_files() {
         let mut ledge = Ledge::default();
         ledge.add(paths(&[r"C:\keep.txt", r"C:\gone.txt"]));
@@ -332,6 +335,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn picking_turns_a_click_into_a_pick_until_let_go() {
         let mut ledge = Ledge::default();
         ledge.add(paths(&[r"C:\a.txt", r"C:\b.txt", r"C:\c.txt"]));
@@ -379,6 +383,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn serialize_and_parse_round_trip() {
         let mut ledge = Ledge::default();
         ledge.add(paths(&[r"C:\a.txt", r"D:\dir", r"C:\Users\Zoë\b ü.txt"]));
@@ -393,16 +398,29 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn parse_skips_blank_junk_and_relative_lines() {
         let text = "C:\\a.txt\r\n\n  \nnot a path\nrelative\\b.txt\nD:\\b.txt\n";
         assert_eq!(parse(text), paths(&[r"C:\a.txt", r"D:\b.txt"]));
     }
 
+    /// `C:\` followed by a lone surrogate: a legal file name, but not writable as text.
+    #[cfg(windows)]
+    fn not_utf8() -> std::ffi::OsString {
+        use std::os::windows::ffi::OsStringExt;
+        std::ffi::OsString::from_wide(&[0x43, 0x3A, 0x5C, 0xD800])
+    }
+
+    /// `/` followed by a byte that starts no UTF-8 sequence.
+    #[cfg(unix)]
+    fn not_utf8() -> std::ffi::OsString {
+        use std::os::unix::ffi::OsStringExt;
+        std::ffi::OsString::from_vec(vec![b'/', 0xFF])
+    }
+
     #[test]
     fn serialize_skips_a_path_that_is_not_utf8() {
-        use std::os::windows::ffi::OsStringExt;
-        // `C:\` followed by a lone surrogate: a legal file name, but not writable as text.
-        let weird = PathBuf::from(std::ffi::OsString::from_wide(&[0x43, 0x3A, 0x5C, 0xD800]));
+        let weird = PathBuf::from(not_utf8());
         let items = [
             Item {
                 path: weird,

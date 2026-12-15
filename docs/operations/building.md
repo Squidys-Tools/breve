@@ -12,6 +12,10 @@ scripts/check.ps1          # fmt, clippy, the full test suite and structure: the
 
 A cold build of GPUI takes about 10 minutes in a fresh worktree.
 
+On Linux, the app is not ported yet: the workspace builds and its tests run, which is what CI's `linux` job
+checks. `rust-toolchain.toml` names the Windows GNU channel, which rustup refuses there, so override it:
+`RUSTUP_TOOLCHAIN=stable cargo test --workspace`. Tests that use Windows paths are ignored on Linux.
+
 ## What you need
 
 - **rustup's `cargo` first on `PATH`.** A standalone Rust install (such as an MSVC one) ignores

@@ -196,6 +196,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn a_row_is_titled_by_its_first_line_or_what_it_is() {
         let title = |c: &Content| title(c, c.kind());
         let text = |s: &str| Content::Text(s.into());
@@ -221,6 +222,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn each_kind_has_its_own_facts() {
         let details = |c: Content| details(&c, c.kind());
         let text = |s: &str| Content::Text(s.into());
@@ -292,6 +294,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "Windows paths")]
     fn search_finds_text_file_names_apps_and_kinds() {
         let entry = |content, app: Option<&str>| Entry {
             id: 1,
