@@ -103,9 +103,10 @@ impl State {
         };
         let (_, area, scale) = display;
         let at = cursor.unwrap_or(((area.left + area.right) / 2, (area.top + area.bottom) / 2));
+        let edge = self.lens.get().diameter() / 2.0;
         let start = point(
-            px((at.0 - area.left) as f32 / scale),
-            px((at.1 - area.top) as f32 / scale),
+            px(((at.0 - area.left) as f32 / scale).max(edge)),
+            px(((at.1 - area.top) as f32 / scale).max(edge)),
         );
         // Before the glass's window is up, so the picture has nothing of ours in it.
         let shot = match os::screen::read(area) {
