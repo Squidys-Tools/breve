@@ -2,7 +2,8 @@
 
 The open notch's third page, after Droppy's, is a grid of small kits: click the grid icon in the capsule under the
 open notch, or swipe sideways past the [ledge](ledge.md) (see [The notch](notch.md)). The kits come in one
-after another as the page turns.
+after another as the page turns. The page grows with them up to two rows; past that it keeps its size and
+scrolls, with a peek of the next row showing.
 
 - **Calendar**: today, its week number and the month. The arrows look at other months; click the date to come
   back to this one.
@@ -44,9 +45,10 @@ after another as the page turns.
 
 ## Choosing them
 
-Click **Edit** at the top of the Kits page. The kits dim and stop taking clicks: drag one onto another to
-move it there, click the **−** in its corner to take it out, and click a dashed tile at the end to add that
-kit. **Done**, or turning the page, ends editing. With every kit off the page says so and offers **Add
+With the Kits page up, click its grid icon in the capsule again: it reads **Done** while you edit. The kits dim
+and stop taking clicks: drag one onto another to move it there, click the **−** in its corner to take it out,
+and click a dashed tile at the end to add that kit. **Kit Store**, the last tile, opens the store below.
+**Done**, or turning the page, ends editing. With every kit off the page says so and offers **Add
 kits**. Calendar, Focus mode, System stats and the app launcher are on to begin with. Saved in `HKCU\Software\breve\Widgets`.
 
 ## The Kit Store

@@ -30,7 +30,7 @@ mod weather;
 use std::any::Any;
 use std::path::PathBuf;
 
-use gpui::{AnyElement, Context, MouseDownEvent, Window};
+use gpui::{AnyElement, Context, MouseDownEvent, ScrollHandle, Window, point, px};
 
 pub(crate) use catalog::{CATALOG, Category, Entry};
 pub(crate) use peek_line::PeekLine;
@@ -178,6 +178,8 @@ pub struct State {
     edit: Spring,
     /// 0 to 100 as the page comes on screen, the tiles following it in one after another.
     reveal: Spring,
+    /// The page's rows, once there are more than it shows at a time.
+    scroll: ScrollHandle,
 }
 
 impl Default for State {
@@ -197,6 +199,7 @@ impl Default for State {
             editing: false,
             edit: Spring::new(0.0, SpringConfig::ISLAND),
             reveal: Spring::new(FULL, REVEAL),
+            scroll: ScrollHandle::new(),
         }
     }
 }
@@ -330,6 +333,7 @@ impl State {
     pub(crate) fn shown(&mut self, cx: &mut Context<Island>) {
         self.reveal = Spring::new(0.0, REVEAL);
         self.reveal.set_target(FULL);
+        self.scroll.set_offset(point(px(0.0), px(0.0)));
         for (entry, kit) in CATALOG.iter().zip(&mut self.kits) {
             if self.lineup.contains(entry.id) {
                 kit.shown(cx);
@@ -349,7 +353,11 @@ impl State {
         (self.kits.iter_mut()).fold(page, |moving, kit| kit.step(dt) | moving)
     }
 
-    fn set_editing(&mut self, editing: bool) -> Option<Effect> {
+    pub(crate) fn editing(&self) -> bool {
+        self.editing
+    }
+
+    pub(crate) fn set_editing(&mut self, editing: bool) -> Option<Effect> {
         log(&format!("kits editing {editing}"));
         self.editing = editing;
         self.edit.set_target(if editing { FULL } else { 0.0 });

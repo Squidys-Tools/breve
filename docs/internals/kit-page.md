@@ -8,12 +8,20 @@ Decisions behind [Kits](../user/kits.md). Each card is a [kit](kits.md) in
   only), the ledge, the kits and the settings (`src/island/pager.rs`, rules in `model::pager`), and the
   capsule always hangs under it, so there is always a way to another page. `OpenCause::page` picks the first:
   a drag, a drop or *Show ledge* is about the ledge, a look opens on Home, which is never empty.
-- **The Kits page is a wrapped grid** (`src/kits/page.rs`, rules in `model::kit_grid`): tiles in rows
-  no wider than 700 px, evened out, so the open notch never grows past a monitor the way one row of six did. Turning
-  to it springs a reveal from 0 that staggers the tiles in; edit mode is a second spring that dims the cards and
-  grows the badges. Editing covers each card so a press drags it (GPUI's `on_drag`) instead of using it, and it
-  ends whenever the page is turned away from. Each page has its own
-  size, so the open notch's width comes from `size_for` as its height does, and `retarget` springs both.
+- **The Kits page is a column grid** (`src/kits/page.rs`, rules in `model::kit_grid`): a card takes 3, 4 or 5
+  columns of a 64 px pitch (184, 248, 312 px), whatever width it asks for, so rows line up and fill without a
+  card's own number deciding the notch's shape. Rows hold at most 8 columns and break in lineup order, never
+  back-filled, so what you drag is what you read. Free width in a row is split to both sides. The page grows to
+  two rows and then keeps its size and scrolls (a peek of the next row says so), so a long lineup can't push the
+  notch past a monitor. The vertical wheel scrolls it; sideways still turns the page. Turning to it springs a
+  reveal from 0 that staggers the tiles in; edit mode is a second spring that dims the cards and grows the
+  badges. Editing covers each card so a press drags it (GPUI's `on_drag`) instead of using it, and it ends
+  whenever the page is turned away from. Each page has its own size, so the open notch's width comes from
+  `size_for` as its height does, and `retarget` springs both.
+- **Edit lives in the capsule.** The page has no header strip: pressing the Kits button while its page is up
+  toggles editing, and the button reads *Done* until it ends. A strip for one pill cost a quarter of a
+  one-row page's height, and widening the capsule's glass pane for a button beside it touches every backend.
+  The Kit Store is the last tile while editing. Dragging to a row scrolled out of sight is not supported.
 - **The page capsule hangs below the notch, outside it.** The window grows by a strip under the notch for it,
   sprung out from under the notch and back, and its region and compositor glass take a second rounded pane
   (`win32::Capsule`, `Backdrop::capsule`). The window takes a new size a frame after it is asked for, so the

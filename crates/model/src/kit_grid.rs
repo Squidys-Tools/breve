@@ -1,51 +1,53 @@
-//! The Kits page's grid, after Droppy's: every kit that is on, as tiles in rows no wider
-//! than the page allows, and the stagger the tiles come in with when the page is turned to.
+//! The Kits page's grid, after Droppy's: every kit that is on, as a tile that is a whole number
+//! of columns wide, in rows of at most [`COLUMNS`], and the stagger the tiles come in with when
+//! the page is turned to.
 
 use std::ops::Range;
 
-/// The tiles of `widths`, in order, as rows no wider than `max` with `gap` between tiles. As few
-/// rows as greedy filling needs, but evened out, so four tiles sit two and two rather than three
-/// and one. A tile wider than `max` has a row to itself.
-pub fn rows(widths: &[f32], max: f32, gap: f32) -> Vec<Range<usize>> {
-    let greedy = greedy(widths, max, gap);
-    let count = greedy.len();
-    if count < 2 {
-        return greedy;
-    }
-    let per_row = widths.len().div_ceil(count);
-    let even: Vec<_> = (0..widths.len())
-        .step_by(per_row)
-        .map(|start| start..(start + per_row).min(widths.len()))
-        .collect();
-    let fits = |row: &Range<usize>| row.len() == 1 || width(&widths[row.clone()], gap) <= max;
-    if even.len() == count && even.iter().all(fits) {
-        even
-    } else {
-        greedy
-    }
+/// One column and the gap after it. Cards are 3, 4 or 5 columns wide, so rows line up whatever
+/// they hold.
+pub const PITCH: f32 = 64.0;
+/// Between tiles, across and down.
+pub const GAP: f32 = 8.0;
+/// The most columns in a row; past that a page scrolls rather than grows.
+pub const COLUMNS: usize = 8;
+/// How many rows the page grows to before it scrolls.
+pub const VISIBLE_ROWS: usize = 2;
+
+/// How many columns a card `width` wide needs.
+pub fn span(width: f32) -> usize {
+    (((width + GAP) / PITCH).ceil() as usize).max(1)
 }
 
-/// How wide tiles of `widths` are side by side, `gap` apart.
-pub fn width(widths: &[f32], gap: f32) -> f32 {
-    widths.iter().sum::<f32>() + widths.len().saturating_sub(1) as f32 * gap
+/// How wide a tile of `columns` is.
+pub fn span_width(columns: usize) -> f32 {
+    columns as f32 * PITCH - GAP
 }
 
-fn greedy(widths: &[f32], max: f32, gap: f32) -> Vec<Range<usize>> {
+/// The tiles of `spans`, in order, as rows of at most `columns`: each goes on the row it fits, else
+/// starts the next, so the order you set is the order you read. A tile wider than a row has one to
+/// itself.
+pub fn rows(spans: &[usize], columns: usize) -> Vec<Range<usize>> {
     let mut rows = Vec::new();
     let mut start = 0;
-    let mut used = 0.0;
-    for (at, w) in widths.iter().enumerate() {
-        if at > start && used + gap + w > max {
+    let mut used = 0;
+    for (at, span) in spans.iter().enumerate() {
+        if at > start && used + span > columns {
             rows.push(start..at);
             start = at;
-            used = 0.0;
+            used = 0;
         }
-        used += if at > start { gap + w } else { *w };
+        used += span;
     }
-    if start < widths.len() {
-        rows.push(start..widths.len());
+    if start < spans.len() {
+        rows.push(start..spans.len());
     }
     rows
+}
+
+/// How wide the tiles of `spans` are side by side.
+pub fn row_width(spans: &[usize]) -> f32 {
+    span_width(spans.iter().sum())
 }
 
 /// Each tile starts this much of the reveal after the one before it, at most.
@@ -73,34 +75,33 @@ mod tests {
     use super::*;
 
     #[test]
-    fn tiles_fill_rows_and_even_them_out() {
-        let tiles = [200.0; 4];
-        assert_eq!(rows(&tiles, 700.0, 10.0), [0..2, 2..4], "two and two");
-        assert_eq!(rows(&tiles[..3], 700.0, 10.0).len(), 1, "three fit in one");
-        assert_eq!(rows(&[200.0; 5], 700.0, 10.0), [0..3, 3..5]);
-        assert_eq!(rows(&[], 700.0, 10.0), Vec::<Range<usize>>::new());
+    fn a_card_takes_the_columns_it_fits_in() {
+        assert_eq!(span(170.0), 3);
+        assert_eq!(span(184.0), 3, "exactly three columns wide");
+        assert_eq!(span(185.0), 4);
+        assert_eq!(span(300.0), 5);
+        assert_eq!(span_width(3), 184.0);
+        assert_eq!(span_width(5), 312.0);
+        assert_eq!(row_width(&[5, 3]), span_width(8));
     }
 
     #[test]
-    fn evening_out_never_makes_a_row_too_wide() {
-        // Three to a row would push the wide one onto a row it overflows; greedy rows stand.
-        let tiles = [100.0, 100.0, 100.0, 100.0, 600.0];
-        assert_eq!(rows(&tiles, 700.0, 10.0), [0..4, 4..5]);
-        let tiles = [100.0, 100.0, 450.0, 100.0];
-        let packed = rows(&tiles, 700.0, 10.0);
-        assert_eq!(packed, [0..2, 2..4], "evened out where it fits");
-        for row in &packed {
-            assert!(width(&tiles[row.clone()], 10.0) <= 700.0, "{row:?}");
-        }
+    fn tiles_fill_rows_in_order() {
+        assert_eq!(rows(&[3, 3, 4, 4, 4], 8), [0..2, 2..4, 4..5]);
+        assert_eq!(rows(&[5, 3, 3], 8), [0..2, 2..3]);
+        assert_eq!(rows(&[4, 4, 3], 8), [0..2, 2..3]);
+        assert_eq!(rows(&[], 8), Vec::<Range<usize>>::new());
+    }
+
+    #[test]
+    fn a_tile_never_jumps_back_to_fill_a_gap() {
+        // The 3 would fit beside the first 4, but it comes after the 5: it stays after it.
+        assert_eq!(rows(&[4, 5, 3], 8), [0..1, 1..3]);
     }
 
     #[test]
     fn a_tile_wider_than_the_page_has_a_row_of_its_own() {
-        assert_eq!(
-            rows(&[100.0, 900.0, 100.0], 700.0, 10.0),
-            [0..1, 1..2, 2..3]
-        );
-        assert_eq!(width(&[100.0, 200.0], 10.0), 310.0);
+        assert_eq!(rows(&[3, 9, 3], 8), [0..1, 1..2, 2..3]);
     }
 
     #[test]
