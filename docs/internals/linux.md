@@ -27,6 +27,10 @@ Win32, and the decisions that follow from it.
   surface it is over. `cursor_over` answers with what the window's last paint saw, and a hover change
   repaints. After the pointer leaves, GPUI still hit-tests its last position, and an element can report a
   hover that isn't there. So the island checks `cursor_over` before it lets a hover keep it open.
+- **GPUI carries a drag out.** Win32's drag loop is breve's own (`drag_files_out`). On Wayland the drag must
+  start on GPUI's own connection, so `os::draggable` gives a chip or a stash grip a GPUI drag with a file
+  payload, which GPUI hands to the compositor once it leaves the window. The compositor reports only that
+  the drag ended, so `drag_files_out` answers `Cancelled` and nothing leaves the ledge.
 - **No primary display.** GPUI's Wayland backend has none, so the first output stands in. Its outputs
   arrive after startup and are read again on each window change. With no pointer position either,
   `cursor_monitor` answers with the top centre, which is where the notch is.

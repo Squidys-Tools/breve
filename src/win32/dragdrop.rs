@@ -223,3 +223,11 @@ pub fn drag_files_out(hwnd: HWND, paths: &[PathBuf]) -> windows::core::Result<Dr
         })
     }
 }
+
+/// The shell's drag loop carries a drag out ([`drag_files_out`]): `element` is left as it is.
+pub fn draggable(
+    element: gpui::Stateful<gpui::Div>,
+    _paths: impl Fn(&gpui::App) -> Vec<PathBuf> + 'static,
+) -> gpui::Stateful<gpui::Div> {
+    element
+}

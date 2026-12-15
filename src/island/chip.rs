@@ -159,8 +159,18 @@ impl Island {
             false => remove.into_any_element(),
         };
 
-        div()
-            .id(("chip", index))
+        let island = cx.entity().downgrade();
+        let paths = move |cx: &gpui::App| {
+            let targets = island
+                .upgrade()
+                .map(|island| island.read(cx).ledge.targets(index));
+            targets
+                .into_iter()
+                .flatten()
+                .map(|item| item.path)
+                .collect()
+        };
+        os::draggable(div().id(("chip", index)), paths)
             .group("chip")
             .w(px(CHIP.0))
             .h(px(CHIP.1))
