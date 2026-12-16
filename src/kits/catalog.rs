@@ -33,7 +33,7 @@ pub(crate) const CATALOG: [Entry; 15] = [
     Entry::new::<stats::State>("stats", "System stats", true).about(
         Category::System,
         Icon::Cpu,
-        "CPU and memory as live gauges and graphs",
+        "CPU, memory, disk and network at a glance",
         None,
     ),
     Entry::new::<launcher::State>("launcher", "App launcher", true).about(

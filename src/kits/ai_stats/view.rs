@@ -10,36 +10,19 @@ use gpui::{
 
 use super::paint::{self, BAR_HEIGHT};
 use super::{CLAUDE, CODEX, Page, State};
+use crate::Island;
 use crate::icons::{self, Icon};
-use crate::{Island, kits::keep_press};
+use crate::kits::keep_press;
+use crate::kits::panel::{AMBER, DIM, FAINT, RED, TEXT, label, opaque, panel};
 use model::ai_stats::{Limit, Period, Report, Tokens, dollars, resets_in, tokens, worked};
 
-const PANEL: u32 = 0x0e0e0ee6;
-const TEXT: u32 = 0xf3f3f3ff;
-const DIM: u32 = 0x8b8b8bff;
-const FAINT: u32 = 0x5c5c5cff;
 const CHIP: u32 = 0x000000bf;
 const FIRE: u32 = 0xff8a3dff;
-const AMBER: u32 = 0xf4c15d;
-const RED: u32 = 0xef6b5b;
-
-fn opaque(hex: u32) -> u32 {
-    hex << 8 | 0xff
-}
 
 impl State {
     pub(super) fn draw(&self, cx: &mut Context<Island>) -> AnyElement {
-        let card = div()
+        let card = panel()
             .id("ai-stats")
-            .size_full()
-            .flex()
-            .flex_col()
-            .gap(px(5.0))
-            .px(px(9.0))
-            .py(px(7.0))
-            .rounded(px(12.0))
-            .bg(rgba(PANEL))
-            .text_color(rgba(TEXT))
             .cursor_pointer()
             .on_mouse_down(MouseButton::Left, cx.listener(keep_press))
             .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
@@ -97,15 +80,6 @@ fn unix_now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_secs() as i64)
-}
-
-fn label(text: impl Into<gpui::SharedString>) -> Div {
-    div()
-        .text_size(px(9.5))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(rgba(DIM))
-        .whitespace_nowrap()
-        .child(text.into())
 }
 
 /// The sparkle and the page's name, the streak if it has one, and a dot for each page.
