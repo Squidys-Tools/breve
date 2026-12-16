@@ -3,6 +3,7 @@
 //! ("15% tip on $80", "square root of 625", "145 mins to timespan") are turned into fend's
 //! syntax or worked out here first. Dates and time zones are jiff's, from its bundled zone data.
 
+mod color;
 mod dates;
 mod engine;
 mod lists;
@@ -33,6 +34,8 @@ pub struct Answer {
     pub approximate: bool,
     /// A second line under the answer: the tip in a total, the interest in a balance.
     pub detail: Option<String>,
+    /// The colour a colour answer shows as a swatch, as RGBA bytes.
+    pub color: Option<[u8; 4]>,
 }
 
 /// The parts of an answer worked out before the currency symbol goes back on.
@@ -120,6 +123,7 @@ impl Calculator {
                 value: worked.value,
                 approximate: false,
                 detail: worked.detail,
+                color: None,
             }),
             None => self.answer(query),
         }
@@ -130,6 +134,15 @@ impl Calculator {
     /// [`Calculator::answer_at`].
     pub fn answer(&self, query: &str) -> Option<Answer> {
         let query = query.trim();
+        if let Some((worked, color)) = color::work(query, &self.context) {
+            return Some(Answer {
+                shown: worked.value.clone(),
+                value: worked.value,
+                approximate: false,
+                detail: worked.detail,
+                color,
+            });
+        }
         if !query.chars().any(|character| character.is_ascii_digit()) {
             return None;
         }
@@ -185,6 +198,7 @@ impl Calculator {
             shown,
             approximate: worked.approximate,
             detail,
+            color: None,
         })
     }
 
