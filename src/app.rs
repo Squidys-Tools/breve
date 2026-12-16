@@ -15,13 +15,14 @@ use crate::settings::Setting;
 use crate::stash::Stash;
 use crate::tray::{self, TrayEvent};
 use crate::{
-    Island, Mode, app_icon, autostart, command, config, glance, headset, install, log, look,
+    Island, Mode, app_icon, autostart, command, config, glance, headset, hud, install, log, look,
     migrate, os, state, update,
 };
 
 use model::edge::EdgeZone;
 use model::jiggle::JiggleConfig;
 use model::open_cause::OpenCause;
+use model::update::Check;
 
 impl Island {
     pub(crate) fn on_tray(&mut self, event: TrayEvent, cx: &mut Context<Self>) {
@@ -66,6 +67,12 @@ impl Island {
                 media.toggle_floating(cx);
                 None
             }),
+            TrayEvent::CheckUpdates => {
+                if update::check_now() {
+                    let checking = hud::Event::UpdateCheck(Check::Checking);
+                    self.update_hud(cx, |hud, mode, cx| hud.show(checking, mode, cx));
+                }
+            }
             TrayEvent::Update => self.restart_into_update(cx),
             TrayEvent::Quit => cx.quit(),
         }

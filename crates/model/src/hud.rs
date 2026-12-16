@@ -5,7 +5,7 @@
 use std::time::{Duration, Instant};
 
 use crate::archive::Verb;
-use crate::update::Nightly;
+use crate::update::{Check, Nightly};
 
 /// Segments in a HUD's bar, as in Droppy's.
 pub const SEGMENTS: usize = 16;
@@ -26,6 +26,8 @@ pub enum Hud {
     Battery(Battery),
     /// A newer nightly is downloaded; clicking the HUD opens the settings to restart into it.
     Update(Nightly),
+    /// A check for updates asked for from the tray icon's menu: under way, or found none.
+    UpdateCheck(Check),
     /// breve's first launch says where the notch is; clicking it opens the notch.
     Welcome,
     /// Caps Lock or Num Lock was just pressed.
