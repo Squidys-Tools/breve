@@ -38,6 +38,8 @@ Win32, and the decisions that follow from it.
   shared media session of Windows with the MPRIS players on the session bus. MPRIS names no current
   player, so the same rules that pick among Windows sessions pick one playing, then paused. Players
   send `Position` only on a seek, so the timeline is read again on each change and runs on from there.
+  Art at an https address (Spotify's) is fetched on a thread of its own and sent with its track again
+  when it comes, if that track still shows; the last one fetched is kept, since an album's tracks share it.
 - **The clipboard is watched over a connection of breve's own.** Wayland gives the clipboard only to the
   focused window, which the island never is. `wlr-data-control` gives it to a client without focus, so
   `src/linux/clipboard.rs` binds it on its own connection and thread, apart from GPUI's. That connection also
