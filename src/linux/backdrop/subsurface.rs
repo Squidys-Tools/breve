@@ -46,7 +46,8 @@ impl Subsurface {
         let surface = compositor.create_surface(&handle, ());
         let subsurface = subcompositor.get_subsurface(&surface, &parent, &handle, ());
         subsurface.place_below(&parent);
-        subsurface.set_desync();
+        // Synchronised: a lens drawn for a new size shows with the island's buffer of that size.
+        subsurface.set_sync();
         let region = compositor.create_region(&handle, ());
         surface.set_input_region(Some(&region));
         region.destroy();

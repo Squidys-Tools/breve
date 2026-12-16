@@ -8,3 +8,9 @@ once an upstream release makes its change unnecessary.
   DirectComposition target; 0.2 used the topmost one. A window carries at most one of each, and breve's glass
   (`src/backdrop/`) needs the non-topmost one so it draws under GPUI's content. Without the patch every
   compositor glass fails to start and breve falls back to window-wide acrylic with DWM's square-ish corners.
+- **gpui_platform_linux 0.3.0** (Apache-2.0). Resizing a layer surface commits its new size at once, with the
+  old buffer still attached; a compositor places the surface by the size it asked for, so for a frame the old
+  buffer shows at the left of the new, wider box, and the centred notch jumps left as it grows. The patch sends
+  the size out with the first buffer drawn at it (`resize_drawable`), and holds back an input region's commit
+  until then (`awaiting_buffer`). breve's `os::move_window` then calls `Window::bounds_changed`, which the resize
+  callback can't do from inside a window update.

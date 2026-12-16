@@ -127,7 +127,7 @@ pub fn window_kind(hanging: bool, at: Point<Pixels>, activates: bool) -> WindowK
 }
 
 /// Runs `change` on `hwnd`'s window on a later turn, so it never re-enters GPUI mid-update.
-fn later(hwnd: HWND, change: impl FnOnce(&mut Window) + 'static) {
+fn later(hwnd: HWND, change: impl FnOnce(&mut Window, &mut App) + 'static) {
     let Some(handle) = WINDOWS.with_borrow(|windows| windows.get(&hwnd).copied()) else {
         return;
     };
@@ -140,7 +140,9 @@ fn later(hwnd: HWND, change: impl FnOnce(&mut Window) + 'static) {
             .spawn(async move {
                 cx.update(|cx| {
                     remember_display(cx);
-                    handle.update(cx, |_, window, _| change(window)).log_err()
+                    handle
+                        .update(cx, |_, window, cx| change(window, cx))
+                        .log_err()
                 });
             })
             .detach();
@@ -259,7 +261,7 @@ pub fn apply_overlay_styles(_hwnd: HWND) {}
 /// A window that takes typing gets the keyboard once it is on screen.
 pub fn apply_focus_styles(hwnd: HWND) {
     if x11::on() {
-        later(hwnd, move |_| x11::focus(xid(hwnd)));
+        later(hwnd, move |_, _| x11::focus(xid(hwnd)));
     }
 }
 
@@ -280,7 +282,7 @@ pub fn monitor_top_center(_hwnd: HWND) -> Option<(i32, i32)> {
 /// Resizes to `w` by `h` physical pixels. On Wayland where it sits is the compositor's (see
 /// [`window_kind`]); on X11 it moves to `x`, `y`.
 pub fn move_window(hwnd: HWND, x: i32, y: i32, w: i32, h: i32, raise: bool) {
-    later(hwnd, move |window| {
+    later(hwnd, move |window, cx| {
         let scale = window.scale_factor();
         let width = w as f32 / scale;
         if is_island(hwnd) {
@@ -289,6 +291,10 @@ pub fn move_window(hwnd: HWND, x: i32, y: i32, w: i32, h: i32, raise: bool) {
         window.resize(size(px(width), px(h as f32 / scale)));
         if x11::on() {
             x11::place(xid(hwnd), x, y, raise);
+        } else {
+            // A layer surface takes its new size at once (vendor/gpui_platform_linux) and can't
+            // tell GPUI from inside this update.
+            window.bounds_changed(cx);
         }
     });
 }
@@ -307,7 +313,7 @@ pub fn move_window_under(hwnd: HWND, x: i32, y: i32, w: i32, h: i32, _above: HWN
 /// corners are drawn see-through by GPUI, so only clicks need cutting.
 pub fn set_clip(hwnd: HWND, clip: Clip) {
     let region = input_region(hwnd, clip);
-    later(hwnd, move |window| {
+    later(hwnd, move |window, _| {
         if x11::on() {
             return x11::set_input(xid(hwnd), region.as_deref());
         }

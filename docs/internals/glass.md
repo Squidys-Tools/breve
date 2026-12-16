@@ -109,8 +109,9 @@ window system: it reads the screen into an `Image`, draws it into an image (`Gpu
 - **The surface wants premultiplied alpha.** The lens is translucent at its rim. A surface without
   `CompositeAlphaMode::PreMultiplied` makes `Painter::new` fail, which is the cue to use the tinted fill.
 - **Wayland window.** The lens is a subsurface under the island's surface (a `wl_subsurface` placed below its
-  parent, desynchronised, with no input region), so GPUI's tint and content draw over it as the lens window
-  does on Windows. A subsurface must be on its parent's connection, so `src/linux/backdrop/subsurface.rs`
+  parent, synchronised, with no input region), so GPUI's tint and content draw over it as the lens window
+  does on Windows. Synchronised, a lens drawn for the spring's next size shows with the island's buffer of that
+  size, not a frame early over the old one. A subsurface must be on its parent's connection, so `src/linux/backdrop/subsurface.rs`
   shares GPUI's `wl_display` through libwayland. Like the Windows swapchain, `Painter`'s surface only grows;
   what lies past the notch's outline is transparent. Folding clears it with one empty frame rather than
   unmapping it. Only whole scales are drawn: a fractional one would need a viewport sized to that growing
