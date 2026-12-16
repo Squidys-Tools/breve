@@ -8,6 +8,7 @@ use super::{Entry, Kind};
 pub enum Action {
     OpenApplication,
     RunCommand,
+    OpenPage,
     RunAsAdministrator,
     OpenFileLocation,
     AddFavorite,
@@ -22,6 +23,7 @@ impl Action {
         match self {
             Action::OpenApplication => "Open Application",
             Action::RunCommand => "Run Command",
+            Action::OpenPage => "Open",
             Action::RunAsAdministrator => "Run as Administrator",
             Action::OpenFileLocation => "Open File Location",
             Action::AddFavorite => "Add to Favorites",
@@ -35,7 +37,7 @@ impl Action {
     /// The keys that do it from the list, as the panel shows them; empty where it has none.
     pub fn keys(self) -> &'static [&'static str] {
         match self {
-            Action::OpenApplication | Action::RunCommand => &["\u{21b5}"],
+            Action::OpenApplication | Action::RunCommand | Action::OpenPage => &["\u{21b5}"],
             Action::RunAsAdministrator => &["Ctrl", "\u{21b5}"],
             Action::OpenFileLocation | Action::CopyPath => &[],
             Action::AddFavorite | Action::RemoveFavorite => &["Ctrl", "Shift", "F"],
@@ -45,24 +47,33 @@ impl Action {
     }
 }
 
+/// What Enter does with an entry of `kind`.
+pub fn primary(kind: Kind) -> Action {
+    match kind {
+        Kind::App => Action::OpenApplication,
+        Kind::Command => Action::RunCommand,
+        Kind::Page => Action::OpenPage,
+    }
+}
+
 /// The actions that apply to `entry`. The favorite moves are in it only where it is a favorite
-/// and not already at that end of the favorites.
+/// and not already at that end of the favorites; Run as Administrator only where the system can
+/// elevate an app.
 pub fn actions(
     entry: &Entry,
     favorite: bool,
     is_first_favorite: bool,
     is_last_favorite: bool,
+    can_elevate: bool,
 ) -> Vec<Action> {
-    let mut actions = Vec::new();
-    match entry.kind {
-        Kind::App => {
-            actions.push(Action::OpenApplication);
+    let mut actions = vec![primary(entry.kind)];
+    if entry.kind == Kind::App {
+        if can_elevate {
             actions.push(Action::RunAsAdministrator);
-            if entry.path.is_some() {
-                actions.push(Action::OpenFileLocation);
-            }
         }
-        Kind::Command => actions.push(Action::RunCommand),
+        if entry.path.is_some() {
+            actions.push(Action::OpenFileLocation);
+        }
     }
     actions.push(if favorite {
         Action::RemoveFavorite
@@ -89,16 +100,23 @@ pub fn matching(
     favorite: bool,
     is_first_favorite: bool,
     is_last_favorite: bool,
+    can_elevate: bool,
     query: &str,
 ) -> Vec<Action> {
     let query = query.to_lowercase();
-    actions(entry, favorite, is_first_favorite, is_last_favorite)
-        .into_iter()
-        .filter(|action| {
-            let label = action.label().to_lowercase();
-            query.split_whitespace().all(|word| label.contains(word))
-        })
-        .collect()
+    actions(
+        entry,
+        favorite,
+        is_first_favorite,
+        is_last_favorite,
+        can_elevate,
+    )
+    .into_iter()
+    .filter(|action| {
+        let label = action.label().to_lowercase();
+        query.split_whitespace().all(|word| label.contains(word))
+    })
+    .collect()
 }
 
 #[cfg(test)]
@@ -119,7 +137,7 @@ mod tests {
     fn an_app_with_a_path_has_the_apps_actions() {
         let entry = entry(Kind::App, Some(PathBuf::from(r"C:\Apps\entry.exe")));
         assert_eq!(
-            actions(&entry, false, false, false),
+            actions(&entry, false, false, false, true),
             [
                 Action::OpenApplication,
                 Action::RunAsAdministrator,
@@ -133,24 +151,40 @@ mod tests {
     #[test]
     fn a_packaged_app_has_no_file_location_but_still_has_copy_path() {
         let entry = entry(Kind::App, None);
-        let got = actions(&entry, false, false, false);
+        let got = actions(&entry, false, false, false, true);
         assert!(!got.contains(&Action::OpenFileLocation));
         assert!(got.contains(&Action::CopyPath));
     }
 
     #[test]
-    fn a_command_has_no_shell_actions() {
-        let entry = entry(Kind::Command, None);
+    fn a_command_or_page_has_no_shell_actions() {
+        let command = entry(Kind::Command, None);
         assert_eq!(
-            actions(&entry, false, false, false),
+            actions(&command, false, false, false, true),
             [Action::RunCommand, Action::AddFavorite]
         );
+        let page = entry(Kind::Page, None);
+        assert_eq!(
+            actions(&page, false, false, false, true),
+            [Action::OpenPage, Action::AddFavorite]
+        );
+    }
+
+    #[test]
+    fn no_run_as_administrator_where_the_system_cannot_elevate() {
+        let entry = entry(
+            Kind::App,
+            Some(PathBuf::from("/usr/share/applications/a.desktop")),
+        );
+        let got = actions(&entry, false, false, false, false);
+        assert!(!got.contains(&Action::RunAsAdministrator));
+        assert!(got.contains(&Action::OpenFileLocation));
     }
 
     #[test]
     fn favorite_moves_only_where_it_can_move() {
         let entry = entry(Kind::App, None);
-        let got = actions(&entry, true, false, false);
+        let got = actions(&entry, true, false, false, true);
         assert_eq!(
             got,
             [
@@ -162,22 +196,22 @@ mod tests {
                 Action::CopyPath,
             ]
         );
-        assert!(!actions(&entry, true, true, false).contains(&Action::MoveUpFavorite));
-        assert!(!actions(&entry, true, false, true).contains(&Action::MoveDownFavorite));
+        assert!(!actions(&entry, true, true, false, true).contains(&Action::MoveUpFavorite));
+        assert!(!actions(&entry, true, false, true, true).contains(&Action::MoveDownFavorite));
     }
 
     #[test]
     fn a_search_matches_every_word_in_the_label() {
         let entry = entry(Kind::App, Some(PathBuf::from(r"C:\Apps\entry.exe")));
         assert_eq!(
-            matching(&entry, false, false, false, "FILE open"),
+            matching(&entry, false, false, false, true, "FILE open"),
             [Action::OpenFileLocation]
         );
         assert_eq!(
-            matching(&entry, false, false, false, "admin"),
+            matching(&entry, false, false, false, true, "admin"),
             [Action::RunAsAdministrator]
         );
-        assert!(matching(&entry, false, false, false, "missing").is_empty());
+        assert!(matching(&entry, false, false, false, true, "missing").is_empty());
     }
 
     #[test]

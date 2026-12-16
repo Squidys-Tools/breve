@@ -272,13 +272,13 @@ impl State {
             }
             rows.push(self.switch_row(setting, cx));
             if section == Section::General && setting == Setting::QuickConvert {
-                // The shortcuts of the kits that are on, beside Quick convert's.
+                // The launcher's shortcut and those of the kits that are on, beside Quick convert's.
                 for (slot, kit, label) in [
-                    (Slot::Launcher, "launcher", "App launcher"),
-                    (Slot::Emoji, "emoji", "Emoji picker"),
-                    (Slot::Magnify, "magnify", "Magnify"),
+                    (Slot::Launcher, None, "App launcher"),
+                    (Slot::Emoji, Some("emoji"), "Emoji picker"),
+                    (Slot::Magnify, Some("magnify"), "Magnify"),
                 ] {
-                    if self.lineup.contains(kit) {
+                    if kit.is_none_or(|kit| self.lineup.contains(kit)) {
                         rows.push(row(
                             label,
                             self.shortcut_line(slot, true),

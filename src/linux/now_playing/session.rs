@@ -21,7 +21,7 @@ use zbus::{MatchRule, names::BusName};
 use crate::log::LogErr;
 use crate::now_playing::art::{self, Art, ArtSizes};
 use crate::os::file_path;
-use model::media::{Controls, Event, Status, Timeline, Track};
+use model::media::{Controls, Event, Repeat, Status, Timeline, Track};
 use model::sessions::{self, Sessions, Source};
 
 const PREFIX: &str = "org.mpris.MediaPlayer2.";
@@ -33,6 +33,8 @@ pub enum Button {
     Previous,
     PlayPause,
     Next,
+    Shuffle,
+    Repeat,
 }
 
 /// An event for the island and the floating player, with the track's art when the event is a
@@ -52,6 +54,8 @@ enum Wake {
     Seeked(String),
     Press(Button),
     Switch,
+    /// The art at an https address came in, or couldn't be had.
+    Art(String, Option<Art>),
 }
 
 static WAKE: OnceLock<mpsc::Sender<Wake>> = OnceLock::new();
@@ -112,6 +116,9 @@ struct Watch<'a> {
     /// The shown track as last sent, and its art's address, so a properties signal that
     /// changed neither sends no track.
     track: Option<(Track, String)>,
+    /// The last art fetched over https, under its address: an album's tracks share it.
+    fetched: Option<(String, Art)>,
+    wake: mpsc::Sender<Wake>,
     source: Option<String>,
     names: HashMap<String, String>,
 }
@@ -219,9 +226,45 @@ impl Watch<'_> {
         if self.track.as_ref() == Some(&(track.clone(), art_url.clone())) {
             return true;
         }
-        let art = file_path(&art_url).and_then(|path| art::read(&path, self.art_size));
+        let art = match file_path(&art_url) {
+            Some(path) => art::read(&path, self.art_size),
+            None => self.remote_art(&art_url),
+        };
         self.track = Some((track.clone(), art_url));
         self.send(Event::Track(track), art)
+    }
+
+    /// Art at an https address: the last fetched if the same, else none until [`Wake::Art`].
+    fn remote_art(&self, url: &str) -> Option<Art> {
+        if let Some((fetched, art)) = &self.fetched
+            && fetched == url
+        {
+            return Some(art.clone());
+        }
+        if !url.starts_with("https://") {
+            return None;
+        }
+        let (url, sizes, wake) = (url.to_owned(), self.art_size, self.wake.clone());
+        std::thread::Builder::new()
+            .name("breve-media-art".into())
+            .spawn(move || {
+                let art = art::fetch(&url, sizes);
+                wake.send(Wake::Art(url, art)).log_err();
+            })
+            .log_err();
+        None
+    }
+
+    /// Fetched art reaches the island with its track again, if that track still shows.
+    fn fetched(&mut self, url: String, art: Option<Art>) -> bool {
+        let Some(art) = art else {
+            return true;
+        };
+        self.fetched = Some((url.clone(), art.clone()));
+        match self.track.clone() {
+            Some((track, shown)) if shown == url => self.send(Event::Track(track), Some(art)),
+            Some(_) | None => true,
+        }
     }
 
     /// Send the shown player's app name, while there are others to switch to, when it changed.
@@ -278,6 +321,8 @@ fn run(
         sessions: Sessions::default(),
         shown: None,
         track: None,
+        fetched: None,
+        wake: wake.clone(),
         source: None,
         names: HashMap::new(),
     };
@@ -296,14 +341,10 @@ fn run(
                 Some(player) if player.owner == owner => watch.report(timeline(&player.proxy)),
                 Some(_) | None => true,
             },
+            Wake::Art(url, art) => watch.fetched(url, art),
             Wake::Press(button) => {
                 if let Some(player) = watch.shown_player() {
-                    let method = match button {
-                        Button::Previous => "Previous",
-                        Button::PlayPause => "PlayPause",
-                        Button::Next => "Next",
-                    };
-                    player.proxy.call_method(method, &()).log_err();
+                    press_on(&player.proxy, button).log_err();
                 }
                 true
             }
@@ -336,6 +377,38 @@ fn changed(watch: &mut Watch, owner: &str) -> bool {
                 && watch.report(timeline(&proxy))
         }
         Some(_) | None => true,
+    }
+}
+
+/// Shuffle and repeat step on from where the player says they are now.
+fn press_on(proxy: &Proxy, button: Button) -> zbus::Result<()> {
+    let method = match button {
+        Button::Previous => "Previous",
+        Button::PlayPause => "PlayPause",
+        Button::Next => "Next",
+        Button::Shuffle => {
+            let on: bool = proxy.get_property("Shuffle")?;
+            return Ok(proxy.set_property("Shuffle", !on)?);
+        }
+        Button::Repeat => {
+            let status: String = proxy.get_property("LoopStatus")?;
+            let next = match repeat_of(&status).next() {
+                Repeat::Off => "None",
+                Repeat::List => "Playlist",
+                Repeat::Track => "Track",
+            };
+            return Ok(proxy.set_property("LoopStatus", next)?);
+        }
+    };
+    proxy.call_method(method, &())?;
+    Ok(())
+}
+
+fn repeat_of(status: &str) -> Repeat {
+    match status {
+        "Playlist" => Repeat::List,
+        "Track" => Repeat::Track,
+        _ => Repeat::Off,
     }
 }
 
@@ -376,10 +449,14 @@ fn playback(proxy: &Proxy) -> Option<Event> {
     let status = status(proxy)?;
     let can = |name: &str| proxy.get_property::<bool>(name).unwrap_or(false);
     let controls = match can("CanControl") {
+        // Shuffle and LoopStatus are optional: a player without them has no such button.
         true => Controls {
             previous: can("CanGoPrevious"),
             play_pause: can("CanPlay") || can("CanPause"),
             next: can("CanGoNext"),
+            shuffle: proxy.get_property::<bool>("Shuffle").ok(),
+            repeat: (proxy.get_property::<String>("LoopStatus").ok())
+                .map(|status| repeat_of(&status)),
         },
         false => Controls::default(),
     };

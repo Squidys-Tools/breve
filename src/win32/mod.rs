@@ -25,6 +25,7 @@ pub mod http;
 pub mod inbox;
 pub mod inputlock;
 pub mod keys;
+pub mod launch;
 pub mod location;
 mod menu;
 pub mod meter;
