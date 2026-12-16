@@ -129,7 +129,7 @@ Keep this honest: remove a gap you close, add one you find and leave.
   real pair; other makers' own protocols aren't read. A Bluetooth LE device has no class, so it's shaped by its
   name alone. No timers, calls or coding agents yet.
 - **Window switcher.** Tried by hand on one Windows desktop; the kept pictures of minimized windows and the rule
-  that leaves out unseeable windows are compiled but not yet run there. A window minimized and never in front
+  that leaves out unseeable windows were checked on a CI runner with probe windows only (`e2e-switcher.ps1`). A window minimized and never in front
   since breve started shows its icon, and a kept picture is as old as the last time its window was in front. A
   window an app hides some other way (behind others, or shown but empty) is still offered. The hook can't read
   keys typed into an elevated window, so Windows' own Alt+Tab opens over one. No Win+Tab, no per-desktop or
