@@ -95,6 +95,33 @@ impl Inbox {
     }
 }
 
+/// A freedesktop notification's body as plain text: its markup (`<b>`, `<a href>`, `<img>`) is
+/// dropped and the five XML entities are read.
+pub fn plain_text(markup: &str) -> String {
+    let mut text = String::with_capacity(markup.len());
+    let mut rest = markup;
+    while let Some(open) = rest.find('<') {
+        text.push_str(&rest[..open]);
+        match rest[open..].find('>') {
+            Some(close) => rest = &rest[open + close + 1..],
+            None => {
+                rest = &rest[open..];
+                break;
+            }
+        }
+    }
+    text.push_str(rest);
+    [
+        ("&lt;", "<"),
+        ("&gt;", ">"),
+        ("&quot;", "\""),
+        ("&apos;", "'"),
+        ("&amp;", "&"),
+    ]
+    .into_iter()
+    .fold(text, |text, (entity, plain)| text.replace(entity, plain))
+}
+
 /// Do not disturb is on, read from Windows 11's quiet-hours setting: a CloudStore blob naming
 /// the active profile in UTF-16 at any byte offset, `Microsoft.QuietHoursProfile.Unrestricted`
 /// while it is off.
@@ -214,5 +241,15 @@ mod tests {
         assert_eq!(ago(now - 7200 * TICKS, now), "2h");
         assert_eq!(ago(now - 3 * 86_400 * TICKS, now), "3d");
         assert_eq!(ago(now + TICKS, now), "now", "a clock a little ahead");
+    }
+
+    #[test]
+    fn plain_text_drops_markup_and_reads_entities() {
+        assert_eq!(
+            plain_text("<b>Ana</b> sent <a href=\"x\">a link</a> &amp; a &lt;3"),
+            "Ana sent a link & a <3"
+        );
+        assert_eq!(plain_text("2 < 3 and no tag"), "2 < 3 and no tag");
+        assert_eq!(plain_text("&amp;lt;"), "&lt;");
     }
 }

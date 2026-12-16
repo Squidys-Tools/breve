@@ -48,6 +48,8 @@ libc = "0.2"
 ksni = { version = "0.3", default-features = false, features = ["async-io", "blocking"] }
 # Session bus calls: the file manager's ShowItems.
 zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
+# A deadline on a D-Bus signal (GeoClue's first fix), on the executor zbus already runs on.
+smol = "2"
 # Clipboard history: wlr-data-control, on a connection of its own, as GPUI's own Wayland does.
 wayland-client = "0.31"
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }
