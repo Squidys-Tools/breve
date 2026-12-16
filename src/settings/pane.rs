@@ -4,11 +4,11 @@
 
 use gpui::{Context, Div, FontWeight, Stateful, div, prelude::*, px, rgb, rgba};
 
-use super::controls::{FILL, FILL_HOVER, pressable, row, switch};
+use super::controls::{FILL_HOVER, pressable, row, switch};
 use super::page::{Effect, State};
-use crate::Island;
 use crate::icons::{Icon, icon};
 use crate::kits::{CATALOG, options};
+use crate::{Island, sheen};
 use model::kit_options::Kind;
 
 impl State {
@@ -46,8 +46,8 @@ impl State {
             .items_center()
             .justify_center()
             .rounded_full()
-            .bg(rgba(FILL))
-            .hover(|back| back.bg(rgba(FILL_HOVER)))
+            .map(sheen::face)
+            .hover(sheen::face_hover)
             .child(icon(Icon::ChevronLeft, 12.0, rgb(0xffffff)));
         div()
             .flex()
@@ -72,7 +72,12 @@ impl State {
                     div().child(flip.child(row(opt.label, opt.line, switch(value != 0))))
                 }
                 Kind::Choice { choices, .. } => {
-                    let mut segments = div().flex().flex_none().gap(px(3.0));
+                    let mut segments = sheen::face(div())
+                        .flex()
+                        .flex_none()
+                        .p(px(1.0))
+                        .gap(px(2.0))
+                        .rounded_full();
                     for (choice, label) in choices.iter().enumerate() {
                         let id = ("pane-choice", option * 8 + choice);
                         segments = segments.child(pressable(
@@ -94,17 +99,14 @@ fn segment(id: (&'static str, usize), label: &'static str, chosen: bool) -> Stat
     div()
         .id(id)
         .px(px(8.0))
-        .py(px(3.0))
+        .py(px(2.0))
         .rounded_full()
         .text_size(px(11.0))
         .map(|segment| match chosen {
-            true => segment
-                .bg(rgb(0xffffff))
+            true => sheen::chosen(segment)
                 .text_color(rgb(0x000000))
                 .font_weight(FontWeight::SEMIBOLD),
-            false => segment
-                .bg(rgba(0xffffff14))
-                .hover(|segment| segment.bg(rgba(FILL_HOVER))),
+            false => segment.hover(|segment| segment.bg(rgba(FILL_HOVER))),
         })
         .child(label)
 }

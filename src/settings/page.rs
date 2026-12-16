@@ -14,7 +14,8 @@ use super::store::{self, Store};
 use crate::kits::{CATALOG, options};
 use crate::os::hotkey::Slot;
 use crate::settings::Setting;
-use crate::{Island, app_icon, clipboard, config, kits, update};
+use crate::{Island, app_icon, clipboard, config, kits, sheen, update};
+use model::glass::Material;
 use model::icon_choice::Choice;
 use model::kit_options::Values;
 use model::kits::Lineup;
@@ -235,14 +236,17 @@ impl State {
             .flex()
             .items_center()
             .gap(px(6.0))
-            .px(px(9.0))
-            .py(px(4.0))
+            .px(px(8.0))
+            .py(px(3.0))
             .line_height(px(16.0))
             .rounded(px(9.0))
             .font_weight(FontWeight::SEMIBOLD)
             .map(|item| match current {
-                true => item.bg(rgba(0xffffff24)),
+                true => sheen::face(item),
+                // The chosen item's rim, unseen, so choosing one moves nothing.
                 false => item
+                    .border_1()
+                    .border_color(rgba(0x00000000))
                     .text_color(rgba(0xffffff8c))
                     .hover(|item| item.text_color(rgb(0xffffff))),
             })
@@ -303,6 +307,23 @@ impl State {
 
     pub(super) fn switch_row(&self, setting: Setting, cx: &mut Context<Island>) -> Div {
         let on = self.is_on(setting);
+        if setting == Setting::Frosted {
+            // An on/off setting underneath, offered as the choice between two glasses.
+            let current = if on {
+                Material::Frosted
+            } else {
+                Material::Clear
+            };
+            let choices = Material::ALL.map(|material| (material, material.label().into()));
+            let choose = |state: &mut State, material| {
+                let frosted = material == Material::Frosted;
+                (frosted != state.is_on(Setting::Frosted))
+                    .then(|| state.toggle(Setting::Frosted))
+                    .flatten()
+            };
+            let glass = segments("glass", choices, current, cx, choose);
+            return row(setting.label(), setting.description(), glass);
+        }
         let toggle = pressable(div().id(("setting", setting as usize)), cx, move |state| {
             state.toggle(setting)
         });
@@ -348,6 +369,7 @@ impl Setting {
     fn section(self) -> Section {
         match self {
             Setting::Black
+            | Setting::Frosted
             | Setting::LiveGlass
             | Setting::VolumeHud
             | Setting::LockHud
@@ -365,6 +387,7 @@ impl Setting {
         match self {
             Setting::Black => "Plain black instead of glass",
             Setting::LiveGlass => "Glass follows the screen behind it",
+            Setting::Frosted => "Frosted is easier to read",
             Setting::Autostart => "Start Breve when you sign in",
             Setting::SendTo => "In Explorer's right-click menu",
             Setting::Clipboard => "Keep what you copy, to paste it again later",

@@ -72,6 +72,7 @@ mod linux {
                 height: 260.0,
                 radius: 40.0,
             },
+            blur: 4.0,
         };
         let lens = gpu.render(&source, placed)?;
 

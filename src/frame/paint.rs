@@ -5,7 +5,7 @@ use gpui::{
     linear_color_stop, linear_gradient, point, prelude::*, px, rgb, rgba,
 };
 
-use crate::os;
+use crate::{look, os};
 
 use super::{
     BLACK_UNTIL, CAPSULE, CAPSULE_EDGE, CAPSULE_FILL, DWM_RADIUS, FLOATING_LENS_FLOOR, Frame,
@@ -152,7 +152,9 @@ impl Frame {
 
         // The capsule slides out from under the notch, so it shows only below it.
         let capsule_fill = match look {
-            Glass::Blur | Glass::HostBlur | Glass::Tint => rgba(CAPSULE_FILL),
+            Glass::Blur | Glass::HostBlur | Glass::Tint => {
+                rgba(look::material().tint(CAPSULE_FILL))
+            }
             Glass::Solid => black,
             Glass::Acrylic | Glass::Clear => rgba(0x00000000),
         };
@@ -219,17 +221,19 @@ impl Frame {
         Some(edge.into_any_element())
     }
 
+    /// The body's fill, in the *Glass* setting's material.
     fn shade(&self) -> Shade {
+        let tint = |floor: u32| look::material().tint(floor);
         match self.look() {
             Glass::Blur | Glass::HostBlur | Glass::Tint if self.even => {
-                Shade::Even(rgba(self.floor).into())
+                Shade::Even(rgba(tint(self.floor)).into())
             }
             Glass::Blur | Glass::HostBlur if self.lensed && self.is_floating() => {
-                Shade::Edge(FLOATING_LENS_FLOOR)
+                Shade::Edge(tint(FLOATING_LENS_FLOOR))
             }
-            Glass::Blur | Glass::HostBlur if self.lensed => Shade::Edge(LENS_FLOOR),
-            Glass::Blur | Glass::HostBlur | Glass::Tint => Shade::Edge(self.floor),
-            Glass::Acrylic => Shade::Edge(0x00000000),
+            Glass::Blur | Glass::HostBlur if self.lensed => Shade::Edge(tint(LENS_FLOOR)),
+            Glass::Blur | Glass::HostBlur | Glass::Tint => Shade::Edge(tint(self.floor)),
+            Glass::Acrylic => Shade::Edge(tint(0x00000000)),
             Glass::Solid => Shade::Even(rgba(0x000000ff).into()),
             Glass::Clear => Shade::Even(rgba(0x00000000).into()),
         }

@@ -26,6 +26,15 @@ centred on zero so it lightens nothing, keeps large flat areas from banding, as 
   colour matrix the compositor runs. Its blur can be added to but never lightened, and Windows.UI.Composition takes
   only some built-in Direct2D effects: no displacement map, so no refraction.
 
+## One material
+
+Every glass reads its blur and tint from `model::glass::Material`, the *Glass* setting: the live and capsule
+panes, both lenses, the Linux lens and the GPUI fills over them (notch, stash, player, menu, capsule), so they
+match. *Frosted* triples the blur and takes each tint a third of the way to opaque. The setting is cached in an
+atomic (`look::material`), since the panes read it on every frame of a spring; changing it reshapes every frame,
+which is what sets the new blur. One live copy can't back every pane: a DirectComposition visual sits in one place
+only, so each pane keeps its own and they share the device.
+
 ## The lens: the open notch bends what is behind it
 
 The open notch is Liquid Glass: what is behind it, bent by a soft round bevel toward its edge, blurred as much as
@@ -48,8 +57,11 @@ floating player has a lens of its own (below).
   Instead a second live copy (the live glass's shared visual) of just the region behind the notch, with the island
   and the lens left out, is shown in a window parked beside every screen and captured there with
   Windows.Graphics.Capture. A live copy is new on every composition whether or not anything behind changed, so
-  frames never stop on their own; they are capped at 30 a second, and only while the notch is open. It needs the
-  live glass: over the host backdrop the lens stays a snapshot.
+  frames never stop on their own; they are capped at 30 a second, and only while the notch is open. Where the
+  capture reports dirty regions (Windows 11 24H2), a frame with none is neither copied nor drawn, and after half
+  a second of those the capture slows to 5 a second until one changes (`model::glass::Pace`); one in five still
+  frames is drawn anyway, in case a change went unreported. It needs the live glass: over the host backdrop the
+  lens stays a snapshot.
 - **Starting and stopping the capture pumps messages** on the UI thread, so GPUI can run a frame mid-call and
   call back into the lens. Every call records what it wants, and only one applies it; one made meanwhile is taken
   up when the running one ends.
@@ -97,8 +109,9 @@ window system: it reads the screen into an `Image`, draws it into an image (`Gpu
 - **The surface wants premultiplied alpha.** The lens is translucent at its rim. A surface without
   `CompositeAlphaMode::PreMultiplied` makes `Painter::new` fail, which is the cue to use the tinted fill.
 - **Wayland window.** The lens is a subsurface under the island's surface (a `wl_subsurface` placed below its
-  parent, desynchronised, with no input region), so GPUI's tint and content draw over it as the lens window
-  does on Windows. A subsurface must be on its parent's connection, so `src/linux/backdrop/subsurface.rs`
+  parent, synchronised, with no input region), so GPUI's tint and content draw over it as the lens window
+  does on Windows. Synchronised, a lens drawn for the spring's next size shows with the island's buffer of that
+  size, not a frame early over the old one. A subsurface must be on its parent's connection, so `src/linux/backdrop/subsurface.rs`
   shares GPUI's `wl_display` through libwayland. Like the Windows swapchain, `Painter`'s surface only grows;
   what lies past the notch's outline is transparent. Folding clears it with one empty frame rather than
   unmapping it. Only whole scales are drawn: a fractional one would need a viewport sized to that growing
@@ -107,7 +120,8 @@ window system: it reads the screen into an `Image`, draws it into an image (`Gpu
 ## Consequences, and the GPUI details that had to be got right
 
 - **The window is the notch.** It is resized and re-centred every frame as the spring moves, and the
-  backdrop's clip is reshaped in the same step, so nothing outside the notch draws.
+  backdrop's clip is reshaped in the same step, so nothing outside the notch draws. It is drawn stretched along
+  each side by that side's speed, like liquid, and at exactly the springs' size at rest (`model::spring::stretched`).
 - **The window region shapes clicks.** `SetWindowRgn` (body plus ears) makes the transparent corners
   click-through. It clips drawing too, without anti-aliasing, and GDI's round corners sit inside a true arc, so a
   region rounded like the drawn corner cuts its smooth edge into steps. Its corners are rounded 4 px less, leaving

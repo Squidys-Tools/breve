@@ -2,11 +2,11 @@
 
 use gpui::{
     ClickEvent, Context, Div, FontWeight, MouseDownEvent, Rgba, SharedString, Stateful, Window,
-    div, prelude::*, px, rgb, rgba,
+    div, linear_color_stop, linear_gradient, prelude::*, px, rgb, rgba,
 };
 
 use super::page::{Effect, State};
-use crate::Island;
+use crate::{Island, sheen};
 
 pub(super) const DIM: u32 = 0xffffff80;
 pub(super) const HAIRLINE: u32 = 0xffffff12;
@@ -92,37 +92,40 @@ pub(super) fn switch(on: bool) -> Div {
     switch_at(f32::from(u8::from(on)))
 }
 
-/// A switch with its knob `at` of the way from off (0) to on (1): the track whitens and the knob
-/// darkens as it goes. A spring's overshoot carries the knob a little past either end.
+/// A switch with its knob `at` of the way from off (0) to on (1): the glass track whitens and the
+/// knob darkens as it goes, and the knob stretches on the way like a drop. A spring's overshoot carries the knob a
+/// little past either end.
 pub(super) fn switch_at(at: f32) -> Div {
     let shade = at.clamp(0.0, 1.0);
-    let track = Rgba {
+    let lit = |alpha: f32| Rgba {
         r: 1.0,
         g: 1.0,
         b: 1.0,
-        a: 0.2 + 0.8 * shade,
+        a: alpha,
     };
-    let knob = Rgba {
-        r: 1.0 - shade,
-        g: 1.0 - shade,
-        b: 1.0 - shade,
-        a: 0.85 + 0.15 * shade,
-    };
+    let knob = sheen::knob_width(12.0, at);
+    let travel = 24.0 - knob;
     div()
         .w(px(28.0))
         .h(px(16.0))
         .flex_none()
         .relative()
         .rounded_full()
-        .bg(track)
+        .bg(linear_gradient(
+            180.0,
+            linear_color_stop(lit(0.24 + 0.76 * shade), 0.0),
+            linear_color_stop(lit(0.12 + 0.8 * shade), 1.0),
+        ))
+        .border_1()
+        .border_color(lit(0.14 + 0.3 * shade))
         .child(
-            div()
+            sheen::knob(div(), shade)
                 .absolute()
-                .top(px(2.0))
-                .left(px(2.0 + 12.0 * at.clamp(-0.15, 1.15)))
-                .size(px(12.0))
-                .rounded_full()
-                .bg(knob),
+                .top(px(1.0))
+                .left(px(1.0 + travel * at.clamp(-0.15, 1.15)))
+                .w(px(knob))
+                .h(px(12.0))
+                .rounded_full(),
         )
 }
 
@@ -141,10 +144,8 @@ pub(super) fn button(
         .font_weight(FontWeight::SEMIBOLD)
         .cursor_pointer()
         .map(|button| match primary {
-            true => button.bg(rgb(0xffffff)).text_color(rgb(0x000000)),
-            false => button
-                .bg(rgba(FILL))
-                .hover(|button| button.bg(rgba(FILL_HOVER))),
+            true => sheen::chosen(button).text_color(rgb(0x000000)),
+            false => sheen::face(button).hover(sheen::face_hover),
         })
         .child(label.into())
 }
@@ -164,19 +165,24 @@ pub(super) fn segments<T: Copy + PartialEq + 'static>(
             let choose = choose.clone();
             pressable(div().id((id, at)), cx, move |state| choose(state, choice))
                 .px(px(8.0))
-                .py(px(3.0))
+                .py(px(2.0))
                 .rounded_full()
                 .text_size(px(11.0))
                 .map(|pill| match choice == current {
-                    true => pill
-                        .bg(rgb(0xffffff))
+                    true => sheen::chosen(pill)
                         .text_color(rgb(0x000000))
                         .font_weight(FontWeight::SEMIBOLD),
-                    false => pill.bg(rgba(0xffffff14)),
+                    false => pill.hover(|pill| pill.bg(rgba(0xffffff14))),
                 })
                 .child(label)
         });
-    div().flex().flex_none().gap(px(3.0)).children(pills)
+    sheen::face(div())
+        .flex()
+        .flex_none()
+        .p(px(1.0))
+        .gap(px(2.0))
+        .rounded_full()
+        .children(pills)
 }
 
 pub(super) fn dot() -> Div {

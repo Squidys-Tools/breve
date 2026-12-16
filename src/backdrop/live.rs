@@ -33,11 +33,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{BOOL, Error, HRESULT, IUnknown, Interface, PCSTR, s, w};
 use windows_numerics::{Vector2, Vector4};
 
-use super::BLUR;
 use super::lens::park_mirror;
 use super::{Outline, SATURATION};
-use crate::log;
 use crate::log::LogErr;
+use crate::{log, look};
 
 /// The grain: how much of the noise is added, how fine (cycles per physical pixel), and how
 /// far it reaches, which only has to cover the largest window.
@@ -323,6 +322,7 @@ fn pane(
             clip,
             source,
             blur,
+            blurred: Cell::new(0.0),
             shown: Cell::new(None),
             last: Cell::new(None),
         });
@@ -341,6 +341,8 @@ struct Parts {
     /// The copy's own clip, in virtual-screen coordinates.
     source: IDCompositionRectangleClip,
     blur: IDCompositionGaussianBlurEffect,
+    /// The blur's deviation it was last set to, physical pixels: the *Glass* setting's at the scale.
+    blurred: Cell<f32>,
     /// The virtual screen and scale the copy was last made for.
     shown: Cell<Option<(RECT, f32)>>,
     /// What it was last set to.
@@ -388,7 +390,10 @@ impl LiveShape {
                 )
                 .ok()
                 .log_err();
-                parts.blur.SetStandardDeviation2(BLUR * scale).log_err();
+            }
+            let blur = look::material().blur() * scale;
+            if parts.blurred.replace(blur) != blur {
+                parts.blur.SetStandardDeviation2(blur).log_err();
             }
             let copy = &parts.copy;
             copy.SetOffsetX2((virtual_screen.left - origin.0) as f32)
@@ -403,7 +408,7 @@ impl LiveShape {
                 radius,
             } = outline;
             // Three deviations is as far as the blur reaches.
-            let reach = 3.0 * BLUR * scale;
+            let reach = 3.0 * blur;
             let (left, top) = (
                 (origin.0 - virtual_screen.left) as f32,
                 (origin.1 - virtual_screen.top) as f32,

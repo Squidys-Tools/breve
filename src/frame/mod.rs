@@ -222,6 +222,10 @@ impl Frame {
         matches!(self.place, Place::Floating { .. })
     }
 
+    pub fn is_black(&self) -> bool {
+        self.black
+    }
+
     pub fn set_black(&mut self, black: bool, cx: &mut App) {
         self.black = black;
         // Reshape (or empty) the glass on the next frame.

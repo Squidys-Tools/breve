@@ -19,6 +19,7 @@ use crate::os;
 use model::media::{Card, Controls};
 use model::pager::Step;
 use model::player::Size;
+use model::spring::stretched;
 
 /// The expanded player's cover, square.
 pub(crate) const COVER: f32 = 288.0;
@@ -61,7 +62,7 @@ impl Render for Player {
         if moving {
             window.request_animation_frame();
         }
-        let (width, height) = (self.width.value, self.height.value);
+        let (width, height) = stretched(&self.width, &self.height);
         self.frame
             .sync(width, height, 0.0, window.scale_factor(), true, cx);
         // After the move `sync` queued: the move loop must start from where the window now is.

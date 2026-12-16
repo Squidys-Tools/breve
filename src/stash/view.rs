@@ -17,6 +17,7 @@ use crate::icons::{Icon, icon};
 use crate::island::chip::DRAG_OUT_THRESHOLD;
 use crate::os;
 use model::ledge::Item;
+use model::spring::stretched;
 use model::stash::{shows_content, stack_depth, summary};
 
 /// Sampled from Droppy's: the round buttons, the handle and the pill are white over the black,
@@ -48,14 +49,9 @@ impl Render for Stash {
         if moving {
             window.request_animation_frame();
         }
-        self.frame.sync(
-            self.width.value,
-            self.height.value,
-            0.0,
-            window.scale_factor(),
-            false,
-            cx,
-        );
+        let (width, height) = stretched(&self.width, &self.height);
+        self.frame
+            .sync(width, height, 0.0, window.scale_factor(), false, cx);
         let viewport = window.viewport_size();
         let content = if self.open {
             self.card(cx).into_any_element()

@@ -5,6 +5,7 @@
 #![expect(clippy::unwrap_used, reason = "tests")]
 
 use glass::{Gpu, Image, Outline, Placed};
+use model::glass::Material;
 
 fn live_required() -> bool {
     std::env::var_os("BREVE_LIVE_TESTS").is_some()
@@ -59,6 +60,7 @@ fn placed() -> Placed {
             height: 210.0,
             radius: 30.0,
         },
+        blur: Material::Clear.blur(),
     }
 }
 
@@ -124,14 +126,22 @@ fn stripes_behind_are_blurred_and_saturated_colour_survives() {
         300,
         |x, _| if (x / 6) % 2 == 0 { [0; 3] } else { [255; 3] },
     );
-    let lens = gpu
-        .render(&gpu.source(&stripes).unwrap(), placed())
-        .unwrap();
-    let row: Vec<u8> = (150..250).map(|x| pixel(&lens, x, 80)[1]).collect();
-    let contrast =
-        f32::from(row.iter().max().copied().unwrap() - row.iter().min().copied().unwrap()) / 255.0;
+    let source = gpu.source(&stripes).unwrap();
+    let contrast = |material: Material| {
+        let placed = Placed {
+            blur: material.blur(),
+            ..placed()
+        };
+        let lens = gpu.render(&source, placed).unwrap();
+        let row: Vec<u8> = (150..250).map(|x| pixel(&lens, x, 80)[1]).collect();
+        f32::from(row.iter().max().copied().unwrap() - row.iter().min().copied().unwrap()) / 255.0
+    };
     // The Windows lens keeps 0.21 of 6 px stripes; the same blur here.
-    assert!(contrast < 0.4, "contrast {contrast}");
+    let clear = contrast(Material::Clear);
+    assert!(clear < 0.4, "contrast {clear}");
+    // Frosted keeps well under half of that.
+    let frosted = contrast(Material::Frosted);
+    assert!(frosted < clear / 2.0, "frosted {frosted}, clear {clear}");
 
     let red = gpu
         .render(
