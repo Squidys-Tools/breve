@@ -25,8 +25,9 @@ jobs:
   windows-gnu:
     runs-on: windows-latest
     env:
-      # What gets uploaded is built lean (Cargo.toml's dist profile); a PR only proves it builds.
-      PROFILE: ${{ github.event_name == 'pull_request' && 'release' || 'dist' }}
+      # Only a nightly, what users download, pays for the lean dist profile's whole-program LTO
+      # (about 7 more minutes, cached or not). Other runs build release, to test sooner.
+      PROFILE: ${{ inputs.version != '' && 'dist' || 'release' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -98,8 +99,8 @@ jobs:
         with:
           name: breve-windows-gnu
           path: |
-            target/dist/breve.exe
-            target/dist/breve-setup.exe
+            target/${{ env.PROFILE }}/breve.exe
+            target/${{ env.PROFILE }}/breve-setup.exe
           if-no-files-found: error
           retention-days: 30
 
@@ -121,12 +122,12 @@ jobs:
       - run: xvfb-run -a cargo test --workspace --locked
         env:
           BREVE_LIVE_TESTS: 1
-      - run: cargo build --profile dist --locked
+      - run: cargo build --release --locked
         if: github.event_name != 'pull_request'
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'pull_request'
         with:
           name: breve-linux-x86_64
-          path: target/dist/breve
+          path: target/release/breve
           if-no-files-found: error
           retention-days: 30
