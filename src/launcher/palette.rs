@@ -13,7 +13,9 @@ use gpui::{
 };
 
 use super::actions::Panel;
+use super::calc::Calc;
 use super::emoji::Picker;
+use super::history::Shelf;
 use super::icons::Icons;
 use super::view::{HEIGHT, WIDTH};
 use crate::frame::{self, Frame, Popup, Shape, open_window};
@@ -39,6 +41,7 @@ fn opening() -> Spring {
 pub(super) enum Page {
     List,
     Emoji(Box<Picker>),
+    History(Box<Shelf>),
 }
 
 /// A section header or a row in the flattened list, with rows counted in `rows`.
@@ -74,6 +77,8 @@ pub(crate) struct Palette {
     /// The actions panel, over the list, while it is open.
     pub(super) panel: Option<Panel>,
     pub(super) page: Page,
+    /// The calculator and its answer to the query.
+    pub(super) calc: Calc,
     /// The apps and commands were read: not for a launcher opened on the emoji page.
     pub(super) loaded: bool,
     pub(super) opened_at: Instant,
@@ -155,6 +160,7 @@ pub(crate) fn toggle_page(cx: &mut App, previous: usize, emoji: bool) {
                 } else {
                     Page::List
                 },
+                calc: Calc::new(),
                 loaded: false,
                 opened_at: started,
                 logged_first_render: false,
@@ -162,6 +168,10 @@ pub(crate) fn toggle_page(cx: &mut App, previous: usize, emoji: bool) {
             };
             if !emoji {
                 palette.load(cx);
+            }
+            if cx.has_global::<HistoryFirst>() {
+                cx.remove_global::<HistoryFirst>();
+                palette.show_history(cx);
             }
             palette
         },
@@ -180,6 +190,25 @@ pub(crate) fn show(cx: &mut App, previous: usize) {
     }
 }
 
+/// The launcher being opened turns to the calculator's history first.
+struct HistoryFirst;
+
+impl Global for HistoryFirst {}
+
+/// Open the launcher on the calculator's history; one already open turns to it.
+pub(crate) fn show_history(cx: &mut App, previous: usize) {
+    let open = cx.try_global::<Open>().map(|open| open.0);
+    let turned = open.is_some_and(|handle| {
+        handle
+            .update(cx, |palette, _, cx| palette.show_history(cx))
+            .is_ok()
+    });
+    if !turned {
+        cx.set_global(HistoryFirst);
+        toggle(cx, previous);
+    }
+}
+
 /// Open the launcher on the emoji page; one already open turns to it.
 pub(crate) fn show_emoji(cx: &mut App, previous: usize) {
     let open = cx.try_global::<Open>().map(|open| open.0);
@@ -188,6 +217,7 @@ pub(crate) fn show_emoji(cx: &mut App, previous: usize) {
             .update(cx, |palette, _, cx| match palette.page {
                 Page::List => palette.show_emoji(true, cx),
                 Page::Emoji(_) => {}
+                Page::History(_) => palette.show_emoji(true, cx),
             })
             .is_ok()
     });
@@ -212,7 +242,8 @@ impl Palette {
         match (&self.page, emoji) {
             (Page::Emoji(_), true) | (Page::List, false) => return self.fold(cx, true),
             (Page::List, true) => self.show_emoji(true, cx),
-            (Page::Emoji(_), false) => self.leave_page(cx),
+            (Page::Emoji(_), false) | (Page::History(_), false) => self.leave_page(cx),
+            (Page::History(_), true) => self.show_emoji(true, cx),
         }
         true
     }
@@ -264,6 +295,7 @@ impl Palette {
         let page = match &mut self.page {
             Page::List => false,
             Page::Emoji(picker) => picker.step(dt),
+            Page::History(_) => false,
         };
         let moving = [&mut self.height, &mut self.cursor]
             .map(|spring| spring.step(dt))

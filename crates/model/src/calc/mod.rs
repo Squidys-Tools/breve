@@ -6,6 +6,7 @@
 mod color;
 mod dates;
 mod engine;
+pub mod history;
 mod lists;
 mod money;
 mod phrase;

@@ -16,6 +16,13 @@ pub enum Action {
     MoveUpFavorite,
     MoveDownFavorite,
     CopyPath,
+    CopyAnswer,
+    CopyQuestion,
+    /// The answer becomes the search, for another calculation on it.
+    PutAnswerInSearch,
+    /// A conversion turned around: `10ft in m` to `3.048 m in ft`.
+    SwapUnits,
+    ShowHistory,
 }
 
 impl Action {
@@ -31,6 +38,11 @@ impl Action {
             Action::MoveUpFavorite => "Move Up in Favorites",
             Action::MoveDownFavorite => "Move Down in Favorites",
             Action::CopyPath => "Copy Path",
+            Action::CopyAnswer => "Copy Answer",
+            Action::CopyQuestion => "Copy Question",
+            Action::PutAnswerInSearch => "Put Answer in Search",
+            Action::SwapUnits => "Swap Units",
+            Action::ShowHistory => "Show History",
         }
     }
 
@@ -43,6 +55,10 @@ impl Action {
             Action::AddFavorite | Action::RemoveFavorite => &["Ctrl", "Shift", "F"],
             Action::MoveUpFavorite => &["Ctrl", "Shift", "\u{2191}"],
             Action::MoveDownFavorite => &["Ctrl", "Shift", "\u{2193}"],
+            Action::CopyAnswer => &["\u{21b5}"],
+            Action::CopyQuestion | Action::ShowHistory => &[],
+            Action::PutAnswerInSearch => &["Ctrl", "\u{21b5}"],
+            Action::SwapUnits => &["Ctrl", "Shift", "\u{21b5}"],
         }
     }
 }
@@ -94,6 +110,20 @@ pub fn actions(
     actions
 }
 
+/// What can be done with the calculator's answer: Swap Units only where it is a conversion.
+pub fn calculator(swappable: bool, query: &str) -> Vec<Action> {
+    let mut actions = vec![
+        Action::CopyAnswer,
+        Action::CopyQuestion,
+        Action::PutAnswerInSearch,
+    ];
+    if swappable {
+        actions.push(Action::SwapUnits);
+    }
+    actions.push(Action::ShowHistory);
+    retain_matching(actions, query)
+}
+
 /// The applicable actions every word of `query` finds in the label, ignoring case.
 pub fn matching(
     entry: &Entry,
@@ -103,20 +133,25 @@ pub fn matching(
     can_elevate: bool,
     query: &str,
 ) -> Vec<Action> {
-    let query = query.to_lowercase();
-    actions(
+    let listed = actions(
         entry,
         favorite,
         is_first_favorite,
         is_last_favorite,
         can_elevate,
-    )
-    .into_iter()
-    .filter(|action| {
-        let label = action.label().to_lowercase();
-        query.split_whitespace().all(|word| label.contains(word))
-    })
-    .collect()
+    );
+    retain_matching(listed, query)
+}
+
+fn retain_matching(actions: Vec<Action>, query: &str) -> Vec<Action> {
+    let query = query.to_lowercase();
+    actions
+        .into_iter()
+        .filter(|action| {
+            let label = action.label().to_lowercase();
+            query.split_whitespace().all(|word| label.contains(word))
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -221,5 +256,20 @@ mod tests {
         assert_eq!(Action::AddFavorite.keys(), ["Ctrl", "Shift", "F"]);
         assert_eq!(Action::MoveUpFavorite.keys(), ["Ctrl", "Shift", "\u{2191}"]);
         assert!(Action::CopyPath.keys().is_empty());
+    }
+
+    #[test]
+    fn the_calculator_swaps_only_a_conversion() {
+        assert_eq!(
+            calculator(false, ""),
+            [
+                Action::CopyAnswer,
+                Action::CopyQuestion,
+                Action::PutAnswerInSearch,
+                Action::ShowHistory
+            ]
+        );
+        assert!(calculator(true, "").contains(&Action::SwapUnits));
+        assert_eq!(calculator(true, "swap"), [Action::SwapUnits]);
     }
 }

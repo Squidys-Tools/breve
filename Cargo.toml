@@ -14,6 +14,8 @@ workspace = true
 model = { package = "breve-model", path = "crates/model" }
 async-channel = "2"
 gpui = "0.3.0"
+# The launcher calculator's "now", in the system's own time zone.
+jiff = "0.2.46"
 # Wayland and X11 only reach the Linux build; without them it runs headless.
 gpui_platform = { version = "0.3.0", features = ["wayland", "x11"] }
 # Background removal runs BiRefNet on the CPU: matrix products through gemm (pure Rust SIMD), spread with rayon.

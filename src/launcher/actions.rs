@@ -12,12 +12,12 @@ use gpui::{
 
 use super::palette::{Palette, now};
 use super::view::{FOOTER, KEYCAP, MUTED, SOFT, keycap};
-use super::{commands, emoji, store};
+use super::{commands, emoji, history, store};
 use crate::clipboard::motion::ease_out;
 use crate::clipboard::view::{DIM, FAINT, TEXT};
 use crate::os;
 use model::launcher::Kind;
-use model::launcher::actions::{Action, matching};
+use model::launcher::actions::{Action, calculator, matching};
 use model::menu::step;
 
 const WIDTH: f32 = 320.0;
@@ -46,6 +46,9 @@ impl Palette {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.is_answer(at) {
+            return self.run_answer(Action::CopyAnswer, cx);
+        }
         let Some(entry) = self.entry(at) else {
             return;
         };
@@ -65,6 +68,7 @@ impl Palette {
         store::record(&id, now());
         match id.as_str() {
             emoji::ID => self.show_emoji(true, cx),
+            history::ID => self.show_history(cx),
             _ => eprintln!("breve: the launcher has no page {id}"),
         }
     }
@@ -150,7 +154,11 @@ impl Palette {
     }
 
     pub(super) fn open_panel(&mut self, at: usize, cx: &mut Context<Self>) {
-        let Some(id) = self.entry(at).map(|entry| entry.id.clone()) else {
+        let id = match self.is_answer(at) {
+            true => Some(model::calc::ID.to_string()),
+            false => self.entry(at).map(|entry| entry.id.clone()),
+        };
+        let Some(id) = id else {
             return;
         };
         self.select(at, cx);
@@ -180,6 +188,9 @@ impl Palette {
     }
 
     fn actions_at(&self, at: usize, query: &str) -> Option<Vec<Action>> {
+        if self.is_answer(at) {
+            return Some(calculator(self.swappable(), query));
+        }
         let entry = self.entry(at)?;
         let (favorite, first, last) = Self::favorite_state(&entry.id);
         Some(matching(
@@ -214,6 +225,11 @@ impl Palette {
             Action::MoveUpFavorite => self.move_favorite(at, -1, cx),
             Action::MoveDownFavorite => self.move_favorite(at, 1, cx),
             Action::CopyPath => self.copy_path(at, cx),
+            Action::CopyAnswer
+            | Action::CopyQuestion
+            | Action::PutAnswerInSearch
+            | Action::SwapUnits
+            | Action::ShowHistory => self.run_answer(action, cx),
         }
     }
 
@@ -223,7 +239,12 @@ impl Palette {
             return None;
         }
         let available = self.actions_at(at, "")?;
-        let wanted = if key == "enter" {
+        let wanted = if key == "enter" && self.is_answer(at) {
+            Some(match shift {
+                true => Action::SwapUnits,
+                false => Action::PutAnswerInSearch,
+            })
+        } else if key == "enter" {
             Some(Action::RunAsAdministrator)
         } else if key == "f" && shift {
             if available.contains(&Action::AddFavorite) {
@@ -336,7 +357,10 @@ impl Palette {
     pub(super) fn panel_layer(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let panel = self.panel.as_ref()?;
         let (at, listed) = self.panel_actions()?;
-        let entry = self.entry(at)?;
+        let title = match self.is_answer(at) {
+            true => "CALCULATOR".to_string(),
+            false => self.entry(at)?.name.to_uppercase(),
+        };
         let mut rows = Vec::new();
         for (row, action) in listed.iter().enumerate() {
             rows.push(self.panel_row(row, *action, panel.highlight == Some(row), cx));
@@ -382,7 +406,7 @@ impl Palette {
                     .text_color(rgba(MUTED))
                     .line_clamp(1)
                     .text_ellipsis()
-                    .child(SharedString::from(entry.name.to_uppercase())),
+                    .child(SharedString::from(title)),
             )
             .child(div().flex().flex_col().children(rows).children(empty))
             .child(
