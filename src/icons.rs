@@ -70,7 +70,6 @@ icons! {
     Play => "play",
     Previous => "previous",
     Rain => "rain",
-    Ram => "ram",
     RemoveBackground => "remove-background",
     RemoveMetadata => "remove-metadata",
     Rename => "rename",

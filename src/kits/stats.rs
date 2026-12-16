@@ -1,32 +1,38 @@
-//! The system stats card, after Droppy's: CPU on the left and memory on the right, each a ring
-//! gauge, its percentage and a rolling graph. It samples once a second only while it is drawn;
-//! the rules are in `model::stats`, the readings in `os::sysinfo`.
+//! The system stats card: a row each for memory, the home disk, the CPU and the network, drawn
+//! straight on the notch with no panel behind them. Memory and the disk are lit segments, the CPU
+//! and the network lines that fade in from the left. It samples once a second only while it is
+//! drawn; the rules are in `model::stats`, the readings in `os::sysinfo`.
 
 use std::time::Instant;
 
 use gpui::{
-    AnyElement, Bounds, Context, FontWeight, MouseButton, Pixels, Point, Window, canvas, div,
-    linear_color_stop, linear_gradient, point, prelude::*, px, rgba,
+    AnyElement, Bounds, Context, Div, FontWeight, MouseButton, Pixels, Point, Window, canvas, div,
+    fill, linear_color_stop, linear_gradient, point, prelude::*, px, rgba, size,
 };
 
-use super::{Card, Kit};
+use super::panel::{AMBER, DIM, RED, label, opaque, tint};
+use super::{Card, Kit, keep_press};
+use crate::Island;
 use crate::booking::Booking;
-use crate::icons::{self, Icon};
-use crate::log::LogErr;
 use crate::os::sysinfo;
-use crate::{Island, ring};
-use model::stats::{CAPACITY, History, Stats, percent};
+use model::stats::{
+    CAPACITY, Capacity, History, Stats, Strain, network_ceiling, percent, speed, strain,
+};
 
-const WIDTH: f32 = 208.0;
-const HALF: f32 = (WIDTH - GUTTER) / 2.0;
-const GUTTER: f32 = 12.0;
-const RING: f32 = 36.0;
-const GAP: f32 = 6.0;
-const RING_LINE: f32 = 3.0;
-const GRAPH: f32 = 24.0;
+const WIDTH: f32 = 312.0;
+/// Every row's meter or graph, so they line up down the card.
+const TRACK: f32 = 160.0;
+const ROW: f32 = 20.0;
+const SEGMENTS: usize = 20;
+const SEGMENT_HEIGHT: f32 = 8.0;
+const SEGMENT_GAP: f32 = 2.0;
+/// How far in from the left a graph's line takes to reach full strength.
+const FADE: f32 = 0.35;
 const CPU: u32 = 0x8e8cff;
-const RAM: u32 = 0x5ee6c8;
-const DIM: u32 = 0xffffff80;
+const MEMORY: u32 = 0x5ee6c8;
+const DISK: u32 = 0x6aa8ff;
+const DOWN: u32 = 0x6aa8ff;
+const UP: u32 = 0xd08cff;
 
 #[derive(Default)]
 pub struct State {
@@ -39,40 +45,50 @@ impl State {
     fn draw(&self, visible: bool, cx: &mut Context<Island>) -> AnyElement {
         self.book(visible, cx);
         let stats = &self.stats;
-        let memory = stats.memory();
-        let cpu = gauge(Side::Cpu, stats.cpu(), None);
-        let ram = gauge(
-            Side::Ram,
-            memory.map(|memory| memory.load()),
-            memory.map(|memory| memory.gauge()),
+        let (down, up) = stats.network_history();
+        let ceiling = network_ceiling(down, up);
+        let memory = capacity_row("MEM", MEMORY, stats.memory());
+        let disk = capacity_row("DISK", DISK, stats.disk());
+        let cpu = row(
+            "CPU",
+            CPU,
+            graph(vec![(stats.cpu_history().clone(), CPU, 1.5)], {
+                stats.cpu_history().ceiling()
+            }),
+            figure(stats.cpu().map(|load| (percent(load), "%".to_string()))),
         );
-        let graphs = div()
-            .flex()
-            .flex_row()
-            .justify_between()
-            .child(graph(
-                stats.cpu_history(),
-                stats.cpu_history().ceiling(),
-                CPU,
-            ))
-            .child(graph(stats.memory_history(), 1.0, RAM));
+        let network = row(
+            "NET",
+            DOWN,
+            graph(
+                vec![(up.clone(), UP, 1.0), (down.clone(), DOWN, 1.5)],
+                ceiling,
+            ),
+            div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap(px(4.0))
+                .child(arrow())
+                .child(figure(stats.rate().map(|rate| {
+                    let text = speed(rate.down);
+                    match text.split_once(' ') {
+                        Some((number, unit)) => (number.to_string(), format!(" {unit}")),
+                        None => (text, String::new()),
+                    }
+                }))),
+        );
         div()
             .size_full()
             .flex()
             .flex_col()
             .justify_between()
-            .pt(px(2.0))
-            .pb(px(4.0))
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(
-                div()
-                    .flex()
-                    .flex_row()
-                    .justify_between()
-                    .child(cpu)
-                    .child(ram),
-            )
-            .child(graphs)
+            .py(px(3.0))
+            .on_mouse_down(MouseButton::Left, cx.listener(keep_press))
+            .child(memory)
+            .child(disk)
+            .child(cpu)
+            .child(network)
             .into_any_element()
     }
 
@@ -94,9 +110,7 @@ impl State {
         if !visible {
             return;
         }
-        let times = sysinfo::cpu_times().log_err();
-        let memory = sysinfo::memory().log_err();
-        self.stats.sample(times, memory, Instant::now());
+        self.stats.sample(sysinfo::reading(), Instant::now());
         cx.notify();
     }
 }
@@ -117,131 +131,135 @@ impl Card for State {
     }
 }
 
-/// Which half: CPU reads left to right, memory mirrors it.
-#[derive(Clone, Copy)]
-enum Side {
-    Cpu,
-    Ram,
+/// The name in its colour, the meter or graph, and the reading at the right edge.
+fn row(name: &'static str, colour: u32, track: impl IntoElement, reading: impl IntoElement) -> Div {
+    div()
+        .h(px(ROW))
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap(px(10.0))
+        .child(label(name).w(px(32.0)).text_color(rgba(opaque(colour))))
+        .child(track)
+        .child(
+            div()
+                .flex_1()
+                .flex()
+                .flex_row()
+                .justify_end()
+                .child(reading),
+        )
 }
 
-/// The ring under its label with the percentage beside it, on the card's outer edge.
-fn gauge(side: Side, load: Option<f32>, detail: Option<String>) -> impl IntoElement {
-    let (label, glyph, colour) = match side {
-        Side::Cpu => ("CPU", Icon::Cpu, CPU),
-        Side::Ram => ("RAM", Icon::Ram, RAM),
-    };
-    let figure = div()
+/// A figure in large type and its unit dimmed after it; a dash before the first reading.
+fn figure(parts: Option<(String, String)>) -> Div {
+    let (number, unit) = parts.unwrap_or_else(|| ("–".to_string(), String::new()));
+    div()
         .flex()
         .flex_row()
         .items_baseline()
-        .child(
-            div()
-                .text_size(px(22.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(load.map_or_else(|| "–".to_string(), percent)),
-        )
-        .child(
-            div()
-                .ml(px(1.0))
-                .text_size(px(12.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(rgba(DIM))
-                .child("%"),
-        );
-    let reading = div()
-        .flex()
-        .flex_col()
-        .child(figure)
-        .children(detail.map(|text| {
-            div()
-                .mt(px(-3.0))
-                .text_size(px(10.0))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(rgba(DIM))
-                .whitespace_nowrap()
-                .child(text)
-        }));
-    let gauge = div()
-        .flex()
-        .flex_col()
-        .items_center()
-        .gap(px(3.0))
-        .child(
-            div()
-                .text_size(px(11.0))
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgba(colour << 8 | 0xff))
-                .child(label),
-        )
-        .child(ring(load, glyph, colour));
-    let reading = reading.pb(px(2.0));
-    let row = div().flex().flex_row().items_end().gap(px(GAP));
-    match side {
-        Side::Cpu => row.child(gauge).child(reading.items_start()),
-        Side::Ram => row.child(reading.items_end()).child(gauge),
-    }
+        .whitespace_nowrap()
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(div().text_size(px(13.0)).child(number))
+        .child(div().text_size(px(11.0)).text_color(rgba(DIM)).child(unit))
 }
 
-/// The gauge: a faint track and an arc clockwise from the top, the icon inside.
-fn ring(load: Option<f32>, glyph: Icon, colour: u32) -> impl IntoElement {
-    let fraction = load.unwrap_or(0.0);
-    div()
-        .relative()
-        .size(px(RING))
-        .flex_shrink_0()
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(
-            canvas(
-                |_, _, _| {},
-                move |bounds, (), window, _| {
-                    ring::paint(bounds, (RING, RING_LINE), fraction, colour, window)
-                },
-            )
-            .absolute()
-            .top_0()
-            .left_0()
-            .size_full(),
-        )
-        .child(icons::icon(glyph, 16.0, rgba(colour << 8 | 0xff)))
+/// Memory or the disk: lit segments for what is used, amber then red as it fills.
+fn capacity_row(name: &'static str, colour: u32, capacity: Option<Capacity>) -> Div {
+    let load = capacity.map_or(0.0, Capacity::load);
+    let lit = match strain(load) {
+        Strain::Calm => colour,
+        Strain::High => AMBER,
+        Strain::Full => RED,
+    };
+    let amount = capacity.map(|capacity| {
+        let text = capacity.amount();
+        match text.split_once(' ') {
+            Some((used, rest)) => (used.to_string(), format!(" {rest}")),
+            None => (text, String::new()),
+        }
+    });
+    row(name, colour, segments(load, lit), figure(amount))
 }
 
-/// The history as a line with a fading fill under it, newest at the right edge.
-fn graph(history: &History, ceiling: f32, colour: u32) -> impl IntoElement {
-    let values: Vec<f32> = history.values().collect();
+fn segments(load: f32, colour: u32) -> impl IntoElement {
+    let lit = (load.clamp(0.0, 1.0) * SEGMENTS as f32).round() as usize;
     canvas(
         |_, _, _| {},
-        move |bounds, (), window, _| paint_graph(bounds, &values, ceiling, colour, window),
+        move |bounds: Bounds<Pixels>, (), window: &mut Window, _| {
+            let width = (TRACK - SEGMENT_GAP * (SEGMENTS - 1) as f32) / SEGMENTS as f32;
+            for index in 0..SEGMENTS {
+                let at = bounds.origin + point(px(index as f32 * (width + SEGMENT_GAP)), px(0.0));
+                let alpha = if index < lit { 0xff } else { 0x29 };
+                let cell = Bounds::new(at, size(px(width), px(SEGMENT_HEIGHT)));
+                window.paint_quad(fill(cell, tint(colour, alpha)).corner_radii(px(1.5)));
+            }
+        },
     )
-    .w(px(HALF))
-    .h(px(GRAPH))
+    .w(px(TRACK))
+    .h(px(SEGMENT_HEIGHT))
     .flex_shrink_0()
 }
 
-fn paint_graph(
+/// A small solid triangle pointing down: the figure is the download speed.
+fn arrow() -> impl IntoElement {
+    canvas(
+        |_, _, _| {},
+        move |bounds: Bounds<Pixels>, (), window: &mut Window, _| {
+            let origin = bounds.origin;
+            let (width, height) = (bounds.size.width, bounds.size.height);
+            let mut path = gpui::PathBuilder::fill();
+            path.move_to(origin);
+            path.line_to(origin + point(width, px(0.0)));
+            path.line_to(origin + point(width / 2.0, height));
+            path.close();
+            if let Ok(path) = path.build() {
+                window.paint_path(path, rgba(opaque(DOWN)));
+            }
+        },
+    )
+    .w(px(7.0))
+    .h(px(6.0))
+    .flex_shrink_0()
+}
+
+/// Histories as lines over a fading fill, newest at the right edge, each with its width; the
+/// lines share `ceiling`, so the later ones draw over the earlier.
+fn graph(lines: Vec<(History, u32, f32)>, ceiling: f32) -> impl IntoElement {
+    canvas(
+        |_, _, _| {},
+        move |bounds: Bounds<Pixels>, (), window: &mut Window, _| {
+            for (history, colour, width) in &lines {
+                let values: Vec<f32> = history.values().collect();
+                paint_line(bounds, &values, ceiling, (*colour, *width), window);
+            }
+        },
+    )
+    .w(px(TRACK))
+    .h(px(ROW))
+    .flex_shrink_0()
+}
+
+fn paint_line(
     bounds: Bounds<Pixels>,
     values: &[f32],
     ceiling: f32,
-    colour: u32,
+    (colour, line): (u32, f32),
     window: &mut Window,
 ) {
     if values.len() < 2 {
         return;
     }
-    let line = 1.5;
     let origin = bounds.origin;
     let width: f32 = bounds.size.width.into();
     let height: f32 = bounds.size.height.into();
     let step = width / (CAPACITY - 1) as f32;
     let start = width - step * (values.len() - 1) as f32;
-    let points: Vec<Point<Pixels>> = values
-        .iter()
-        .enumerate()
-        .map(|(i, value)| {
-            let level = (value / ceiling).clamp(0.0, 1.0);
+    let points: Vec<Point<Pixels>> = (values.iter().enumerate())
+        .map(|(index, value)| {
+            let level = (value / ceiling.max(f32::EPSILON)).clamp(0.0, 1.0);
             let y = line + (height - 2.0 * line) * (1.0 - level);
-            point(origin.x + px(start + step * i as f32), origin.y + px(y))
+            origin + point(px(start + step * index as f32), px(y))
         })
         .collect();
     let bottom = origin.y + px(height);
@@ -255,17 +273,27 @@ fn paint_graph(
     if let Ok(path) = area.build() {
         let fade = linear_gradient(
             180.0,
-            linear_color_stop(rgba(colour << 8 | 0x40), 0.0),
-            linear_color_stop(rgba(colour << 8), 1.0),
+            linear_color_stop(tint(colour, 0x40), 0.0),
+            linear_color_stop(tint(colour, 0x00), 1.0),
         );
         window.paint_path(path, fade);
     }
-    let mut stroke = gpui::PathBuilder::stroke(px(line));
-    stroke.move_to(points[0]);
-    for corner in &points[1..] {
-        stroke.line_to(*corner);
+    // One stroke per segment, so the line can fade in from the left edge.
+    for pair in points.windows(2) {
+        let from: f32 = (pair[0].x - origin.x).into();
+        let strength = (from / (width * FADE)).clamp(0.15, 1.0);
+        let mut stroke = gpui::PathBuilder::stroke(px(line));
+        stroke.move_to(pair[0]);
+        stroke.line_to(pair[1]);
+        if let Ok(path) = stroke.build() {
+            window.paint_path(path, tint(colour, (strength * 255.0) as u8));
+        }
     }
-    if let Ok(path) = stroke.build() {
-        window.paint_path(path, rgba(colour << 8 | 0xff));
-    }
+    let end = points[points.len() - 1];
+    let dot = 2.2;
+    let cap = Bounds::new(
+        end - point(px(dot), px(dot)),
+        size(px(2.0 * dot), px(2.0 * dot)),
+    );
+    window.paint_quad(fill(cap, rgba(opaque(colour))).corner_radii(px(dot)));
 }
