@@ -12,7 +12,7 @@ failure on a branch is that branch's.
 
 ## The `breve-windows-gnu` artifact
 
-CI builds the release exe, then `breve-setup.exe` carrying it, and uploads both as the `breve-windows-gnu` artifact for every push to `main` and for a
+CI builds the exe with the `dist` profile (release with whole-program LTO and no symbols, about 40% smaller), then `breve-setup.exe` carrying it, and uploads both as the `breve-windows-gnu` artifact for every push to `main` and for a
 run started by hand, not for pull requests:
 
 ```powershell
@@ -22,7 +22,7 @@ gh workflow run build.yml --ref <branch>
 or **Run workflow** on the repository's **Actions** tab. Download the artifact from that run: no Rust, MinGW or
 SDK is needed to run it. A cold build takes about 20 minutes.
 
-The `linux` job uploads the release binary the same way, as `breve-linux-x86_64`. It runs on a Wayland
+The `linux` job uploads its `dist` binary the same way, as `breve-linux-x86_64`. It runs on a Wayland
 compositor with `wlr-layer-shell` (see [Building](building.md)); unzip it and `chmod +x breve`, since the
 artifact zip drops the mode.
 
