@@ -144,6 +144,8 @@ pub(crate) enum Effect {
     Glance(Key, Glance),
     /// Turn to the Kit Store on the settings page.
     OpenStore,
+    /// Park these files on the ledge.
+    Park(Vec<PathBuf>),
     /// Open the notch on the Kits page, or turn to it; its kits hear `shown` either way.
     ShowKits,
     /// The lineup changed, or the page went into or out of editing: the open notch springs to its

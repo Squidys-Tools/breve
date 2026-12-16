@@ -1,5 +1,6 @@
-//! Reads a `.safetensors` file (an 8-byte header length, a JSON header, raw little-endian data)
-//! and hands out its f32 tensors by name, folding BatchNorms into the convolutions before them.
+//! Reads a model's weights, from a `.safetensors` file (an 8-byte header length, a JSON header,
+//! raw little-endian data) or a PyTorch checkpoint, and hands out its tensors by name as f32,
+//! folding BatchNorms into the convolutions before them.
 
 use std::collections::HashMap;
 use std::io;
@@ -8,6 +9,7 @@ use serde::Deserialize;
 
 use super::deform::DeformConv;
 use super::ops::{Conv, Linear};
+use super::torch::{self, f16_to_f32};
 
 #[derive(Deserialize)]
 struct Entry {
@@ -29,6 +31,11 @@ fn bad(what: impl std::fmt::Display) -> io::Error {
 
 impl Weights {
     pub fn parse(bytes: &[u8]) -> io::Result<Self> {
+        if bytes.starts_with(b"PK") {
+            return Ok(Self {
+                tensors: torch::tensors(bytes)?,
+            });
+        }
         let len =
             u64::from_le_bytes(*bytes.first_chunk::<8>().ok_or_else(|| bad("short"))?) as usize;
         let header = bytes.get(8..8 + len).ok_or_else(|| bad("header"))?;
@@ -41,24 +48,37 @@ impl Weights {
                 continue;
             }
             let e: Entry = serde_json::from_value(value).map_err(bad)?;
-            if e.dtype != "F32" {
-                continue;
-            }
             let raw = data
                 .get(e.data_offsets[0]..e.data_offsets[1])
                 .ok_or_else(|| bad(&name))?;
-            let values = raw
-                .as_chunks::<4>()
-                .0
-                .iter()
-                .map(|b| f32::from_le_bytes(*b))
-                .collect::<Vec<_>>();
+            let values: Vec<f32> = match e.dtype.as_str() {
+                "F32" => raw
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .map(|b| f32::from_le_bytes(*b))
+                    .collect(),
+                "F16" => raw
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|b| f16_to_f32(u16::from_le_bytes(*b)))
+                    .collect(),
+                _ => continue,
+            };
             if values.len() != e.shape.iter().product::<usize>() {
                 return Err(bad(&name));
             }
             tensors.insert(name, (e.shape, values));
         }
         Ok(Self { tensors })
+    }
+
+    pub fn shape(&self, name: &str) -> io::Result<&[usize]> {
+        self.tensors
+            .get(name)
+            .map(|(shape, _)| shape.as_slice())
+            .ok_or_else(|| bad(format!("no {name}")))
     }
 
     pub fn take(&mut self, name: &str) -> io::Result<(Vec<usize>, Vec<f32>)> {

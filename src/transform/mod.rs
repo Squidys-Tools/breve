@@ -38,6 +38,7 @@ use crate::os::{self, MenuEntry};
 use crate::{Island, frame, icon, log};
 use model::transform::{Action, Kind, actions};
 
+pub(crate) use engines::beside;
 pub(crate) use launch::run;
 pub use options::Options;
 pub use steps::Steps;

@@ -1,5 +1,6 @@
-//! Swin-T, BiRefNet-lite's backbone: patch embedding, four stages of shifted-window attention,
-//! and a LayerNorm on each stage's output.
+//! Swin, BiRefNet's backbone: patch embedding, four stages of shifted-window attention, and a
+//! LayerNorm on each stage's output. Its size (Swin-T for lite, Swin-L for the full models) is
+//! read from the weights.
 
 use std::io;
 use std::sync::atomic::AtomicBool;
@@ -9,12 +10,23 @@ use rayon::prelude::*;
 use super::ops::{Conv, Linear, Map, Mat, check, gelu, layer_norm, matmul, softmax};
 use super::weights::Weights;
 
-const WINDOW: usize = 7;
-const TOKENS: usize = WINDOW * WINDOW;
-const SHIFT: usize = WINDOW / 2;
-const DEPTHS: [usize; 4] = [2, 2, 6, 2];
-const HEADS: [usize; 4] = [3, 6, 12, 24];
-const EMBED: usize = 96;
+/// The attention window's side, its token count and the shift of every other block.
+#[derive(Clone, Copy)]
+struct Window {
+    side: usize,
+    tokens: usize,
+    shift: usize,
+}
+
+impl Window {
+    fn new(side: usize) -> Self {
+        Self {
+            side,
+            tokens: side * side,
+            shift: side / 2,
+        }
+    }
+}
 
 struct Norm {
     gamma: Vec<f32>,
@@ -37,7 +49,7 @@ impl Norm {
 struct Block {
     norm1: Norm,
     qkv: Linear,
-    /// `heads × 49 × 49`, gathered from the relative position table once.
+    /// `heads × tokens × tokens`, gathered from the relative position table once.
     bias: Vec<f32>,
     proj: Linear,
     norm2: Norm,
@@ -54,20 +66,22 @@ struct Stage {
 }
 
 pub struct Swin {
+    window: Window,
     embed: Conv,
     embed_norm: Norm,
     stages: Vec<Stage>,
 }
 
-fn relative_bias(table: &[f32], heads: usize) -> Vec<f32> {
-    let mut bias = vec![0.0; heads * TOKENS * TOKENS];
-    for i in 0..TOKENS {
-        for j in 0..TOKENS {
-            let dy = (i / WINDOW) as isize - (j / WINDOW) as isize + WINDOW as isize - 1;
-            let dx = (i % WINDOW) as isize - (j % WINDOW) as isize + WINDOW as isize - 1;
-            let index = dy as usize * (2 * WINDOW - 1) + dx as usize;
+fn relative_bias(table: &[f32], heads: usize, window: Window) -> Vec<f32> {
+    let (side, tokens) = (window.side, window.tokens);
+    let mut bias = vec![0.0; heads * tokens * tokens];
+    for i in 0..tokens {
+        for j in 0..tokens {
+            let dy = (i / side) as isize - (j / side) as isize + side as isize - 1;
+            let dx = (i % side) as isize - (j % side) as isize + side as isize - 1;
+            let index = dy as usize * (2 * side - 1) + dx as usize;
             for h in 0..heads {
-                bias[(h * TOKENS + i) * TOKENS + j] = table[index * heads + h];
+                bias[(h * tokens + i) * tokens + j] = table[index * heads + h];
             }
         }
     }
@@ -78,17 +92,27 @@ impl Swin {
     pub fn load(w: &mut Weights) -> io::Result<Self> {
         let embed = w.conv("bb.patch_embed.proj", 4, 0)?;
         let embed_norm = Norm::load(w, "bb.patch_embed.norm")?;
+        let table = w.shape("bb.layers.0.blocks.0.attn.relative_position_bias_table")?;
+        let span = (table[0] as f64).sqrt() as usize;
+        let window = Window::new(span.div_ceil(2));
         let mut stages = Vec::new();
-        for (s, (&depth, &heads)) in DEPTHS.iter().zip(&HEADS).enumerate() {
+        for s in 0..4 {
+            let dim = embed.out << s;
             let mut blocks = Vec::new();
-            for b in 0..depth {
+            let mut heads = 0;
+            for b in 0.. {
                 let p = format!("bb.layers.{s}.blocks.{b}");
+                let Ok(shape) = w.shape(&format!("{p}.attn.relative_position_bias_table")) else {
+                    break;
+                };
+                heads = shape[1];
                 blocks.push(Block {
                     norm1: Norm::load(w, &format!("{p}.norm1"))?,
                     qkv: w.linear(&format!("{p}.attn.qkv"), true)?,
                     bias: relative_bias(
                         &w.vec(&format!("{p}.attn.relative_position_bias_table"))?,
                         heads,
+                        window,
                     ),
                     proj: w.linear(&format!("{p}.attn.proj"), true)?,
                     norm2: Norm::load(w, &format!("{p}.norm2"))?,
@@ -107,7 +131,7 @@ impl Swin {
             };
             let out_norm = Norm::load(w, &format!("bb.norm{s}"))?;
             stages.push(Stage {
-                dim: EMBED << s,
+                dim,
                 heads,
                 blocks,
                 merge,
@@ -115,10 +139,15 @@ impl Swin {
             });
         }
         Ok(Self {
+            window,
             embed,
             embed_norm,
             stages,
         })
+    }
+
+    pub fn blocks(&self) -> usize {
+        self.stages.iter().map(|s| s.blocks.len()).sum()
     }
 
     /// The four stage outputs, channels first, at strides 4, 8, 16 and 32.
@@ -130,12 +159,13 @@ impl Swin {
     ) -> io::Result<Vec<Map>> {
         let x = self.embed.forward(image, cancel)?;
         let (mut h, mut w) = (x.h, x.w);
-        let mut tokens = self.embed_norm.apply(&transpose(&x.data, EMBED, h * w));
+        let mut tokens = self.embed_norm.apply(&transpose(&x.data, x.c, h * w));
         let mut outs = Vec::new();
         for stage in &self.stages {
             for (i, block) in stage.blocks.iter().enumerate() {
-                let shift = if i % 2 == 1 { SHIFT } else { 0 };
-                block.forward(&mut tokens, h, w, stage.dim, stage.heads, shift);
+                let shift = if i % 2 == 1 { self.window.shift } else { 0 };
+                let grid = Grid { h, w, shift };
+                block.forward(&mut tokens, grid, stage.dim, stage.heads, self.window);
                 check(cancel)?;
                 step();
             }
@@ -185,11 +215,19 @@ fn merge(x: &[f32], h: usize, w: usize, dim: usize) -> Vec<f32> {
     out
 }
 
+/// The tokens' grid and this block's shift.
+#[derive(Clone, Copy)]
+struct Grid {
+    h: usize,
+    w: usize,
+    shift: usize,
+}
+
 /// The region of a padded row or column for the shifted-window mask: 0, 1 or 2.
-fn region(i: usize, padded: usize) -> usize {
-    if i < padded - WINDOW {
+fn region(i: usize, padded: usize, window: Window) -> usize {
+    if i < padded - window.side {
         0
-    } else if i < padded - SHIFT {
+    } else if i < padded - window.shift {
         1
     } else {
         2
@@ -197,23 +235,25 @@ fn region(i: usize, padded: usize) -> usize {
 }
 
 impl Block {
-    fn forward(&self, x: &mut [f32], h: usize, w: usize, dim: usize, heads: usize, shift: usize) {
-        let (hp, wp) = (h.div_ceil(WINDOW) * WINDOW, w.div_ceil(WINDOW) * WINDOW);
-        let across = wp / WINDOW;
-        let windows = (hp / WINDOW) * across;
+    fn forward(&self, x: &mut [f32], grid: Grid, dim: usize, heads: usize, window: Window) {
+        let Grid { h, w, shift } = grid;
+        let Window { side, tokens, .. } = window;
+        let (hp, wp) = (h.div_ceil(side) * side, w.div_ceil(side) * side);
+        let across = wp / side;
+        let windows = (hp / side) * across;
         // Padded, rolled grid cell of each window token and the source token it reads, if any.
         let cell = |win: usize, t: usize| {
-            let r = win / across * WINDOW + t / WINDOW;
-            let c = win % across * WINDOW + t % WINDOW;
+            let r = win / across * side + t / side;
+            let c = win % across * side + t % side;
             let (sr, sc) = ((r + shift) % hp, (c + shift) % wp);
             (r, c, (sr < h && sc < w).then_some(sr * w + sc))
         };
         let normed = self.norm1.apply(x);
-        let mut grid = vec![0.0; windows * TOKENS * dim];
-        grid.par_chunks_mut(TOKENS * dim)
+        let mut grid = vec![0.0; windows * tokens * dim];
+        grid.par_chunks_mut(tokens * dim)
             .enumerate()
             .for_each(|(win, dst)| {
-                for t in 0..TOKENS {
+                for t in 0..tokens {
                     if let Some(src) = cell(win, t).2 {
                         dst[t * dim..(t + 1) * dim]
                             .copy_from_slice(&normed[src * dim..(src + 1) * dim]);
@@ -224,17 +264,17 @@ impl Block {
         let qkv = self.qkv.forward(&grid);
         let hd = dim / heads;
         let scale = (hd as f32).powf(-0.5);
-        grid.par_chunks_mut(TOKENS * dim)
+        grid.par_chunks_mut(tokens * dim)
             .enumerate()
             .for_each(|(win, out)| {
-                let rows = &qkv[win * TOKENS * 3 * dim..(win + 1) * TOKENS * 3 * dim];
-                let ids: Vec<usize> = (0..TOKENS)
+                let rows = &qkv[win * tokens * 3 * dim..(win + 1) * tokens * 3 * dim];
+                let ids: Vec<usize> = (0..tokens)
                     .map(|t| {
                         let (r, c, _) = cell(win, t);
-                        region(r, hp) * 3 + region(c, wp)
+                        region(r, hp, window) * 3 + region(c, wp, window)
                     })
                     .collect();
-                let mut scores = vec![0.0f32; TOKENS * TOKENS];
+                let mut scores = vec![0.0f32; tokens * tokens];
                 for head in 0..heads {
                     let q = Mat {
                         data: &rows[head * hd..],
@@ -251,23 +291,23 @@ impl Block {
                         rs: 3 * dim,
                         cs: 1,
                     };
-                    matmul(TOKENS, TOKENS, hd, &mut scores, TOKENS, false, q, k, false);
-                    let bias = &self.bias[head * TOKENS * TOKENS..(head + 1) * TOKENS * TOKENS];
-                    for i in 0..TOKENS {
-                        let row = &mut scores[i * TOKENS..(i + 1) * TOKENS];
-                        for j in 0..TOKENS {
-                            row[j] = row[j] * scale + bias[i * TOKENS + j];
+                    matmul(tokens, tokens, hd, &mut scores, tokens, false, q, k, false);
+                    let bias = &self.bias[head * tokens * tokens..(head + 1) * tokens * tokens];
+                    for i in 0..tokens {
+                        let row = &mut scores[i * tokens..(i + 1) * tokens];
+                        for j in 0..tokens {
+                            row[j] = row[j] * scale + bias[i * tokens + j];
                             if shift > 0 && ids[i] != ids[j] {
                                 row[j] -= 100.0;
                             }
                         }
                         softmax(row);
                     }
-                    let probs = Mat::rows(&scores, TOKENS);
+                    let probs = Mat::rows(&scores, tokens);
                     matmul(
-                        TOKENS,
+                        tokens,
                         hd,
-                        TOKENS,
+                        tokens,
                         &mut out[head * hd..],
                         dim,
                         false,
@@ -281,11 +321,11 @@ impl Block {
         let attended = self.proj.forward(&grid);
         drop(grid);
         for win in 0..windows {
-            for t in 0..TOKENS {
+            for t in 0..tokens {
                 let (r, c, _) = cell(win, t);
                 let (or, oc) = ((r + shift) % hp, (c + shift) % wp);
                 if or < h && oc < w {
-                    let (dst, src) = ((or * w + oc) * dim, (win * TOKENS + t) * dim);
+                    let (dst, src) = ((or * w + oc) * dim, (win * tokens + t) * dim);
                     x[dst..dst + dim]
                         .iter_mut()
                         .zip(&attended[src..src + dim])
@@ -308,7 +348,8 @@ mod tests {
     #[test]
     fn relative_bias_reads_the_table_at_the_offset_between_tokens() {
         let table: Vec<f32> = (0..169).map(|v| v as f32).collect();
-        let bias = relative_bias(&table, 1);
+        let bias = relative_bias(&table, 1, Window::new(7));
+        const TOKENS: usize = 49;
         // Same token: offset (0, 0), the table's centre.
         assert_eq!(bias[0], 84.0);
         // Token 0 against token 48 (six down, six right): offset (-6, -6), the first entry.
@@ -324,7 +365,7 @@ mod tests {
 
     #[test]
     fn shifted_regions_split_the_last_window() {
-        let ids: Vec<usize> = (0..14).map(|i| region(i, 14)).collect();
+        let ids: Vec<usize> = (0..14).map(|i| region(i, 14, Window::new(7))).collect();
         assert_eq!(ids, vec![0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2]);
     }
 }

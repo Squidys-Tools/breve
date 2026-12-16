@@ -107,32 +107,84 @@ fn running_mean(src: &[f32], dst: &mut [f32], r: usize) {
     }
 }
 
-/// He et al.'s guided filter: pulls a soft, upscaled mask onto the edges of the full-size
-/// image `guide` (grey, 0..1). `eps` sets how strong an edge must be to be followed.
-pub fn guided_filter(guide: &[f32], p: &[f32], w: usize, h: usize, r: usize, eps: f32) -> Vec<f32> {
-    let mul =
+/// He et al.'s colour guided filter, as its local linear model: the alpha near each pixel is
+/// `a · rgb + b`, fitted to the soft mask `p` over a `(2r+1)²` window and averaged, so the mask
+/// takes the image's own edges (hair, holes, a rim against a background of the same brightness).
+/// `rgb` is three planes, 0..1. Returns `[a_r, a_g, a_b, b]`, to be [`apply_guide`]d, at this
+/// size or upscaled to a larger one (the fast guided filter).
+pub fn colour_guide(
+    rgb: &[Vec<f32>; 3],
+    p: &[f32],
+    w: usize,
+    h: usize,
+    r: usize,
+    eps: f32,
+) -> [Vec<f32>; 4] {
+    let mean = |x: &[f32]| box_mean(x, w, h, r);
+    let product =
         |a: &[f32], b: &[f32]| -> Vec<f32> { a.par_iter().zip(b).map(|(x, y)| x * y).collect() };
-    let mean_i = box_mean(guide, w, h, r);
-    let mean_p = box_mean(p, w, h, r);
-    let corr_ip = box_mean(&mul(guide, p), w, h, r);
-    let corr_ii = box_mean(&mul(guide, guide), w, h, r);
-    let mut a = vec![0.0; w * h];
-    let mut b = vec![0.0; w * h];
-    a.par_iter_mut()
+    let mean_i: Vec<Vec<f32>> = rgb.iter().map(|c| mean(c)).collect();
+    let mean_p = mean(p);
+    let cov_ip: Vec<Vec<f32>> = (0..3)
+        .map(|c| {
+            let m = mean(&product(&rgb[c], p));
+            m.par_iter()
+                .zip(&mean_i[c])
+                .zip(&mean_p)
+                .map(|((m, i), p)| m - i * p)
+                .collect()
+        })
+        .collect();
+    // The guide's covariance, its six distinct entries: rr, rg, rb, gg, gb, bb.
+    let pairs = [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)];
+    let var: Vec<Vec<f32>> = pairs
+        .iter()
+        .map(|&(x, y)| {
+            let m = mean(&product(&rgb[x], &rgb[y]));
+            m.par_iter()
+                .zip(&mean_i[x])
+                .zip(&mean_i[y])
+                .map(|((m, a), b)| m - a * b)
+                .collect()
+        })
+        .collect();
+    let mut coeffs: [Vec<f32>; 4] = Default::default();
+    for c in &mut coeffs {
+        *c = vec![0.0; w * h];
+    }
+    let [ar, ag, ab, b] = &mut coeffs;
+    ar.par_iter_mut()
+        .zip(ag.par_iter_mut())
+        .zip(ab.par_iter_mut())
         .zip(b.par_iter_mut())
         .enumerate()
-        .for_each(|(i, (a, b))| {
-            let var = corr_ii[i] - mean_i[i] * mean_i[i];
-            let cov = corr_ip[i] - mean_i[i] * mean_p[i];
-            *a = cov / (var + eps);
-            *b = mean_p[i] - *a * mean_i[i];
+        .for_each(|(i, (((ar, ag), ab), b))| {
+            let (rr, rg, rb) = (var[0][i] + eps, var[1][i], var[2][i]);
+            let (gg, gb, bb) = (var[3][i] + eps, var[4][i], var[5][i] + eps);
+            // The symmetric 3×3 inverse by cofactors.
+            let (c00, c01, c02) = (gg * bb - gb * gb, rb * gb - rg * bb, rg * gb - rb * gg);
+            let (c11, c12, c22) = (rr * bb - rb * rb, rg * rb - rr * gb, rr * gg - rg * rg);
+            let det = rr * c00 + rg * c01 + rb * c02;
+            let (x, y, z) = (cov_ip[0][i], cov_ip[1][i], cov_ip[2][i]);
+            *ar = (c00 * x + c01 * y + c02 * z) / det;
+            *ag = (c01 * x + c11 * y + c12 * z) / det;
+            *ab = (c02 * x + c12 * y + c22 * z) / det;
+            *b = mean_p[i] - *ar * mean_i[0][i] - *ag * mean_i[1][i] - *ab * mean_i[2][i];
         });
-    drop((mean_p, corr_ip, corr_ii, mean_i));
-    let (mean_a, mean_b) = (box_mean(&a, w, h, r), box_mean(&b, w, h, r));
-    guide
-        .par_iter()
-        .zip(mean_a.par_iter().zip(&mean_b))
-        .map(|(g, (a, b))| (a * g + b).clamp(0.0, 1.0))
+    coeffs.map(|c| mean(&c))
+}
+
+/// The alpha of `rgb` under coefficients from [`colour_guide`] at the same size.
+pub fn apply_guide(coeffs: &[Vec<f32>; 4], rgb: &[Vec<f32>; 3]) -> Vec<f32> {
+    (0..rgb[0].len())
+        .into_par_iter()
+        .map(|i| {
+            let v = coeffs[0][i] * rgb[0][i]
+                + coeffs[1][i] * rgb[1][i]
+                + coeffs[2][i] * rgb[2][i]
+                + coeffs[3][i];
+            v.clamp(0.0, 1.0)
+        })
         .collect()
 }
 
@@ -239,18 +291,23 @@ mod tests {
     }
 
     #[test]
-    fn guided_filter_snaps_a_blurry_mask_to_the_guide_edge() {
+    fn the_guide_snaps_a_blurry_mask_to_a_colour_edge_of_equal_brightness() {
+        // Red beside green of about the same brightness: a grey guide would see no edge.
         let (w, h) = (40, 4);
-        let guide: Vec<f32> = (0..w * h)
-            .map(|i| if i % w < 20 { 0.0 } else { 1.0 })
+        let red: Vec<f32> = (0..w * h)
+            .map(|i| if i % w < 20 { 0.6 } else { 0.0 })
             .collect();
+        let green: Vec<f32> = (0..w * h)
+            .map(|i| if i % w < 20 { 0.0 } else { 0.31 })
+            .collect();
+        let rgb = [red, green, vec![0.2; w * h]];
         // A mask that ramps across eight pixels around the edge.
         let mask: Vec<f32> = (0..w * h)
-            .map(|i| ((i % w) as f32 - 16.0).clamp(0.0, 8.0) / 8.0)
+            .map(|i| 1.0 - ((i % w) as f32 - 16.0).clamp(0.0, 8.0) / 8.0)
             .collect();
-        let out = guided_filter(&guide, &mask, w, h, 4, 1e-4);
-        assert!(out[17] < 0.2 && out[22] > 0.8, "{:?}", &out[..w]);
-        assert!(out[17] < mask[17] && out[22] > mask[22]);
+        let out = apply_guide(&colour_guide(&rgb, &mask, w, h, 4, 1e-4), &rgb);
+        assert!(out[17] > 0.8 && out[22] < 0.2, "{:?}", &out[..w]);
+        assert!(out[17] > mask[17] && out[22] < mask[22]);
     }
 
     #[test]

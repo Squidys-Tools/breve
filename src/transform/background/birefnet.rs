@@ -1,6 +1,7 @@
-//! BiRefNet-lite (Zheng et al. 2024, MIT): Swin-T run at full and half size, a squeeze block,
-//! and a four-level decoder whose blocks attend through deformable ASPP and whose gates come
-//! from gradient-attention heads. Mirrors `birefnet.py` at the pinned revision, inference only.
+//! BiRefNet (Zheng et al. 2024, MIT): Swin run at full and half size, a squeeze block, and a
+//! four-level decoder whose blocks attend through deformable ASPP and whose gates come from
+//! gradient-attention heads. Mirrors `birefnet.py`, inference only, at any size whose sides are
+//! multiples of 32.
 
 use std::io;
 use std::sync::atomic::AtomicBool;
@@ -11,9 +12,6 @@ use super::deform::DeformConv;
 use super::ops::{Conv, Map, add_bias, check, concat, relu, resize, sigmoid, tiles};
 use super::swin::Swin;
 use super::weights::Weights;
-
-/// The network's input and output side.
-pub const SIZE: usize = 1024;
 
 struct Aspp {
     branches: Vec<DeformConv>,
@@ -228,24 +226,24 @@ impl BiRefNet {
         })
     }
 
-    /// Logits of the foreground mask, `SIZE × SIZE`, for a normalised `3 × SIZE × SIZE` image.
+    /// Logits of the foreground mask for a normalised `3 × h × w` image, at its size.
     pub fn forward(
         &self,
         x: &Map,
         cancel: &AtomicBool,
         progress: &dyn Fn(f32),
     ) -> io::Result<Vec<f32>> {
-        // 24 Swin blocks over two passes, then the squeeze block and four decoder levels.
-        const STEPS: f32 = 24.0 + 5.0;
+        // The Swin blocks over two passes, then the squeeze block and four decoder levels.
+        let steps = 2.0 * self.swin.blocks() as f32 + 5.0;
         let mut done = 0.0;
         let mut step = || {
             done += 1.0;
-            progress(done / STEPS);
+            progress(done / steps);
         };
         let full = self.swin.forward(x, cancel, &mut step)?;
         let half = self
             .swin
-            .forward(&resize(x, SIZE / 2, SIZE / 2), cancel, &mut step)?;
+            .forward(&resize(x, x.h / 2, x.w / 2), cancel, &mut step)?;
         let mut feats: Vec<Map> = full
             .iter()
             .zip(&half)
@@ -261,7 +259,7 @@ impl BiRefNet {
 
         let mut p = feats.pop().ok_or_else(|| io::Error::other("no features"))?;
         for level in &self.levels {
-            let side = run_pair(&level.input, &tiles(x, p.h), cancel)?;
+            let side = run_pair(&level.input, &tiles(x, p.h, p.w), cancel)?;
             p = level.block.forward(&concat(&[&p, &side]), cancel)?;
             if let Some(gate) = &level.gate {
                 let mut g = gate.conv.forward(&p, cancel)?;
@@ -289,7 +287,7 @@ impl BiRefNet {
         // conv_out1 is 1×1 and the upsample is linear per channel, so projecting to one channel
         // first gives the same logits without a 96-channel map at full size.
         let coarse = self.decoder_head.forward(&p, cancel)?;
-        let mut logits = resize(&coarse, SIZE, SIZE);
+        let mut logits = resize(&coarse, x.h, x.w);
         let side = self
             .image_head
             .forward(&self.image_conv.forward(x, cancel)?, cancel)?;

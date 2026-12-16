@@ -197,6 +197,7 @@ fn run(
                 outcome.outputs = engines::run_all(work, inputs, &note, cancel)?;
                 tell(card(0, inputs, &outcome.outputs));
             } else {
+                let _model = super::background::hold();
                 for (i, input) in inputs.iter().enumerate() {
                     step(i, None, 0.0);
                     let progress = |p: f32| step(i, None, p);

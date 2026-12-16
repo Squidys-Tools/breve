@@ -168,7 +168,7 @@ pub fn prepare(
 }
 
 /// A result beside `src`, `name (suffix).ext`, made by `make` and deleted again if it fails.
-fn beside(
+pub(crate) fn beside(
     src: &Path,
     action: Action,
     ext: &str,

@@ -156,7 +156,10 @@ Keep this honest: remove a gap you close, add one you find and leave.
   the first time (on a PC that never answered) wasn't checked live. AI stats know Claude Code and Codex only,
   price every token at the base rate (LiteLLM's long-context and fast-mode tiers aren't applied), and count days by the PC's current UTC offset; a forked Codex session was never
   seen, so history it copies from its parent may count twice. The first read after breve starts parses the
-  whole month (2 GB took 2 s warm, 19 s from a cold disk).
+  whole month (2 GB took 2 s warm, 19 s from a cold disk). Remove background takes about 20 s a picture on four
+  cores, holds about 1.5 GB while it works, and was run on Linux only (a headless Sway); its Copy puts a 32-bit
+  `CF_DIB` on Windows' clipboard, whose transparency some apps ignore (Save keeps it). Fur against a busy
+  background can keep a faint rim of it.
 - **Pages.** Home is only the player: kits can't be pinned beside it as Droppy allows. With the
   acrylic fallback (before
   Windows 11) the gap between the notch and its page capsule is glass too and takes clicks, since that glass

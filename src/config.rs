@@ -66,6 +66,9 @@ pub struct Config {
     pub seed: Option<Vec<PathBuf>>,
     /// `BREVE_TRANSFORM=path;path`: open the Transform panel with these files at startup.
     pub transform: Option<Vec<PathBuf>>,
+    /// `BREVE_CUTOUT=path;path`: remove these pictures' backgrounds at startup, as their
+    /// right-click menu does, when the Remove background kit is on.
+    pub cutout: Option<Vec<PathBuf>>,
     /// `BREVE_EXIT_AFTER_MS`: quit after this long.
     pub exit_after: Option<Duration>,
     /// `BREVE_STATE`: where the ledge is saved (the stash goes beside it); empty turns saving off.
@@ -139,6 +142,7 @@ impl Config {
             x11: var("BREVE_X11").is_some(),
             seed: var("BREVE_SEED").map(|s| std::env::split_paths(&s).collect()),
             transform: var("BREVE_TRANSFORM").map(|s| std::env::split_paths(&s).collect()),
+            cutout: var("BREVE_CUTOUT").map(|s| std::env::split_paths(&s).collect()),
             exit_after: text("BREVE_EXIT_AFTER_MS")
                 .and_then(|v| v.parse().ok())
                 .map(Duration::from_millis),
@@ -201,7 +205,12 @@ mod tests {
         assert!(!c.no_quick_convert && config(&[("BREVE_NO_QUICK_CONVERT", "1")]).no_quick_convert);
         assert!(!c.no_lock_hud && config(&[("BREVE_NO_LOCK_HUD", "1")]).no_lock_hud);
         assert!(c.seed.is_none() && c.exit_after.is_none() && c.state.is_none());
-        assert!(c.transform.is_none() && c.replaces.is_none() && c.fake_device.is_none());
+        assert!(
+            c.transform.is_none()
+                && c.cutout.is_none()
+                && c.replaces.is_none()
+                && c.fake_device.is_none()
+        );
         assert!(c.player.is_none() && c.fake_camera.is_none());
         let fake = config(&[("BREVE_FAKE_DEVICE", "buds:L80,R75")]).fake_device;
         assert_eq!(fake.as_deref(), Some("buds:L80,R75"));

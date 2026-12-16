@@ -13,6 +13,7 @@ pub(crate) mod camera;
 mod catalog;
 mod checksum;
 mod cleaner;
+pub(crate) mod cutout;
 mod emoji;
 mod focus;
 mod kit;

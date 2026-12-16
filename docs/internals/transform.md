@@ -34,8 +34,18 @@ How [Transform](../user/transform.md) is built, and why.
 - **The output's name is reserved before the work** (`create_new`), so two runs never write one file. Compress
   can settle on another format than the name guessed (an opaque PNG becomes a JPEG); the result is renamed to
   match.
-- **Remove background runs on this PC:** BiRefNet-lite (a 178 MB model from Hugging Face, fetched once) in pure
-  Rust on the CPU, through gemm and rayon.
+- **Remove background runs on this PC:** BiRefNet_dynamic (MIT, a Swin-L trained at sizes from 256 to 2304) in
+  pure Rust on the CPU, through gemm and rayon. Its weights are the project's own PyTorch checkpoint (441 MB, half
+  precision) from its GitHub release, read by a small unpickler (`background/torch.rs`) rather than a converted
+  copy, so the pin is the file the authors published. The picture keeps its shape on the way in (about 1024²
+  pixels, sides a multiple of 32): squeezing it into the square the fixed-size models take was the largest loss
+  measured, more than the model's size. The mask then takes the picture's own edges through a colour guided
+  filter, computed at most 2048 px wide and upscaled (He's fast guided filter); the grey one it replaced missed
+  edges between colours of equal brightness and blurred thin parts. Measured against exact mattes (photos
+  composited onto new backgrounds, and drawn wheels, text and stems), this cut the error against BiRefNet-lite by
+  about an eighth on hair and fur and by half on hard edges and thin parts. The matting checkpoints scored a
+  little better on hair, worse on hard edges; running two models wasn't worth twice the time. The weights stay
+  loaded only while a batch holds them (`background::hold`): they take about a gigabyte.
 - **Windows and focus.** The panel takes the focus, like the clipboard palette, since it is typed into; the island
   and the result cards never do. The panel's window is transparent outside its rounded corners, with a region a
   pixel looser so they are click-through too (as the stash's); the cards' window has one per card, so the gaps

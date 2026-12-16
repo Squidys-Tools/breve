@@ -65,6 +65,10 @@ the kit drops its end of the channel when a frame arrives with the Kits page off
 its next frame, so folding the notch or turning the page lets the camera go without a hook in either. Each frame
 is a new `RenderImage`, the last one taken off the GPU as it is replaced.
 
+Remove background is the second: its worker cuts each picture at full size once and draws the stage's four
+previews (one per backdrop) right after, so changing the backdrop swaps a picture instead of compositing on the
+UI thread. Copy and Save put the full-size result together again on a thread of their own.
+
 ## Adding a kit
 
 1. **Rules** in `crates/model`, with their tests, as for any feature.

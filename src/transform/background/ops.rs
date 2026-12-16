@@ -296,20 +296,21 @@ pub fn resize(x: &Map, h: usize, w: usize) -> Map {
     out
 }
 
-/// Cuts the image into `grid × grid` tiles of `size²` and stacks them as channels, einops'
+/// Cuts the image into tiles of `h × w` and stacks them as channels, einops'
 /// `b c (hg h) (wg w) -> b (c hg wg) h w`.
-pub fn tiles(x: &Map, size: usize) -> Map {
-    let grid = x.h / size;
-    let mut out = Map::zeros(x.c * grid * grid, size, size);
+pub fn tiles(x: &Map, h: usize, w: usize) -> Map {
+    let (down, across) = (x.h / h, x.w / w);
+    let grid = down * across;
+    let mut out = Map::zeros(x.c * grid, h, w);
     out.data
-        .par_chunks_mut(size * size)
+        .par_chunks_mut(h * w)
         .enumerate()
         .for_each(|(ch, dst)| {
-            let (c, gy, gx) = (ch / (grid * grid), ch / grid % grid, ch % grid);
+            let (c, gy, gx) = (ch / grid, ch / across % down, ch % across);
             let src = x.plane(c);
-            for y in 0..size {
-                let row = &src[(gy * size + y) * x.w + gx * size..][..size];
-                dst[y * size..(y + 1) * size].copy_from_slice(row);
+            for y in 0..h {
+                let row = &src[(gy * h + y) * x.w + gx * w..][..w];
+                dst[y * w..(y + 1) * w].copy_from_slice(row);
             }
         });
     out
@@ -467,7 +468,7 @@ mod tests {
             w: 4,
             data: (0..16).map(|v| v as f32).collect(),
         };
-        let t = tiles(&x, 2);
+        let t = tiles(&x, 2, 2);
         assert_eq!((t.c, t.h, t.w), (4, 2, 2));
         assert_eq!(t.plane(1), &[2.0, 3.0, 6.0, 7.0]);
         assert_eq!(t.plane(2), &[8.0, 9.0, 12.0, 13.0]);
