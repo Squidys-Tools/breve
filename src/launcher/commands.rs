@@ -4,6 +4,7 @@ use crate::os::HWND;
 use gpui::{App, Entity, Global, WeakEntity};
 
 use crate::command::Command;
+use crate::icons::Icon;
 use crate::{Island, log, os};
 use model::launcher::{Entry, Kind};
 
@@ -16,37 +17,120 @@ pub(crate) fn set_island(cx: &mut App, island: &Entity<Island>) {
     cx.set_global(IslandHandle(island.downgrade()));
 }
 
-/// The commands the launcher lists, each `Kind::Command` with the id `breve:<--do words>`.
-pub(crate) fn entries() -> Vec<Entry> {
-    entries_for(crate::clipboard::is_enabled(), super::emoji::enabled())
+/// When a command is listed.
+#[derive(Clone, Copy)]
+enum Shown {
+    Always,
+    /// While this kit is on.
+    Kit(&'static str),
+    /// While clipboard history is on.
+    Clipboard,
+    /// On Windows: pairing a headset reads Windows' Bluetooth.
+    Windows,
+    /// On Linux, where breve has a lock screen of its own.
+    Linux,
 }
 
-fn entries_for(clipboard: bool, emoji: bool) -> Vec<Entry> {
-    [
-        ("open ledge", "Show Ledge"),
-        ("clear-ledge", "Clear Ledge"),
-        ("stash", "Show Stash"),
-        ("player", "Floating Player"),
-        ("open settings", "Breve Settings"),
-        ("store", "Kit Store"),
-        ("add-headset", "Add My Headset"),
-        ("clipboard", "Clipboard History"),
-        // The launcher turns to its emoji page rather than running this.
-        ("emoji", "Emojis"),
-        ("quit", "Quit Breve"),
-    ]
-    .into_iter()
-    .filter(|(words, _)| clipboard || *words != "clipboard")
-    .filter(|(words, _)| emoji || *words != "emoji")
-    // Pairing a headset reads Windows' Bluetooth.
-    .filter(|(words, _)| cfg!(windows) || *words != "add-headset")
-    .map(|(words, name)| Entry {
-        id: format!("breve:{words}"),
-        name: name.into(),
+/// A command the launcher can list.
+struct Listed {
+    /// Its `--do` words.
+    words: &'static str,
+    name: &'static str,
+    kind: Kind,
+    icon: Icon,
+    shown: Shown,
+}
+
+const fn listed(words: &'static str, name: &'static str, icon: Icon, shown: Shown) -> Listed {
+    Listed {
+        words,
+        name,
         kind: Kind::Command,
-        path: None,
+        icon,
+        shown,
+    }
+}
+
+/// Every command the launcher can list. Each kit's own command is here beside breve's, so the
+/// launcher reaches everything a click in the notch or the tray does.
+const COMMANDS: [Listed; 14] = [
+    listed("open ledge", "Show Ledge", Icon::Inbox, Shown::Always),
+    listed("clear-ledge", "Clear Ledge", Icon::Delete, Shown::Always),
+    listed("stash", "Show Stash", Icon::Stash, Shown::Always),
+    listed("player", "Floating Player", Icon::Music, Shown::Always),
+    listed(
+        "open settings",
+        "Breve Settings",
+        Icon::Settings,
+        Shown::Always,
+    ),
+    listed("store", "Kit Store", Icon::Kits, Shown::Always),
+    listed(
+        "add-headset",
+        "Add My Headset",
+        Icon::Headphones,
+        Shown::Windows,
+    ),
+    listed(
+        "clipboard",
+        "Clipboard History",
+        Icon::Copy,
+        Shown::Clipboard,
+    ),
+    Listed {
+        kind: Kind::Page,
+        ..listed("emoji", "Emojis", Icon::Smile, Shown::Kit("emoji"))
+    },
+    listed("magnify", "Magnify", Icon::Search, Shown::Kit("magnify")),
+    listed(
+        "spotless",
+        "Spotless",
+        Icon::Sparkles,
+        Shown::Kit("spotless"),
+    ),
+    listed("camera", "Camera", Icon::Camera, Shown::Kit("camera")),
+    listed("lock", "Lock Screen", Icon::Lock, Shown::Linux),
+    listed("quit", "Quit Breve", Icon::Close, Shown::Always),
+];
+
+/// The glyph a command's row shows.
+pub(crate) fn icon(id: &str) -> Icon {
+    COMMANDS
+        .iter()
+        .find(|command| id.strip_prefix("breve:") == Some(command.words))
+        .map_or(Icon::Sparkles, |command| command.icon)
+}
+
+/// The commands the launcher lists now, with the ids `breve:<--do words>`.
+pub(crate) fn entries(cx: &App) -> Vec<Entry> {
+    let island = cx
+        .try_global::<IslandHandle>()
+        .and_then(|handle| handle.0.upgrade());
+    let kit_on = |id: &str| {
+        island
+            .as_ref()
+            .is_some_and(|island| island.read(cx).kits.is_on(id))
+    };
+    entries_for(|shown| match shown {
+        Shown::Always => true,
+        Shown::Kit(id) => kit_on(id),
+        Shown::Clipboard => crate::clipboard::is_enabled(),
+        Shown::Windows => cfg!(windows),
+        Shown::Linux => cfg!(target_os = "linux"),
     })
-    .collect()
+}
+
+fn entries_for(shown: impl Fn(Shown) -> bool) -> Vec<Entry> {
+    COMMANDS
+        .iter()
+        .filter(|command| shown(command.shown))
+        .map(|command| Entry {
+            id: format!("breve:{}", command.words),
+            name: command.name.into(),
+            kind: command.kind,
+            path: None,
+        })
+        .collect()
 }
 
 /// Run the command with this id, as its `--do` does, for the window the launcher came from.
@@ -98,10 +182,9 @@ mod tests {
 
     #[test]
     fn every_entry_is_a_real_command() {
-        let entries = entries_for(true, true);
-        assert_eq!(entries.len(), if cfg!(windows) { 10 } else { 9 });
+        let entries = entries_for(|_| true);
+        assert_eq!(entries.len(), COMMANDS.len());
         for entry in entries {
-            assert_eq!(entry.kind, Kind::Command);
             let words: Vec<String> = (entry.id.strip_prefix("breve:").unwrap())
                 .split_whitespace()
                 .map(str::to_owned)
@@ -111,15 +194,27 @@ mod tests {
     }
 
     #[test]
-    fn clipboard_history_and_emojis_are_listed_only_while_they_are_on() {
-        let listed = |clipboard, emoji, id: &str| {
-            entries_for(clipboard, emoji)
-                .iter()
-                .any(|entry| entry.id == id)
+    fn a_kits_command_is_listed_only_while_its_kit_is_on() {
+        let listed = |kit: &str, id: &str| {
+            entries_for(|shown| match shown {
+                Shown::Kit(on) => on == kit,
+                Shown::Always | Shown::Clipboard | Shown::Windows | Shown::Linux => false,
+            })
+            .iter()
+            .any(|entry| entry.id == id)
         };
-        assert!(!listed(false, true, "breve:clipboard"));
-        assert!(listed(true, false, "breve:clipboard"));
-        assert!(!listed(true, false, super::super::emoji::ID));
-        assert!(listed(false, true, super::super::emoji::ID));
+        assert!(listed("emoji", super::super::emoji::ID));
+        assert!(!listed("magnify", super::super::emoji::ID));
+        assert!(listed("magnify", "breve:magnify"));
+        assert!(!listed("emoji", "breve:clipboard"));
+    }
+
+    #[test]
+    fn the_emoji_row_turns_to_a_page() {
+        let entries = entries_for(|_| true);
+        let emoji = entries
+            .iter()
+            .find(|entry| entry.id == super::super::emoji::ID);
+        assert_eq!(emoji.map(|entry| entry.kind), Some(Kind::Page));
     }
 }

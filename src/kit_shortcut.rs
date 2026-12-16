@@ -1,7 +1,7 @@
-//! A global shortcut a kit owns (the launcher's, the emoji picker's, Magnify's), saved as text
-//! in a registry value of its own ("Alt+Space") and registered in its hotkey slot while the kit
-//! is on. Each press carries the window in front then to the UI thread, so what it opens can hand
-//! the focus back to it. Quick convert's shortcut is its setting's, not a kit's.
+//! A global shortcut breve holds (the launcher's) or a kit owns (the emoji picker's, Magnify's),
+//! saved as text in a registry value of its own ("Alt+Space") and registered in its hotkey slot
+//! while it is on. Each press carries the window in front then to the UI thread, so what it opens
+//! can hand the focus back to it. Quick convert's shortcut is its setting's.
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};

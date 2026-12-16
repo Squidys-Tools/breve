@@ -28,8 +28,8 @@ pub(super) struct Counts {
     pub clipboard: bool,
     /// Whether the floating player is out; none without Now Playing.
     pub player: Option<bool>,
-    /// The launcher's shortcut while its kit is on; none while it is off.
-    pub launcher: Option<String>,
+    /// The launcher's shortcut.
+    pub launcher: String,
 }
 
 /// What foreground does as the menu closes.
@@ -67,13 +67,7 @@ pub struct Menu {
 
 /// Open the menu at `at` (physical screen pixels), in place of one already up, with the lines the
 /// kits that are on add.
-pub(crate) fn open(
-    cx: &mut App,
-    at: (i32, i32),
-    previous: usize,
-    kits: Vec<(usize, MenuItem)>,
-    launcher_on: bool,
-) {
+pub(crate) fn open(cx: &mut App, at: (i32, i32), previous: usize, kits: Vec<(usize, MenuItem)>) {
     if let Some(handle) = cx.try_global::<Open>().map(|open| open.0) {
         handle
             .update(cx, |menu, _, cx| menu.close(Hand::Leave, cx))
@@ -87,7 +81,7 @@ pub(crate) fn open(
         stash: super::stash_count(),
         clipboard: clipboard::is_enabled(),
         player: super::player(),
-        launcher: launcher_on.then(|| crate::launcher::SHORTCUT.get().to_string()),
+        launcher: crate::launcher::SHORTCUT.get().to_string(),
     };
     let icon = app_icon::render_image((HEADER_ICON * scale).ceil() as u32);
     let lines = lines(
@@ -95,7 +89,6 @@ pub(crate) fn open(
         counts.stash > 0,
         counts.player,
         kits.len(),
-        counts.launcher.is_some(),
     );
     let size_px = (WIDTH, height(&lines));
     let to_px = |v: f32| (v * scale).round() as i32;
@@ -180,8 +173,8 @@ impl Menu {
     pub(super) fn enabled(&self, item: Item) -> bool {
         match item {
             Item::Clipboard => self.counts.clipboard,
-            Item::Launcher => self.counts.launcher.is_some(),
-            Item::Show
+            Item::Launcher
+            | Item::Show
             | Item::Stash
             | Item::Player(_)
             | Item::Lock

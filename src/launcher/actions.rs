@@ -12,9 +12,10 @@ use gpui::{
 
 use super::palette::{Palette, now};
 use super::view::{FOOTER, KEYCAP, MUTED, SOFT, keycap};
-use super::{commands, emoji, launch, store};
+use super::{commands, emoji, store};
 use crate::clipboard::motion::ease_out;
 use crate::clipboard::view::{DIM, FAINT, TEXT};
+use crate::os;
 use model::launcher::Kind;
 use model::launcher::actions::{Action, matching};
 use model::menu::step;
@@ -36,7 +37,8 @@ pub(super) struct Panel {
 }
 
 impl Palette {
-    /// Open the selected row: an app through the shell, a command after the window is gone.
+    /// Open the selected row: an app through the shell, a command after the window is gone, a
+    /// page in place of the list.
     pub(super) fn activate(
         &mut self,
         at: usize,
@@ -47,14 +49,23 @@ impl Palette {
         let Some(entry) = self.entry(at) else {
             return;
         };
-        if entry.id == emoji::ID {
-            store::record(emoji::ID, now());
-            return self.show_emoji(true, cx);
-        }
         match entry.kind {
             Kind::App => self.open_app(at, as_admin, cx),
             Kind::Command if !as_admin => self.run_command(at, window, cx),
-            Kind::Command => {}
+            Kind::Page if !as_admin => self.open_page(at, cx),
+            Kind::Command | Kind::Page => {}
+        }
+    }
+
+    /// Turn to the page the row names.
+    fn open_page(&mut self, at: usize, cx: &mut Context<Self>) {
+        let Some(id) = self.entry(at).map(|entry| entry.id.clone()) else {
+            return;
+        };
+        store::record(&id, now());
+        match id.as_str() {
+            emoji::ID => self.show_emoji(true, cx),
+            _ => eprintln!("breve: the launcher has no page {id}"),
         }
     }
 
@@ -72,11 +83,7 @@ impl Palette {
             return;
         }
         store::record(&entry.id, now());
-        if as_admin {
-            launch::open_as_admin(&entry);
-        } else {
-            launch::open(&entry);
-        }
+        os::launch::open(&entry, as_admin && os::launch::CAN_ELEVATE);
         self.fold(cx, false);
     }
 
@@ -87,7 +94,7 @@ impl Palette {
         if entry.path.is_none() {
             return;
         }
-        launch::open_location(&entry);
+        os::launch::open_location(&entry);
         self.fold(cx, false);
     }
 
@@ -175,10 +182,14 @@ impl Palette {
     fn actions_at(&self, at: usize, query: &str) -> Option<Vec<Action>> {
         let entry = self.entry(at)?;
         let (favorite, first, last) = Self::favorite_state(&entry.id);
-        let mut actions = matching(entry, favorite, first, last, query);
-        // No elevation on Linux: the launcher runs apps as the user.
-        actions.retain(|action| cfg!(windows) || *action != Action::RunAsAdministrator);
-        Some(actions)
+        Some(matching(
+            entry,
+            favorite,
+            first,
+            last,
+            os::launch::CAN_ELEVATE,
+            query,
+        ))
     }
 
     /// The panel's entry, where it is in the list, and the actions its search leaves.
@@ -196,6 +207,7 @@ impl Palette {
         match action {
             Action::OpenApplication => self.open_app(at, false, cx),
             Action::RunCommand => self.run_command(at, window, cx),
+            Action::OpenPage => self.open_page(at, cx),
             Action::RunAsAdministrator => self.open_app(at, true, cx),
             Action::OpenFileLocation => self.open_location(at, cx),
             Action::AddFavorite | Action::RemoveFavorite => self.toggle_favorite(at, cx),
