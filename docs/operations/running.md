@@ -49,7 +49,7 @@ that exe, 2 no such command. A script or an agent drives the island with it, and
 | `clipboard`, `launcher` | *Clipboard history* and *App launcher* in the tray icon's menu, with the window in front as the one to hand back to. |
 | `emoji` | Alt+Shift+E: the launcher on its emoji page, when the Emoji picker kit is on (otherwise logged and ignored). |
 | `magnify`, `spotless` | *Magnify the screen* and *Wipe the keyboard* in the tray icon's menu, when their kits are on (otherwise logged and ignored). Magnify toggles; Spotless starts a lock for the chosen minutes. |
-| `set <setting> on\|off` | The switch on the settings page. Settings: `black`, `live-glass`, `autostart`, `send-to`, `clipboard`, `quick-convert`, `volume-hud`, `lock-hud`, `glance`, `updates`, `lock-screen` (Linux). |
+| `set <setting> on\|off` | The switch on the settings page. Settings: `black`, `frosted`, `live-glass`, `autostart`, `send-to`, `clipboard`, `quick-convert`, `volume-hud`, `lock-hud`, `glance`, `updates`, `lock-screen` (Linux). |
 
 Files go on the ledge as Explorer's Send to puts them: `breve <path>...`. A new action a person can take gets a
 name here too (`src/command.rs`).

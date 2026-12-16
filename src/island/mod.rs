@@ -25,7 +25,7 @@ use crate::os::{DropEvent, HookEvent};
 use crate::{config, glance, hud, kits, now_playing, os, settings, stash, state, tray};
 use model::ledge::Ledge;
 use model::open_cause::{HeldDrag, OpenCause};
-use model::spring::{Spring, SpringConfig};
+use model::spring::{Spring, SpringConfig, stretched};
 
 /// How long the cursor rests on the top edge before the notch comes down.
 const REVEAL_AFTER: Duration = Duration::from_millis(150);
@@ -241,8 +241,8 @@ impl Render for Island {
         if moving {
             window.request_animation_frame();
         }
-        let (width, height, scale) = (self.width.value, self.height.value, window.scale_factor());
-        let (strip, open) = (self.pager.strip(), self.mode == Mode::Open);
+        let ((width, height), strip) = (stretched(&self.width, &self.height), self.pager.strip());
+        let (scale, open) = (window.scale_factor(), self.mode == Mode::Open);
         self.frame.sync(width, height, strip, scale, open, cx);
         // The window resizes asynchronously, a moment after this frame. Draw to the size it
         // really has, so the notch's edge always lines up with the window's (and the blur's).

@@ -16,8 +16,6 @@ const BEVEL: f32 = 36.0;
 const STRENGTH: f32 = 34.0;
 /// The colour split at the edge, as a share of the bend.
 const DISPERSION: f32 = 0.08;
-/// The blur's standard deviation in logical pixels, as the Windows glass's `BLUR`.
-const BLUR: f32 = 4.0;
 /// Mip levels of the screen read: enough for the blur's level and the taps around it.
 const MIPS: u32 = 6;
 /// The format of readings and of what the lens draws; not sRGB, as on Windows, so colours pass

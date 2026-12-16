@@ -33,6 +33,8 @@ pub enum Setting {
     Glance,
     /// The open notch's glass follows the screen (`look`).
     LiveGlass,
+    /// Frosted glass rather than clear, everywhere (`look`). The page offers it as a choice.
+    Frosted,
     /// A nightly checks for a newer one and downloads it (`update`).
     Updates,
     /// A shortcut opens a ring of conversions for Explorer's selection (`quick_convert`).
@@ -43,8 +45,9 @@ pub enum Setting {
 
 impl Setting {
     /// In the order the page shows them.
-    pub const ALL: [Setting; 11] = [
+    pub const ALL: [Setting; 12] = [
         Setting::Black,
+        Setting::Frosted,
         Setting::LiveGlass,
         Setting::Autostart,
         Setting::SendTo,
@@ -61,6 +64,7 @@ impl Setting {
         match self {
             Setting::Black => "Black notch",
             Setting::LiveGlass => "Live glass",
+            Setting::Frosted => "Glass",
             Setting::Autostart if cfg!(windows) => "Start with Windows",
             Setting::Autostart => "Start at login",
             Setting::SendTo => "Show in Send to",
@@ -78,6 +82,7 @@ impl Setting {
     pub fn is_available(self) -> bool {
         match self {
             Setting::Black
+            | Setting::Frosted
             | Setting::Autostart
             | Setting::Clipboard
             | Setting::VolumeHud
@@ -96,6 +101,7 @@ impl Setting {
         match self {
             Setting::Black => "black",
             Setting::LiveGlass => "live-glass",
+            Setting::Frosted => "frosted",
             Setting::Autostart => "autostart",
             Setting::SendTo => "send-to",
             Setting::Clipboard => "clipboard",
@@ -113,6 +119,7 @@ impl Setting {
         match self {
             Setting::Black => look::is_black(),
             Setting::LiveGlass => look::is_live_lens(),
+            Setting::Frosted => look::is_frosted(),
             Setting::Autostart => autostart::is_enabled(),
             Setting::SendTo => sendto::is_enabled(),
             Setting::Clipboard => clipboard::is_enabled(),
@@ -132,6 +139,7 @@ impl Setting {
         match self {
             Setting::Black => look::set_black(on),
             Setting::LiveGlass => look::set_live_lens(on),
+            Setting::Frosted => look::set_frosted(on),
             Setting::Autostart if on => autostart::enable(&std::env::current_exe()?),
             Setting::Autostart => autostart::disable(),
             Setting::SendTo if on => sendto::enable(&std::env::current_exe()?),

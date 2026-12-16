@@ -26,7 +26,9 @@ use self::draw::{Painter, Source};
 use super::Outline;
 use super::live::Shared;
 use crate::log::{LogErr, log};
+use crate::look;
 use model::float::Rect;
+use model::glass::Pace;
 use model::lens::{around, holds, source};
 
 /// How often the open notch's live lens follows the screen.
@@ -35,6 +37,8 @@ const NOTCH_FPS: u32 = 30;
 /// while it is dragged), and otherwise.
 const ACTIVE_FPS: u32 = 24;
 const RESTING_FPS: u32 = 5;
+/// How often any lens follows a screen that has held still: enough to catch it moving again.
+const STILL_FPS: u32 = 5;
 /// Room around a floating window in what its lens reads, logical pixels: moves within it only
 /// shift the reading, and the bevel bends in from up to its strength beyond the edge.
 const SLACK: f32 = 160.0;
@@ -82,6 +86,8 @@ struct Placed {
     size: (i32, i32),
     scale: f32,
     outline: Outline,
+    /// The *Glass* setting's blur, logical pixels.
+    blur: f32,
 }
 
 struct State {
@@ -95,6 +101,8 @@ struct State {
     shared: Option<Shared>,
     mirror: Option<Mirror>,
     capture: Option<Capture>,
+    /// Whether what the capture sees has been changing: still frames aren't drawn, and come slower.
+    pace: Pace,
     /// The part of the screen the live copy is pointed at; the source takes it with the next frame.
     aimed: Option<Rect>,
     /// A floating lens's capture is to start from the lens's own task.
@@ -147,6 +155,7 @@ impl Lens {
                 shared,
                 mirror: None,
                 capture: None,
+                pace: Pace::default(),
                 aimed: None,
                 start_pending: false,
                 applied,
@@ -178,6 +187,7 @@ impl Lens {
             size,
             scale,
             outline,
+            blur: look::material().blur(),
         };
         self.ask(|wanted| wanted.placed = Some(placed));
         !self.0.failed.get()
@@ -272,6 +282,9 @@ impl State {
     }
 
     fn fps(&self, wanted: Wanted) -> u32 {
+        if self.pace.is_still() {
+            return STILL_FPS;
+        }
         match (self.holder, wanted.active) {
             (Holder::Notch, _) => NOTCH_FPS,
             (Holder::Floating { .. }, true) => ACTIVE_FPS,
@@ -382,6 +395,7 @@ impl State {
             Some(mirror) => mirror,
             None => Mirror::new(shared)?,
         };
+        self.pace = Pace::default();
         let device = &self.painter.gpu.capture_device;
         let capture = mirror.capture(
             source.rect,
@@ -433,8 +447,13 @@ impl State {
             return;
         };
         let gpu = &self.painter.gpu;
-        let mut changed = false;
-        let read = capture.newest(|frame| {
+        let (pace, mut changed, mut repace) = (&mut self.pace, false, false);
+        let wanted = |dirty| {
+            let step = pace.frame(dirty);
+            repace = step.repace;
+            step.draw
+        };
+        let read = capture.newest(wanted, |frame| {
             let mut desc = D3D11_TEXTURE2D_DESC::default();
             unsafe { frame.GetDesc(&mut desc) };
             let from = D3D11_BOX {
@@ -470,6 +489,9 @@ impl State {
                 source.rect = aimed;
             }
             self.painter.draw(source, placed).log_err();
+        }
+        if repace && let Some(capture) = &self.capture {
+            capture.pace(self.fps(self.applied));
         }
     }
 }

@@ -5,13 +5,17 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use crate::icons::{Icon, icon};
+use crate::sheen;
 use gpui::{
     AnyElement, App, Bounds, Div, ElementId, FontWeight, MouseButton, MouseDownEvent,
-    MouseMoveEvent, Pixels, SharedString, Stateful, Window, canvas, div, prelude::*, px, rgb, rgba,
+    MouseMoveEvent, Pixels, SharedString, Stateful, Window, canvas, div, linear_color_stop,
+    linear_gradient, prelude::*, px, rgb, rgba,
 };
 
 pub const ACCENT: u32 = 0x5e5ce6;
 pub const BLUE: u32 = 0x0a84ff;
+/// The top of a chosen blue segment, lit as glass is.
+const BLUE_LIT: u32 = 0x4aa3ff;
 pub const DIM: u32 = 0xffffff8c;
 pub const FAINT: u32 = 0xffffff14;
 
@@ -44,13 +48,11 @@ pub fn segmented(
     pick: impl Fn(usize, &mut Window, &mut App) + 'static,
 ) -> Stateful<Div> {
     let pick = Rc::new(pick);
-    div()
-        .id(id)
+    sheen::face(div().id(id))
         .flex()
-        .p(px(2.0))
+        .p(px(1.0))
         .gap(px(2.0))
         .rounded(px(7.0))
-        .bg(rgba(FAINT))
         .text_xs()
         .children(choices.iter().enumerate().map(|(i, &label)| {
             let pick = pick.clone();
@@ -59,7 +61,14 @@ pub fn segmented(
                 .px(px(10.0))
                 .py(px(3.0))
                 .rounded(px(5.0))
-                .when(i == at, |s| s.bg(rgb(BLUE)).font_weight(FontWeight::MEDIUM))
+                .when(i == at, |s| {
+                    s.bg(linear_gradient(
+                        180.0,
+                        linear_color_stop(rgb(BLUE_LIT), 0.0),
+                        linear_color_stop(rgb(BLUE), 1.0),
+                    ))
+                    .font_weight(FontWeight::MEDIUM)
+                })
                 .when(i != at, |s| s.hover(|s| s.bg(rgba(0xffffff12))))
                 .child(label)
                 .on_click(move |_, window, cx| pick(i, window, cx))
@@ -82,11 +91,11 @@ pub fn picker(
         .pr(px(6.0))
         .py(px(3.0))
         .rounded(px(6.0))
-        .bg(rgba(FAINT))
+        .map(sheen::face)
         .text_xs()
         .when(!enabled, |s| s.text_color(rgba(0xffffff59)))
         .when(enabled, |s| {
-            s.hover(|s| s.bg(rgba(0xffffff24)))
+            s.hover(sheen::face_hover)
                 .on_click(move |_, window, cx| open(window, cx))
         })
         .child(label.into())
@@ -162,7 +171,11 @@ pub fn slider_with(
                 .w_full()
                 .h(px(look.bar))
                 .rounded_full()
-                .bg(rgba(0xffffff26))
+                .bg(linear_gradient(
+                    180.0,
+                    linear_color_stop(rgba(0xffffff1a), 0.0),
+                    linear_color_stop(rgba(0xffffff33), 1.0),
+                ))
                 .child(
                     div()
                         .w(px(width * value))
@@ -173,13 +186,11 @@ pub fn slider_with(
         )
         .when(look.knob, |slider| {
             slider.child(
-                div()
+                sheen::knob(div(), 0.0)
                     .absolute()
                     .left(px((width - knob) * value))
                     .size(px(knob))
-                    .rounded_full()
-                    .bg(rgb(0xffffff))
-                    .shadow_sm(),
+                    .rounded_full(),
             )
         })
         .on_mouse_down(MouseButton::Left, move |e: &MouseDownEvent, window, cx| {

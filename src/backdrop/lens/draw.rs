@@ -27,7 +27,6 @@ use windows::core::{Interface, PCSTR, s};
 
 use super::Placed;
 use super::capture::failed;
-use crate::backdrop::BLUR;
 use crate::backdrop::Outline;
 use crate::log::log;
 use model::float::Rect;
@@ -323,7 +322,7 @@ impl Painter {
             placed.scale,
             BEVEL,
             STRENGTH,
-            BLUR * placed.scale,
+            placed.blur * placed.scale,
             DISPERSION,
             0.0,
             0.0,

@@ -3,7 +3,8 @@
 
 use windows::Foundation::{TimeSpan, TypedEventHandler};
 use windows::Graphics::Capture::{
-    Direct3D11CaptureFramePool, GraphicsCaptureItem, GraphicsCaptureSession,
+    Direct3D11CaptureFrame, Direct3D11CaptureFramePool, GraphicsCaptureDirtyRegionMode,
+    GraphicsCaptureItem, GraphicsCaptureSession,
 };
 use windows::Graphics::DirectX::Direct3D11::IDirect3DDevice;
 use windows::Graphics::DirectX::DirectXPixelFormat;
@@ -206,6 +207,9 @@ impl Mirror {
         // A live copy is new on every composition, whether or not anything behind changed, so
         // frames never stop on their own; this caps them.
         session.SetMinUpdateInterval(interval(fps)).log_err();
+        // Each frame then says what changed in it, so a still one isn't drawn (Windows 11 24H2).
+        let reports =
+            (session.SetDirtyRegionMode(GraphicsCaptureDirtyRegionMode::ReportOnly)).is_ok();
         // Called on a capture thread: only wake the UI thread, which reads the frame itself.
         pool.FrameArrived(&TypedEventHandler::new(move |_, _| {
             match frames.try_send(()) {
@@ -215,7 +219,11 @@ impl Mirror {
             }
         }))?;
         session.StartCapture()?;
-        Ok(Capture { pool, session })
+        Ok(Capture {
+            pool,
+            session,
+            reports,
+        })
     }
 
     pub fn hide(&self) {
@@ -276,6 +284,8 @@ impl Drop for Mirror {
 pub struct Capture {
     pool: Direct3D11CaptureFramePool,
     session: GraphicsCaptureSession,
+    /// Its frames say what changed in them.
+    reports: bool,
 }
 
 impl Capture {
@@ -284,20 +294,40 @@ impl Capture {
         self.session.SetMinUpdateInterval(interval(fps)).log_err();
     }
 
-    /// Hand the newest frame waiting to `read`, dropping older ones.
-    pub fn newest(&self, read: impl FnOnce(&ID3D11Texture2D)) -> windows::core::Result<()> {
-        let mut newest = None;
+    /// Hand the newest frame waiting to `read` if `wanted` says to, told whether anything in it
+    /// or the older frames it replaces changed (always, where Windows can't tell).
+    pub fn newest(
+        &self,
+        wanted: impl FnOnce(bool) -> bool,
+        read: impl FnOnce(&ID3D11Texture2D),
+    ) -> windows::core::Result<()> {
+        let mut newest: Option<Direct3D11CaptureFrame> = None;
+        let mut dirty = false;
         while let Ok(frame) = self.pool.TryGetNextFrame() {
-            newest = Some(frame);
+            dirty |= !self.reports || changed(&frame);
+            if let Some(older) = newest.replace(frame) {
+                older.Close().log_err();
+            }
         }
         let Some(frame) = newest else {
             return Ok(());
         };
+        if !wanted(dirty) {
+            return frame.Close();
+        }
         let access: IDirect3DDxgiInterfaceAccess = frame.Surface()?.cast()?;
         let texture: ID3D11Texture2D = unsafe { access.GetInterface()? };
         read(&texture);
         frame.Close()
     }
+}
+
+/// Whether anything in `frame` changed since the one before; yes if it can't say.
+fn changed(frame: &Direct3D11CaptureFrame) -> bool {
+    frame
+        .DirtyRegions()
+        .and_then(|regions| regions.Size())
+        .map_or(true, |count| count > 0)
 }
 
 impl Drop for Capture {

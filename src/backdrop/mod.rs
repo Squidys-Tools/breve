@@ -21,9 +21,6 @@ use crate::log;
 /// How much more saturated the glass is than the desktop behind it, as Droppy's glass borrows the
 /// colour behind it rather than greying it.
 const SATURATION: f32 = 1.45;
-/// The blur's standard deviation in logical pixels: light enough that what is behind stays
-/// recognisable through the glass, as it does through Droppy's.
-const BLUR: f32 = 4.0;
 
 /// Which compositor glass to try.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

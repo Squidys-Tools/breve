@@ -22,6 +22,9 @@ section) and links to the source and this help. *Quit Breve* is under General.
 ## Settings
 
 - **Black notch** draws the notch plain black instead of glass. Saved in `HKCU\Software\breve\Look`.
+- **Glass** is *Clear* or *Frosted*. Frosted blurs what is behind more and darkens it a little, so text on the
+  notch, the stash, the player and the menus stays easy to read over a busy screen. Saved in
+  `HKCU\Software\breve\Glass`.
 - **Live glass** keeps what the open notch bends up to date as the screen behind it changes. Without it the glass
   shows what was there when the notch opened. It uses a little graphics power while the notch is open. The floating
   player's glass always follows the screen, more slowly while the pointer is away from it. Saved in

@@ -59,10 +59,12 @@ Keep this honest: remove a gap you close, add one you find and leave.
   vivid blue and a purple backdrop, not side by side with Droppy itself. The live glass rests on undocumented dwmapi
   ordinals, tested on build 26300 only: another build could accept them and draw nothing (one other project reports
   that), and nothing detects it; `BREVE_GLASS=host` is the way out. No luminosity layer. The lens (the open notch's
-  refraction) shows what was behind the notch as it opened unless *Live glass* is on, which costs a few percent
-  of GPU for as long as the notch is open, even over a still desktop. The floating player's lens always follows
-  the screen, so a player left out costs about 2% of a core at rest even over a still desktop, and for a moment
-  after it opens it shows the screen as it was. The lenses are untested on a second monitor and at scales other
+  refraction) shows what was behind the notch as it opened unless *Live glass* is on. A live lens skips frames
+  that report no change and slows to 5 a second once the screen holds still, but only where Windows reports
+  changes (Windows 11 24H2); elsewhere it costs a few percent of GPU for as long as the notch is open, and a
+  floating player left out about 2% of a core, even over a still desktop. For a moment after it opens the
+  player's lens shows the screen as it was. Whether the live copy reports only real changes is unmeasured.
+  *Frosted* adds no blur to the host backdrop (`BREVE_GLASS=host`), only its denser tint. The lenses are untested on a second monitor and at scales other
   than 100%. Not verified: Windows 10
   (falls back to acrylic with square corners), behaviour with "Transparency effects" turned off, and light
   backdrops.

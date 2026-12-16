@@ -2,7 +2,7 @@
 
 use bytemuck::{Pod, Zeroable};
 
-use super::{BEVEL, BLUR, DISPERSION, Gpu, STRENGTH, Source, failed};
+use super::{BEVEL, DISPERSION, Gpu, STRENGTH, Source, failed};
 use crate::Error;
 
 /// The notch's shape in window pixels: a rounded rectangle at `x`, `y`.
@@ -23,6 +23,8 @@ pub struct Placed {
     pub size: (u32, u32),
     pub scale: f32,
     pub outline: Outline,
+    /// The blur's standard deviation, logical pixels.
+    pub blur: f32,
 }
 
 /// `Params` in lens.wgsl.
@@ -143,7 +145,7 @@ impl Gpu {
             scale: placed.scale,
             bevel: BEVEL,
             strength: STRENGTH,
-            blur: BLUR * placed.scale,
+            blur: placed.blur * placed.scale,
             dispersion: DISPERSION,
             unused: [0.0; 2],
         };

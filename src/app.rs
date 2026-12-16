@@ -102,7 +102,13 @@ impl Island {
     pub(crate) fn on_setting(&mut self, setting: Setting, on: bool, cx: &mut Context<Self>) {
         log(&format!("setting {setting:?} {on}"));
         match setting {
-            Setting::Black => {
+            // Frosted keeps each window's black as it is; either way every glass is drawn again.
+            Setting::Black | Setting::Frosted => {
+                let on = if setting == Setting::Black {
+                    on
+                } else {
+                    self.frame.is_black()
+                };
                 self.frame.set_black(on, cx);
                 cx.notify();
                 if let Some(stash) = self.stash.clone() {
@@ -205,6 +211,7 @@ pub fn run() {
     if !migrate::run() {
         return;
     }
+    look::load_material();
     // Explorer's Send to starts breve with the selected paths: a breve already running takes
     // them, and this one is done.
     let sent: Vec<PathBuf> = std::env::args_os()

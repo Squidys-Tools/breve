@@ -54,6 +54,7 @@ mod os;
 mod quick_convert;
 mod ring;
 mod settings;
+mod sheen;
 mod stash;
 mod state;
 mod transform;

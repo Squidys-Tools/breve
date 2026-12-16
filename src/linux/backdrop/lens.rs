@@ -1,6 +1,6 @@
 //! The open notch's lens on Linux: the screen behind it read once as it opens
 //! (`glass::capture`), then bent and blurred by `glass`'s shader onto a subsurface under the
-//! island, every frame of its spring. It doesn't follow the screen after that.
+//! island on each frame of its spring that moves it. It doesn't follow the screen after that.
 
 use std::cell::{OnceCell, RefCell};
 use std::io;
@@ -14,6 +14,7 @@ use model::lens::source;
 use super::Outline;
 use super::subsurface::Subsurface;
 use crate::log::log;
+use crate::look;
 use crate::os::{self, HWND};
 
 thread_local! {
@@ -33,6 +34,8 @@ struct State {
     /// The screen as it was when the notch last opened, while it is open, and where that is on
     /// the screen in physical pixels.
     source: Option<(Source, Rect)>,
+    /// What was last drawn from that reading: a frame that changes nothing draws nothing.
+    drawn: Option<Placed>,
 }
 
 impl Lens {
@@ -59,6 +62,7 @@ impl Lens {
             subsurface,
             backend,
             source: None,
+            drawn: None,
         }))))
     }
 
@@ -115,14 +119,21 @@ impl State {
                 height: outline.height,
                 radius: outline.radius,
             },
+            blur: look::material().blur(),
         };
+        if self.drawn == Some(placed) {
+            return Ok(());
+        }
         self.painter
             .draw(read, placed)
-            .map_err(|why| why.to_string())
+            .map_err(|why| why.to_string())?;
+        self.drawn = Some(placed);
+        Ok(())
     }
 
     /// Clear the subsurface and forget the reading, so the next opening reads the screen again.
     fn hide(&mut self) {
+        self.drawn = None;
         let Some((read, _)) = self.source.take() else {
             return;
         };
@@ -131,6 +142,7 @@ impl State {
             size: (1, 1),
             scale: 1.0,
             outline: glass::Outline::default(),
+            blur: 0.0,
         };
         if let Err(why) = self.painter.draw(&read, clear) {
             log(&format!("lens glass not cleared ({why})"));

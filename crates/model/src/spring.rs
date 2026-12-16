@@ -78,6 +78,23 @@ impl Spring {
     }
 }
 
+/// How much a springing body stretches per logical pixel a second of its speed, and the most it
+/// stretches: about 5% at the island's fastest.
+const STRETCH_PER_SPEED: f32 = 2.5e-5;
+const MOST_STRETCH: f32 = 0.06;
+
+/// The size to draw a body whose sides spring as `width` and `height`: like liquid, it stretches
+/// along each side by that side's speed and narrows across it by half as much, and is exactly
+/// the springs' size once they rest.
+pub fn stretched(width: &Spring, height: &Spring) -> (f32, f32) {
+    let stretch = |spring: &Spring| (spring.velocity.abs() * STRETCH_PER_SPEED).min(MOST_STRETCH);
+    let (along_width, along_height) = (stretch(width), stretch(height));
+    (
+        width.value * (1.0 + along_width - along_height / 2.0),
+        height.value * (1.0 + along_height - along_width / 2.0),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -150,5 +167,33 @@ mod tests {
         assert_eq!(s.velocity, v, "interrupting must not reset velocity");
         run_to_rest(&mut s, 1.0 / 60.0);
         assert_eq!(s.value, 0.0);
+    }
+
+    #[test]
+    fn stretches_while_moving_within_bounds_and_rests_exact() {
+        let mut width = Spring::new(200.0, SpringConfig::ISLAND);
+        let mut height = Spring::new(32.0, SpringConfig::ISLAND);
+        width.set_target(640.0);
+        height.set_target(240.0);
+        let mut most: f32 = 0.0;
+        while width.step(1.0 / 120.0) | height.step(1.0 / 120.0) {
+            let (w, _) = stretched(&width, &height);
+            let share = w / width.value - 1.0;
+            assert!(share.abs() <= MOST_STRETCH, "stretched {share}");
+            most = most.max(share.abs());
+        }
+        assert!(most > 0.02, "a visible stretch on the way, most was {most}");
+        assert_eq!(stretched(&width, &height), (640.0, 240.0));
+    }
+
+    #[test]
+    fn a_still_side_narrows_while_the_other_moves() {
+        let width = Spring::new(400.0, SpringConfig::ISLAND);
+        let mut height = Spring::new(32.0, SpringConfig::ISLAND);
+        height.set_target(240.0);
+        height.step(1.0 / 30.0);
+        let (w, h) = stretched(&width, &height);
+        assert!(w < 400.0);
+        assert!(h > height.value);
     }
 }

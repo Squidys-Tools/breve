@@ -1,10 +1,18 @@
-//! The "Black notch" and "Live glass" settings: values under `HKCU\Software\breve`, absent for
-//! the default glass.
+//! The "Black notch", "Live glass" and "Glass" settings: values under `HKCU\Software\breve`,
+//! absent for the default glass.
+
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::autostart::RegString;
+use model::glass::Material;
 
 const LOOK: RegString<'static> = RegString::new(r"Software\breve", "Look");
 const LENS: RegString<'static> = RegString::new(r"Software\breve", "Lens");
+const GLASS: RegString<'static> = RegString::new(r"Software\breve", "Glass");
+
+/// The *Glass* setting as last read or set: every pane reads it as it reshapes, so it is cached
+/// rather than read from the registry on each frame of a spring.
+static FROSTED: AtomicBool = AtomicBool::new(false);
 
 pub fn is_black() -> bool {
     LOOK.value().as_deref() == Some("black")
@@ -30,4 +38,34 @@ pub fn set_live_lens(live: bool) -> crate::os::Result<()> {
     } else {
         LENS.remove()
     }
+}
+
+/// Read the *Glass* setting into the cache [`material`] answers from. Once, at startup.
+pub fn load_material() {
+    FROSTED.store(
+        GLASS.value().as_deref() == Some("frosted"),
+        Ordering::Relaxed,
+    );
+}
+
+/// The glass every window is drawn with.
+pub fn material() -> Material {
+    match FROSTED.load(Ordering::Relaxed) {
+        true => Material::Frosted,
+        false => Material::Clear,
+    }
+}
+
+pub fn is_frosted() -> bool {
+    GLASS.value().as_deref() == Some("frosted")
+}
+
+pub fn set_frosted(frosted: bool) -> crate::os::Result<()> {
+    if frosted {
+        GLASS.set("frosted")?;
+    } else {
+        GLASS.remove()?;
+    }
+    FROSTED.store(frosted, Ordering::Relaxed);
+    Ok(())
 }
