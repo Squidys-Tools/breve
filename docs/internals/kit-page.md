@@ -76,7 +76,10 @@ Decisions behind [Kits](../user/kits.md). Each card is a [kit](kits.md) in
 - **AI stats read transcripts, append-only.** Claude Code and Codex write JSON lines; a scan reads each file
   changed in the last 30 days from where the last scan stopped (`kits/ai_stats/scan.rs`), on a short-lived
   thread, so after a first read of a few hundred MB only new lines are parsed. Claude repeats a reply's usage on
-  several lines, so usage counts once per message id. Prices are a table in `model::ai_stats`, longest
-  model-name prefix first; a model it doesn't know counts tokens but no cost.
+  several lines, so usage counts once per message id. The ledger keeps tokens by day, agent and model, and
+  prices them only when a report is made, so a price table that arrives later still prices what was read.
+  Prices are LiteLLM's table, as T3 Code and ccusage use, fetched on the reading thread at most daily and kept
+  trimmed to Anthropic's and OpenAI's models (`kits/ai_stats/prices.rs`); Claude's prices built into
+  `model::ai_stats` stand in before the first fetch. A model neither knows counts tokens but no cost.
 - **The lineup is one registry string**, read when the island starts and written by the settings page, which
   hands the island the new lineup (`settings::Effect::Lineup`) rather than having it read the registry again.

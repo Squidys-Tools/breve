@@ -1,10 +1,12 @@
-//! The AI stats card, after Droppy's: your time with coding agents, the tokens each used, what
-//! Claude's would have cost at API prices, your streak, and a month of days as columns. A click
-//! turns it from today to the last 7 days, the last 30, then Codex's plan limits when Codex
-//! reports them. The transcripts are read on a thread of their own when the Kits page shows
-//! (`scan`), at most every [`RESCAN`]; the rules are in `model::ai_stats`.
+//! The AI stats card, after T3 Code's usage page: what your coding agents' tokens would have
+//! cost at API prices, the tokens by kind, your time and streak, over a month of days as columns.
+//! A click turns it from cost to tokens, then to Codex's plan limits when Codex reports them; the
+//! chip in its corner picks today, the last 7 days or the last 30. The transcripts are read on a
+//! thread of their own when the Kits page shows (`scan`), at most every [`RESCAN`]; the rules
+//! are in `model::ai_stats`.
 
 mod paint;
+mod prices;
 mod scan;
 mod view;
 
@@ -19,7 +21,7 @@ use crate::{Island, log};
 use model::ai_stats::{Period, Report};
 use scan::Scanner;
 
-const WIDTH: f32 = 224.0;
+const WIDTH: f32 = 288.0;
 /// The transcripts are read again when the Kits page shows this long after the last read.
 const RESCAN: Duration = Duration::from_secs(30);
 /// What each agent's tokens are drawn in, as on the cliproxy panel.
@@ -28,13 +30,15 @@ const CODEX: u32 = 0x7fadfb;
 
 /// Which side of the card shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Page {
-    Period(Period),
+enum Face {
+    Cost,
+    Tokens,
     Limits,
 }
 
 pub struct State {
-    page: Page,
+    face: Face,
+    period: Period,
     report: Option<Report>,
     /// Home between reads; out on the reading thread while one runs.
     scanner: Option<Scanner>,
@@ -46,7 +50,8 @@ pub struct State {
 impl Default for State {
     fn default() -> Self {
         State {
-            page: Page::Period(Period::Today),
+            face: Face::Cost,
+            period: Period::Today,
             report: None,
             scanner: Some(Scanner::new(clock::utc_offset())),
             scanned: None,
@@ -90,8 +95,8 @@ impl State {
                         stats.scanner = Some(scanner);
                         stats.scanned = Some(Instant::now());
                         // Limits that have all reset since leave nothing to turn to.
-                        if stats.page == Page::Limits && report.limits.is_empty() {
-                            stats.page = Page::Period(Period::Today);
+                        if stats.face == Face::Limits && report.limits.is_empty() {
+                            stats.face = Face::Cost;
                         }
                         stats.report = Some(report);
                         if visible {
@@ -106,14 +111,17 @@ impl State {
         .detach();
     }
 
-    /// The next side: the periods in turn, then the limits while Codex reports any.
+    /// The next side: cost, tokens, then the limits while Codex reports any.
     fn turn(&mut self) {
-        let limits = self.report.as_ref().is_some_and(|r| !r.limits.is_empty());
-        self.page = match self.page {
-            Page::Period(Period::Month) if limits => Page::Limits,
-            Page::Period(period) => Page::Period(period.next()),
-            Page::Limits => Page::Period(Period::Today),
+        self.face = match self.face {
+            Face::Cost => Face::Tokens,
+            Face::Tokens if self.has_limits() => Face::Limits,
+            Face::Tokens | Face::Limits => Face::Cost,
         };
+    }
+
+    fn has_limits(&self) -> bool {
+        self.report.as_ref().is_some_and(|r| !r.limits.is_empty())
     }
 }
 
@@ -126,7 +134,8 @@ impl Kit for State {
         self.generation += 1;
         self.report = None;
         self.scanned = None;
-        self.page = Page::Period(Period::Today);
+        self.face = Face::Cost;
+        self.period = Period::Today;
         // A read that is still out is dropped when it comes home.
         self.scanner = Some(Scanner::new(clock::utc_offset()));
     }

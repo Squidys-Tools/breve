@@ -1,13 +1,15 @@
-//! The AI stats kit's rules, after Droppy's: how long you worked with coding agents, the tokens
-//! each used, what Claude's would have cost at API prices, your streak of days, and Codex's plan
-//! limits. Read from the transcripts Claude Code and Codex keep on disk, one line
+//! The AI stats kit's rules, after T3 Code's usage page: what each coding agent's tokens would
+//! have cost at API prices, the tokens by kind, how long you worked with them, your streak of days,
+//! and Codex's plan limits. Read from the transcripts Claude Code and Codex keep on disk, one line
 //! at a time; nothing here touches a file or reads the clock.
 
 mod lines;
+mod prices;
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use lines::{CodexUsage, Read, Turn, claude, codex};
+pub use prices::{Prices, Rates};
 
 /// The card looks this far back; older transcripts aren't read.
 pub const WINDOW_DAYS: i64 = 30;
@@ -15,7 +17,7 @@ pub const WINDOW_DAYS: i64 = 30;
 const IDLE_SECS: i64 = 5 * 60;
 const DAY: i64 = 86_400;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Tool {
     Claude,
     Codex,
@@ -55,44 +57,18 @@ impl Usage {
     pub fn total(self) -> u64 {
         self.input + self.output + self.cache_write_5m + self.cache_write_1h + self.cache_read
     }
-}
 
-/// Claude API prices in dollars per million tokens: input, output, cache read. Cache writes
-/// are 1.25× input for five minutes and 2× for an hour. Longest prefix first.
-const PRICES: [(&str, f64, f64, f64); 17] = [
-    ("claude-fable-5-2", 8.0, 40.0, 0.20),
-    ("claude-mythos-5-2", 8.0, 40.0, 0.20),
-    ("claude-fable-5", 10.0, 50.0, 1.0),
-    ("claude-mythos-5", 10.0, 50.0, 1.0),
-    ("claude-opus-5-5", 4.0, 20.0, 0.20),
-    ("claude-opus-5", 5.0, 25.0, 0.50),
-    ("claude-opus-4-8", 5.0, 25.0, 0.50),
-    ("claude-opus-4-7", 5.0, 25.0, 0.50),
-    ("claude-opus-4-6", 5.0, 25.0, 0.50),
-    ("claude-opus-4-5", 5.0, 25.0, 0.50),
-    ("claude-opus-4", 15.0, 75.0, 1.50),
-    ("claude-sonnet-5-5", 2.0, 10.0, 0.10),
-    ("claude-sonnet-5", 2.0, 10.0, 0.20),
-    ("claude-sonnet-4", 3.0, 15.0, 0.30),
-    ("claude-haiku-5-5", 0.10, 0.50, 0.01),
-    ("claude-haiku-4-5", 1.0, 5.0, 0.10),
-    ("claude-3-5-haiku", 0.80, 4.0, 0.08),
-];
+    pub fn cache_write(self) -> u64 {
+        self.cache_write_5m + self.cache_write_1h
+    }
 
-/// What `usage` on `model` costs at Claude's API prices; None for a model with no known price.
-pub fn cost(model: &str, usage: Usage) -> Option<f64> {
-    let (_, input, output, read) = PRICES
-        .iter()
-        .filter(|(prefix, ..)| model.starts_with(prefix))
-        .max_by_key(|(prefix, ..)| prefix.len())?;
-    let million = |tokens: u64, price: f64| tokens as f64 / 1e6 * price;
-    Some(
-        million(usage.input, *input)
-            + million(usage.output, *output)
-            + million(usage.cache_write_5m, input * 1.25)
-            + million(usage.cache_write_1h, input * 2.0)
-            + million(usage.cache_read, *read),
-    )
+    fn add(&mut self, other: Usage) {
+        self.input += other.input;
+        self.output += other.output;
+        self.cache_write_5m += other.cache_write_5m;
+        self.cache_write_1h += other.cache_write_1h;
+        self.cache_read += other.cache_read;
+    }
 }
 
 /// One of a plan's limits, as Codex last reported it.
@@ -153,14 +129,16 @@ impl Transcript {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+/// One local day's usage, by agent and model, and the transcripts that added to it.
+#[derive(Debug, Default)]
 struct Day {
-    tokens: Tokens,
-    cost: f64,
+    models: HashMap<(Tool, String), Usage>,
+    sessions: HashSet<(Tool, u64)>,
 }
 
 /// Everything read so far, by local day. `offset` is the local time's offset from UTC in
-/// seconds, so a day starts at local midnight.
+/// seconds, so a day starts at local midnight. Costs are worked out when a report is made, so
+/// prices fetched later apply to what was read before.
 #[derive(Debug, Default)]
 pub struct Ledger {
     offset: i64,
@@ -170,17 +148,64 @@ pub struct Ledger {
     events: Vec<i64>,
     /// Claude repeats a turn's usage on each line of its reply; counted once by message id.
     counted: HashSet<u64>,
-    sessions: BTreeMap<i64, HashSet<u64>>,
     limits: Option<(i64, Vec<Limit>)>,
+}
+
+/// One agent's share of a period.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Agent {
+    pub usage: Usage,
+    /// At API prices, in dollars.
+    pub cost: f64,
+    pub sessions: u32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Summary {
     pub minutes: u32,
+    pub claude: Agent,
+    pub codex: Agent,
+    /// What reading from the prompt cache saved, in dollars.
+    pub cache_savings: f64,
+}
+
+impl Summary {
+    pub fn agent(&self, tool: Tool) -> Agent {
+        match tool {
+            Tool::Claude => self.claude,
+            Tool::Codex => self.codex,
+        }
+    }
+
+    pub fn tokens(&self) -> Tokens {
+        Tokens {
+            claude: self.claude.usage.total(),
+            codex: self.codex.usage.total(),
+        }
+    }
+
+    pub fn cost(&self) -> f64 {
+        self.claude.cost + self.codex.cost
+    }
+
+    pub fn sessions(&self) -> u32 {
+        self.claude.sessions + self.codex.sessions
+    }
+
+    /// Both agents' tokens by kind.
+    pub fn usage(&self) -> Usage {
+        let mut usage = self.claude.usage;
+        usage.add(self.codex.usage);
+        usage
+    }
+}
+
+/// One day of the chart: each agent's tokens and their cost.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Daily {
     pub tokens: Tokens,
-    /// Claude's tokens at API prices, in dollars.
-    pub cost: f64,
-    pub sessions: u32,
+    pub claude_cost: f64,
+    pub codex_cost: f64,
 }
 
 /// The card's figures at one moment.
@@ -188,8 +213,8 @@ pub struct Summary {
 pub struct Report {
     /// Today, the last 7 days and the last 30, in [`Period`]'s order.
     pub periods: [Summary; 3],
-    /// Each of the last [`WINDOW_DAYS`] days' tokens, today last.
-    pub daily: Vec<Tokens>,
+    /// Each of the last [`WINDOW_DAYS`] days, today last.
+    pub daily: Vec<Daily>,
     pub streak: u32,
     pub limits: Vec<Limit>,
 }
@@ -208,6 +233,8 @@ pub enum Period {
 }
 
 impl Period {
+    pub const ALL: [Period; 3] = [Period::Today, Period::Week, Period::Month];
+
     pub fn days(self) -> i64 {
         match self {
             Period::Today => 1,
@@ -219,16 +246,8 @@ impl Period {
     pub fn label(self) -> &'static str {
         match self {
             Period::Today => "Today",
-            Period::Week => "7 days",
-            Period::Month => "30 days",
-        }
-    }
-
-    pub fn next(self) -> Self {
-        match self {
-            Period::Today => Period::Week,
-            Period::Week => Period::Month,
-            Period::Month => Period::Today,
+            Period::Week => "7d",
+            Period::Month => "30d",
         }
     }
 }
@@ -276,24 +295,40 @@ impl Ledger {
         let tool = transcript.tool;
         let day = self.day(at);
         let entry = self.days.entry(day).or_default();
-        entry.tokens.add(tool, usage.total());
-        entry.cost += cost(model, usage).unwrap_or(0.0);
+        entry
+            .models
+            .entry((tool, model.to_string()))
+            .or_default()
+            .add(usage);
+        entry.sessions.insert((tool, session));
         self.events.push(at);
-        self.sessions.entry(day).or_default().insert(session);
     }
 
-    /// The period ending on `today` (a day from [`Ledger::today`]).
-    fn summary(&mut self, period: Period, today: i64) -> Summary {
+    /// The period ending on `today` (a day from [`Ledger::today`]), priced at `prices`.
+    fn summary(&mut self, period: Period, today: i64, prices: &Prices) -> Summary {
         let first = today - period.days() + 1;
         let mut summary = Summary::default();
+        let mut sessions = HashSet::new();
         for (_, day) in self.days.range(first..=today) {
-            summary.tokens.claude += day.tokens.claude;
-            summary.tokens.codex += day.tokens.codex;
-            summary.cost += day.cost;
+            for ((tool, model), usage) in &day.models {
+                let agent = match tool {
+                    Tool::Claude => &mut summary.claude,
+                    Tool::Codex => &mut summary.codex,
+                };
+                agent.usage.add(*usage);
+                if let Some(rates) = prices.rates(model) {
+                    agent.cost += rates.cost(*usage);
+                    summary.cache_savings += rates.cache_savings(*usage);
+                }
+            }
+            sessions.extend(day.sessions.iter().copied());
         }
-        summary.sessions = (self.sessions.range(first..=today))
-            .map(|(_, sessions)| sessions.len() as u32)
-            .sum();
+        for (tool, _) in sessions {
+            match tool {
+                Tool::Claude => summary.claude.sessions += 1,
+                Tool::Codex => summary.codex.sessions += 1,
+            }
+        }
         self.events.sort_unstable();
         self.events.dedup();
         let in_period = |at: &&i64| (first..=today).contains(&self.day(**at));
@@ -305,9 +340,28 @@ impl Ledger {
         summary
     }
 
+    /// One day's tokens and cost for the chart.
+    fn daily(&self, day: i64, prices: &Prices) -> Daily {
+        let mut daily = Daily::default();
+        let Some(day) = self.days.get(&day) else {
+            return daily;
+        };
+        for ((tool, model), usage) in &day.models {
+            daily.tokens.add(*tool, usage.total());
+            let cost = prices.rates(model).map_or(0.0, |rates| rates.cost(*usage));
+            match tool {
+                Tool::Claude => daily.claude_cost += cost,
+                Tool::Codex => daily.codex_cost += cost,
+            }
+        }
+        daily
+    }
+
     /// Days in a row with an agent at work, up to `today`; today not yet counts as kept.
     fn streak(&self, today: i64) -> u32 {
-        let worked = |day: i64| self.days.get(&day).is_some_and(|d| d.tokens.total() > 0);
+        let worked = |day: i64| {
+            (self.days.get(&day)).is_some_and(|d| d.models.values().any(|usage| usage.total() > 0))
+        };
         let mut day = if worked(today) { today } else { today - 1 };
         let mut streak = 0;
         while worked(day) {
@@ -317,20 +371,16 @@ impl Ledger {
         streak
     }
 
-    /// What the card shows at `now` (unix seconds): each period, the streak and Codex's limits.
-    pub fn report(&mut self, now: i64) -> Report {
+    /// What the card shows at `now` (unix seconds), priced at `prices`: each period, the
+    /// streak and Codex's limits.
+    pub fn report(&mut self, now: i64, prices: &Prices) -> Report {
         let today = self.today(now);
         let since = now - (WINDOW_DAYS + 1) * DAY;
         self.events.retain(|at| *at >= since);
         Report {
-            periods: [Period::Today, Period::Week, Period::Month]
-                .map(|period| self.summary(period, today)),
+            periods: Period::ALL.map(|period| self.summary(period, today, prices)),
             daily: (today - WINDOW_DAYS + 1..=today)
-                .map(|day| {
-                    self.days
-                        .get(&day)
-                        .map_or_else(Tokens::default, |d| d.tokens)
-                })
+                .map(|day| self.daily(day, prices))
                 .collect(),
             streak: self.streak(today),
             limits: self.limits(now),

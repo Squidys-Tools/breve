@@ -85,8 +85,8 @@ pub(crate) const CATALOG: [Entry; 16] = [
     Entry::new::<ai_stats::State>("aistats", "AI stats", false).about(
         Category::Focus,
         Icon::Sparkles,
-        "Your Claude Code and Codex time, tokens and limits",
-        Some("Reads their transcripts"),
+        "Your Claude Code and Codex cost, tokens and limits",
+        Some("Reads their transcripts, fetches prices"),
     ),
     Entry::new::<checksum::State>("checksum", "Checksum", false).about(
         Category::System,
