@@ -4,7 +4,8 @@ A notch opened to look (a click on the notch, the tray icon) opens on its Home p
 playing:
 the session the volume flyout shows, such as Spotify, a browser tab or the Media Player. It has the art, title
 and artist with level bars beside them, the elapsed time, a progress bar and the time left, then previous,
-play/pause and next. A button the app doesn't take is greyed. With nothing playing it says *Nothing playing*, with its
+play/pause and next. A button the app doesn't take is greyed. When the app has shuffle and repeat (Spotify
+does), they sit either side: lit when on, and repeat steps from off to the whole list to the one song. With nothing playing it says *Nothing playing*, with its
 controls greyed, until something starts. The [ledge](ledge.md) is the next page (see [The notch](notch.md)).
 
 While something is playing (not paused), the peek shows its art, title and level bars, with the ledge

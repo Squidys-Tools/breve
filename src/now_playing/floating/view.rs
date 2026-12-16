@@ -13,7 +13,9 @@ use super::Player;
 use crate::icons::{self, Icon};
 use crate::log;
 use crate::now_playing::bars;
-use crate::now_playing::parts::{DIM, control, picture, play_pause_glyph, timeline};
+use crate::now_playing::parts::{
+    self, DIM, control, has_modes, picture, play_pause_glyph, timeline,
+};
 use crate::now_playing::session::{self as media, Button};
 use crate::os;
 use model::media::{Card, Controls};
@@ -190,6 +192,7 @@ impl Player {
     fn full(&self, card: Option<Card<'_>>, cx: &mut Context<Self>) -> Div {
         let playing = card.is_some_and(|card| card.playing);
         let controls = card.map(|card| card.controls).unwrap_or_default();
+        let modes = has_modes(controls);
         let bars = card.map(|_| self.bars.draw(22.0, 4.0, self.accent));
         let top = match self.size {
             Size::Expanded => div()
@@ -237,7 +240,7 @@ impl Player {
                     .flex()
                     .flex_row()
                     .justify_center()
-                    .gap(px(14.0))
+                    .gap(px(if modes { 2.0 } else { 14.0 }))
                     .children(transport(playing, controls))
                     .child(
                         div()
@@ -325,19 +328,14 @@ fn titles(card: Option<Card<'_>>, title_size: f32, artist_size: f32) -> Div {
         .children(artist.map(|artist| line(artist, artist_size).text_color(rgba(DIM))))
 }
 
-/// Previous, play/pause and next.
-fn transport(playing: bool, controls: Controls) -> [Stateful<Div>; 3] {
-    [
-        (Button::Previous, Icon::Previous, controls.previous, 26.0),
-        (
-            Button::PlayPause,
-            play_pause_glyph(playing),
-            controls.play_pause,
-            30.0,
-        ),
-        (Button::Next, Icon::Next, controls.next, 26.0),
-    ]
-    .map(|(which, glyph, enabled, side)| button(control(which, glyph, enabled, BUTTON, side)))
+/// The media buttons, narrower when shuffle and repeat join them, to leave the window's own room.
+fn transport(playing: bool, controls: Controls) -> impl Iterator<Item = Stateful<Div>> {
+    let size = match has_modes(controls) {
+        true => (40.0, BUTTON.1),
+        false => BUTTON,
+    };
+    let row = parts::transport(playing, controls, size, 30.0);
+    row.into_iter().map(|(element, _)| button(element))
 }
 
 /// A button on the caption: it takes its own clicks rather than moving the window.
