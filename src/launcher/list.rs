@@ -14,13 +14,6 @@ use crate::log::LogErr;
 use model::launcher::list::Prepared;
 use model::launcher::{Entry, Kind};
 
-fn item_height(item: Item) -> f32 {
-    match item {
-        Item::Header(_) => super::view::HEADER,
-        Item::Row(_) => ROW,
-    }
-}
-
 impl Palette {
     /// Read the cached index now, list it, and refresh it once on a worker thread.
     pub(super) fn load(&mut self, cx: &mut Context<Self>) {
@@ -65,6 +58,7 @@ impl Palette {
             now(),
             usize::MAX,
         );
+        self.calculate(cx);
         // Its entry removed from the index, the actions panel has nothing to act on.
         if let Some(panel) = &self.panel
             && self.position(&panel.id).is_none()
@@ -101,8 +95,15 @@ impl Palette {
         }
     }
 
+    pub(super) fn item_height(&self, item: Item) -> f32 {
+        match item {
+            Item::Header(_) => super::view::HEADER,
+            Item::Row(at) => self.row_height(at),
+        }
+    }
+
     fn push_item(&mut self, item: Item) {
-        let top = self.tops.last().copied().unwrap_or(0.0) + item_height(item);
+        let top = self.tops.last().copied().unwrap_or(0.0) + self.item_height(item);
         self.items.push(item);
         self.tops.push(top);
     }
@@ -157,6 +158,9 @@ impl Palette {
     }
 
     pub(super) fn position(&self, id: &str) -> Option<usize> {
+        if id == model::calc::ID {
+            return (0..self.rows.len()).find(|&at| self.is_answer(at));
+        }
         (0..self.rows.len()).find(|&at| self.entry(at).is_some_and(|entry| entry.id == id))
     }
 

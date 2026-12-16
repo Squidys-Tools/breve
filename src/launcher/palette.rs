@@ -13,6 +13,7 @@ use gpui::{
 };
 
 use super::actions::Panel;
+use super::calc::Calc;
 use super::emoji::Picker;
 use super::icons::Icons;
 use super::view::{HEIGHT, WIDTH};
@@ -74,6 +75,8 @@ pub(crate) struct Palette {
     /// The actions panel, over the list, while it is open.
     pub(super) panel: Option<Panel>,
     pub(super) page: Page,
+    /// The calculator and its answer to the query.
+    pub(super) calc: Calc,
     /// The apps and commands were read: not for a launcher opened on the emoji page.
     pub(super) loaded: bool,
     pub(super) opened_at: Instant,
@@ -155,6 +158,7 @@ pub(crate) fn toggle_page(cx: &mut App, previous: usize, emoji: bool) {
                 } else {
                     Page::List
                 },
+                calc: Calc::new(),
                 loaded: false,
                 opened_at: started,
                 logged_first_render: false,

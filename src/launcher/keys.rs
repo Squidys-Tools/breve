@@ -33,6 +33,7 @@ impl Palette {
                 self.fold(cx, true);
                 return;
             }
+            "enter" if self.is_answer(self.selected) => return self.answer_key(ctrl, shift, cx),
             "enter" => return self.activate(self.selected, ctrl, window, cx),
             "k" if ctrl => {
                 return match self.panel {

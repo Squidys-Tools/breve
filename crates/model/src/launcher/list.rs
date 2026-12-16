@@ -16,6 +16,8 @@ const _: () = assert!(INTRA_TIER_MAX + FREQUENCY_BOOST_MAX + FAVORITE_BOOST < TI
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Section {
+    /// The calculator's answer to the query, above everything else.
+    Calculator,
     Favorites,
     Applications,
     Commands,
@@ -42,6 +44,7 @@ pub fn section_label(section: Section) -> &'static str {
         Section::Applications => "Applications",
         Section::Commands => "Commands",
         Section::Results => "Results",
+        Section::Calculator => "Calculator",
     }
 }
 

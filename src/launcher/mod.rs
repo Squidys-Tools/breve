@@ -6,6 +6,7 @@
 
 mod actions;
 mod cache;
+mod calc;
 pub(crate) mod commands;
 pub(crate) mod emoji;
 mod icons;

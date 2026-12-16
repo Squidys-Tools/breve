@@ -660,6 +660,7 @@ dependencies = [
  "gpui",
  "gpui_platform",
  "image",
+ "jiff",
  "ksni",
  "libc",
  "linuxvideo",
