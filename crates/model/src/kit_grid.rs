@@ -1,20 +1,20 @@
-//! The Kits page's grid, after Droppy's: every kit that is on, as a tile that is a whole number
-//! of columns wide, in rows of at most [`COLUMNS`], and the stagger the tiles come in with when
-//! the page is turned to.
+//! The Kits page's strip, after niri's scrollable tiling: every kit that is on, as a tile that is a
+//! whole number of columns wide, in columns of up to [`STACK`] tiles laid side by side on a strip
+//! that scrolls sideways, and the stagger the tiles come in with when the page is turned to.
 
 use std::ops::Range;
 
-/// One column and the gap after it. Cards are 3, 4 or 5 columns wide, so rows line up whatever
-/// they hold.
+/// One grid column and the gap after it. Cards are 3, 4 or 5 grid columns wide, so tiles line up
+/// whatever they hold.
 pub const PITCH: f32 = 64.0;
 /// Between tiles, across and down.
 pub const GAP: f32 = 8.0;
-/// The most columns in a row; past that a page scrolls rather than grows.
+/// The most grid columns the page shows at once; past that the strip scrolls rather than grows.
 pub const COLUMNS: usize = 8;
-/// How many rows the page grows to before it scrolls.
-pub const VISIBLE_ROWS: usize = 2;
+/// The most tiles stacked in one column of the strip.
+pub const STACK: usize = 2;
 
-/// How many columns a card `width` wide needs.
+/// How many grid columns a card `width` wide needs.
 pub fn span(width: f32) -> usize {
     (((width + GAP) / PITCH).ceil() as usize).max(1)
 }
@@ -24,30 +24,44 @@ pub fn span_width(columns: usize) -> f32 {
     columns as f32 * PITCH - GAP
 }
 
-/// The tiles of `spans`, in order, as rows of at most `columns`: each goes on the row it fits, else
-/// starts the next, so the order you set is the order you read. A tile wider than a row has one to
-/// itself.
-pub fn rows(spans: &[usize], columns: usize) -> Vec<Range<usize>> {
-    let mut rows = Vec::new();
-    let mut start = 0;
-    let mut used = 0;
-    for (at, span) in spans.iter().enumerate() {
-        if at > start && used + span > columns {
-            rows.push(start..at);
-            start = at;
-            used = 0;
-        }
-        used += span;
-    }
-    if start < spans.len() {
-        rows.push(start..spans.len());
-    }
-    rows
+/// The tiles of `spans`, in order, as the strip's columns. When they all fit side by side in
+/// `fit` grid columns, each has a column to itself; otherwise each column stacks [`STACK`] of them,
+/// top to bottom, and the columns run on to the right, so the order you set is the order you read.
+pub fn columns(spans: &[usize], fit: usize) -> Vec<Range<usize>> {
+    let stack = if spans.iter().sum::<usize>() <= fit {
+        1
+    } else {
+        STACK
+    };
+    (0..spans.len())
+        .step_by(stack)
+        .map(|start| start..(start + stack).min(spans.len()))
+        .collect()
 }
 
-/// How wide the tiles of `spans` are side by side.
-pub fn row_width(spans: &[usize]) -> f32 {
-    span_width(spans.iter().sum())
+/// How many grid columns each of `columns` takes: its widest tile.
+pub fn column_spans(spans: &[usize], columns: &[Range<usize>]) -> Vec<usize> {
+    (columns.iter())
+        .map(|column| spans[column.clone()].iter().copied().max().unwrap_or(0))
+        .collect()
+}
+
+/// How wide the page shows the strip of `columns` (in grid columns each). The whole strip while it
+/// fits in `fit` grid columns; otherwise the columns that fit whole, at least one, and `peek` of
+/// the next, so a strip that scrolls says so.
+pub fn view(columns: &[usize], fit: usize, peek: f32) -> f32 {
+    let total: usize = columns.iter().sum();
+    if total <= fit {
+        return span_width(total);
+    }
+    let mut whole = 0;
+    for (at, column) in columns.iter().enumerate() {
+        if at > 0 && whole + column > fit {
+            break;
+        }
+        whole += column;
+    }
+    span_width(whole) + GAP + peek
 }
 
 /// Each tile starts this much of the reveal after the one before it, at most.
@@ -82,26 +96,34 @@ mod tests {
         assert_eq!(span(300.0), 5);
         assert_eq!(span_width(3), 184.0);
         assert_eq!(span_width(5), 312.0);
-        assert_eq!(row_width(&[5, 3]), span_width(8));
     }
 
     #[test]
-    fn tiles_fill_rows_in_order() {
-        assert_eq!(rows(&[3, 3, 4, 4, 4], 8), [0..2, 2..4, 4..5]);
-        assert_eq!(rows(&[5, 3, 3], 8), [0..2, 2..3]);
-        assert_eq!(rows(&[4, 4, 3], 8), [0..2, 2..3]);
-        assert_eq!(rows(&[], 8), Vec::<Range<usize>>::new());
+    fn tiles_that_fit_side_by_side_take_a_column_each() {
+        assert_eq!(columns(&[5, 3], 8), [0..1, 1..2]);
+        assert_eq!(columns(&[4], 8), [0..1]);
+        assert_eq!(columns(&[], 8), Vec::<Range<usize>>::new());
     }
 
     #[test]
-    fn a_tile_never_jumps_back_to_fill_a_gap() {
-        // The 3 would fit beside the first 4, but it comes after the 5: it stays after it.
-        assert_eq!(rows(&[4, 5, 3], 8), [0..1, 1..3]);
+    fn past_one_row_the_columns_stack_in_order() {
+        assert_eq!(columns(&[3, 3, 4], 8), [0..2, 2..3]);
+        assert_eq!(columns(&[3, 3, 4, 4, 5], 8), [0..2, 2..4, 4..5]);
+        let spans = [3, 5, 4, 4, 3];
+        let strip = columns(&spans, 8);
+        assert_eq!(column_spans(&spans, &strip), [5, 4, 3], "each its widest");
     }
 
     #[test]
-    fn a_tile_wider_than_the_page_has_a_row_of_its_own() {
-        assert_eq!(rows(&[3, 9, 3], 8), [0..1, 1..2, 2..3]);
+    fn the_view_shows_whole_columns_then_a_peek() {
+        assert_eq!(view(&[5, 3], 8, 40.0), span_width(8), "it all fits");
+        assert_eq!(view(&[4, 4, 3], 8, 40.0), span_width(8) + GAP + 40.0);
+        assert_eq!(view(&[3, 4, 5], 8, 40.0), span_width(7) + GAP + 40.0);
+        assert_eq!(
+            view(&[9, 3], 8, 40.0),
+            span_width(9) + GAP + 40.0,
+            "a column wider than the page still shows whole"
+        );
     }
 
     #[test]

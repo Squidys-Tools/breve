@@ -124,6 +124,7 @@ impl State {
             .map(|(i, app)| row(i, app, cx))
             .collect();
         card.overflow_y_scroll()
+            .on_scroll(super::page::keep_wheel)
             .when(apps.len() < 3, |card| card.justify_center())
             .children(rows)
             .into_any_element()
