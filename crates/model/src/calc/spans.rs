@@ -138,7 +138,7 @@ fn pace(from: &str, to: &str, context: &Context) -> Option<Worked> {
 }
 
 /// A duration in seconds as `2 hours 25 minutes`.
-fn timespan(seconds: f64) -> Option<String> {
+pub(super) fn timespan(seconds: f64) -> Option<String> {
     if !seconds.is_finite() {
         return None;
     }

@@ -1,8 +1,9 @@
 //! The launcher's calculator: a query typed into the launcher's search, answered in place.
 //! Arithmetic and units are fend's (`engine`); the phrasings people type into a launcher
 //! ("15% tip on $80", "square root of 625", "145 mins to timespan") are turned into fend's
-//! syntax or worked out here first.
+//! syntax or worked out here first. Dates and time zones are jiff's, from its bundled zone data.
 
+mod dates;
 mod engine;
 mod lists;
 mod money;
@@ -13,6 +14,7 @@ mod spans;
 use std::sync::Arc;
 
 use fend_core::Context;
+use jiff::Zoned;
 
 use rates::Rates;
 
@@ -58,6 +60,8 @@ pub struct Options {
     pub pixels_per_inch: f64,
     /// The pixels in a `rem` or an `em`.
     pub rem_pixels: f64,
+    /// Times read `17:43` rather than `5:43 PM`.
+    pub hour_24: bool,
 }
 
 impl Default for Options {
@@ -65,6 +69,7 @@ impl Default for Options {
         Options {
             pixels_per_inch: 96.0,
             rem_pixels: 16.0,
+            hour_24: false,
         }
     }
 }
@@ -74,6 +79,7 @@ pub struct Calculator {
     context: Context,
     options: Options,
     rates: Option<Arc<Rates>>,
+    places: dates::Places,
 }
 
 impl Calculator {
@@ -87,6 +93,7 @@ impl Calculator {
             context: Context::new(),
             options,
             rates,
+            places: dates::Places::new(),
         };
         calculator.context = calculator.build(options.pixels_per_inch);
         calculator
@@ -100,8 +107,27 @@ impl Calculator {
         context
     }
 
+    /// The answer to `query` at the moment `now`, dates and time zones included.
+    pub fn answer_at(&self, query: &str, now: &Zoned) -> Option<Answer> {
+        let here = dates::Here {
+            now,
+            places: &self.places,
+            hour_24: self.options.hour_24,
+        };
+        match dates::work(query, &here) {
+            Some(worked) => Some(Answer {
+                shown: worked.value.clone(),
+                value: worked.value,
+                approximate: false,
+                detail: worked.detail,
+            }),
+            None => self.answer(query),
+        }
+    }
+
     /// The answer to `query`, or None where it isn't a calculation: no digits, nothing fend
-    /// can read, or nothing more than the query already says (`5`, `3d`).
+    /// can read, or nothing more than the query already says (`5`, `3d`). Dates need
+    /// [`Calculator::answer_at`].
     pub fn answer(&self, query: &str) -> Option<Answer> {
         let query = query.trim();
         if !query.chars().any(|character| character.is_ascii_digit()) {
@@ -125,11 +151,18 @@ impl Calculator {
             return None;
         }
         let worked = match rated {
-            Some(rates) if rates::is_currency(worked.value.split_once(' ')?.1, rates) => Worked {
-                value: rates::to_cents(&worked.value).unwrap_or(worked.value),
-                approximate: false,
-                detail: Some(format!("Rates from {}", rates.date)),
-            },
+            Some(rates)
+                if worked
+                    .value
+                    .split_once(' ')
+                    .is_some_and(|(_, unit)| rates::is_currency(unit, rates)) =>
+            {
+                Worked {
+                    value: rates::to_cents(&worked.value).unwrap_or(worked.value),
+                    approximate: false,
+                    detail: Some(format!("Rates from {}", rates.date)),
+                }
+            }
             Some(_) | None => worked,
         };
         let grouped = !phrase::asks_for_base(query);
@@ -317,6 +350,29 @@ mod tests {
         assert_eq!(group("-1234"), "-1,234");
         assert_eq!(group("1 3/4"), "1 3/4");
         assert_eq!(group("Rates from 2026-12-15"), "Rates from 2026-12-15");
+    }
+
+    #[test]
+    fn dates_answer_at_a_moment_and_maths_still_does() {
+        let calculator = Calculator::new(Options {
+            hour_24: true,
+            ..Options::default()
+        });
+        let zone = jiff::tz::TimeZoneDatabase::bundled()
+            .get("Europe/Paris")
+            .unwrap();
+        let now = jiff::civil::date(2026, 12, 16)
+            .at(9, 5, 0, 0)
+            .to_zoned(zone)
+            .unwrap();
+        let shown = |query: &str| calculator.answer_at(query, &now).map(|answer| answer.shown);
+        assert_eq!(shown("time in tokyo").as_deref(), Some("17:05"));
+        assert_eq!(
+            shown("week 1 2027").as_deref(),
+            Some("Mon 4 Jan 2027 \u{2013} Sun 10 Jan 2027")
+        );
+        assert_eq!(shown("2 + 2").as_deref(), Some("4"));
+        assert_eq!(calculator.answer("time in tokyo"), None);
     }
 
     #[test]
