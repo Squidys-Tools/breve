@@ -66,7 +66,7 @@ With the Kits page up, click its grid icon in the capsule again: it reads **Done
 and stop taking clicks: drag one onto another to move it there, click the **−** in its corner to take it out,
 and click a dashed tile at the end to add that kit. **Kit Store**, the last tile, opens the store below.
 **Done**, or turning the page, ends editing. With every kit off the page says so and offers **Add
-kits**. Calendar, Focus mode, System stats, the app launcher and the window switcher are on to begin with. Saved in `HKCU\Software\breve\Widgets`.
+kits**. Calendar, Focus mode, System stats and the window switcher are on to begin with. Saved in `HKCU\Software\breve\Widgets`.
 
 ## The Kit Store
 
@@ -87,8 +87,6 @@ Some kits reach beyond the Kits page while they are on:
   click it again to close them.
 - **Checksum** has no card: it adds *Copy SHA-256* to the right-click menu of files on the ledge and in the
   stash. For several files it copies a line each, with the name after, as `sha256sum` writes them.
-- **App launcher** has no card either: Alt+Space opens the [app launcher](launcher.md), and its shortcut is
-  changed beside Quick convert's on the settings page.
 - **Window switcher** has no card either: while it is on, Alt+Tab opens the [window switcher](switcher.md) in
   place of Windows' own.
 
@@ -109,7 +107,7 @@ Some kits reach beyond the Kits page while they are on:
 
 - The cards only measure while you are looking at them: the stats are sampled once a second and the weather is
   fetched while the Kits page is up, never in the background. The graphs start where you last left them. What a
-  kit does beyond the Kits page, such as the launcher's shortcut, stays on while the kit is on.
+  kit does beyond the Kits page, such as the emoji picker's shortcut, stays on while the kit is on.
 - **Audio** lists the apps with sound open on your default output device, one row per app however many windows
   or tabs it plays from; Windows' own system sounds are left out. It is off until you turn it on.
 - **Weather** asks Windows where you are, so it is off until you turn it on. Windows needs *Location services*

@@ -5,10 +5,24 @@ Decisions behind the [app launcher](../user/launcher.md).
 - **It is a focused window of its own, not the island**, for the same reason as the clipboard palette: it is
   typed into, and the island never takes focus. It remembers the window in front when the hotkey fired and hands
   the focus back when it closes.
+- **It is part of breve, not a kit.** It starts with the island and has no switch, so every surface that
+  reaches it (the tray menu, `--do launcher`, the shortcut) can count on it. A lineup saved while it was a kit
+  still names `launcher`; the kits drop an id they don't know.
+- **Rows are entries of a `Kind`, and the kind decides the rest.** An app, a breve command or a page of the
+  launcher's own: `model::launcher` gives each kind its section, its Enter action and its actions panel, and
+  the view matches on it, never on an id. A new kind of row is a variant and a compile error everywhere it
+  needs an answer.
+- **Every command breve has is listed, a kit's while the kit is on**, from one table in `commands.rs` that runs
+  the same `--do` words the inbox does, so the launcher is the one place everything is reached from.
+- **Opening is `os::launch`, one interface per platform**, beside `os::apps` which lists. What a platform
+  can't do is a constant there (`CAN_ELEVATE`), which the rules take as a fact, so the view never asks
+  `cfg!` and Linux shows no Run as Administrator.
 - **The index is the shell's AppsFolder, cached on disk.** The cache is read once when the launcher starts, then
-  the AppsFolder is re-enumerated on a worker thread when the launcher is opened or the kit starts, never on a
+  the AppsFolder is re-enumerated on a worker thread when the launcher is opened or breve starts, never on a
   timer. Commands are breve's own `--do` names under `breve:` ids, so a row does exactly what the inbox command
   would.
+- **Pages replace the list in the same window** (`Page` in `palette.rs`): Esc on a page turns back to the
+  list, and the page's own keys, drawing and motion are matched on there.
 - **The emoji picker is a page of the launcher, not a window of its own.** It needs the same focused, typed-into
   notch, so its shortcut opens the launcher on that page and "Emojis" in the list turns to it. Opened by its
   shortcut, the launcher reads no app index until the list is asked for.
@@ -20,3 +34,10 @@ Decisions behind the [app launcher](../user/launcher.md).
 - **Emoji keywords are CLDR's English annotations**, generated into `crates/model/src/emoji/keywords.txt` by
   `scripts/gen-emoji-keywords.sh` (Unicode-3.0 licence, like the `emojis` crate's data). They are looked up by
   glyph without U+FE0F, so rerun the script after bumping `emojis` or new emoji go without keywords.
+- **The calculator's rules are pure** (`model::calc`): fend-core does the arithmetic and units, jiff the dates
+  from its own bundled zone data, and "now" is passed in, so every phrasing is unit tested at a fixed moment. fend
+  runs under a step budget: an expression like `10^10^10^10` gives up in a fraction of a second rather than
+  hanging the launcher, which works it out on the UI thread at every keystroke.
+- **Exchange rates are fetched on demand, never polled**: only when a query names a currency (a lone `$` in
+  `15% tip on $80` doesn't) and the saved rates are over six hours old. They come from the free currency API's
+  daily `usd.json` (fiat and crypto in one file, no key) through jsDelivr or its mirror, saved beside the index.

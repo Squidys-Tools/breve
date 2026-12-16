@@ -1,23 +1,24 @@
-//! The app launcher: a hotkey (Alt+Space unless changed) drops a search over the Start menu's
-//! apps and breve's own commands out of the top edge of the screen the cursor is on, the clipboard
-//! palette's sibling. Its emoji page (`emoji`) is the Emoji picker kit's. The rules are in
-//! `model::launcher`.
+//! The app launcher: a hotkey (Alt+Space unless changed) drops a search over the installed apps
+//! and breve's own commands out of the top edge of the screen the cursor is on, the clipboard
+//! palette's sibling. It is part of breve, not a kit: it starts with the island. Its emoji page
+//! (`emoji`) is the Emoji picker kit's. The rules are in `model::launcher`; opening an app is
+//! `os::launch`.
 
 mod actions;
 mod cache;
+mod calc;
 pub(crate) mod commands;
 pub(crate) mod emoji;
+pub(crate) mod history;
 mod icons;
 pub(crate) mod index;
 mod keys;
-#[cfg(windows)]
-mod launch;
-#[cfg(target_os = "linux")]
-#[path = "../linux/launch.rs"]
-mod launch;
+mod list;
 pub(crate) mod palette;
 mod store;
 mod view;
+
+use gpui::App;
 
 use crate::kit_shortcut::KitShortcut;
 use crate::os::hotkey::Slot;
@@ -27,3 +28,19 @@ pub(crate) static SHORTCUT: KitShortcut =
     KitShortcut::new(Slot::Launcher, "LauncherShortcut", LAUNCHER_DEFAULT, || {
         SHORTCUT.press()
     });
+
+/// Start the launcher with the island: read its index so the first press isn't the one that
+/// waits for the system's app list, refresh it once, and answer the shortcut.
+pub(crate) fn start(cx: &mut App) {
+    index::load();
+    let refreshed = index::refresh();
+    cx.spawn(async move |_| while refreshed.recv().await.is_ok() {})
+        .detach();
+    let presses = SHORTCUT.activate();
+    cx.spawn(async move |cx| {
+        while let Ok(previous) = presses.recv().await {
+            cx.update(|cx| palette::toggle(cx, previous));
+        }
+    })
+    .detach();
+}

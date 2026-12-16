@@ -23,6 +23,7 @@ pub mod http;
 pub mod inbox;
 pub mod inputlock;
 pub mod keys;
+pub mod launch;
 pub mod location;
 pub mod meter;
 pub mod mixer;

@@ -1,15 +1,36 @@
 # App launcher
 
-The app launcher opens apps and Breve's own commands from the keyboard. Press **Alt+Space** and a search drops
-from the top edge of the screen you are on. Type part of an app's or command's name; the arrows choose a row and
+The app launcher opens apps and Breve's own commands from the keyboard. It is always there: press **Alt+Space**
+and a search drops from the top edge of the screen you are on. Type part of an app's or command's name; the arrows choose a row and
 **Enter** opens it.
 
 - **Enter** opens the app, or runs the Breve command.
 - **Ctrl+Enter** opens the app as administrator when Windows can elevate it.
 - **Ctrl+K** opens the row's actions, such as opening an app's file location or copying its path.
 
-Apps you use most can be favorites; they are listed first before you type. Opening an app or command also teaches
+Breve's commands include those of the kits you have on, such as *Magnify*, *Spotless* and *Camera*, and on Linux
+*Lock Screen*. Apps you use most can be favorites; they are listed first before you type. Opening an app or command also teaches
 the launcher to put it higher the next time.
+
+## Calculator
+
+Type a calculation into the launcher and its answer shows above the results, as Raycast's does. It works out
+maths and functions (`square root of 625`, `sum(1, 2, 3)`), units (`10ft in m`, `2rem in px`, `13:24 min/mile in
+mph`), money (`15% tip on $80`, `20% off 80 split 3`, `$1000 at 5% for 10 years`), currencies and crypto
+(`100 usd in gbp`, `1 BTC in EUR`), dates and time zones (`time in tokyo`, `5pm ldn in sf`, `days until 31 mar`,
+`week 44 2026`) and colours (`#ff6363`, `lighten #12F999 by 10%`, `contrast #fff on #12F999`).
+
+- **Enter** copies the answer.
+- **Ctrl+Enter** puts the answer in the search, for another calculation on it.
+- **Ctrl+Shift+Enter** turns a conversion around: `10ft in m` becomes `3.048 m in ft`.
+- **Ctrl+K** lists these, and Copy Question.
+
+Answers you copy or reuse are kept in **Calculator History** (type it in the launcher, or *Show History* under
+Ctrl+K): search it, **Enter** copies an answer again, **Ctrl+Enter** puts its question back in the search, and
+**Ctrl+Backspace** forgets one.
+
+Exchange rates are fetched only when you type a currency, at most every six hours, and kept for when you are
+offline. Times follow your system's 12- or 24-hour clock.
 
 ## Emoji
 
@@ -29,13 +50,11 @@ Ctrl+V.
 
 ## Changing the shortcut
 
-The launcher is a kit and is on to begin with. Its shortcut is beside **Quick convert** under **General** on the
-[settings page](settings.md). Click **Alt+Space**, then press the keys you want; Escape keeps the old one. A
+The launcher's shortcut is beside **Quick convert** under **General** on the [settings page](settings.md). Click **Alt+Space**, then press the keys you want; Escape keeps the old one. A
 shortcut Quick convert already has can't be used, and if another app already holds the shortcut the settings page
 says so.
 
-Turn the launcher off in the [Kit Store](kits.md#the-kit-store); off, Breve holds no shortcut for it. A changed
-shortcut is saved in `HKCU\Software\breve\LauncherShortcut`.
+A changed shortcut is saved in `HKCU\Software\breve\LauncherShortcut`.
 
 ## On Linux
 

@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use gpui::{ClipboardItem, Context, KeyDownEvent, ScrollHandle, Window, point, px};
 
-use super::palette::{Palette, now};
+use super::palette::{Page, Palette, now};
 use super::store;
 use crate::kit_shortcut::KitShortcut;
 use crate::log;
@@ -36,11 +36,6 @@ static COLUMNS: AtomicUsize = AtomicUsize::new(view::COLUMNS_DEFAULT);
 pub(crate) fn configure(tone: usize, columns: usize) {
     TONE.store(tone, Ordering::Relaxed);
     COLUMNS.store(columns, Ordering::Relaxed);
-}
-
-/// Whether the kit is on: its shortcut is registered exactly then.
-pub(crate) fn enabled() -> bool {
-    SHORTCUT.is_on()
 }
 
 /// How many of the most used break ties in a search.
@@ -160,10 +155,25 @@ impl Picker {
 }
 
 impl Palette {
+    /// The emoji page's state, while the launcher shows it.
+    pub(super) fn picker(&self) -> Option<&Picker> {
+        match &self.page {
+            Page::Emoji(picker) => Some(picker),
+            Page::List | Page::History(_) => None,
+        }
+    }
+
+    pub(super) fn picker_mut(&mut self) -> Option<&mut Picker> {
+        match &mut self.page {
+            Page::Emoji(picker) => Some(picker),
+            Page::List | Page::History(_) => None,
+        }
+    }
+
     /// Turn to the emoji page. `back`: from the list, which Esc turns back to.
     pub(super) fn show_emoji(&mut self, back: bool, cx: &mut Context<Self>) {
         self.panel = None;
-        self.emoji = Some(Picker::new(back));
+        self.page = Page::Emoji(Box::new(Picker::new(back)));
         cx.notify();
     }
 
@@ -176,12 +186,7 @@ impl Palette {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(emoji) = self
-            .emoji
-            .as_ref()
-            .and_then(|picker| picker.emoji(cell))
-            .copied()
-        else {
+        let Some(emoji) = self.picker().and_then(|picker| picker.emoji(cell)).copied() else {
             return;
         };
         store::record_emoji(emoji.id, now());
@@ -203,7 +208,7 @@ impl Palette {
 
     /// Pin the selected emoji, or unpin it; the selection stays on it.
     pub(super) fn pin_emoji(&mut self, cx: &mut Context<Self>) {
-        let Some(picker) = self.emoji.as_mut() else {
+        let Some(picker) = self.picker_mut() else {
             return;
         };
         let Some(id) = picker.emoji(picker.selected).map(|emoji| emoji.id) else {
@@ -215,7 +220,7 @@ impl Palette {
     }
 
     fn move_emoji_pin(&mut self, delta: isize, cx: &mut Context<Self>) {
-        let Some(picker) = self.emoji.as_mut() else {
+        let Some(picker) = self.picker_mut() else {
             return;
         };
         let Some(id) = picker.emoji(picker.selected).map(|emoji| emoji.id) else {
@@ -228,7 +233,7 @@ impl Palette {
     }
 
     pub(super) fn hover_emoji(&mut self, cell: usize, cx: &mut Context<Self>) {
-        if let Some(picker) = self.emoji.as_mut()
+        if let Some(picker) = self.picker_mut()
             && picker.selected != cell
         {
             picker.select(cell);
@@ -242,7 +247,7 @@ impl Palette {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(picker) = self.emoji.as_mut() else {
+        let Some(picker) = self.picker_mut() else {
             return;
         };
         let key = &event.keystroke;
@@ -278,7 +283,7 @@ impl Palette {
         }
         match key.key.as_str() {
             "escape" if !picker.query.is_empty() => picker.query.clear(),
-            "escape" if picker.back => return self.leave_emoji(cx),
+            "escape" if picker.back => return self.leave_page(cx),
             "escape" => {
                 self.fold(cx, true);
                 return;
@@ -292,7 +297,7 @@ impl Palette {
                 return self.choose_emoji(at, true, window, cx);
             }
             "backspace" if picker.query.is_empty() && picker.back => {
-                return self.leave_emoji(cx);
+                return self.leave_page(cx);
             }
             "backspace" => {
                 picker.query.pop();

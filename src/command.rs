@@ -32,6 +32,8 @@ pub(crate) enum Command {
     Launcher,
     /// Open the emoji picker.
     Emoji,
+    /// Open the launcher on the calculator's history.
+    CalculatorHistory,
     /// Open the clipboard palette.
     Clipboard,
     /// Put Magnify's glass up, or away if it is up.
@@ -48,7 +50,11 @@ impl Command {
     /// Whether applying it opens a window meant to take the foreground itself.
     pub(crate) fn opens_focused_window(self) -> bool {
         match self {
-            Command::Launcher | Command::Emoji | Command::Clipboard | Command::Magnify => true,
+            Command::Launcher
+            | Command::Emoji
+            | Command::CalculatorHistory
+            | Command::Clipboard
+            | Command::Magnify => true,
             Command::Open(_)
             | Command::Fold
             | Command::Set(_, _)
@@ -77,6 +83,7 @@ impl Command {
             ["lock"] => Command::Tray(TrayEvent::Lock),
             ["launcher"] => Command::Launcher,
             ["emoji"] => Command::Emoji,
+            ["calculator-history"] => Command::CalculatorHistory,
             ["clipboard"] => Command::Clipboard,
             ["magnify"] => Command::Magnify,
             ["spotless"] => Command::Spotless,
@@ -116,16 +123,19 @@ impl Command {
             // The menu leaves *Show stash* out when it is empty: an empty stash would stay up.
             Command::Tray(TrayEvent::ShowStash) if tray::stash_count() == 0 => {}
             Command::Tray(event) => island.on_tray(event, cx),
-            Command::Launcher if island.kits.is_on("launcher") => {
+            Command::Launcher => {
                 let previous = os::foreground_window().0 as usize;
                 cx.defer(move |cx| crate::launcher::palette::show(cx, previous));
             }
-            Command::Launcher => log("launcher command ignored: its kit is off"),
             Command::Emoji if island.kits.is_on("emoji") => {
                 let previous = os::foreground_window().0 as usize;
                 cx.defer(move |cx| crate::launcher::palette::show_emoji(cx, previous));
             }
             Command::Emoji => log("emoji command ignored: its kit is off"),
+            Command::CalculatorHistory => {
+                let previous = os::foreground_window().0 as usize;
+                cx.defer(move |cx| crate::launcher::palette::show_history(cx, previous));
+            }
             Command::Clipboard if crate::clipboard::is_enabled() => {
                 let previous = os::foreground_window().0 as usize;
                 island.on_tray(TrayEvent::Clipboard(previous), cx);
@@ -200,6 +210,10 @@ mod tests {
         assert_eq!(parse("fold"), Some(Command::Fold));
         assert_eq!(parse("launcher"), Some(Command::Launcher));
         assert_eq!(parse("emoji"), Some(Command::Emoji));
+        assert_eq!(
+            parse("calculator-history"),
+            Some(Command::CalculatorHistory)
+        );
         assert_eq!(parse("clipboard"), Some(Command::Clipboard));
         assert_eq!(parse("magnify"), Some(Command::Magnify));
         assert_eq!(parse("spotless"), Some(Command::Spotless));

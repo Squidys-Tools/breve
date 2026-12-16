@@ -16,6 +16,8 @@ const _: () = assert!(INTRA_TIER_MAX + FREQUENCY_BOOST_MAX + FAVORITE_BOOST < TI
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Section {
+    /// The calculator's answer to the query, above everything else.
+    Calculator,
     Favorites,
     Applications,
     Commands,
@@ -28,12 +30,21 @@ pub struct Row {
     pub index: usize,
 }
 
+/// The section an entry of `kind` is listed under before a search.
+fn section_of(kind: Kind) -> Section {
+    match kind {
+        Kind::App => Section::Applications,
+        Kind::Command | Kind::Page => Section::Commands,
+    }
+}
+
 pub fn section_label(section: Section) -> &'static str {
     match section {
         Section::Favorites => "Favorites",
         Section::Applications => "Applications",
         Section::Commands => "Commands",
         Section::Results => "Results",
+        Section::Calculator => "Calculator",
     }
 }
 
@@ -101,19 +112,16 @@ impl Prepared {
                 });
             }
         }
-        for kind in [Kind::App, Kind::Command] {
+        for section in [Section::Applications, Section::Commands] {
             if rows.len() == limit {
                 return rows;
             }
-            let section = match kind {
-                Kind::App => Section::Applications,
-                Kind::Command => Section::Commands,
-            };
             let mut indexes: Vec<usize> = self
                 .entries
                 .iter()
                 .enumerate()
-                .filter(|(_, entry)| entry.kind == kind && !favorites.contains(&entry.id))
+                .filter(|(_, entry)| section_of(entry.kind) == section)
+                .filter(|(_, entry)| !favorites.contains(&entry.id))
                 .map(|(index, _)| index)
                 .collect();
             indexes.sort_by(|&a, &b| self.compare_names(a, b));
@@ -267,6 +275,7 @@ mod tests {
             command("cmd-a", "Aardvark"),
             app("app-v", "Visual Studio Code"),
             app("app-n", "Notepad"),
+            entry("page-e", "Emojis", Kind::Page),
         ];
         let mut favorites = Favorites::default();
         favorites.add("app-v");
@@ -282,6 +291,7 @@ mod tests {
                 (Section::Applications, "app-n".into()),
                 (Section::Applications, "app-z".into()),
                 (Section::Commands, "cmd-a".into()),
+                (Section::Commands, "page-e".into()),
             ]
         );
     }

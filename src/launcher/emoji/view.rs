@@ -71,7 +71,7 @@ fn title(name: &str) -> String {
 
 impl Palette {
     pub(in crate::launcher) fn emoji_page(&mut self, cx: &mut Context<Self>) -> [AnyElement; 2] {
-        let Some(picker) = self.emoji.as_ref() else {
+        let Some(picker) = self.picker() else {
             return [div().into_any_element(), div().into_any_element()];
         };
         let back = picker.back.then(|| {
@@ -86,7 +86,7 @@ impl Palette {
                 .bg(rgba(SOFT))
                 .hover(|back| back.bg(rgba(KEYCAP)))
                 .child(icon(Icon::ChevronLeft, 16.0, rgba(DIM)))
-                .on_click(cx.listener(|this, _, _, cx| this.leave_emoji(cx)))
+                .on_click(cx.listener(|this, _, _, cx| this.leave_page(cx)))
                 .into_any_element()
         });
         let search = search_bar(&picker.query, "Search emoji\u{2026}", back);
@@ -105,7 +105,7 @@ impl Palette {
     }
 
     fn emoji_grid(&self, cx: &mut Context<Self>) -> AnyElement {
-        let Some(picker) = self.emoji.as_ref() else {
+        let Some(picker) = self.picker() else {
             return empty();
         };
         let layout = picker.layout;
@@ -195,8 +195,7 @@ impl Palette {
     /// The selected emoji and its name, and what Enter and Ctrl+C do with it.
     fn emoji_footer(&self, cx: &mut Context<Self>) -> Div {
         let selected = self
-            .emoji
-            .as_ref()
+            .picker()
             .and_then(|picker| picker.emoji(picker.selected))
             .copied();
         let named = selected.map(|emoji| {
@@ -238,13 +237,13 @@ impl Palette {
         let enter = action("emoji-enter", primary, &["\u{21b5}"])
             .font_weight(FontWeight::SEMIBOLD)
             .on_click(cx.listener(|this, _, window, cx| {
-                let at = this.emoji.as_ref().map_or(0, |picker| picker.selected);
+                let at = this.picker().map_or(0, |picker| picker.selected);
                 this.choose_emoji(at, false, window, cx);
             }));
         let copy = super::TYPES.then(|| {
             action("emoji-copy", "Copy", &["Ctrl", "C"]).on_click(cx.listener(
                 |this, _, window, cx| {
-                    let at = this.emoji.as_ref().map_or(0, |picker| picker.selected);
+                    let at = this.picker().map_or(0, |picker| picker.selected);
                     this.choose_emoji(at, true, window, cx);
                 },
             ))

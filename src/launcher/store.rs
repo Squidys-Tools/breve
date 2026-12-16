@@ -5,6 +5,7 @@ use std::path::Path;
 use std::sync::{Mutex, OnceLock};
 
 use crate::log::LogErr;
+use model::calc::history::History;
 use model::launcher::favorites::Favorites;
 use model::launcher::frecency::Frecency;
 
@@ -15,6 +16,7 @@ struct Store {
     /// By each emoji's default-tone glyph.
     emoji: Frecency,
     emoji_pins: Favorites,
+    calculations: History,
 }
 
 static STORE: OnceLock<Mutex<Store>> = OnceLock::new();
@@ -74,6 +76,22 @@ pub(crate) fn record_emoji(id: &str, now: u64) {
     save("emoji.json", &store.emoji.to_json());
 }
 
+pub(crate) fn calculations() -> History {
+    lock().calculations.clone()
+}
+
+pub(crate) fn record_calculation(question: &str, answer: &str, now: u64) {
+    let mut store = lock();
+    store.calculations.record(question, answer, now);
+    save("calculator-history.json", &store.calculations.to_json());
+}
+
+pub(crate) fn forget_calculation(question: &str) {
+    let mut store = lock();
+    store.calculations.remove(question);
+    save("calculator-history.json", &store.calculations.to_json());
+}
+
 /// Toggle `id` as a favorite; whether it is one now.
 pub(crate) fn toggle_favorite(id: &str) -> bool {
     let mut store = lock();
@@ -102,6 +120,7 @@ fn load() -> Store {
         frecency: read(&folder.join("frecency.json"), Frecency::from_json),
         emoji: read(&folder.join("emoji.json"), Frecency::from_json),
         emoji_pins: read(&folder.join("emoji-pins.json"), Favorites::from_json),
+        calculations: read(&folder.join("calculator-history.json"), History::from_json),
     }
 }
 

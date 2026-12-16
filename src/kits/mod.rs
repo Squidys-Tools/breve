@@ -17,7 +17,6 @@ pub(crate) mod cutout;
 mod emoji;
 mod focus;
 mod kit;
-mod launcher;
 mod lyrics;
 pub(crate) mod magnify;
 mod notifications;
@@ -364,7 +363,6 @@ mod tests {
         assert!(state.get_mut::<lyrics::State>().is_some());
         assert!(state.get_mut::<notifications::State>().is_some());
         assert!(state.get_mut::<ai_stats::State>().is_some());
-        assert!(state.get_mut::<launcher::State>().is_some());
         assert!(state.get_mut::<cleaner::State>().is_some());
         assert!(state.get_mut::<spotless::State>().is_some());
         assert!(state.get_mut::<magnify::State>().is_some());

@@ -20,6 +20,18 @@ pub enum Kind {
     App,
     /// One of breve's own commands, by its `--do` name.
     Command,
+    /// A page of the launcher's own, such as the emoji picker, which the launcher turns to.
+    Page,
+}
+
+impl Kind {
+    /// What the row says it is, and what Enter does with it.
+    pub fn label(self) -> &'static str {
+        match self {
+            Kind::App => "Application",
+            Kind::Command | Kind::Page => "Command",
+        }
+    }
 }
 
 /// One thing the launcher can open.

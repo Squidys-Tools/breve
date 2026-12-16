@@ -32,8 +32,8 @@ impl Island {
             TrayEvent::Show => self.open_tray(OpenCause::Ledge, cx),
             // Out of the island's update: a new window must not be made while it is leased.
             TrayEvent::Menu { at, previous } => {
-                let (kits, launcher) = (self.kits.menu(), self.kits.is_on("launcher"));
-                cx.defer(move |cx| tray::menu::open(cx, at, previous, kits, launcher))
+                let kits = self.kits.menu();
+                cx.defer(move |cx| tray::menu::open(cx, at, previous, kits))
             }
             TrayEvent::Clipboard(previous) => {
                 cx.defer(move |cx| crate::clipboard::palette::show(cx, previous))
@@ -347,6 +347,7 @@ pub fn run() {
                 };
                 island.update(cx, |island, _| island.stash = Some(stash.clone()));
                 crate::launcher::commands::set_island(cx, &island);
+                crate::launcher::start(cx);
                 forward(cx, &stash, stash_refuse_rx, Stash::on_drop_event);
 
                 // The restored count reaches the tray icon's menu before the first ledge change.

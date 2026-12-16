@@ -59,7 +59,7 @@ impl ksni::Tray for Icon {
     fn menu_about_to_show(&mut self) {}
 
     fn menu(&self) -> Vec<MenuItem<Self>> {
-        let lines = lines(ledge_count() > 0, stash_count() > 0, player(), 0, false);
+        let lines = lines(ledge_count() > 0, stash_count() > 0, player(), 0);
         // The header names the app beside its icon, which the panel already shows.
         lines
             .into_iter()
