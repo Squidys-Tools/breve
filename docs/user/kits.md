@@ -51,6 +51,14 @@ Scroll the wheel or swipe sideways to move along it; a swipe past either end tur
   the Kits button, turning the page or folding the notch puts it away, and the camera turns off with it. Nothing
   is recorded or saved. On Windows it needs *Let desktop apps access your camera* in Privacy & security; on
   Linux it reads the first `/dev/video*` camera, which you may need to be in the `video` group for.
+- **Remove background**: lifts the subject out of a picture, after Droppy's. Right-click pictures on the ledge or
+  in the stash and choose *Remove background*, or click its card or *Remove background…* in the tray icon's menu
+  (`breve --do cutout`) to pick them. The open notch shows the result as it finishes: pick what goes behind the
+  subject (transparent, white, black, or the picture's own background blurred), hold the picture to see the
+  original, and turn on *Crop to subject* to trim the empty space around it. **Copy** puts it on the clipboard;
+  **Save** writes `name (no background).png` beside the picture and parks it on the ledge, to drag anywhere.
+  With several pictures, the arrows under it go through them. It runs on this PC and uploads nothing; the
+  first time, it downloads its model (about 440 MB) once.
 
 ## Choosing them
 
@@ -66,7 +74,7 @@ The Kit Store lists every kit: under **Store** on the settings page, from
 **Store** beside **Done** while editing the Kits page, or *Kit Store* in the launcher. Filter by
 ledge, or **Added** for the ones that are on. Each says in a line what it does and anything it reaches beyond
 Breve for, such as your location. Click one to put it on at the end of the Kits page, or to take it out.
-Every kit is built into Breve, so nothing is downloaded. A kit with settings of its own has a gear in
+Every kit is built into Breve; only Remove background downloads something, its model, the first time it runs. A kit with settings of its own has a gear in
 its row: Calendar's first day of the week, Weather's units, Focus mode's chime and *Keep going* (each phase
 starts the next by itself), and whether Stay Awake keeps the screen on too.
 

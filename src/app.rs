@@ -440,6 +440,11 @@ pub fn run() {
                 if let Some(files) = config.transform.clone() {
                     crate::transform::open(cx, &island, files);
                 }
+                if let Some(files) = config.cutout.clone() {
+                    island.update(cx, |island, cx| {
+                        crate::kits::cutout::open(island, files, cx)
+                    });
+                }
                 if let Some(events) = crate::clipboard::start(config.clipboard.clone()) {
                     crate::clipboard::palette::listen(cx, events);
                 }

@@ -14,6 +14,7 @@ pub mod clip_actions;
 pub mod clip_kind;
 pub mod clip_list;
 pub mod clipboard;
+pub mod cutout;
 pub mod dib;
 pub mod download;
 pub mod edge;

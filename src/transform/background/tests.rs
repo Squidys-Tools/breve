@@ -1,5 +1,5 @@
 //! Runs the real model: `cargo test --release background -- --ignored --nocapture`. Downloads
-//! it first if it isn't there (177 MB), so these need the network once.
+//! it first if it isn't there (441 MB), so these need the network once.
 
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
@@ -40,7 +40,7 @@ fn scene(w: u32, h: u32) -> (RgbImage, impl Fn(u32, u32) -> f32) {
 }
 
 #[test]
-#[ignore = "downloads and runs the 177 MB model"]
+#[ignore = "downloads and runs the 441 MB model"]
 fn cuts_a_shape_off_a_textured_background() {
     ensure_model();
     let (w, h) = (1600, 1200);

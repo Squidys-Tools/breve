@@ -46,6 +46,9 @@ impl Island {
                 self.update_glances(cx, |glances| glances.show(key, glance, Instant::now()));
             }
             Some(Effect::OpenStore) => self.open_store(cx),
+            Some(Effect::Park(paths)) => {
+                self.add_paths(paths, cx);
+            }
             Some(Effect::ShowKits) => {
                 let shown = self.kits_visible();
                 self.open_tray(OpenCause::Kits, cx);

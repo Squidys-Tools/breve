@@ -24,6 +24,7 @@ row here.
 | `BREVE_CLIPBOARD=<dir>` | Where clipboard history is kept, `%LOCALAPPDATA%\breve\clipboard` by default. Set empty for none. A run with `BREVE_STATE` set keeps none unless this says where, so a live check never touches the real history. |
 | `BREVE_LENS=off\|snapshot\|live` | The open notch's lens: none, the screen read once as it opens, or following the screen, whatever the *Live glass* setting says. `off` takes the floating player's lens away too. See [Glass](../internals/glass.md). |
 | `BREVE_FAKE_DEVICE=<slug>[:<power>]` | Show a headset connecting at startup, for screenshots without the device. The slug is a catalog entry's (`airpods-pro-2`) or a shape's (`stem-buds`, `buds`, `over-ear`, `speaker`); the power is `80`, or `L80,R75,C40` for each bud and the case. See [Devices](devices.md). |
+| `BREVE_CUTOUT=<path;path>` | Remove these pictures' backgrounds at launch, as their right-click menu does, when the Remove background kit is on. |
 | `BREVE_FAKE_CAMERA=<image>` | The Camera kit shows this picture, mirrored, in place of a camera, for screenshots without one. |
 | `BREVE_WELCOME=1\|0` | Drop the notch down shortly after launch to say where it is (the first-run hint) on every launch, recording nothing, or never. Unset, only a first launch says it, and never an update's restart or a run with `BREVE_STATE` set. |
 | `BREVE_LOCK_PAM=<service>` | Linux. The PAM service `breve --lock` checks the password with, in place of `breve-lock` where `/etc/pam.d` has one and `login` where it doesn't. |
@@ -49,7 +50,7 @@ that exe, 2 no such command. A script or an agent drives the island with it, and
 | `lock` | *Lock screen* in the tray icon's menu (Linux): starts `breve --lock`. |
 | `clipboard`, `launcher` | *Clipboard history* and *App launcher* in the tray icon's menu, with the window in front as the one to hand back to. |
 | `emoji` | Alt+Shift+E: the launcher on its emoji page, when the Emoji picker kit is on (otherwise logged and ignored). |
-| `magnify`, `spotless`, `camera` | *Magnify the screen*, *Wipe the keyboard* and *Camera* in the tray icon's menu, when their kits are on (otherwise logged and ignored). Magnify and Camera toggle; Spotless starts a lock for the chosen minutes. |
+| `magnify`, `spotless`, `camera`, `cutout` | *Magnify the screen*, *Wipe the keyboard*, *Camera* and *Remove background…* in the tray icon's menu, when their kits are on (otherwise logged and ignored). Magnify and Camera toggle; Spotless starts a lock for the chosen minutes; Remove background asks for pictures. |
 | `set <setting> on\|off` | The switch on the settings page. Settings: `black`, `frosted`, `live-glass`, `autostart`, `send-to`, `clipboard`, `quick-convert`, `volume-hud`, `lock-hud`, `glance`, `updates`, `lock-screen` (Linux). |
 
 Files go on the ledge as Explorer's Send to puts them: `breve <path>...`. A new action a person can take gets a

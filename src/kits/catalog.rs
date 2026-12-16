@@ -2,8 +2,8 @@
 //! reaches for, and what it can be set to.
 
 use super::{
-    Kit, ai_stats, audio, calendar, camera, checksum, cleaner, emoji, focus, launcher, lyrics,
-    magnify, notifications, spotless, stats, stay_awake, switcher, weather,
+    Kit, ai_stats, audio, calendar, camera, checksum, cleaner, cutout, emoji, focus, launcher,
+    lyrics, magnify, notifications, spotless, stats, stay_awake, switcher, weather,
 };
 use crate::icons::Icon;
 use model::kit_options::Opt;
@@ -11,8 +11,8 @@ use model::kit_options::Opt;
 /// Every kit breve has, in the order a new lineup offers them and the Store lists them.
 /// Weather is off at first, since finding where you are asks Windows for your location; Audio and
 /// Stay Awake too, three tiles fill a row; and Lyrics, Notifications, AI stats, Cleaner, Spotless,
-/// Magnify, the Emoji picker and Camera wait to be asked for.
-pub(crate) const CATALOG: [Entry; 17] = [
+/// Magnify, the Emoji picker, Camera and Remove background wait to be asked for.
+pub(crate) const CATALOG: [Entry; 18] = [
     Entry::new::<calendar::State>("calendar", "Calendar", true)
         .about(
             Category::Focus,
@@ -127,6 +127,12 @@ pub(crate) const CATALOG: [Entry; 17] = [
         Icon::Camera,
         "A mirror in the notch, to check yourself before a call",
         Some("Uses your camera while it shows"),
+    ),
+    Entry::new::<cutout::State>("cutout", "Remove background", false).about(
+        Category::Media,
+        Icon::RemoveBackground,
+        "Lifts the subject out of a picture, on this PC",
+        Some("Fetches its model once"),
     ),
 ];
 

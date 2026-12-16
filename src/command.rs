@@ -6,7 +6,7 @@ use std::ffi::OsString;
 
 use gpui::Context;
 
-use crate::kits::{camera, magnify, spotless};
+use crate::kits::{camera, cutout, magnify, spotless};
 use crate::settings::Setting;
 use crate::tray::{self, TrayEvent};
 use crate::{Island, Mode, log, os};
@@ -40,6 +40,8 @@ pub(crate) enum Command {
     Spotless,
     /// Put the Camera kit's picture up in the open notch, or away if it is up.
     Camera,
+    /// Ask for pictures to remove the background of.
+    Cutout,
 }
 
 impl Command {
@@ -52,7 +54,8 @@ impl Command {
             | Command::Set(_, _)
             | Command::Tray(_)
             | Command::Spotless
-            | Command::Camera => false,
+            | Command::Camera
+            | Command::Cutout => false,
         }
     }
 
@@ -78,6 +81,7 @@ impl Command {
             ["magnify"] => Command::Magnify,
             ["spotless"] => Command::Spotless,
             ["camera"] => Command::Camera,
+            ["cutout"] => Command::Cutout,
             ["set", setting, value] => {
                 let setting = Setting::ALL.into_iter().find(|s| s.id() == *setting)?;
                 let on = match *value {
@@ -145,6 +149,8 @@ impl Command {
                 island.update_kit(cx, |camera: &mut camera::State, _, cx| camera.toggle(cx));
             }
             Command::Camera => log("camera command ignored: its kit is off"),
+            Command::Cutout if island.kits.is_on("cutout") => cutout::State::pick(cx),
+            Command::Cutout => log("cutout command ignored: its kit is off"),
         }
     }
 }
@@ -198,6 +204,7 @@ mod tests {
         assert_eq!(parse("magnify"), Some(Command::Magnify));
         assert_eq!(parse("spotless"), Some(Command::Spotless));
         assert_eq!(parse("camera"), Some(Command::Camera));
+        assert_eq!(parse("cutout"), Some(Command::Cutout));
         assert_eq!(
             parse("clear-ledge"),
             Some(Command::Tray(TrayEvent::ClearLedge))
