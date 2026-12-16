@@ -1,0 +1,30 @@
+name: switcher-e2e
+
+on:
+  push:
+    branches: [claude/project-thread-cf9wv2]
+    paths: [.github/workflows/switcher-e2e.yml, scripts/e2e-switcher.ps1]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  switcher:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: breve-windows-gnu
+          run-id: 49710256424
+          github-token: ${{ github.token }}
+          path: exe
+      - name: Switcher on the runner's desktop
+        shell: pwsh
+        run: scripts/e2e-switcher.ps1 -Exe exe/breve.exe -Out shots/switcher
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: switcher-e2e
+          path: shots/switcher
