@@ -28,11 +28,10 @@ Scroll the wheel or swipe sideways to move along it; a swipe past either end tur
 - **Notifications**: what is in Windows' notification center, newest first. Click one to open its app, hover
   and click × to dismiss it, or *Clear* to dismiss them all. While it is on, a new notification also shows in
   the notch for a moment; click it there to open its app.
-- **AI stats**: your time with Claude Code and Codex, after Droppy's: time spent, each agent's tokens, what
-  Claude's tokens would have cost at API prices, and how many days in a row you've used them, over a column per
-  day for the last 30 days (Claude's share in coral, Codex's in blue). Click it to see the last 7 days, the last
-  30, then Codex's plan limits when Codex reports them: what is left of each, when it resets, and a white tick
-  for how much of the window is still to run, so a bar that reaches past the tick is ahead of pace.
+- **AI stats**: what your Claude Code and Codex use would have cost at API prices, after T3 Code's usage
+  page: the total, each agent's share, and a column per day for the last 30 days (Claude in coral, Codex in
+  blue). Click it to see the tokens instead: cached, fresh input and output, with what the cache saved, and how
+  long you worked. The chip in its corner picks today, the last 7 days or the last 30.
 - **Cleaner**: finds what your PC keeps only to be quick again, in four groups: temporary files, app caches,
   browser caches and developer caches (npm, pip, NuGet, Cargo, Gradle). Click **Scan** to see each group's size,
   untick the ones to keep, then **Clean**. Everything goes to the Recycle Bin (the Trash on Linux), so a cleaning
@@ -118,9 +117,10 @@ Some kits reach beyond the Kits page while they are on:
   security › Notifications. Nothing shows in the notch while Do not disturb is on, while an app is full screen,
   or for an app whose banners you turned off. Windows still shows its own banner too.
 - **AI stats** reads the transcripts Claude Code (`~/.claude/projects`) and Codex (`~/.codex/sessions`) keep on
-  your computer, from the last 30 days; nothing is sent anywhere. Time counts the stretches you were working with an
-  agent, leaving out pauses over five minutes. The API value is an estimate at Anthropic's list prices, for
-  Claude's tokens only: Codex's are counted but not priced. It reads again when you turn to the kits, at most
-  every 30 seconds, and only what was added since.
+  your computer, from the last 30 days; nothing about them is sent anywhere. Time counts the stretches you were
+  working with an agent, leaving out pauses over five minutes. Costs are estimates at list prices from
+  [LiteLLM's public price table](https://github.com/BerriAI/litellm), which Breve downloads at most once a day
+  while the kits show; offline, it uses the last copy. It reads again when you turn to the kits, at most every
+  30 seconds, and only what was added since.
 - Focus mode's chime and message come from a timer set for the end of the session, so nothing ticks while the
   notch is folded. Quitting Breve stops the timer.

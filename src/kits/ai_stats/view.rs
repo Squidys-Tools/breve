@@ -1,23 +1,27 @@
-//! The AI stats card's layout, after the cliproxy panel: a dark card with the page's name, the
-//! streak and a dot per page, then the period's figures over the month's columns, or Codex's
-//! limits as bars with a pace tick and a reset countdown.
-
-use std::time::{SystemTime, UNIX_EPOCH};
+//! The AI stats card's layout, after T3 Code's usage page: a dark card with the side's name,
+//! the streak, a chip for the period and a dot per side, then the period's cost or tokens, each
+//! agent's share and the month's columns or the tokens by kind.
 
 use gpui::{
     AnyElement, ClickEvent, Context, Div, FontWeight, MouseButton, div, prelude::*, px, rgba,
 };
 
-use super::paint::{self, BAR_HEIGHT};
-use super::{CLAUDE, CODEX, Page, State};
+use super::paint;
+use super::{CLAUDE, CODEX, Face, State};
 use crate::Island;
 use crate::icons::{self, Icon};
 use crate::kits::keep_press;
-use crate::kits::panel::{AMBER, DIM, FAINT, RED, TEXT, label, opaque, panel};
-use model::ai_stats::{Limit, Period, Report, Tokens, dollars, resets_in, tokens, worked};
+use crate::kits::panel::{DIM, FAINT, TEXT, label, opaque, panel};
+use model::ai_stats::{Period, Report, Summary, Tool, dollars, tokens, worked};
 
 const CHIP: u32 = 0x000000bf;
+const CHOSEN: u32 = 0xffffff24;
 const FIRE: u32 = 0xff8a3dff;
+const SAVED: u32 = 0x7fd69b;
+/// The tokens by kind: read from the cache, fresh input (cache writes too), and output.
+const CACHED: u32 = 0x6f6f6f;
+const INPUT: u32 = 0xc9c9c9;
+const OUTPUT: u32 = 0xf4c15d;
 
 impl State {
     pub(super) fn draw(&self, cx: &mut Context<Island>) -> AnyElement {
@@ -33,12 +37,11 @@ impl State {
                     None
                 });
             }));
-        let pages = self.pages();
-        let page = self.page_number();
-        match (&self.report, self.page) {
-            (None, _) => card
-                .child(head(Period::Today.label(), None, page, pages))
-                .child(
+        let dots = self.dots();
+        let streak = self.report.as_ref().map(|report| report.streak);
+        match (&self.report, self.face) {
+            (None, Face::Cost | Face::Tokens) => {
+                card.child(head("Cost", None, self.period, dots, cx)).child(
                     div()
                         .flex_1()
                         .flex()
@@ -47,43 +50,37 @@ impl State {
                         .text_size(px(10.0))
                         .text_color(rgba(DIM))
                         .child("Reading transcripts…"),
-                ),
-            (Some(report), Page::Limits) => card
-                .child(head("Codex limits", None, page, pages))
-                .child(limits(&report.limits, unix_now())),
-            (Some(report), Page::Period(period)) => card
-                .child(head(period.label(), Some(report.streak), page, pages))
-                .child(summary(report, period)),
+                )
+            }
+            (Some(report), Face::Cost) => card
+                .child(head("Cost", streak, self.period, dots, cx))
+                .child(cost(report, self.period)),
+            (Some(report), Face::Tokens) => card
+                .child(head("Tokens", streak, self.period, dots, cx))
+                .child(used(report, self.period)),
         }
         .into_any_element()
     }
 
-    /// How many sides there are to turn through.
-    fn pages(&self) -> usize {
-        match self.report.as_ref().is_some_and(|r| !r.limits.is_empty()) {
-            true => 4,
-            false => 3,
-        }
-    }
-
-    fn page_number(&self) -> usize {
-        match self.page {
-            Page::Period(Period::Today) => 0,
-            Page::Period(Period::Week) => 1,
-            Page::Period(Period::Month) => 2,
-            Page::Limits => 3,
-        }
+    /// A dot per side, the one showing lit.
+    fn dots(&self) -> (usize, usize) {
+        let page = match self.face {
+            Face::Cost => 0,
+            Face::Tokens => 1,
+        };
+        (page, 2)
     }
 }
 
-fn unix_now() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |elapsed| elapsed.as_secs() as i64)
-}
-
-/// The sparkle and the page's name, the streak if it has one, and a dot for each page.
-fn head(title: &str, streak: Option<u32>, page: usize, pages: usize) -> Div {
+/// The sparkle and the side's name, the streak if it has one, the period's chip, and a dot for
+/// each side.
+fn head(
+    title: &str,
+    streak: Option<u32>,
+    period: Period,
+    (page, pages): (usize, usize),
+    cx: &mut Context<Island>,
+) -> Div {
     let dots = (0..pages).map(|index| {
         div()
             .size(px(4.0))
@@ -108,149 +105,211 @@ fn head(title: &str, streak: Option<u32>, page: usize, pages: usize) -> Div {
         .flex_row()
         .items_center()
         .gap(px(5.0))
-        .h(px(12.0))
+        .h(px(14.0))
         .child(icons::icon(Icon::Sparkles, 11.0, rgba(TEXT)))
         .child(label(title.to_uppercase()).flex_1())
         .children(streak)
+        .child(chip(period, cx))
         .child(div().flex().flex_row().gap(px(3.0)).children(dots))
 }
 
-/// A swatch in an agent's colour and the tokens it used.
-fn share(hex: u32, count: u64) -> Div {
+/// Today, 7d and 30d, the one counted lit; a click on one counts it.
+fn chip(chosen: Period, cx: &mut Context<Island>) -> Div {
+    let options = Period::ALL.into_iter().enumerate().map(|(index, period)| {
+        div()
+            .id(("ai-stats-period", index))
+            .px(px(4.0))
+            .rounded(px(4.0))
+            .when(period == chosen, |option| {
+                option.bg(rgba(CHOSEN)).text_color(rgba(TEXT))
+            })
+            .child(period.label())
+            .on_mouse_down(MouseButton::Left, cx.listener(keep_press))
+            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                cx.stop_propagation();
+                this.update_kit(cx, |stats: &mut State, _, cx| {
+                    if stats.period != period {
+                        stats.period = period;
+                        cx.notify();
+                    }
+                    None
+                });
+            }))
+    });
     div()
         .flex()
         .flex_row()
-        .items_center()
-        .gap(px(3.0))
-        .child(div().size(px(6.0)).rounded(px(1.5)).bg(rgba(opaque(hex))))
-        .child(tokens(count))
+        .p(px(1.0))
+        .rounded(px(5.0))
+        .bg(rgba(CHIP))
+        .text_size(px(9.0))
+        .line_height(px(12.0))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(rgba(DIM))
+        .children(options)
 }
 
-/// How long you worked, what Claude's tokens were worth and who used them, over the month's
-/// columns with the period's days solid.
-fn summary(report: &Report, period: Period) -> Div {
-    let figures = report.summary(period);
-    let used: Tokens = figures.tokens;
-    let split = div()
+/// The period's figure large, a line under it, and a row for each agent that worked: its share
+/// of the figure and its own.
+fn figures(big: String, under: String, rows: Vec<(u32, &'static str, f64, String)>) -> Div {
+    let rows = rows.into_iter().map(|(hex, name, share, own)| {
+        div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(4.0))
+            .child(div().size(px(6.0)).rounded_full().bg(rgba(opaque(hex))))
+            .child(div().child(name))
+            .child(
+                div()
+                    .w(px(26.0))
+                    .flex()
+                    .justify_end()
+                    .text_color(rgba(DIM))
+                    .child(format!("{:.0}%", share * 100.0)),
+            )
+            .child(
+                div()
+                    .min_w(px(40.0))
+                    .flex()
+                    .justify_end()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(own),
+            )
+    });
+    div()
         .flex()
         .flex_row()
-        .gap(px(7.0))
-        .text_size(px(10.0))
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(rgba(DIM))
-        .children((used.claude > 0).then(|| share(CLAUDE, used.claude)))
-        .children((used.codex > 0).then(|| share(CODEX, used.codex)))
-        .children((used.total() == 0).then(|| div().child("No tokens")));
-    let time = div()
-        .flex()
-        .flex_col()
-        .child(
-            div()
-                .text_size(px(20.0))
-                .line_height(px(22.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(worked(figures.minutes)),
-        )
-        .child(label("WORKED"));
-    let value = div()
-        .flex()
-        .flex_col()
-        .items_end()
-        .gap(px(1.0))
+        .items_start()
+        .justify_between()
         .child(
             div()
                 .flex()
-                .flex_row()
-                .items_baseline()
-                .gap(px(4.0))
-                .child(label("API"))
+                .flex_col()
                 .child(
                     div()
-                        .text_size(px(13.0))
+                        .text_size(px(20.0))
+                        .line_height(px(22.0))
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child(dollars(figures.cost)),
-                ),
+                        .child(big),
+                )
+                .child(label(under)),
         )
-        .child(split);
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(2.0))
+                .pt(px(2.0))
+                .text_size(px(10.0))
+                .children(rows),
+        )
+}
+
+/// Each agent with tokens in the period, with its share of `measure` and that printed.
+fn agents(
+    figures: &Summary,
+    measure: impl Fn(Tool) -> f64,
+    print: impl Fn(f64) -> String,
+) -> Vec<(u32, &'static str, f64, String)> {
+    let total = measure(Tool::Claude) + measure(Tool::Codex);
+    [
+        (Tool::Claude, CLAUDE, "Claude"),
+        (Tool::Codex, CODEX, "Codex"),
+    ]
+    .into_iter()
+    .filter(|(tool, ..)| figures.agent(*tool).usage.total() > 0)
+    .map(|(tool, hex, name)| {
+        let own = measure(tool);
+        let share = if total > 0.0 { own / total } else { 0.0 };
+        (hex, name, share, print(own))
+    })
+    .collect()
+}
+
+/// The period's cost at API prices, each agent's, and the month's days by cost.
+fn cost(report: &Report, period: Period) -> Div {
+    let figures = report.summary(period);
+    let sessions = figures.sessions();
+    let under = format!(
+        "API EST. · {sessions} SESSION{}",
+        if sessions == 1 { "" } else { "S" }
+    );
+    let rows = agents(&figures, |tool| figures.agent(tool).cost, dollars);
+    let days = (report.daily.iter())
+        .map(|day| (day.claude_cost, day.codex_cost))
+        .collect();
     div()
         .flex_1()
         .flex()
         .flex_col()
         .justify_between()
-        .child(
-            div()
-                .flex()
-                .flex_row()
-                .items_start()
-                .justify_between()
-                .child(time)
-                .child(value),
-        )
-        .child(paint::history(report.daily.clone(), period.days() as usize))
+        .child(self::figures(dollars(figures.cost()), under, rows))
+        .child(paint::history(days, period.days() as usize))
 }
 
-/// Each of Codex's plan limits: how much is left, when it resets, and a bar for the window.
-fn limits(limits: &[Limit], now: i64) -> Div {
-    let rows = limits.iter().map(|limit| {
-        let left = limit.left();
-        let hue = match left {
-            l if l <= 0.1 => RED,
-            l if l <= 0.3 => AMBER,
-            _ => CODEX,
-        };
-        let reset = div()
+/// The period's tokens, each agent's, and the tokens by kind with what the cache saved.
+fn used(report: &Report, period: Period) -> Div {
+    let figures = report.summary(period);
+    let under = format!("{} WORKED", worked(figures.minutes).to_uppercase());
+    let rows = agents(
+        &figures,
+        |tool| figures.agent(tool).usage.total() as f64,
+        |count| tokens(count as u64),
+    );
+    let usage = figures.usage();
+    let kinds = [
+        (usage.cache_read, CACHED, "Cache"),
+        (usage.input + usage.cache_write(), INPUT, "In"),
+        (usage.output, OUTPUT, "Out"),
+    ];
+    let legend = kinds.iter().map(|(count, hex, name)| {
+        div()
             .flex()
             .flex_row()
             .items_center()
             .gap(px(3.0))
-            .px(px(5.0))
-            .py(px(1.0))
-            .rounded(px(4.0))
-            .bg(rgba(CHIP))
-            .text_size(px(9.5))
-            .font_weight(FontWeight::SEMIBOLD)
-            .child(icons::icon(Icon::Rotate, 9.0, rgba(DIM)))
-            .child(resets_in(limit.resets_in(now)));
+            .child(div().size(px(6.0)).rounded(px(1.5)).bg(rgba(opaque(*hex))))
+            .child(div().text_color(rgba(DIM)).child(*name))
+            .child(tokens(*count))
+    });
+    let saved = (figures.cache_savings >= 0.01).then(|| {
         div()
             .flex()
-            .flex_col()
-            .gap(px(4.0))
+            .flex_row()
+            .gap(px(3.0))
+            .child(div().text_color(rgba(DIM)).child("saved"))
             .child(
                 div()
-                    .flex()
-                    .flex_row()
-                    .items_center()
-                    .gap(px(5.0))
-                    .child(label(limit.label().to_uppercase()).w(px(30.0)))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_row()
-                            .items_baseline()
-                            .gap(px(3.0))
-                            .flex_1()
-                            .child(
-                                div()
-                                    .text_size(px(16.0))
-                                    .line_height(px(17.0))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(rgba(if hue == CODEX { TEXT } else { opaque(hue) }))
-                                    .child(format!("{:.0}%", left * 100.0)),
-                            )
-                            .child(label("left")),
-                    )
-                    .child(reset),
-            )
-            .child(
-                div()
-                    .h(px(BAR_HEIGHT))
-                    .child(paint::bar(left, limit.time_left(now), hue)),
+                    .text_color(rgba(opaque(SAVED)))
+                    .child(dollars(figures.cache_savings)),
             )
     });
     div()
         .flex_1()
         .flex()
         .flex_col()
-        .justify_evenly()
-        .children(rows)
+        .justify_between()
+        .child(self::figures(tokens(usage.total()), under, rows))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(4.0))
+                .child(paint::kinds(
+                    kinds.iter().map(|(count, hex, _)| (*count, *hex)).collect(),
+                ))
+                .child(
+                    div()
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .gap(px(7.0))
+                        .text_size(px(9.0))
+                        .font_weight(FontWeight::MEDIUM)
+                        .children(legend)
+                        .child(div().flex_1())
+                        .children(saved),
+                ),
+        )
 }

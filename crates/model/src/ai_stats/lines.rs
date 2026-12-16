@@ -5,14 +5,13 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 
 use serde::Deserialize;
 
-use super::{DAY, Limit, Transcript, Usage};
+use super::{DAY, Transcript, Usage};
 
 /// A line's worth.
 pub(super) struct Read {
     /// Unix seconds.
     pub(super) at: i64,
     pub(super) turn: Option<Turn>,
-    pub(super) limits: Option<Vec<Limit>>,
 }
 
 pub(super) struct Turn {
@@ -90,11 +89,7 @@ pub(super) fn claude(line: &str) -> Option<Read> {
         model: message.model,
         usage,
     });
-    Some(Read {
-        at,
-        turn,
-        limits: None,
-    })
+    Some(Read { at, turn })
 }
 
 #[derive(Deserialize)]
@@ -109,7 +104,6 @@ struct CodexPayload {
     kind: Option<String>,
     model: Option<String>,
     info: Option<CodexInfo>,
-    rate_limits: Option<CodexLimits>,
 }
 
 #[derive(Deserialize)]
@@ -127,22 +121,9 @@ pub(super) struct CodexUsage {
     output_tokens: u64,
 }
 
-#[derive(Deserialize)]
-struct CodexLimits {
-    primary: Option<CodexLimit>,
-    secondary: Option<CodexLimit>,
-}
-
-#[derive(Deserialize)]
-struct CodexLimit {
-    used_percent: f32,
-    window_minutes: u32,
-    resets_at: Option<i64>,
-}
-
 /// A Codex line: its turn context names the model, its token counts carry the session's running
-/// total and the plan's limits. Codex repeats a count when only the limits moved, so a turn is
-/// what the total grew by.
+/// total. Codex repeats a count when only its plan's limits moved, so a turn is what the total
+/// grew by.
 pub(super) fn codex(transcript: &mut Transcript, line: &str) -> Option<Read> {
     let context = line.contains("\"turn_context\"");
     if !context && !line.contains("\"token_count\"") {
@@ -182,24 +163,7 @@ pub(super) fn codex(transcript: &mut Transcript, line: &str) -> Option<Read> {
             usage,
         })
     });
-    let limits = payload.rate_limits.map(|limits| {
-        [limits.primary, limits.secondary]
-            .into_iter()
-            .flatten()
-            .filter_map(|limit| {
-                Some(Limit {
-                    used: limit.used_percent.clamp(0.0, 100.0),
-                    window_minutes: limit.window_minutes,
-                    resets_at: limit.resets_at?,
-                })
-            })
-            .collect::<Vec<_>>()
-    });
-    Some(Read {
-        at,
-        turn,
-        limits: limits.filter(|limits| !limits.is_empty()),
-    })
+    Some(Read { at, turn })
 }
 
 /// `2026-12-02T17:52:05.832Z` (or with a `+hh:mm` offset) as unix seconds.

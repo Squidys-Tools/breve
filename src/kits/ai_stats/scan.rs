@@ -1,6 +1,7 @@
 //! Reading the agents' transcripts: Claude Code's under `~/.claude/projects` and Codex's under
 //! `~/.codex/sessions`, every `.jsonl` changed in the last month. Each file is read from where the
-//! last scan stopped, so after the first scan only what was appended is read.
+//! last scan stopped, so after the first scan only what was appended is read. The report is
+//! priced at LiteLLM's prices (`prices`).
 
 use std::collections::HashMap;
 use std::fs::File;
@@ -9,12 +10,14 @@ use std::io::{BufRead, BufReader, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use super::prices::Pricing;
 use model::ai_stats::{Ledger, Report, Tool, Transcript, WINDOW_DAYS};
 
 /// What has been read, carried from one scan to the next.
 pub struct Scanner {
     ledger: Ledger,
     files: HashMap<PathBuf, Read>,
+    pricing: Pricing,
 }
 
 struct Read {
@@ -30,6 +33,7 @@ impl Scanner {
         Scanner {
             ledger: Ledger::new(offset),
             files: HashMap::new(),
+            pricing: Pricing::default(),
         }
     }
 
@@ -47,7 +51,7 @@ impl Scanner {
         let unix = now
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| d.as_secs() as i64);
-        self.ledger.report(unix)
+        self.ledger.report(unix, self.pricing.current())
     }
 
     fn read(&mut self, path: PathBuf, len: u64, tool: Tool) {
