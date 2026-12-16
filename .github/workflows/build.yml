@@ -24,6 +24,9 @@ permissions:
 jobs:
   windows-gnu:
     runs-on: windows-latest
+    env:
+      # What gets uploaded is built lean (Cargo.toml's dist profile); a PR only proves it builds.
+      PROFILE: ${{ github.event_name == 'pull_request' && 'release' || 'dist' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -84,19 +87,19 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --release --workspace --all-targets --locked -- -D warnings
       - run: cargo test --release --workspace --locked
-      - run: cargo build --release --locked
+      - run: cargo build --profile ${{ env.PROFILE }} --locked
       # After breve.exe, which it carries (crates/setup/build.rs).
-      - run: cargo build --release --locked -p breve-setup
+      - run: cargo build --profile ${{ env.PROFILE }} --locked -p breve-setup
         env:
-          BREVE_SETUP_PAYLOAD: ${{ github.workspace }}/target/release/breve.exe
+          BREVE_SETUP_PAYLOAD: ${{ github.workspace }}/target/${{ env.PROFILE }}/breve.exe
 
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'pull_request'
         with:
           name: breve-windows-gnu
           path: |
-            target/release/breve.exe
-            target/release/breve-setup.exe
+            target/dist/breve.exe
+            target/dist/breve-setup.exe
           if-no-files-found: error
           retention-days: 30
 
@@ -118,12 +121,12 @@ jobs:
       - run: xvfb-run -a cargo test --workspace --locked
         env:
           BREVE_LIVE_TESTS: 1
-      - run: cargo build --release --locked
+      - run: cargo build --profile dist --locked
         if: github.event_name != 'pull_request'
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'pull_request'
         with:
           name: breve-linux-x86_64
-          path: target/release/breve
+          path: target/dist/breve
           if-no-files-found: error
           retention-days: 30
