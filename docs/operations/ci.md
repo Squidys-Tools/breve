@@ -12,7 +12,7 @@ failure on a branch is that branch's.
 
 ## The `breve-windows-gnu` artifact
 
-CI builds the exe with the `dist` profile (release with whole-program LTO and no symbols, about 40% smaller), then `breve-setup.exe` carrying it, and uploads both as the `breve-windows-gnu` artifact for every push to `main` and for a
+CI builds the release exe, then `breve-setup.exe` carrying it, and uploads both as the `breve-windows-gnu` artifact for every push to `main` and for a
 run started by hand, not for pull requests:
 
 ```powershell
@@ -22,7 +22,7 @@ gh workflow run build.yml --ref <branch>
 or **Run workflow** on the repository's **Actions** tab. Download the artifact from that run: no Rust, MinGW or
 SDK is needed to run it. A cold build takes about 20 minutes.
 
-The `linux` job uploads its `dist` binary the same way, as `breve-linux-x86_64`. It runs on a Wayland
+The `linux` job uploads the release binary the same way, as `breve-linux-x86_64`. It runs on a Wayland
 compositor with `wlr-layer-shell` (see [Building](building.md)); unzip it and `chmod +x breve`, since the
 artifact zip drops the mode.
 
@@ -43,7 +43,8 @@ It calls `build.yml`, so a nightly passes the same gates as every PR. The tag is
 place of its own `breve.exe` (so *Start with Windows* keeps pointing at it); and their `SHA256SUMS`. A
 nightly is never marked latest, so a stable release later takes `releases/latest` without a change here.
 
-The build stamps `BREVE_RELEASE_VERSION` into the exe, which the settings page's About shows in place of the crate
+A nightly's build uses the `dist` profile instead of release: whole-program LTO and no symbols make it about half
+the download, for about 7 more minutes of build. The build stamps `BREVE_RELEASE_VERSION` into the exe, which the settings page's About shows in place of the crate
 version. It is a build-time variable, not a `BREVE_*` run switch.
 
 The exe is unsigned, so SmartScreen warns on first run. Signing needs a paid certificate; until then the release

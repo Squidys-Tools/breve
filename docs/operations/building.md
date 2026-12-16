@@ -49,7 +49,7 @@ Use a release build (`cargo build --release`) to judge anything about focus or f
 console app, and the console window it opens takes foreground focus at launch. Release builds use the GUI
 subsystem.
 
-CI ships the `dist` profile instead: release with whole-program LTO, one codegen unit and no symbols. It is
+Nightlies ship the `dist` profile instead: release with whole-program LTO, one codegen unit and no symbols. It is
 about 40% smaller and builds in twice the time, so `release` stays the quick build to try a change with;
 `cargo build --profile dist` (into `target\dist`) builds what users get.
 
