@@ -69,6 +69,7 @@ model = { package = "breve-model", path = "crates/model", features = ["test-supp
 
 [workspace]
 members = ["crates/model", "crates/devices", "crates/icon-gen", "crates/setup", "crates/glass"]
+exclude = ["vendor"]
 
 # CI and scripts/check.ps1 deny warnings, so these fail the build there.
 [workspace.lints.clippy]
@@ -82,3 +83,8 @@ expect_used = "warn"
 let_underscore_must_use = "warn"
 redundant_clone = "warn"
 ignore_without_reason = "warn"
+
+# GPUI's Windows renderer, with its DirectComposition target topmost again so the glass can sit under it
+# (vendor/README.md).
+[patch.crates-io]
+gpui_renderer_d3d11 = { path = "vendor/gpui_renderer_d3d11" }
