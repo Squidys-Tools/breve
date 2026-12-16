@@ -157,6 +157,7 @@ impl State {
                 .flex_1()
                 .min_h(px(0.0))
                 .overflow_y_scroll()
+                .on_scroll(super::page::keep_wheel)
                 .flex()
                 .flex_col()
                 .children(rows),

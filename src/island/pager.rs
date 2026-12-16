@@ -98,7 +98,8 @@ impl Island {
         cx.notify();
     }
 
-    /// A sideways swipe turns the page, once the chips under the cursor can scroll no further.
+    /// A sideways swipe turns the page, once the chips or the kits' strip under the cursor can
+    /// scroll no further.
     pub(crate) fn on_scroll(
         &mut self,
         event: &ScrollEvent,
@@ -110,11 +111,17 @@ impl Island {
         }
         let delta = event.delta.pixel_delta(window.line_height());
         let (dx, dy) = (f32::from(delta.x), f32::from(delta.y));
-        let chips = &self.pager.chips;
-        if self.pager.page == Page::Ledge && chips.bounds().contains(&event.position) {
-            // The chips have already moved by this scroll: look at where they were.
-            let before = f32::from(chips.offset().x) - dx;
-            let end = -f32::from(chips.max_offset().x);
+        let strip = match self.pager.page {
+            Page::Ledge => Some(&self.pager.chips),
+            Page::Kits => Some(self.kits.strip()),
+            Page::Home | Page::Settings => None,
+        };
+        if let Some(strip) = strip
+            && strip.bounds().contains(&event.position)
+        {
+            // The strip has already moved by this scroll: look at where it was.
+            let before = f32::from(strip.offset().x) - dx;
+            let end = -f32::from(strip.max_offset().x);
             let room = if dx < 0.0 { before - end } else { -before };
             if room > 0.5 {
                 return;

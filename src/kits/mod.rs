@@ -181,7 +181,7 @@ pub struct State {
     edit: Spring,
     /// 0 to 100 as the page comes on screen, the tiles following it in one after another.
     reveal: Spring,
-    /// The page's rows, once there are more than it shows at a time.
+    /// The page's strip, once it runs wider than the page shows at a time.
     scroll: ScrollHandle,
 }
 
@@ -354,6 +354,11 @@ impl State {
     pub(crate) fn step(&mut self, dt: f32) -> bool {
         let page = self.edit.step(dt) | self.reveal.step(dt);
         (self.kits.iter_mut()).fold(page, |moving, kit| kit.step(dt) | moving)
+    }
+
+    /// The page's strip, which takes a sideways swipe until it can scroll no further.
+    pub(crate) fn strip(&self) -> &ScrollHandle {
+        &self.scroll
     }
 
     pub(crate) fn editing(&self) -> bool {
