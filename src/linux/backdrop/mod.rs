@@ -39,7 +39,13 @@ impl Backdrop {
         self
     }
 
-    pub fn with_floating_lens(self, _hwnd: HWND, _reach: (f32, f32), _cx: &mut gpui::App) -> Self {
+    pub fn with_floating_lens(
+        self,
+        _hwnd: HWND,
+        _reach: (f32, f32),
+        _live: bool,
+        _cx: &mut gpui::App,
+    ) -> Self {
         self
     }
 

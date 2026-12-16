@@ -35,6 +35,7 @@ pub mod share;
 mod shell;
 mod shortcuts;
 pub mod sound;
+pub mod switcher;
 pub mod sysinfo;
 pub mod thumbnail;
 pub mod volume;

@@ -2,8 +2,9 @@
 
 The open notch's third page, after Droppy's, is a grid of small kits: click the grid icon in the capsule under the
 open notch, or swipe sideways past the [ledge](ledge.md) (see [The notch](notch.md)). The kits come in one
-after another as the page turns. The page grows with them up to two rows; past that it keeps its size and
-scrolls, with a peek of the next row showing.
+after another as the page turns. They sit side by side, then in columns of two that run on to the right; past
+the width of a few cards the page keeps its size and scrolls sideways, with a peek of the next column showing.
+Scroll the wheel or swipe sideways to move along it; a swipe past either end turns the page.
 
 - **Calendar**: today, its week number and the month. The arrows look at other months; click the date to come
   back to this one.
@@ -53,7 +54,7 @@ With the Kits page up, click its grid icon in the capsule again: it reads **Done
 and stop taking clicks: drag one onto another to move it there, click the **−** in its corner to take it out,
 and click a dashed tile at the end to add that kit. **Kit Store**, the last tile, opens the store below.
 **Done**, or turning the page, ends editing. With every kit off the page says so and offers **Add
-kits**. Calendar, Focus mode, System stats and the app launcher are on to begin with. Saved in `HKCU\Software\breve\Widgets`.
+kits**. Calendar, Focus mode, System stats, the app launcher and the window switcher are on to begin with. Saved in `HKCU\Software\breve\Widgets`.
 
 ## The Kit Store
 
@@ -76,6 +77,8 @@ Some kits reach beyond the Kits page while they are on:
   stash. For several files it copies a line each, with the name after, as `sha256sum` writes them.
 - **App launcher** has no card either: Alt+Space opens the [app launcher](launcher.md), and its shortcut is
   changed beside Quick convert's on the settings page.
+- **Window switcher** has no card either: while it is on, Alt+Tab opens the [window switcher](switcher.md) in
+  place of Windows' own.
 
 ## Good to know
 

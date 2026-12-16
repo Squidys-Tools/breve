@@ -57,6 +57,7 @@ mod settings;
 mod sheen;
 mod stash;
 mod state;
+mod switcher;
 mod transform;
 mod tray;
 mod update;

@@ -4,6 +4,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::autostart::RegString;
+use crate::config::Lens;
 use model::glass::Material;
 
 const LOOK: RegString<'static> = RegString::new(r"Software\breve", "Look");
@@ -30,6 +31,17 @@ pub fn set_black(black: bool) -> crate::os::Result<()> {
 /// notch opens.
 pub fn is_live_lens() -> bool {
     LENS.value().as_deref() == Some("live")
+}
+
+/// The lens glass `BREVE_LENS` and the *Live glass* setting ask for: none, or whether it
+/// follows the screen.
+pub fn lens() -> Option<bool> {
+    match crate::config::get().lens {
+        Lens::Off => None,
+        Lens::Snapshot => Some(false),
+        Lens::Live => Some(true),
+        Lens::Setting => Some(is_live_lens()),
+    }
 }
 
 pub fn set_live_lens(live: bool) -> crate::os::Result<()> {

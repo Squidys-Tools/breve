@@ -1,0 +1,39 @@
+# Window switcher
+
+Decisions behind the [window switcher](../user/switcher.md).
+
+- **The keys come from a low-level keyboard hook, not `RegisterHotKey`.** Windows reserves Alt+Tab, and the
+  switcher needs the release of Alt as much as the press of Tab. The hook (its own thread, installed only while
+  the kit is on) takes Tab only while Alt is held, and the arrows, Enter and Escape only while the panel is up.
+  It takes a key's release only if it took its press, so no app sees half a keystroke. The rules are
+  `model::switcher::Keys`.
+- **An unassigned key (VK 0xE8) is pressed when Tab is first taken.** Without it the app in front sees Alt go
+  down and up with nothing between, takes that as a tap of Alt and opens its menu bar.
+- **The panel never takes the focus**, like the island: the keys reach it through the hook, so the window in
+  front keeps its caret until the switch. Switching then needs the foreground lock lifted: an empty
+  `SendInput` mouse event makes breve the last process with input, and if `SetForegroundWindow` is still refused,
+  `AttachThreadInput` to the front window's thread for the moment of the switch.
+- **The thumbnails are DWM's** (`DwmRegisterThumbnail`), live and drawn by the compositor, so breve copies no
+  pixels and an open panel costs nothing per frame. Whether DWM draws them above or below GPUI's DirectComposition
+  content is not documented, so the panel paints nothing over a thumbnail: the frame's glass is one path with
+  the thumbnails cut out (even-odd fill), and the ring sits outside the thumbnail and its title. The cut-outs have
+  round corners, which round the thumbnails only if DWM draws them underneath.
+- **The panel is the frame's own glass** (`Shape::Panel`): even, lighter than the menu's, with the stash's
+  corners and the lens where the live glass is up. The lens is the floating player's kind (a child window under
+  GPUI's drawing), but follows the screen only with *Live glass* on: the panel never moves, so a reading taken as
+  it opens stays true.
+- **Minimized windows show a kept picture.** DWM's thumbnail of a minimized window is its folded caption, and
+  only the shell sees the last frame DWM keeps. So the hook thread also hears windows coming to the front, leaving
+  it and starting to minimize (`SetWinEventHook`), and a reader thread of its own takes a `PrintWindow`
+  (`PW_RENDERFULLCONTENT`, so DirectX and browser windows aren't black) of each, shrunk to a card's size; the
+  switcher also reads, once, any window it lists that has none. The read runs off the hook thread, since an app
+  slow to paint would otherwise stall the keyboard hook past its timeout. The pictures live while the kit is on.
+- **The window list follows Windows' own Alt+Tab** (Raymond Chen's rule): visible, titled, not a tool window
+  unless it asks for the taskbar, not cloaked (other virtual desktops, suspended UWP frames), and the last active
+  popup of its owner. `EnumWindows` already returns them in Z order, which is most recent first. Launchers keep
+  a window "hidden" in ways that rule still counts as visible, so a window that isn't minimized must also be
+  seeable: not layered at alpha 0, of some size, and on a monitor. That is a property of the window, so no app is
+  named.
+- **On Linux it is a stub.** Listing other apps' windows needs a compositor protocol
+  (`wlr-foreign-toplevel-management`) and hearing Alt+Tab a compositor binding or the GlobalShortcuts portal;
+  the Linux port has neither for the switcher yet.

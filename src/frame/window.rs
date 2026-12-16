@@ -23,6 +23,9 @@ pub(crate) enum Shape {
     Hanging,
     /// A round disc centred where it opens: Quick convert's ring.
     Disc,
+    /// Centred where it opens, evenly glazed with the stash's corners, and with the open notch's
+    /// lens where the glass has one: the window switcher.
+    Panel,
 }
 
 /// What [`open_window`] makes.
@@ -134,6 +137,14 @@ pub(crate) fn open_window<V: 'static + Render>(
                 frame
             }
             Shape::Hanging => frame.hanging(),
+            Shape::Panel => {
+                let mut frame = frame.panel();
+                if let Some(live) = look::lens() {
+                    frame = frame.with_floating_lens(size_px, live, cx);
+                }
+                frame.float_at(center, scale);
+                frame
+            }
         };
         cx.new(|cx| build(hwnd, frame, window, cx))
     })

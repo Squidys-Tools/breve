@@ -1,23 +1,23 @@
-//! The Kits page, the open notch's third, after Droppy's: every kit that is on, as a tile on a
-//! column grid, in rows of at most eight columns. The page grows to two rows and then scrolls.
-//! Turned to, the tiles come in one after another. Edit (the capsule's Kits button, while the page
+//! The Kits page, the open notch's third, after Droppy's: every kit that is on, as a tile in a
+//! column of a strip that scrolls sideways, as niri lays out windows. The page grows to eight grid
+//! columns and then scrolls. Turned to, the tiles come in one after another. Edit (the capsule's Kits button, while the page
 //! is up) lifts the cards' own controls off: a tile is then dragged to reorder, its badge takes it
 //! off, the kits that are off wait as dashed tiles to be clicked on, and the last tile opens the
 //! settings page's Kit Store.
 
 use gpui::{
-    AnyElement, ClickEvent, Context, Div, FontWeight, MouseButton, Rgba, Stateful, Window, div,
-    prelude::*, px, rgb, rgba,
+    AnyElement, App, ClickEvent, Context, Div, FontWeight, MouseButton, Rgba, ScrollEvent,
+    Stateful, Window, div, prelude::*, px, rgb, rgba,
 };
 
 use super::{CARD, CATALOG, Card, Effect, FULL, State, keep_press};
 use crate::icons::{Icon, icon};
 use crate::{Island, config};
-use model::kit_grid::{self, COLUMNS, GAP, VISIBLE_ROWS, entrance};
+use model::kit_grid::{self, COLUMNS, GAP, entrance};
 
 const PAD: f32 = 10.0;
-/// How much of the next row shows under the last whole one, so a page that scrolls says so.
-const PEEK: f32 = 36.0;
+/// How much of the next column shows beside the last whole one, so a page that scrolls says so.
+const PEEK: f32 = 40.0;
 /// The Kit Store tile's width, in columns.
 const STORE_COLUMNS: usize = 3;
 const RADIUS: f32 = 18.0;
@@ -105,26 +105,19 @@ impl State {
     }
 
     /// The page's size, padding included. With no tile it is as small as the plain open notch, and
-    /// says so. Otherwise it is as wide as its widest row and as tall as its rows, up to
-    /// [`VISIBLE_ROWS`] of them and a peek of the next.
+    /// says so. Otherwise it is as tall as its tallest column and as wide as the strip, up to
+    /// [`COLUMNS`] grid columns of it and a peek of the next column.
     pub(crate) fn size(&self) -> (f32, f32) {
         let tiles = self.tiles();
         if tiles.is_empty() {
             return (0.0, EMPTY);
         }
         let spans = self.spans(&tiles);
-        let rows = kit_grid::rows(&spans, COLUMNS);
-        let wide = (rows.iter())
-            .map(|row| kit_grid::row_width(&spans[row.clone()]))
-            .fold(0.0, f32::max);
-        let shown = rows.len().min(VISIBLE_ROWS) as f32;
-        let tall = shown * CARD + (shown - 1.0) * GAP;
-        let below = if rows.len() > VISIBLE_ROWS {
-            GAP + PEEK
-        } else {
-            PAD
-        };
-        (wide + 2.0 * PAD, PAD + tall + below)
+        let columns = kit_grid::columns(&spans, COLUMNS);
+        let wide = kit_grid::view(&kit_grid::column_spans(&spans, &columns), COLUMNS, PEEK);
+        let stack = columns.iter().map(|column| column.len()).max().unwrap_or(1) as f32;
+        let tall = stack * CARD + (stack - 1.0) * GAP;
+        (wide + 2.0 * PAD, tall + 2.0 * PAD)
     }
 
     /// The page. `visible`: it is on screen, so the cards' redraws are worth booking.
@@ -134,7 +127,15 @@ impl State {
             return empty(cx).into_any_element();
         }
         let spans = self.spans(&tiles);
-        let rows = kit_grid::rows(&spans, COLUMNS);
+        let columns = kit_grid::columns(&spans, COLUMNS);
+        let widths = kit_grid::column_spans(&spans, &columns);
+        // A tile is as wide as its column, so the two in a column line up.
+        let mut wide = vec![0.0; spans.len()];
+        for (column, span) in columns.iter().zip(&widths) {
+            for at in column.clone() {
+                wide[at] = kit_grid::span_width(*span);
+            }
+        }
         let count = spans.len();
         let reveal = self.reveal.value / FULL;
         let edit = (self.edit.value / FULL).clamp(0.0, 1.0);
@@ -142,20 +143,20 @@ impl State {
         for (index, tile) in tiles.iter().enumerate() {
             // A kit that is off fades in and out with editing.
             let (element, shown) = match tile.on {
-                true => (self.tile(index, tile, edit, visible, cx), 1.0),
-                false => (waiting(index, tile, cx), edit),
+                true => (self.tile(index, tile, wide[index], edit, visible, cx), 1.0),
+                false => (waiting(index, tile, wide[index], cx), edit),
             };
             elements.push((element, shown));
         }
         if self.editing {
-            elements.push((store(kit_grid::span_width(STORE_COLUMNS), cx), edit));
+            elements.push((store(wide[count - 1], cx), edit));
         }
         let mut elements = elements.into_iter().enumerate();
-        let mut grid = Vec::new();
-        for row in rows {
-            let line = elements
+        let mut strip = Vec::new();
+        for column in columns {
+            let stack = elements
                 .by_ref()
-                .take(row.len())
+                .take(column.len())
                 .map(|(index, (element, shown))| {
                     let come = entrance(reveal, index, count);
                     element
@@ -163,13 +164,13 @@ impl State {
                         .top(px((1.0 - come) * RISE))
                         .opacity(come.min(1.0) * shown)
                 });
-            grid.push(
+            strip.push(
                 div()
                     .flex()
+                    .flex_col()
                     .flex_shrink_0()
-                    .justify_center()
                     .gap(px(GAP))
-                    .children(line),
+                    .children(stack),
             );
         }
         div()
@@ -178,17 +179,21 @@ impl State {
             .on_mouse_down(MouseButton::Left, cx.listener(keep_press))
             .child(
                 div()
-                    .id("kits-rows")
+                    .id("kits-strip")
                     .size_full()
-                    .overflow_y_scroll()
+                    .flex()
+                    .overflow_x_scroll()
                     .track_scroll(&self.scroll)
                     .child(
+                        // Auto margins centre a strip narrower than the notch, and give way once
+                        // it overflows, so its start stays in reach.
                         div()
                             .flex()
-                            .flex_col()
+                            .flex_shrink_0()
+                            .mx_auto()
                             .gap(px(GAP))
                             .p(px(PAD))
-                            .children(grid),
+                            .children(strip),
                     ),
             )
             .into_any_element()
@@ -200,11 +205,11 @@ impl State {
         &self,
         index: usize,
         tile: &Tile,
+        width: f32,
         edit: f32,
         visible: bool,
         cx: &mut Context<Island>,
     ) -> Div {
-        let width = kit_grid::span_width(tile.columns());
         let card = div()
             .w(px(tile.card.width()))
             .h(px(CARD))
@@ -272,7 +277,7 @@ impl State {
 
 /// A kit that is off, while editing: as wide as its tile would be, dashed, and a click puts
 /// it on at the end.
-fn waiting(index: usize, tile: &Tile, cx: &mut Context<Island>) -> Div {
+fn waiting(index: usize, tile: &Tile, width: f32, cx: &mut Context<Island>) -> Div {
     let id = tile.id;
     let button = div()
         .id(("kit-on", index))
@@ -303,11 +308,7 @@ fn waiting(index: usize, tile: &Tile, cx: &mut Context<Island>) -> Div {
                 kits.change_lineup(|lineup| lineup.set(id, true), cx)
             });
         }));
-    div()
-        .w(px(kit_grid::span_width(tile.columns())))
-        .h(px(CARD))
-        .flex_shrink_0()
-        .child(button)
+    div().w(px(width)).h(px(CARD)).flex_shrink_0().child(button)
 }
 
 /// No kit is on: say so, and offer to pick some.
@@ -389,4 +390,13 @@ fn pill(id: &'static str, label: &'static str) -> Stateful<Div> {
         .font_weight(FontWeight::SEMIBOLD)
         .cursor_pointer()
         .child(label)
+}
+
+/// A card's list keeps the vertical wheel it scrolls by, so the strip under it doesn't slide too.
+/// A sideways swipe still reaches the strip and the pager.
+pub(super) fn keep_wheel(event: &ScrollEvent, window: &mut Window, cx: &mut App) {
+    let delta = event.delta.pixel_delta(window.line_height());
+    if delta.y.abs() > delta.x.abs() {
+        cx.stop_propagation();
+    }
 }

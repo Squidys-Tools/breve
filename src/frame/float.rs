@@ -2,7 +2,7 @@
 
 use gpui::App;
 
-use super::{Frame, MENU_FLOOR, MENU_RADIUS, Place, STASH_FLOOR};
+use super::{Frame, MENU_FLOOR, MENU_RADIUS, PANEL_FLOOR, Place, STASH_FLOOR};
 use crate::os;
 
 impl Frame {
@@ -31,6 +31,24 @@ impl Frame {
         let mut frame = self.menu();
         frame.radius = f32::MAX;
         frame
+    }
+
+    /// Floating, evenly glazed and lighter, with the stash's corners: the window switcher.
+    pub fn panel(self) -> Self {
+        let mut frame = self.floating();
+        frame.floor = PANEL_FLOOR;
+        frame.even = true;
+        frame
+    }
+
+    /// The same glass with the lens, for a window of at most `reach` (logical pixels), following
+    /// the screen if `live`.
+    pub fn with_floating_lens(mut self, reach: (f32, f32), live: bool, cx: &mut App) -> Self {
+        if let Some(hwnd) = self.hwnd {
+            self.backdrop = (self.backdrop.take())
+                .map(|backdrop| backdrop.with_floating_lens(hwnd, reach, live, cx));
+        }
+        self
     }
 
     /// A notch of its own hanging from the top edge, glazed down to the stash's darker floor so

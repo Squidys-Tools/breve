@@ -40,6 +40,7 @@ pub mod share;
 mod shell;
 pub mod shortcut;
 pub mod sound;
+pub mod switcher;
 pub mod sysinfo;
 pub mod thumbnail;
 mod veil;

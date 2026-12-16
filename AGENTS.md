@@ -181,6 +181,9 @@ Rules for new and touched code. Don't sweep old code to match.
 - A live check that needs media can make a session without sound or focus: a hidden Windows PowerShell 5.1
   process with a WinRT `MediaPlayer` at volume 0, a `MediaPlaybackItem` with display properties, and a thumbnail
   from `StorageFile` (a file-URI thumbnail never reaches the shared media session).
+- To see a GPUI window's real shape and transparency on Linux, run it in a headless Sway
+  (`WLR_BACKENDS=headless WLR_RENDERER=pixman`) and capture with `grim`; Xvfb without a compositor draws
+  transparent areas black.
 
 ## Pull requests
 
