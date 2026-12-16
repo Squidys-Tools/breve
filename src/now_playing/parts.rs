@@ -4,14 +4,14 @@
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, ClickEvent, Div, FontWeight, ObjectFit, RenderImage, Stateful, div, img,
+    AnyElement, ClickEvent, Div, FontWeight, Hsla, ObjectFit, RenderImage, Stateful, div, img,
     prelude::*, px, relative, rgb, rgba,
 };
 
 use crate::icons::{self, Icon};
 use crate::log;
 use crate::now_playing::session::{self as media, Button};
-use model::media::{Progress, clock};
+use model::media::{Controls, Progress, Repeat, clock};
 
 pub(super) const DIM: u32 = 0xffffff80;
 pub(super) const GLYPH: u32 = 0xebebeb;
@@ -105,6 +105,61 @@ pub(super) fn control(
     size: (f32, f32),
     glyph_side: f32,
 ) -> Stateful<Div> {
+    pressable(button, glyph, rgb(GLYPH).into(), enabled, size, glyph_side)
+}
+
+/// The media buttons in a row, `size` big: previous, play/pause and next, between shuffle and
+/// repeat (`mode_width` wide) when the app takes them. Each with whether it is enabled.
+pub(super) fn transport(
+    playing: bool,
+    controls: Controls,
+    size: (f32, f32),
+    mode_width: f32,
+) -> Vec<(Stateful<Div>, bool)> {
+    let media = [
+        (Button::Previous, Icon::Previous, controls.previous, 26.0),
+        (
+            Button::PlayPause,
+            play_pause_glyph(playing),
+            controls.play_pause,
+            30.0,
+        ),
+        (Button::Next, Icon::Next, controls.next, 26.0),
+    ]
+    .map(|(button, glyph, enabled, side)| (control(button, glyph, enabled, size, side), enabled));
+    let mode = |button, glyph, on: bool| {
+        let colour = if on {
+            rgb(GLYPH).into()
+        } else {
+            rgba(DIM).into()
+        };
+        (
+            pressable(button, glyph, colour, true, (mode_width, size.1), 20.0),
+            true,
+        )
+    };
+    let shuffle = (controls.shuffle).map(|on| mode(Button::Shuffle, Icon::Shuffle, on));
+    let repeat = controls.repeat.map(|repeat| match repeat {
+        Repeat::Off => mode(Button::Repeat, Icon::Repeat, false),
+        Repeat::List => mode(Button::Repeat, Icon::Repeat, true),
+        Repeat::Track => mode(Button::Repeat, Icon::RepeatOne, true),
+    });
+    shuffle.into_iter().chain(media).chain(repeat).collect()
+}
+
+/// Whether the row has shuffle or repeat beside the media buttons, so it packs closer.
+pub(super) fn has_modes(controls: Controls) -> bool {
+    controls.shuffle.is_some() || controls.repeat.is_some()
+}
+
+fn pressable(
+    button: Button,
+    glyph: Icon,
+    colour: Hsla,
+    enabled: bool,
+    size: (f32, f32),
+    glyph_side: f32,
+) -> Stateful<Div> {
     let base = div()
         .id(("media", button as usize))
         .w(px(size.0))
@@ -114,7 +169,7 @@ pub(super) fn control(
         .flex()
         .items_center()
         .justify_center()
-        .child(icons::icon(glyph, glyph_side, rgb(GLYPH)));
+        .child(icons::icon(glyph, glyph_side, colour));
     if !enabled {
         return base.opacity(0.3);
     }
