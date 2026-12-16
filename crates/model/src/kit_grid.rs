@@ -101,7 +101,7 @@ mod tests {
     #[test]
     fn tiles_that_fit_side_by_side_take_a_column_each() {
         assert_eq!(columns(&[5, 3], 8), [0..1, 1..2]);
-        assert_eq!(columns(&[4], 8), [0..1]);
+        assert_eq!(columns(&[3, 3], 8), [0..1, 1..2]);
         assert_eq!(columns(&[], 8), Vec::<Range<usize>>::new());
     }
 
