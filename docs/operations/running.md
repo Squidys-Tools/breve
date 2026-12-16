@@ -43,6 +43,7 @@ that exe, 2 no such command. A script or an agent drives the island with it, and
 | `fold` | Escape on the open notch. Nothing if it is not open. |
 | `toggle` | Left click on the tray icon. |
 | `stash`, `player`, `quit` | *Show stash* (nothing if it is empty), *Show* or *Hide floating player* (it toggles), *Quit Breve* in the tray icon's menu. |
+| `check-updates` | *Check for updates* in the tray icon's menu: a nightly looks for a newer one now (nothing in other builds). |
 | `clear-ledge`, `store`, `add-headset` | Clearing the ledge, the settings page's Store, and *Add My Headset* ([Devices](devices.md#adding-a-headset)), as the launcher lists them. |
 | `lock` | *Lock screen* in the tray icon's menu (Linux): starts `breve --lock`. |
 | `clipboard`, `launcher` | *Clipboard history* and *App launcher* in the tray icon's menu, with the window in front as the one to hand back to. |

@@ -1,8 +1,8 @@
 name: nightly
 
 # Publishes main as an unsigned nightly prerelease, v<next patch>-nightly.<UTC date>.<run>, with
-# breve-setup.exe (what people download), breve.exe (what a nightly updates itself to) and their
-# SHA256SUMS. Scheduled runs publish only when main has moved since the last
+# breve-setup.exe (what people download), breve-portable.exe (the bare app, which a nightly updates
+# itself to) and their SHA256SUMS. Scheduled runs publish only when main has moved since the last
 # nightly. Run by hand (`gh workflow run nightly.yml`) to publish main now. Set the repository
 # variable PAUSE_NIGHTLY to true to stop scheduled runs.
 
@@ -91,7 +91,8 @@ jobs:
         run: |
           set -euo pipefail
           cd dist
-          sha256sum breve-setup.exe breve.exe > SHA256SUMS
+          mv breve.exe breve-portable.exe
+          sha256sum breve-setup.exe breve-portable.exe > SHA256SUMS
           notes="Nightly build of \`main\` at ${GITHUB_SHA::12}. It may be broken.
 
           To install, download \`breve-setup.exe\` and run it: it installs Breve for you and starts
@@ -100,7 +101,7 @@ jobs:
           updates itself; one from before the updater is updated by quitting it and running this setup."
           start_tag=()
           if [[ -n $PREVIOUS_TAG ]]; then start_tag=(--notes-start-tag "$PREVIOUS_TAG"); fi
-          gh release create "v$VERSION" breve-setup.exe breve.exe SHA256SUMS \
+          gh release create "v$VERSION" breve-setup.exe breve-portable.exe SHA256SUMS \
             -R "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "Breve Nightly $VERSION (${GITHUB_SHA::12})" \

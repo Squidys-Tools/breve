@@ -15,7 +15,7 @@ use crate::os::{battery, brightness, keys, volume};
 use crate::{Island, config, log};
 use model::archive::Verb;
 use model::hud::{Battery, BatteryWatch, Hud, Lock, LockKey, Power, SEGMENTS, Saver, lit};
-use model::update::Nightly;
+use model::update::{Check, Nightly};
 
 const VOLUME_KEYS: RegString<'static> = RegString::new(r"Software\breve", "VolumeKeys");
 const LOCK_KEYS: RegString<'static> = RegString::new(r"Software\breve", "LockKeys");
@@ -49,7 +49,8 @@ impl State {
         match self.shown {
             Some(Hud::Update(_)) => true,
             Some(
-                Hud::Volume { .. }
+                Hud::UpdateCheck(_)
+                | Hud::Volume { .. }
                 | Hud::Brightness(_)
                 | Hud::Battery(_)
                 | Hud::Welcome
@@ -75,6 +76,7 @@ pub enum Event {
     Power(Power),
     Saver(Saver),
     Update(Nightly),
+    UpdateCheck(Check),
     Welcome,
     Lock(Lock),
     ArchiveFailed(Verb),
@@ -154,12 +156,15 @@ impl State {
             Event::Power(power) => Hud::Battery(self.battery.read(power, Instant::now())?),
             Event::Saver(saver) => Hud::Battery(self.battery.saver(saver, Instant::now())?),
             Event::Update(version) => Hud::Update(version),
+            Event::UpdateCheck(check) => Hud::UpdateCheck(check),
             Event::Welcome => Hud::Welcome,
             Event::Lock(lock) => Hud::Lock(lock),
             Event::ArchiveFailed(verb) => Hud::ArchiveFailed(verb),
         };
         let linger = match hud {
-            Hud::Update(_) | Hud::Welcome | Hud::ArchiveFailed(_) => ONCE_LINGER,
+            Hud::Update(_) | Hud::UpdateCheck(_) | Hud::Welcome | Hud::ArchiveFailed(_) => {
+                ONCE_LINGER
+            }
             Hud::Volume { .. } | Hud::Brightness(_) | Hud::Battery(_) | Hud::Lock(_) => LINGER,
         };
         log(&format!("hud {hud:?} (mode {mode:?})"));
@@ -292,6 +297,21 @@ fn row(hud: Hud) -> Div {
                     .text_color(rgba(0xffffffb3))
                     .child(format!("Breve {}", version.short())),
             ),
+        Hud::UpdateCheck(check) => {
+            let (label, color) = match check {
+                Check::Checking => ("Checking for updates", 0xffffff),
+                Check::UpToDate => ("Breve is up to date", GREEN),
+                Check::Failed => ("Couldn't check for updates", RED),
+            };
+            base.text_xs()
+                .child(icons::icon(Icon::Download, 16.0, rgb(color)))
+                .child(
+                    div()
+                        .flex_1()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(label),
+                )
+        }
         Hud::Welcome => base
             .text_xs()
             .child(icon(Icon::Tray))
