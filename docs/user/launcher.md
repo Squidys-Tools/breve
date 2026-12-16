@@ -12,6 +12,26 @@ Breve's commands include those of the kits you have on, such as *Magnify*, *Spot
 *Lock Screen*. Apps you use most can be favorites; they are listed first before you type. Opening an app or command also teaches
 the launcher to put it higher the next time.
 
+## Calculator
+
+Type a calculation into the launcher and its answer shows above the results, as Raycast's does. It works out
+maths and functions (`square root of 625`, `sum(1, 2, 3)`), units (`10ft in m`, `2rem in px`, `13:24 min/mile in
+mph`), money (`15% tip on $80`, `20% off 80 split 3`, `$1000 at 5% for 10 years`), currencies and crypto
+(`100 usd in gbp`, `1 BTC in EUR`), dates and time zones (`time in tokyo`, `5pm ldn in sf`, `days until 31 mar`,
+`week 44 2026`) and colours (`#ff6363`, `lighten #12F999 by 10%`, `contrast #fff on #12F999`).
+
+- **Enter** copies the answer.
+- **Ctrl+Enter** puts the answer in the search, for another calculation on it.
+- **Ctrl+Shift+Enter** turns a conversion around: `10ft in m` becomes `3.048 m in ft`.
+- **Ctrl+K** lists these, and Copy Question.
+
+Answers you copy or reuse are kept in **Calculator History** (type it in the launcher, or *Show History* under
+Ctrl+K): search it, **Enter** copies an answer again, **Ctrl+Enter** puts its question back in the search, and
+**Ctrl+Backspace** forgets one.
+
+Exchange rates are fetched only when you type a currency, at most every six hours, and kept for when you are
+offline. Times follow your system's 12- or 24-hour clock.
+
 ## Emoji
 
 With the **Emoji picker** kit on (it is off to begin with; turn it on in the [Kit Store](kits.md#the-kit-store)),

@@ -16,7 +16,7 @@ use crate::clipboard::motion::{enter, fade_in};
 use crate::clipboard::view::{DIM, TEXT};
 use crate::icons::{Icon, icon};
 use crate::log;
-use model::launcher::actions::primary;
+use model::launcher::actions::{Action, primary};
 use model::launcher::list::section_label;
 use model::launcher::{Entry, Kind};
 
@@ -119,6 +119,7 @@ impl Palette {
         match self.page {
             Page::List => {}
             Page::Emoji(_) => return self.emoji_page(cx),
+            Page::History(_) => return self.history_page(cx),
         }
         let search = search_bar(&self.query, "Search for apps and commands\u{2026}", None);
         [search.into_any_element(), self.body(cx)]
@@ -193,6 +194,9 @@ impl Palette {
     }
 
     fn row(&self, at: usize, cx: &mut Context<Self>) -> AnyElement {
+        if self.is_answer(at) {
+            return self.answer_card(at, cx);
+        }
         let Some(entry) = self.entry(at) else {
             return div().into_any_element();
         };
@@ -273,7 +277,7 @@ impl Palette {
                 .top(px(self.cursor.value))
                 .left(px(INSET))
                 .w(px(ROW_WIDTH))
-                .h(px(ROW))
+                .h(px(self.row_height(self.selected)))
                 .rounded(px(10.0))
                 .bg(rgba(SOFT));
             children.push(fade_in(highlight, "highlight", ROW_DELAY).into_any_element());
@@ -299,7 +303,7 @@ impl Palette {
                         .top(px(top))
                         .left(px(INSET))
                         .w(px(ROW_WIDTH))
-                        .h(px(ROW))
+                        .h(px(self.row_height(at)))
                         .child(self.row(at, cx));
                     children.push(row.into_any_element());
                 }
@@ -342,11 +346,15 @@ impl Palette {
 
     fn footer(&self, cx: &mut Context<Self>) -> Div {
         let entry = self.entry(self.selected);
-        let has_entry = entry.is_some();
+        let answer = self.is_answer(self.selected);
+        let has_entry = entry.is_some() || answer;
         let open_label = match entry {
+            None if answer => Action::CopyAnswer.label(&[]).to_owned().into(),
             Some(entry) => match entry.kind {
                 Kind::Page => SharedString::from(format!("Open {}", entry.name)),
-                Kind::App | Kind::Command => primary(entry.kind).label(entry).to_owned().into(),
+                Kind::App | Kind::Command => {
+                    primary(entry.kind).label(&entry.quick).to_owned().into()
+                }
             },
             None => SharedString::from("Open Application"),
         };

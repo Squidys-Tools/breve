@@ -39,3 +39,10 @@ Decisions behind the [app launcher](../user/launcher.md).
 - **Emoji keywords are CLDR's English annotations**, generated into `crates/model/src/emoji/keywords.txt` by
   `scripts/gen-emoji-keywords.sh` (Unicode-3.0 licence, like the `emojis` crate's data). They are looked up by
   glyph without U+FE0F, so rerun the script after bumping `emojis` or new emoji go without keywords.
+- **The calculator's rules are pure** (`model::calc`): fend-core does the arithmetic and units, jiff the dates
+  from its own bundled zone data, and "now" is passed in, so every phrasing is unit tested at a fixed moment. fend
+  runs under a step budget: an expression like `10^10^10^10` gives up in a fraction of a second rather than
+  hanging the launcher, which works it out on the UI thread at every keystroke.
+- **Exchange rates are fetched on demand, never polled**: only when a query names a currency (a lone `$` in
+  `15% tip on $80` doesn't) and the saved rates are over six hours old. They come from the free currency API's
+  daily `usd.json` (fiat and crypto in one file, no key) through jsDelivr or its mirror, saved beside the index.
