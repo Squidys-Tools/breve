@@ -72,8 +72,26 @@ function Report($name, $panel) {
             elseif ($c.G -gt 120 -and $c.R -lt 80 -and $c.B -gt 70 -and $c.B -lt 120) { $counts.green++ }
         }
     }
+    # Which card slots hold a card: a title's white text in the row under each thumbnail. The
+    # layout is model::switcher::Sizes at 100%, scaled down as the panel was to fit.
+    $fit = ($panel.Right - $panel.Left) / (36 + 4 * 240 + 3 * 10)
+    $slots = @()
+    foreach ($row in 0..2) {
+        foreach ($column in 0..3) {
+            $left = $panel.Left + [int]((18 + $column * 250 + 8) * $fit)
+            $top = $panel.Top + [int]((18 + $row * 192 + 8 + 140) * $fit)
+            $white = 0
+            for ($y = $top; $y -lt $top + [int](34 * $fit) -and $y -lt $bitmap.Height; $y++) {
+                for ($x = $left; $x -lt $left + [int](224 * $fit) -and $x -lt $bitmap.Width; $x++) {
+                    $c = $bitmap.GetPixel($x, $y)
+                    if ($c.R -gt 200 -and $c.G -gt 200 -and $c.B -gt 200) { $white++ }
+                }
+            }
+            $slots += [int]($white -gt 20)
+        }
+    }
     $bitmap.Dispose()
-    $line = "$name`: panel $($panel.Left),$($panel.Top) to $($panel.Right),$($panel.Bottom) of $($screen.Width)x$($screen.Height); " +
+    $line = "cards by slot $($slots -join ''); $name`: panel $($panel.Left),$($panel.Top) to $($panel.Right),$($panel.Bottom) of $($screen.Width)x$($screen.Height); " +
         "pixels blue $($counts.blue), red $($counts.red), green $($counts.green), gold $($counts.gold), orange $($counts.orange)"
     $line
     if ($env:GITHUB_ACTIONS) { "::notice title=$name::$line" }
