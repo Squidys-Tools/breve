@@ -25,6 +25,7 @@ mod peek_line;
 pub(crate) mod spotless;
 mod stats;
 mod stay_awake;
+mod switcher;
 #[cfg(test)]
 pub(crate) use stay_awake::MENU_LABELS as STAY_AWAKE_LABELS;
 mod weather;

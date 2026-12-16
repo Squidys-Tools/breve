@@ -101,7 +101,7 @@ pub(crate) fn open(
             let scale = window.scale_factor();
             let backdrop = match (backdrop, hwnd) {
                 (Some(backdrop), Some(hwnd)) if config.lens != Lens::Off => {
-                    Some(backdrop.with_floating_lens(hwnd, view::dims(Size::Expanded), cx))
+                    Some(backdrop.with_floating_lens(hwnd, view::dims(Size::Expanded), true, cx))
                 }
                 (backdrop, _) => backdrop,
             };

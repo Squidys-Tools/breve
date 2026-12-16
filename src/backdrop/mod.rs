@@ -78,14 +78,21 @@ impl Backdrop {
         self
     }
 
-    /// Give a floating window of at most `reach` (logical pixels) the lens glass, which always
-    /// follows the screen, so only over the live glass.
-    pub fn with_floating_lens(mut self, hwnd: HWND, reach: (f32, f32), cx: &mut gpui::App) -> Self {
+    /// Give a floating window of at most `reach` (logical pixels) the lens glass, only over the
+    /// live glass. It follows the screen if `live`; a still reading suits only a window that
+    /// never moves (the window switcher).
+    pub fn with_floating_lens(
+        mut self,
+        hwnd: HWND,
+        reach: (f32, f32),
+        live: bool,
+        cx: &mut gpui::App,
+    ) -> Self {
         let Compositor::Live(_) = &self.compositor else {
             return self;
         };
         let shared = live::made(cx);
-        match Lens::new(hwnd, Holder::Floating { reach }, true, shared, cx) {
+        match Lens::new(hwnd, Holder::Floating { reach }, live, shared, cx) {
             Ok(lens) => self.lens = Some(lens),
             Err(e) => log(&format!("floating lens glass unavailable ({e})")),
         }

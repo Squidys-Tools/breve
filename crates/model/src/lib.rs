@@ -74,6 +74,7 @@ pub mod spring;
 pub mod stash;
 pub mod stats;
 pub mod stay_awake;
+pub mod switcher;
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_paths;
 pub mod transform;
