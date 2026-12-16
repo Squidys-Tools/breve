@@ -69,6 +69,14 @@ Win32, and the decisions that follow from it.
   each window override-redirect there, so no window manager places or focuses it, and moves none and cuts no
   input region itself: `src/linux/x11.rs` does both over an X connection of its own, and gives a palette or menu
   the keyboard with `SetInputFocus`, since `_NET_ACTIVE_WINDOW` is ignored for an override-redirect window.
+- **Notifications are overheard, not read.** No notification server keeps a list another client can read, so
+  `src/linux/notifications.rs` makes a session-bus connection of its own a monitor (`BecomeMonitor`) of
+  `Notify` calls, the server's replies (which carry the id) and `NotificationClosed`, and keeps the list itself.
+  A monitor can't send, so dismissing closes the notification over another connection.
+- **Every kit's system call has an owner on the bus.** Stay Awake holds logind's inhibitor (its file
+  descriptor is the hold) and, for the screen, `org.freedesktop.ScreenSaver`, whose hold ends with its
+  connection; Weather asks GeoClue with a ten-second deadline (`smol`'s timer, on zbus's own executor); the Audio
+  kit and the volume HUD read the sound server through `pactl`.
 - **https goes through `curl`.** WinHTTP is the system's own client on Windows; on Linux the system's `curl`
   plays that part, run without following redirects (`src/linux/http.rs`), so no TLS stack is compiled in.
   Transform's tools are Linux builds pinned beside the Windows ones: FFmpeg's only pinnable static build comes

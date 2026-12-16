@@ -52,16 +52,25 @@ pub(crate) fn read(file: &Path) -> Option<App> {
 
 /// The icon file of the app with this desktop file id, about `size` pixels.
 pub(crate) fn icon_file(id: &str, size: u32) -> Option<PathBuf> {
-    let file = data_dirs()
-        .into_iter()
-        .map(|dir| dir.join("applications").join(id))
-        .find(|file| file.is_file())?;
-    let icon = read(&file)?.icon?;
+    let icon = read(&desktop_file(id)?)?.icon?;
     let named = Path::new(&icon);
     if named.is_absolute() {
         return named.is_file().then(|| named.to_path_buf());
     }
-    in_theme(&icon, size).or_else(|| fallback(&icon, size))
+    themed_icon(&icon, size)
+}
+
+/// The icon file named `name` in the desktop's icon theme, or among the loose pixmaps.
+pub(crate) fn themed_icon(name: &str, size: u32) -> Option<PathBuf> {
+    in_theme(name, size).or_else(|| fallback(name, size))
+}
+
+/// The desktop file with this id (`firefox.desktop`), where the data directories keep it.
+pub(crate) fn desktop_file(id: &str) -> Option<PathBuf> {
+    data_dirs()
+        .into_iter()
+        .map(|dir| dir.join("applications").join(id))
+        .find(|file| file.is_file())
 }
 
 /// `name` in the desktop's icon theme or a theme it inherits, hicolor last, by each theme's
@@ -174,7 +183,7 @@ fn fallback(name: &str, size: u32) -> Option<PathBuf> {
 }
 
 /// `$XDG_DATA_HOME`, then `$XDG_DATA_DIRS` (`/usr/local/share:/usr/share` when unset).
-fn data_dirs() -> Vec<PathBuf> {
+pub(super) fn data_dirs() -> Vec<PathBuf> {
     let var = |name: &str| std::env::var_os(name);
     let shared = var("XDG_DATA_DIRS")
         .filter(|dirs| !dirs.is_empty())

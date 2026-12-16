@@ -9,7 +9,16 @@ Keep this honest: remove a gap you close, add one you find and leave.
   menu leaves out the kits' lines. A file dragged off the ledge stays on it, since Wayland never says whether
   the target took it. Floating windows (the stash, the player) open where they are made and can't be moved yet.
   The settings page offers only what works there (`Setting::is_available`); each port turns its own setting back
-  on. Now Playing has no level bars. Clipboard history needs `wlr-data-control` (wlroots compositors,
+  on. Now Playing has no level bars. Not there yet: the share sheet, Escape folding the open notch, Quick convert
+  and Send to (no file manager offers a selection or menu every desktop shares), and checking for updates. The
+  Notifications kit lists only what arrived while it was on, and hears ids only from the notification server that
+  was running when it started (a server started later is heard as nothing); there is no Do not disturb, so a
+  notification passes through the notch while the server keeps quiet. Stay Awake keeps the screen on only where
+  the idle daemon honours `org.freedesktop.ScreenSaver` (KDE, GNOME, hypridle; not swayidle). Weather's GeoClue
+  refuses an app no agent vouches for, so on Sway and other desktops without one it reads *Location is off*, and
+  clicking it opens nothing. The Audio kit lists every app's stream, not only those on the default output. These
+  four, the downloads glance and the Focus chime were tested against stand-in logind, ScreenSaver, GeoClue and
+  notification services and a headless PulseAudio, not a real desktop. Clipboard history needs `wlr-data-control` (wlroots compositors,
   KDE; not GNOME), gets its Ctrl+Alt+V only through the desktop's GlobalShortcuts portal (tested against a
   stand-in portal, not KDE, GNOME or Hyprland) or a compositor binding of `breve --do clipboard`, and puts an
   entry back without pasting it. It never knows which app copied. Only the open notch has glass: the lens, read

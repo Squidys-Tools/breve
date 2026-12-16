@@ -9,7 +9,7 @@ use crate::icons::Icon;
 use model::kit_options::Opt;
 
 /// Every kit breve has, in the order a new lineup offers them and the Store lists them.
-/// Weather is off at first, since finding where you are asks Windows for your location; Audio and
+/// Weather is off at first, since finding where you are asks the system for your location; Audio and
 /// Stay Awake too, three tiles fill a row; and Lyrics, Notifications, AI stats, Cleaner, Spotless,
 /// Magnify, the Emoji picker, Camera and Remove background wait to be asked for.
 pub(crate) const CATALOG: [Entry; 17] = [

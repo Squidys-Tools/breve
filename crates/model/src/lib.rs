@@ -84,5 +84,6 @@ pub mod test_paths;
 pub mod transform;
 pub mod transform_card;
 pub mod update;
+pub mod user_dirs;
 pub mod video;
 pub mod weather;

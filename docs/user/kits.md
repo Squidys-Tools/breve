@@ -18,14 +18,16 @@ Scroll the wheel or swipe sideways to move along it; a swipe past either end tur
 - **Weather**: the temperature and conditions where you are, today's high and low, and the next few hours.
 - **Audio**: a volume bar for every app playing sound, after Droppy's Audio Control. Drag along an app's bar to
   set its volume, or click the speaker beside it to mute it; moving a muted app's bar unmutes it. It is the
-  same volume as in Windows' volume mixer, so a change in either shows in both.
+  same volume as in Windows' volume mixer (on Linux, the sound server's, as in `pavucontrol`), so a change in
+  either shows in both.
 - **Stay Awake**: keeps the computer and its screen from going to sleep, after Droppy's. Scroll the wheel beside
   the mug, or click a length on it, to pick how long: ∞ until you stop it, or ten minutes at a time up to five
   hours. Then click the mug to start. The ring around it counts the time down. Pause lets the computer sleep
   again but keeps the time left for when you resume; Stop ends it.
 - **Lyrics**: the words of the song playing, line by line as it is sung: the line being sung in white, the
   next ones fading below it, the one just sung above. The words glide up as each new line starts.
-- **Notifications**: what is in Windows' notification center, newest first. Click one to open its app, hover
+- **Notifications**: what is in Windows' notification center, newest first; on Linux, what arrived since Breve
+  started. Click one to open its app, hover
   and click × to dismiss it, or *Clear* to dismiss them all. While it is on, a new notification also shows in
   the notch for a moment; click it there to open its app.
 - **AI stats**: what your Claude Code and Codex use would have cost at API prices, after T3 Code's usage
@@ -109,16 +111,19 @@ Some kits reach beyond the Kits page while they are on:
   fetched while the Kits page is up, never in the background. The graphs start where you last left them. What a
   kit does beyond the Kits page, such as the emoji picker's shortcut, stays on while the kit is on.
 - **Audio** lists the apps with sound open on your default output device, one row per app however many windows
-  or tabs it plays from; Windows' own system sounds are left out. It is off until you turn it on.
+  or tabs it plays from; Windows' own system sounds are left out. It is off until you turn it on. On Linux it
+  needs `pactl` (PulseAudio's or PipeWire's) and lists apps playing on any output.
 - **Weather** asks Windows where you are, so it is off until you turn it on. Windows needs *Location services*
   and *Let desktop apps access your location* on (Settings › Privacy & security › Location); if they are off the
   kit says so and clicking it opens that page. It shows the weather for your position, without a town name.
   Forecasts come from [Open-Meteo](https://open-meteo.com) (data CC BY 4.0), at most every 30 minutes,
   sending your position rounded to about a kilometre. Fahrenheit or Celsius follows your region's measurement
-  system.
+  system. On Linux Breve asks GeoClue, which on GNOME and KDE follows *Location Services* in the desktop's
+  privacy settings; Fahrenheit follows a US, Liberian or Myanmar locale.
 - **Stay Awake** is off until you turn it on in the settings. It asks Windows to stay awake the way a video
   player does, and lets go when its time is up, when you switch the kit off, or when Breve quits. Closing a
-  laptop's lid or choosing *Sleep* still puts it to sleep.
+  laptop's lid or choosing *Sleep* still puts it to sleep. On Linux it asks logind, and the desktop's screen
+  saver for the screen.
 - **Lyrics** come from [LRCLIB](https://lrclib.net), a free, open lyrics database: Breve sends it the song's
   title and artist, and nothing else, the first time you look at the kit during a song. Most songs have words
   timed to the music; for one with words but no times, the card spreads them over the song, so it is only
@@ -126,7 +131,9 @@ Some kits reach beyond the Kits page while they are on:
 - **Notifications** reads the notification center the way Windows' own widgets can. Windows may ask once whether
   Breve may read your notifications; if you refuse, the kit says so, and clicking it opens Settings › Privacy &
   security › Notifications. Nothing shows in the notch while Do not disturb is on, while an app is full screen,
-  or for an app whose banners you turned off. Windows still shows its own banner too.
+  or for an app whose banners you turned off. Windows still shows its own banner too. On Linux Breve listens to
+  the notifications apps send your desktop's notification server; one stays on the card after its popup times
+  out, and leaves when you or its app close it.
 - **AI stats** reads the transcripts Claude Code (`~/.claude/projects`) and Codex (`~/.codex/sessions`) keep on
   your computer, from the last 30 days; nothing about them is sent anywhere. Time counts the stretches you were
   working with an agent, leaving out pauses over five minutes. Costs are estimates at list prices from

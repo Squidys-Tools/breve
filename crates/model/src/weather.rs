@@ -238,6 +238,17 @@ impl Weather {
     }
 }
 
+/// Whether a POSIX locale (`en_US.UTF-8`, `my_MM@calendar`) measures in US units: its territory
+/// is one of the three that never went metric.
+pub fn us_units(locale: &str) -> bool {
+    let territory = locale
+        .split(['.', '@'])
+        .next()
+        .and_then(|name| name.split_once('_'))
+        .map(|(_, territory)| territory);
+    matches!(territory, Some("US" | "LR" | "MM"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -390,5 +401,15 @@ mod tests {
         weather.record(later, Err(Problem::Failed));
         assert_eq!(weather.show(), Show::Forecast(&forecast));
         assert!(weather.due(later + RETRY));
+    }
+
+    #[test]
+    fn us_units_follow_the_locale_territory() {
+        assert!(us_units("en_US.UTF-8"));
+        assert!(us_units("my_MM@calendar=gregorian"));
+        assert!(!us_units("en_GB.UTF-8"));
+        assert!(!us_units("C.UTF-8"));
+        assert!(!us_units("POSIX"));
+        assert!(!us_units(""));
     }
 }
