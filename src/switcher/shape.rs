@@ -3,7 +3,7 @@
 use gpui::{Background, PathBuilder, Pixels, Point, Window, point, px};
 
 /// The thumbnails' cut-outs' corners, logical pixels.
-const THUMB_RADIUS: f32 = 6.0;
+pub(super) const THUMB_RADIUS: f32 = 6.0;
 
 /// A box in logical pixels.
 #[derive(Clone, Copy)]

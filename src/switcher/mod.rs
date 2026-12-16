@@ -34,11 +34,10 @@ struct Switcher(Phase);
 
 impl Global for Switcher {}
 
-/// A program's icon and name, kept while breve runs.
+/// A program's icon, kept while breve runs.
 #[derive(Clone)]
 struct Program {
     icon: Option<Arc<RenderImage>>,
-    name: String,
 }
 
 #[derive(Default)]
@@ -134,7 +133,7 @@ fn open(back: bool, cx: &mut App) {
     });
 }
 
-/// The icons and names known for `windows`' programs, and a channel that brings the rest,
+/// The icons known for `windows`' programs, and a channel that brings the rest,
 /// read on a thread of their own.
 fn programs(
     windows: &[Window],
@@ -162,8 +161,7 @@ fn programs(
                         let icon = os::thumbnail::file(&exe, icon_px as i32).map(|pixels| {
                             Arc::new(RenderImage::new(vec![image::Frame::new(pixels)]))
                         });
-                        let name = os::exe_description(&exe).unwrap_or_else(|| stem(&exe));
-                        if tx.send_blocking((exe, Program { icon, name })).is_err() {
+                        if tx.send_blocking((exe, Program { icon })).is_err() {
                             return;
                         }
                     }
@@ -174,13 +172,6 @@ fn programs(
         }
     }
     (have, rx)
-}
-
-/// A program's name before its own is read: its file's.
-fn stem(exe: &std::path::Path) -> String {
-    exe.file_stem()
-        .map(|stem| stem.to_string_lossy().into_owned())
-        .unwrap_or_default()
 }
 
 /// Keep a program read for the switcher's next opening.

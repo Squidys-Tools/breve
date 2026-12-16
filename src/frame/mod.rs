@@ -50,9 +50,9 @@ const LENS_FLOOR: u32 = 0x00000040;
 const FLOATING_LENS_FLOOR: u32 = 0x00000090;
 /// The tray icon's menu: one even shade of glass, dark enough that it only just shows.
 const MENU_FLOOR: u32 = 0x000000c4;
-/// The window switcher's panel: one even shade, light enough that the glass (and its lens) shows
-/// around the cards.
-const PANEL_FLOOR: u32 = 0x00000066;
+/// The window switcher's panel: one even shade, dark enough for its titles over any backdrop
+/// while the glass (and its lens) still shows.
+const PANEL_FLOOR: u32 = 0x0000008c;
 /// The stash's floor, sampled from Droppy's: about 88% black at the bottom edge.
 pub const STASH_FLOOR: u32 = 0x000000e0;
 /// A light rim along the bottom edge, fading out up the sides where the notch turns black.

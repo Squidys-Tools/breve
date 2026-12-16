@@ -12,7 +12,7 @@ use gpui::{
 };
 
 use super::Program;
-use super::shape::{Outline, Shape};
+use super::shape::{Outline, Shape, THUMB_RADIUS};
 use crate::frame::Frame;
 use crate::icons::{Icon, icon};
 use crate::os::HWND;
@@ -21,11 +21,10 @@ use model::float::Rect;
 use model::switcher::{Grid, Heard, ROWS, Sizes, fit};
 
 /// The cards over the glass, the chosen card, and the chosen card's ring.
-const CARD: u32 = 0xffffff0d;
-const CHOSEN: u32 = 0xffffff1f;
+/// A minimized window's stand-in picture.
+const STAND_IN: u32 = 0xffffff14;
 const RING: u32 = 0x4d8dffff;
-const TEXT: u32 = 0xffffffe0;
-const DIM: u32 = 0xffffff70;
+const TEXT: u32 = 0xfffffff0;
 /// A card's corners, and the ring's width and its gap from the card, logical pixels.
 const CARD_RADIUS: f32 = 14.0;
 const RING_WIDTH: f32 = 2.0;
@@ -252,21 +251,18 @@ impl View {
         )
     }
 
-    /// The row under a card: its program's icon and name, its title, and on the chosen card a
-    /// button that closes the window.
+    /// The row under a card: its program's icon, its title, and on the chosen card a button that
+    /// closes the window.
     fn label(&self, at: usize, cell: Rect, chosen: bool, cx: &mut Context<Self>) -> AnyElement {
         let shown = &self.windows[at];
         let program = shown.exe.as_ref().and_then(|exe| self.programs.get(exe));
-        let name = program
-            .map(|program| program.name.clone())
-            .or_else(|| (shown.exe.as_deref()).map(super::stem));
-        let side = px(18.0);
+        let side = px(16.0);
         let picture = match program.and_then(|program| program.icon.clone()) {
             Some(image) => img(image).size(side).into_any_element(),
             None => div()
                 .size(side)
-                .rounded(px(5.0))
-                .bg(rgba(0xffffff1f))
+                .rounded(px(4.0))
+                .bg(rgba(STAND_IN))
                 .into_any_element(),
         };
         let close = chosen.then(|| {
@@ -295,13 +291,8 @@ impl View {
             .line_clamp(1)
             .text_ellipsis()
             .text_size(px(13.0))
-            .text_color(rgba(DIM))
-            .children(name.map(|name| {
-                div()
-                    .text_color(rgba(TEXT))
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(format!("{name} \u{b7} "))
-            }))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(rgba(TEXT))
             .child(shown.title.clone());
         div()
             .absolute()
@@ -387,17 +378,16 @@ impl Render for View {
             holes,
             fill: self.frame.body_fill(height),
         }];
-        shapes.extend(cards.iter().map(|&(at, card, _)| {
-            let fill = if Some(at) == chosen { CHOSEN } else { CARD };
-            Shape {
-                outline: self.logical_rect(card),
-                radius: CARD_RADIUS,
-                holes: (thumbnail(at).into_iter())
-                    .map(|hole| self.logical_rect(hole))
-                    .collect(),
-                fill: rgba(fill).into(),
-            }
-        }));
+        shapes.extend(
+            (cards.iter())
+                .filter(|&&(at, ..)| self.windows[at].minimized)
+                .map(|&(_, _, cell)| Shape {
+                    outline: self.logical_rect(cell),
+                    radius: THUMB_RADIUS,
+                    holes: Vec::new(),
+                    fill: rgba(STAND_IN).into(),
+                }),
+        );
         let surfaces = canvas(
             |_, _, _| {},
             move |bounds, (), window, _| {
