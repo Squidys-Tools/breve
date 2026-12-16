@@ -56,6 +56,15 @@ dies leaves no veil behind.
 - **Cleaner never deletes.** It moves to the Recycle Bin or the FreeDesktop Trash. `model::cleaner::removable`
   refuses short or relative paths, so a bad root can't send a whole drive there.
 
+## Kits that take the open notch
+
+A kit can put a stage over the Kits page (`Kit::stage`): the open notch takes the stage's size and shows it
+instead of the tiles, and the Kits button puts it away. Camera is the first. Its capture thread (Media
+Foundation's source reader on Windows, V4L2 through `linuxvideo` on Linux) runs only while the picture shows:
+the kit drops its end of the channel when a frame arrives with the Kits page off screen, and the thread ends at
+its next frame, so folding the notch or turning the page lets the camera go without a hook in either. Each frame
+is a new `RenderImage`, the last one taken off the GPU as it is replaced.
+
 ## Adding a kit
 
 1. **Rules** in `crates/model`, with their tests, as for any feature.

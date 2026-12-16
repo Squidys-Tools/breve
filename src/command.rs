@@ -6,7 +6,7 @@ use std::ffi::OsString;
 
 use gpui::Context;
 
-use crate::kits::{magnify, spotless};
+use crate::kits::{camera, magnify, spotless};
 use crate::settings::Setting;
 use crate::tray::{self, TrayEvent};
 use crate::{Island, Mode, log, os};
@@ -38,6 +38,8 @@ pub(crate) enum Command {
     Magnify,
     /// Lock the keyboard with Spotless, for the minutes it is set to.
     Spotless,
+    /// Put the Camera kit's picture up in the open notch, or away if it is up.
+    Camera,
 }
 
 impl Command {
@@ -49,7 +51,8 @@ impl Command {
             | Command::Fold
             | Command::Set(_, _)
             | Command::Tray(_)
-            | Command::Spotless => false,
+            | Command::Spotless
+            | Command::Camera => false,
         }
     }
 
@@ -74,6 +77,7 @@ impl Command {
             ["clipboard"] => Command::Clipboard,
             ["magnify"] => Command::Magnify,
             ["spotless"] => Command::Spotless,
+            ["camera"] => Command::Camera,
             ["set", setting, value] => {
                 let setting = Setting::ALL.into_iter().find(|s| s.id() == *setting)?;
                 let on = match *value {
@@ -137,6 +141,10 @@ impl Command {
                 });
             }
             Command::Spotless => log("spotless command ignored: its kit is off"),
+            Command::Camera if island.kits.is_on("camera") => {
+                island.update_kit(cx, |camera: &mut camera::State, _, cx| camera.toggle(cx));
+            }
+            Command::Camera => log("camera command ignored: its kit is off"),
         }
     }
 }
@@ -189,6 +197,7 @@ mod tests {
         assert_eq!(parse("clipboard"), Some(Command::Clipboard));
         assert_eq!(parse("magnify"), Some(Command::Magnify));
         assert_eq!(parse("spotless"), Some(Command::Spotless));
+        assert_eq!(parse("camera"), Some(Command::Camera));
         assert_eq!(
             parse("clear-ledge"),
             Some(Command::Tray(TrayEvent::ClearLedge))

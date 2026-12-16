@@ -35,6 +35,7 @@ icons! {
     Brightness => "brightness",
     Buds => "buds",
     Calendar => "calendar",
+    Camera => "camera",
     CheckCircle => "check-circle",
     ChevronDown => "chevron-down",
     ChevronLeft => "chevron-left",

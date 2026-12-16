@@ -21,6 +21,8 @@ pub enum OpenCause {
     Ledge,
     /// *Settings…* from a menu, or a click on the update HUD: opened on the settings.
     Settings,
+    /// A kit's line in the tray icon's menu that shows on the Kits page (Camera).
+    Kits,
 }
 
 impl OpenCause {
@@ -37,7 +39,7 @@ impl OpenCause {
             OpenCause::Drag => None,
             OpenCause::Dropped => Some(Duration::from_millis(4000)),
             // Time for the cursor to arrive.
-            OpenCause::Opened | OpenCause::Ledge | OpenCause::Settings => {
+            OpenCause::Opened | OpenCause::Ledge | OpenCause::Settings | OpenCause::Kits => {
                 Some(Duration::from_millis(5000))
             }
         }
@@ -47,7 +49,7 @@ impl OpenCause {
     /// is not the user's to dismiss with a key they may be using elsewhere.
     pub fn escape_folds(self) -> bool {
         match self {
-            OpenCause::Opened | OpenCause::Ledge | OpenCause::Settings => true,
+            OpenCause::Opened | OpenCause::Ledge | OpenCause::Settings | OpenCause::Kits => true,
             OpenCause::Drag | OpenCause::Dropped => false,
         }
     }
@@ -59,6 +61,7 @@ impl OpenCause {
             OpenCause::Opened => Page::Home,
             OpenCause::Drag | OpenCause::Dropped | OpenCause::Ledge => Page::Ledge,
             OpenCause::Settings => Page::Settings,
+            OpenCause::Kits => Page::Kits,
         }
     }
 }
@@ -106,6 +109,7 @@ mod tests {
             OpenCause::Opened,
             OpenCause::Ledge,
             OpenCause::Settings,
+            OpenCause::Kits,
             OpenCause::Dropped,
         ] {
             assert!(!cause.closed_by_refusal());
@@ -124,6 +128,7 @@ mod tests {
             "Show ledge, from the menu"
         );
         assert_eq!(OpenCause::Settings.page(), Page::Settings);
+        assert_eq!(OpenCause::Kits.page(), Page::Kits, "Camera, from the menu");
     }
 
     #[test]
