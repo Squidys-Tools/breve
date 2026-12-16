@@ -34,14 +34,19 @@ mod weather;
 
 use std::any::Any;
 use std::path::PathBuf;
+use std::time::Duration;
 
-use gpui::{AnyElement, Context, MouseDownEvent, ScrollHandle, Window, point, px};
+use gpui::{
+    AnyElement, ClickEvent, Context, Div, MouseButton, MouseDownEvent, ScrollHandle, Stateful,
+    Window, point, prelude::*, px,
+};
 
 pub(crate) use catalog::{CATALOG, Category, Entry};
 pub(crate) use kit::{Card, Effect, Kit, LedgeAction, MenuItem, Stage};
 pub(crate) use peek_line::PeekLine;
 
 use crate::autostart::RegString;
+use crate::booking::Booking;
 use crate::{Island, config, log};
 use model::glance::{Glance, Key};
 use model::kit_options::Values;
@@ -343,6 +348,39 @@ pub fn save(lineup: &Lineup) -> crate::os::Result<()> {
 fn keep_press(island: &mut Island, _: &MouseDownEvent, _: &mut Window, cx: &mut Context<Island>) {
     island.update_kits(cx, |_, _, _| Some(Effect::Pressed));
     cx.stop_propagation();
+}
+
+/// Make `element` a button that hands `press` to kit `K` through `apply`. The press stays inside
+/// the card: the island under it neither starts a drag nor opens.
+fn pressable<K: Kit, P: Copy + 'static>(
+    element: Stateful<Div>,
+    press: P,
+    cx: &mut Context<Island>,
+    apply: fn(&mut K, P, &mut Context<Island>),
+) -> Stateful<Div> {
+    element
+        .cursor_pointer()
+        .hover(|style| style.opacity(0.8))
+        .on_mouse_down(MouseButton::Left, cx.listener(keep_press))
+        .on_click(cx.listener(move |island, _: &ClickEvent, _, cx| {
+            cx.stop_propagation();
+            island.update_kit(cx, |kit: &mut K, _, cx| {
+                apply(kit, press, cx);
+                None
+            });
+        }))
+}
+
+/// Redraw the kits after `after`, if they are still drawn: a countdown reading its next second.
+fn redraw_after(ticking: &Booking, after: Duration, cx: &mut Context<Island>) {
+    ticking.book(after, cx, |island, cx| {
+        island.update_kits(cx, |_, visible, cx| {
+            if visible {
+                cx.notify();
+            }
+            None
+        });
+    });
 }
 
 #[cfg(test)]
