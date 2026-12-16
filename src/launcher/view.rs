@@ -10,12 +10,13 @@ use gpui::{
     SharedString, Window, div, img, prelude::*, px, rgba,
 };
 
-use super::emoji;
-use super::palette::{Item, Palette};
+use super::commands;
+use super::palette::{Item, Page, Palette};
 use crate::clipboard::motion::{enter, fade_in};
 use crate::clipboard::view::{DIM, TEXT};
 use crate::icons::{Icon, icon};
 use crate::log;
+use model::launcher::actions::primary;
 use model::launcher::list::section_label;
 use model::launcher::{Entry, Kind};
 
@@ -62,13 +63,6 @@ pub(super) fn keycap(label: &'static str) -> Div {
         .text_size(px(11.0))
         .text_color(rgba(TEXT))
         .child(label)
-}
-
-fn kind_label(kind: Kind) -> &'static str {
-    match kind {
-        Kind::App => "Application",
-        Kind::Command => "Command",
-    }
 }
 
 impl Palette {
@@ -122,8 +116,9 @@ impl Palette {
 
     /// The search field and what is under it: the list, or the emoji page.
     fn page(&mut self, cx: &mut Context<Self>) -> [AnyElement; 2] {
-        if self.emoji.is_some() {
-            return self.emoji_page(cx);
+        match self.page {
+            Page::List => {}
+            Page::Emoji(_) => return self.emoji_page(cx),
         }
         let search = search_bar(&self.query, "Search for apps and commands\u{2026}", None);
         [search.into_any_element(), self.body(cx)]
@@ -169,22 +164,15 @@ pub(super) fn search_bar(
 
 impl Palette {
     /// The row's picture: an app's shell icon once it arrives, a placeholder meanwhile; breve's
-    /// own commands get a glyph rather than a shell icon.
+    /// own commands and pages get their glyphs.
     fn row_icon(&self, entry: &Entry) -> AnyElement {
         match entry.kind {
-            Kind::Command => div()
+            Kind::Command | Kind::Page => div()
                 .size(px(ICON))
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(icon(
-                    match entry.id == emoji::ID {
-                        true => Icon::Smile,
-                        false => Icon::Sparkles,
-                    },
-                    17.0,
-                    rgba(DIM),
-                ))
+                .child(icon(commands::icon(&entry.id), 17.0, rgba(DIM)))
                 .into_any_element(),
             Kind::App => {
                 let size = (ICON * self.scale).round().max(1.0) as u32;
@@ -243,7 +231,7 @@ impl Palette {
                     .text_right()
                     .text_size(px(13.0))
                     .text_color(rgba(MUTED))
-                    .child(kind_label(entry.kind)),
+                    .child(entry.kind.label()),
             )
             .on_mouse_move(cx.listener(move |this, _: &MouseMoveEvent, _, cx| {
                 this.hover_row(at, cx);
@@ -355,12 +343,12 @@ impl Palette {
     fn footer(&self, cx: &mut Context<Self>) -> Div {
         let entry = self.entry(self.selected);
         let has_entry = entry.is_some();
-        let open_label = match entry.map(|entry| entry.kind) {
-            Some(Kind::Command) if entry.is_some_and(|entry| entry.id == emoji::ID) => {
-                "Open Emojis"
-            }
-            Some(Kind::Command) => "Run Command",
-            Some(Kind::App) | None => "Open Application",
+        let open_label = match entry {
+            Some(entry) => match entry.kind {
+                Kind::Page => SharedString::from(format!("Open {}", entry.name)),
+                Kind::App | Kind::Command => primary(entry.kind).label().into(),
+            },
+            None => primary(Kind::App).label().into(),
         };
         let settings = div()
             .id("settings")

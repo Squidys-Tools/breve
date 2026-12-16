@@ -5,10 +5,24 @@ Decisions behind the [app launcher](../user/launcher.md).
 - **It is a focused window of its own, not the island**, for the same reason as the clipboard palette: it is
   typed into, and the island never takes focus. It remembers the window in front when the hotkey fired and hands
   the focus back when it closes.
+- **It is part of breve, not a kit.** It starts with the island and has no switch, so every surface that
+  reaches it (the tray menu, `--do launcher`, the shortcut) can count on it. A lineup saved while it was a kit
+  still names `launcher`; the kits drop an id they don't know.
+- **Rows are entries of a `Kind`, and the kind decides the rest.** An app, a breve command or a page of the
+  launcher's own: `model::launcher` gives each kind its section, its Enter action and its actions panel, and
+  the view matches on it, never on an id. A new kind of row is a variant and a compile error everywhere it
+  needs an answer.
+- **Every command breve has is listed, a kit's while the kit is on**, from one table in `commands.rs` that runs
+  the same `--do` words the inbox does, so the launcher is the one place everything is reached from.
+- **Opening is `os::launch`, one interface per platform**, beside `os::apps` which lists. What a platform
+  can't do is a constant there (`CAN_ELEVATE`), which the rules take as a fact, so the view never asks
+  `cfg!` and Linux shows no Run as Administrator.
 - **The index is the shell's AppsFolder, cached on disk.** The cache is read once when the launcher starts, then
-  the AppsFolder is re-enumerated on a worker thread when the launcher is opened or the kit starts, never on a
+  the AppsFolder is re-enumerated on a worker thread when the launcher is opened or breve starts, never on a
   timer. Commands are breve's own `--do` names under `breve:` ids, so a row does exactly what the inbox command
   would.
+- **Pages replace the list in the same window** (`Page` in `palette.rs`): Esc on a page turns back to the
+  list, and the page's own keys, drawing and motion are matched on there.
 - **The emoji picker is a page of the launcher, not a window of its own.** It needs the same focused, typed-into
   notch, so its shortcut opens the launcher on that page and "Emojis" in the list turns to it. Opened by its
   shortcut, the launcher reads no app index until the list is asked for.

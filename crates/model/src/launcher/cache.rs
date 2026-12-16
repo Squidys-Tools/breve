@@ -33,6 +33,7 @@ fn kind_rank(kind: Kind) -> u8 {
     match kind {
         Kind::App => 0,
         Kind::Command => 1,
+        Kind::Page => 2,
     }
 }
 

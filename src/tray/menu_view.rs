@@ -176,7 +176,7 @@ impl Menu {
             Item::Stash => files(self.counts.stash).map(|text| detail(text, lit)),
             // Wayland gives no global hotkey yet.
             Item::Clipboard => cfg!(windows).then(|| detail("Ctrl+Alt+V".into(), lit)),
-            Item::Launcher => self.counts.launcher.clone().map(|text| detail(text, lit)),
+            Item::Launcher => Some(detail(self.counts.launcher.clone(), lit)),
             Item::Update(version) => Some(detail(version.short(), lit)),
             Item::Player(_)
             | Item::Lock
