@@ -17,6 +17,11 @@ Decisions behind the [app launcher](../user/launcher.md).
 - **Opening is `os::launch`, one interface per platform**, beside `os::apps` which lists. What a platform
   can't do is a constant there (`CAN_ELEVATE`), which the rules take as a fact, so the view never asks
   `cfg!` and Linux shows no Run as Administrator.
+- **On Linux an app's quick actions are its desktop actions**, kept in the index by name and run by their
+  place in the entry, read again from the `.desktop` file when chosen. Its icon is looked up through the
+  theme the desktop names (KDE's `kdeglobals`, GTK's `settings.ini`, then GNOME's setting) and the themes it
+  inherits, by each `index.theme`'s folders, then the old fixed hicolor folders and `pixmaps` for themes
+  without one.
 - **The index is the shell's AppsFolder, cached on disk.** The cache is read once when the launcher starts, then
   the AppsFolder is re-enumerated on a worker thread when the launcher is opened or breve starts, never on a
   timer. Commands are breve's own `--do` names under `breve:` ids, so a row does exactly what the inbox command

@@ -346,9 +346,9 @@ impl Palette {
         let open_label = match entry {
             Some(entry) => match entry.kind {
                 Kind::Page => SharedString::from(format!("Open {}", entry.name)),
-                Kind::App | Kind::Command => primary(entry.kind).label().into(),
+                Kind::App | Kind::Command => primary(entry.kind).label(entry).to_owned().into(),
             },
-            None => primary(Kind::App).label().into(),
+            None => SharedString::from("Open Application"),
         };
         let settings = div()
             .id("settings")

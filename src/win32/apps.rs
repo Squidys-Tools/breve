@@ -77,6 +77,7 @@ fn entry(item: &IShellItem) -> Option<Entry> {
         name,
         kind: Kind::App,
         path,
+        quick: Vec::new(),
     })
 }
 

@@ -1,5 +1,6 @@
-//! Opening what the launcher lists: an app runs its desktop entry's `Exec` line, detached from
-//! breve, and its location opens in the file manager.
+//! Opening what the launcher lists: an app runs its desktop entry's `Exec` line (or a desktop
+//! action's), detached from breve and in a terminal when it asks for one, and its location opens
+//! in the file manager.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -7,15 +8,16 @@ use std::process::{Command, Stdio};
 use crate::log::LogErr;
 use crate::os;
 use model::launcher::desktop;
-use model::launcher::{Entry, Kind};
+use model::launcher::{Entry, Kind, Launch};
 
 /// The launcher runs apps as the user: there is no one elevation every desktop answers.
 pub const CAN_ELEVATE: bool = false;
 
-/// Run the app. `elevated` is never asked for here, since [`CAN_ELEVATE`] is false.
-pub(crate) fn open(entry: &Entry, _elevated: bool) {
+/// Run the app, or its quick action; one for a terminal runs in the user's terminal. Elevated is
+/// never asked for here, since [`CAN_ELEVATE`] is false, and runs it as the user.
+pub(crate) fn open(entry: &Entry, how: Launch) {
     match entry.kind {
-        Kind::App => in_background(entry, run_app),
+        Kind::App => in_background(entry, move |file| run_app(file, how)),
         Kind::Command | Kind::Page => {
             eprintln!(
                 "breve: the launcher's view opens its own commands: {}",
@@ -29,7 +31,7 @@ pub(crate) fn open_location(entry: &Entry) {
     in_background(entry, os::show_in_folder);
 }
 
-fn in_background(entry: &Entry, opener: fn(&Path) -> bool) {
+fn in_background(entry: &Entry, opener: impl FnOnce(&Path) -> bool + Send + 'static) {
     let Some(path) = entry.path.clone() else {
         return;
     };
@@ -46,12 +48,26 @@ fn in_background(entry: &Entry, opener: fn(&Path) -> bool) {
 }
 
 /// Run the app `file` describes, and wait for it on this thread so it leaves no zombie.
-fn run_app(file: &Path) -> bool {
+fn run_app(file: &Path, how: Launch) -> bool {
     let Some(app) = super::apps::read(file) else {
         return false;
     };
+    let exec = match how {
+        Launch::Normal | Launch::Elevated => &app.exec,
+        Launch::Quick(at) => match app.actions.get(at) {
+            Some(action) => &action.exec,
+            None => return false,
+        },
+    };
     let entry = file.to_string_lossy();
-    let line = desktop::command_line(&app.exec, &app.name, app.icon.as_deref(), &entry);
+    let mut line = desktop::command_line(exec, &app.name, app.icon.as_deref(), &entry);
+    if app.terminal {
+        let Some(terminal) = terminal() else {
+            eprintln!("breve: no terminal to run {} in", app.name);
+            return false;
+        };
+        line = desktop::in_terminal(&terminal, line);
+    }
     let Some((program, args)) = line.split_first() else {
         return false;
     };
@@ -74,4 +90,20 @@ fn run_app(file: &Path) -> bool {
             false
         }
     }
+}
+
+/// `$TERMINAL`, else the first of the usual terminals on `PATH`.
+fn terminal() -> Option<String> {
+    if let Some(terminal) = std::env::var("TERMINAL")
+        .ok()
+        .filter(|name| !name.is_empty())
+    {
+        return Some(terminal);
+    }
+    let path = std::env::var_os("PATH")?;
+    let dirs: Vec<PathBuf> = std::env::split_paths(&path).collect();
+    desktop::TERMINALS
+        .into_iter()
+        .find(|name| dirs.iter().any(|dir| dir.join(name).is_file()))
+        .map(str::to_owned)
 }

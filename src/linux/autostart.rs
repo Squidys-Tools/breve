@@ -59,7 +59,7 @@ impl RegString<'_> {
     }
 }
 
-fn config_home() -> Option<PathBuf> {
+pub(crate) fn config_home() -> Option<PathBuf> {
     match std::env::var_os("XDG_CONFIG_HOME").filter(|dir| !dir.is_empty()) {
         Some(dir) => Some(PathBuf::from(dir)),
         None => std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")),

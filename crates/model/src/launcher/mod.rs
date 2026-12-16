@@ -6,6 +6,7 @@ pub mod cache;
 pub mod desktop;
 pub mod favorites;
 pub mod frecency;
+pub mod icon_theme;
 pub mod list;
 pub mod matcher;
 
@@ -34,6 +35,16 @@ impl Kind {
     }
 }
 
+/// How to open an app.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Launch {
+    Normal,
+    /// As administrator, where the system can elevate.
+    Elevated,
+    /// Its quick action at this place in its entry's `quick`.
+    Quick(usize),
+}
+
 /// One thing the launcher can open.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Entry {
@@ -46,4 +57,8 @@ pub struct Entry {
     /// The file a shortcut points at, when there is one: for Run as administrator, Open file
     /// location and Copy path. None for packaged apps and commands.
     pub path: Option<PathBuf>,
+    /// The names of the app's quick actions (a desktop entry's actions, such as New Private
+    /// Window), offered in its actions panel. Empty for the rest.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub quick: Vec<String>,
 }
