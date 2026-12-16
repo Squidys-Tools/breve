@@ -72,16 +72,10 @@ pub(super) fn height(lines: &[Line]) -> f32 {
 }
 
 /// The menu's lines; the ledge's and the stash's only while they hold files, the floating
-/// player's only with Now Playing (`player` is whether it is out), the launcher's while its kit
-/// is on, `kits` lines of the kits' after the clipboard, and the update check only in a build that
+/// player's only with Now Playing (`player` is whether it is out), `kits` lines of the kits' after
+/// the clipboard and the launcher, and the update check only in a build that
 /// updates and has no update waiting.
-pub(super) fn lines(
-    ledge: bool,
-    stash: bool,
-    player: Option<bool>,
-    kits: usize,
-    launcher: bool,
-) -> Vec<Line> {
+pub(super) fn lines(ledge: bool, stash: bool, player: Option<bool>, kits: usize) -> Vec<Line> {
     let mut lines = vec![Line::Header, Line::Gap];
     if ledge {
         lines.push(Line::Item(Item::Show));
@@ -91,9 +85,7 @@ pub(super) fn lines(
     }
     lines.extend(player.map(|out| Line::Item(Item::Player(out))));
     lines.push(Line::Item(Item::Clipboard));
-    if launcher {
-        lines.push(Line::Item(Item::Launcher));
-    }
+    lines.push(Line::Item(Item::Launcher));
     if cfg!(target_os = "linux") {
         lines.push(Line::Item(Item::Lock));
     }
@@ -120,7 +112,7 @@ mod tests {
 
     #[test]
     fn the_ledge_and_the_stash_are_listed_only_while_they_hold_files() {
-        let first = |ledge, stash| lines(ledge, stash, None, 0, false)[2..4].to_vec();
+        let first = |ledge, stash| lines(ledge, stash, None, 0)[2..4].to_vec();
         let (show, stash, clipboard) = (Item::Show, Item::Stash, Item::Clipboard);
         assert_eq!(first(false, false)[0], Line::Item(clipboard));
         assert_eq!(first(true, false), [show, clipboard].map(Line::Item));
