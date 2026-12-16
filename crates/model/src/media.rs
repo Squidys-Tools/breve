@@ -46,12 +46,35 @@ pub enum Status {
     Paused,
 }
 
-/// Which buttons the app currently accepts.
+/// Which buttons the app currently accepts, and where its shuffle and repeat are: `None` when
+/// it takes no such toggle, so the player leaves the button out.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Controls {
     pub previous: bool,
     pub play_pause: bool,
     pub next: bool,
+    pub shuffle: Option<bool>,
+    pub repeat: Option<Repeat>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Repeat {
+    #[default]
+    Off,
+    /// The whole album or playlist.
+    List,
+    Track,
+}
+
+impl Repeat {
+    /// What a press on the repeat button asks for, in Spotify's order: off, all, one.
+    pub fn next(self) -> Self {
+        match self {
+            Repeat::Off => Repeat::List,
+            Repeat::List => Repeat::Track,
+            Repeat::Track => Repeat::Off,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -244,6 +267,8 @@ mod tests {
         previous: true,
         play_pause: true,
         next: true,
+        shuffle: None,
+        repeat: None,
     };
 
     fn playback(status: Status) -> Event {
@@ -350,6 +375,31 @@ mod tests {
         };
         assert!(media.apply(event));
         assert_eq!(media.card().unwrap().controls, controls);
+
+        let shuffled = Controls {
+            shuffle: Some(true),
+            repeat: Some(Repeat::Off),
+            ..controls
+        };
+        let event = |controls| Event::Playback {
+            status: Status::Playing,
+            controls,
+            at: Instant::now(),
+        };
+        assert!(media.apply(event(shuffled)), "the app took shuffle");
+        let repeated = Controls {
+            repeat: Some(Repeat::Track),
+            ..shuffled
+        };
+        assert!(media.apply(event(repeated)), "and repeat one");
+        assert_eq!(media.card().unwrap().controls, repeated);
+    }
+
+    #[test]
+    fn repeat_steps_off_all_one_and_round() {
+        assert_eq!(Repeat::Off.next(), Repeat::List);
+        assert_eq!(Repeat::List.next(), Repeat::Track);
+        assert_eq!(Repeat::Track.next(), Repeat::Off);
     }
 
     #[test]

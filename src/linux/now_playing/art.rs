@@ -1,5 +1,6 @@
-//! A track's art, read from the file its MPRIS player names: the notch's small square, the
-//! expanded floating player's cover, and the colour the level bars take from it.
+//! A track's art, from the file or the https address its MPRIS player names (Spotify's is on
+//! its image CDN): the notch's small square, the expanded floating player's cover, and the
+//! colour the level bars take from it.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -7,6 +8,8 @@ use std::sync::Arc;
 use gpui::RenderImage;
 use image::imageops::FilterType;
 use image::{Frame, RgbaImage};
+
+use crate::os::http::{self, Response};
 
 /// A track's art, the larger cover the expanded floating player shows, and the colour Now
 /// Playing's bars take from it.
@@ -24,9 +27,24 @@ pub struct ArtSizes {
     pub cover: u32,
 }
 
+/// Cover art is a few hundred KB; a larger answer is no cover.
+const LIMIT: usize = 4 << 20;
+
 /// The art in the image file at `path`, at both sizes, decoded once.
 pub(super) fn read(path: &Path, sizes: ArtSizes) -> Option<Art> {
-    let decoded = image::open(path).ok()?.into_rgba8();
+    from(image::open(path).ok()?.into_rgba8(), sizes)
+}
+
+/// The art at an https `url`. Blocks, so call it from a thread of its own.
+pub(super) fn fetch(url: &str, sizes: ArtSizes) -> Option<Art> {
+    let (host, path) = model::download::split_url(url, "")?;
+    match http::get(host, path, LIMIT) {
+        Response::Body(body) => from(image::load_from_memory(&body).ok()?.into_rgba8(), sizes),
+        Response::Redirect(_) | Response::Missing | Response::Failed => None,
+    }
+}
+
+fn from(decoded: RgbaImage, sizes: ArtSizes) -> Option<Art> {
     let image = square(&decoded, sizes.art);
     let accent = model::levels::accent(image.as_raw());
     let cover = match square(&decoded, sizes.cover) {
