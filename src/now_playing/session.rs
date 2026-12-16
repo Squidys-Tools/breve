@@ -18,11 +18,12 @@ use windows::Media::Control::{
     GlobalSystemMediaTransportControlsSessionManager as Manager,
     GlobalSystemMediaTransportControlsSessionPlaybackStatus as PlaybackStatus,
 };
+use windows::Media::MediaPlaybackAutoRepeatMode as AutoRepeat;
 
 use crate::log::LogErr;
 use crate::now_playing::art::{self, Art, ArtSizes};
 use crate::os;
-use model::media::{Controls, Event, Status, Timeline, Track};
+use model::media::{Controls, Event, Repeat, Status, Timeline, Track};
 use model::sessions::{self, Sessions, Source};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,6 +31,8 @@ pub enum Button {
     Previous,
     PlayPause,
     Next,
+    Shuffle,
+    Repeat,
 }
 
 /// An event for the island and the floating player, with the track's art when the event is a
@@ -341,13 +344,7 @@ fn run(
             }
             (Wake::Timeline, Some(session)) => watch.report(timeline(&session)),
             (Wake::Press(button), Some(session)) => {
-                // Not waited on: the app reports the outcome as a playback event.
-                match button {
-                    Button::Previous => session.TrySkipPreviousAsync(),
-                    Button::PlayPause => session.TryTogglePlayPauseAsync(),
-                    Button::Next => session.TrySkipNextAsync(),
-                }
-                .log_err();
+                press_on(&session, button).log_err();
                 true
             }
             (Wake::Properties | Wake::Timeline | Wake::Press(_), None) => true,
@@ -357,6 +354,45 @@ fn run(
         }
     }
     Ok(())
+}
+
+/// Not waited on: the app reports the outcome as a playback event. Shuffle and repeat step on
+/// from where the app says they are now.
+fn press_on(session: &Session, button: Button) -> windows::core::Result<()> {
+    match button {
+        Button::Previous => session.TrySkipPreviousAsync()?,
+        Button::PlayPause => session.TryTogglePlayPauseAsync()?,
+        Button::Next => session.TrySkipNextAsync()?,
+        Button::Shuffle => {
+            let on = session
+                .GetPlaybackInfo()?
+                .IsShuffleActive()
+                .and_then(|active| active.Value());
+            let on = on.unwrap_or(false);
+            session.TryChangeShuffleActiveAsync(!on)?
+        }
+        Button::Repeat => {
+            let mode = session
+                .GetPlaybackInfo()?
+                .AutoRepeatMode()
+                .and_then(|mode| mode.Value());
+            let next = match mode.map(repeat_of).unwrap_or_default().next() {
+                Repeat::Off => AutoRepeat::None,
+                Repeat::List => AutoRepeat::List,
+                Repeat::Track => AutoRepeat::Track,
+            };
+            session.TryChangeAutoRepeatModeAsync(next)?
+        }
+    };
+    Ok(())
+}
+
+fn repeat_of(mode: AutoRepeat) -> Repeat {
+    match mode {
+        AutoRepeat::List => Repeat::List,
+        AutoRepeat::Track => Repeat::Track,
+        _ => Repeat::Off,
+    }
 }
 
 fn track(session: &Session, art_size: ArtSizes) -> (Track, Option<Art>) {
@@ -383,12 +419,23 @@ fn playback(session: &Session) -> Option<Event> {
     let status = status_of(info.PlaybackStatus())?;
     let controls = info.Controls().ok().map(|c| {
         let on = |b: windows::core::Result<bool>| b.unwrap_or(false);
+        // An app that takes the toggle may not say where it is yet: it reads as off.
+        let shuffle = on(c.IsShuffleEnabled()).then(|| {
+            let active = info.IsShuffleActive().and_then(|active| active.Value());
+            active.unwrap_or(false)
+        });
+        let repeat = on(c.IsRepeatEnabled()).then(|| {
+            let mode = info.AutoRepeatMode().and_then(|mode| mode.Value());
+            mode.map(repeat_of).unwrap_or_default()
+        });
         Controls {
             previous: on(c.IsPreviousEnabled()),
             play_pause: on(c.IsPlayPauseToggleEnabled())
                 || on(c.IsPlayEnabled())
                 || on(c.IsPauseEnabled()),
             next: on(c.IsNextEnabled()),
+            shuffle,
+            repeat,
         }
     });
     Some(Event::Playback {

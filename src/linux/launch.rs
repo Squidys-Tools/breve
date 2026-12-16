@@ -1,5 +1,5 @@
 //! Opening what the launcher lists: an app runs its desktop entry's `Exec` line, detached from
-//! breve; anything else opens with its default handler.
+//! breve, and its location opens in the file manager.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -9,31 +9,34 @@ use crate::os;
 use model::launcher::desktop;
 use model::launcher::{Entry, Kind};
 
-pub(crate) fn open(entry: &Entry) {
-    in_background(entry, |kind, path| match kind {
-        Kind::App => run_app(path),
-        Kind::Command => os::open_path(path),
-    });
-}
+/// The launcher runs apps as the user: there is no one elevation every desktop answers.
+pub const CAN_ELEVATE: bool = false;
 
-/// No elevation from the launcher on Linux: it opens as [`open`] does.
-pub(crate) fn open_as_admin(entry: &Entry) {
-    open(entry);
+/// Run the app. `elevated` is never asked for here, since [`CAN_ELEVATE`] is false.
+pub(crate) fn open(entry: &Entry, _elevated: bool) {
+    match entry.kind {
+        Kind::App => in_background(entry, run_app),
+        Kind::Command | Kind::Page => {
+            eprintln!(
+                "breve: the launcher's view opens its own commands: {}",
+                entry.id
+            );
+        }
+    }
 }
 
 pub(crate) fn open_location(entry: &Entry) {
-    in_background(entry, |_, path| os::show_in_folder(path));
+    in_background(entry, os::show_in_folder);
 }
 
-fn in_background(entry: &Entry, opener: fn(Kind, &Path) -> bool) {
+fn in_background(entry: &Entry, opener: fn(&Path) -> bool) {
     let Some(path) = entry.path.clone() else {
         return;
     };
-    let kind = entry.kind;
     let spawned = std::thread::Builder::new()
         .name("breve-launch".into())
         .spawn(move || {
-            if !opener(kind, &path) {
+            if !opener(&path) {
                 eprintln!("breve: could not open {}", path.display());
             }
         });
@@ -44,7 +47,7 @@ fn in_background(entry: &Entry, opener: fn(Kind, &Path) -> bool) {
 
 /// Run the app `file` describes, and wait for it on this thread so it leaves no zombie.
 fn run_app(file: &Path) -> bool {
-    let Some(app) = os::apps::read(file) else {
+    let Some(app) = super::apps::read(file) else {
         return false;
     };
     let entry = file.to_string_lossy();

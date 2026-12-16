@@ -112,11 +112,10 @@ impl Command {
             // The menu leaves *Show stash* out when it is empty: an empty stash would stay up.
             Command::Tray(TrayEvent::ShowStash) if tray::stash_count() == 0 => {}
             Command::Tray(event) => island.on_tray(event, cx),
-            Command::Launcher if island.kits.is_on("launcher") => {
+            Command::Launcher => {
                 let previous = os::foreground_window().0 as usize;
                 cx.defer(move |cx| crate::launcher::palette::show(cx, previous));
             }
-            Command::Launcher => log("launcher command ignored: its kit is off"),
             Command::Emoji if island.kits.is_on("emoji") => {
                 let previous = os::foreground_window().0 as usize;
                 cx.defer(move |cx| crate::launcher::palette::show_emoji(cx, previous));

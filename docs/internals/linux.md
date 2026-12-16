@@ -38,6 +38,8 @@ Win32, and the decisions that follow from it.
   shared media session of Windows with the MPRIS players on the session bus. MPRIS names no current
   player, so the same rules that pick among Windows sessions pick one playing, then paused. Players
   send `Position` only on a seek, so the timeline is read again on each change and runs on from there.
+  Art at an https address (Spotify's) is fetched on a thread of its own and sent with its track again
+  when it comes, if that track still shows; the last one fetched is kept, since an album's tracks share it.
 - **The clipboard is watched over a connection of breve's own.** Wayland gives the clipboard only to the
   focused window, which the island never is. `wlr-data-control` gives it to a client without focus, so
   `src/linux/clipboard.rs` binds it on its own connection and thread, apart from GPUI's. That connection also
@@ -55,7 +57,8 @@ Win32, and the decisions that follow from it.
   no such portal; there a binding of its own runs `breve --do clipboard`, which the inbox, a Unix socket per
   exe in the runtime folder, hands to the running breve. The same socket makes a second launch show the
   first instead of starting another. The launcher's Alt+Space is asked for the same way, in a portal session of its own,
-  the first time its kit turns on; turning the kit off only stops answering, since the portal can't unbind.
+  the first time breve starts; a kit's shortcut the first time the kit turns on, and turning the kit off only
+  stops answering, since the portal can't unbind.
 - **The HUDs follow the system, not the keys.** Wayland gives no app the keyboard outside its windows, so the
   volume HUD shows each change of the default output that `pactl subscribe` reports, whatever made it, and the
   lock keys show nothing. Battery, power profile and Bluetooth come from UPower, power-profiles-daemon and

@@ -3,7 +3,7 @@
 
 use gpui::{Context, KeyDownEvent, Window};
 
-use super::palette::Palette;
+use super::palette::{Page, Palette};
 
 impl Palette {
     pub(super) fn on_key(
@@ -15,8 +15,9 @@ impl Palette {
         if self.folding {
             return;
         }
-        if self.emoji.is_some() {
-            return self.on_emoji_key(event, window, cx);
+        match self.page {
+            Page::List => {}
+            Page::Emoji(_) => return self.on_emoji_key(event, window, cx),
         }
         if self.panel.is_some() {
             return self.on_panel_key(event, window, cx);

@@ -11,34 +11,24 @@ use crate::log::LogErr;
 use crate::os;
 use model::launcher::{Entry, Kind};
 
-/// Open the app as a click in the Start menu does, and let it take the foreground.
-pub(crate) fn open(entry: &Entry) {
-    if !app(entry) {
-        return;
-    }
-    allow_foreground();
-    let id = entry.id.clone();
-    let name = entry.name.clone();
-    spawn(format!("open {name}"), move || {
-        execute(Target::App(id), Verb::Open, &name);
-    });
-}
+/// Windows can open an app elevated, through UAC.
+pub const CAN_ELEVATE: bool = true;
 
-/// The same, elevated (UAC prompt). Uses the shortcut's target `path` when there is one,
-/// else the AppsFolder item.
-pub(crate) fn open_as_admin(entry: &Entry) {
+/// Open the app as a click in the Start menu does, and let it take the foreground. `elevated`
+/// opens it as administrator: the shortcut's target `path` when there is one, else the
+/// AppsFolder item.
+pub(crate) fn open(entry: &Entry, elevated: bool) {
     if !app(entry) {
         return;
     }
     allow_foreground();
-    let target = match entry.path.clone() {
-        Some(path) => Target::File(path),
-        None => Target::App(entry.id.clone()),
+    let (target, verb) = match (elevated, entry.path.clone()) {
+        (true, Some(path)) => (Target::File(path), Verb::RunAs),
+        (true, None) => (Target::App(entry.id.clone()), Verb::RunAs),
+        (false, _) => (Target::App(entry.id.clone()), Verb::Open),
     };
     let name = entry.name.clone();
-    spawn(format!("open {name} as administrator"), move || {
-        execute(target, Verb::RunAs, &name);
-    });
+    spawn(format!("open {name}"), move || execute(target, verb, &name));
 }
 
 /// Explorer at the shortcut's target, selected. Does nothing without a path.
@@ -58,7 +48,7 @@ pub(crate) fn open_location(entry: &Entry) {
 fn app(entry: &Entry) -> bool {
     match entry.kind {
         Kind::App => true,
-        Kind::Command => {
+        Kind::Command | Kind::Page => {
             eprintln!(
                 "breve: the launcher's view opens its own commands: {}",
                 entry.id
