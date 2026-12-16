@@ -7,9 +7,14 @@ mod engine;
 mod lists;
 mod money;
 mod phrase;
+pub mod rates;
 mod spans;
 
+use std::sync::Arc;
+
 use fend_core::Context;
+
+use rates::Rates;
 
 pub use phrase::{Currency, currency};
 
@@ -68,14 +73,31 @@ impl Default for Options {
 pub struct Calculator {
     context: Context,
     options: Options,
+    rates: Option<Arc<Rates>>,
 }
 
 impl Calculator {
     pub fn new(options: Options) -> Calculator {
-        Calculator {
-            context: engine::context(options.pixels_per_inch, options.rem_pixels),
+        Calculator::with_rates(options, None)
+    }
+
+    /// A calculator that converts currencies and crypto at `rates`.
+    pub fn with_rates(options: Options, rates: Option<Arc<Rates>>) -> Calculator {
+        let mut calculator = Calculator {
+            context: Context::new(),
             options,
+            rates,
+        };
+        calculator.context = calculator.build(options.pixels_per_inch);
+        calculator
+    }
+
+    fn build(&self, pixels_per_inch: f64) -> Context {
+        let mut context = engine::context(pixels_per_inch, self.options.rem_pixels);
+        if let Some(rates) = &self.rates {
+            rates::attach(&mut context, rates);
         }
+        context
     }
 
     /// The answer to `query`, or None where it isn't a calculation: no digits, nothing fend
@@ -85,7 +107,14 @@ impl Calculator {
         if !query.chars().any(|character| character.is_ascii_digit()) {
             return None;
         }
-        let (bare, currency) = currency(query);
+        let rated = self
+            .rates
+            .as_deref()
+            .filter(|rates| rates::mentions(query, Some(rates)));
+        let (bare, currency) = match rated {
+            Some(_) => (rates::spell(query), None),
+            None => currency(query),
+        };
         let (bare, context) = self.with_pixels(&bare);
         let context = context.as_ref().unwrap_or(&self.context);
         let worked = money::work(&bare, context)
@@ -95,6 +124,14 @@ impl Calculator {
         if same(&worked.value, query) || worked.value.is_empty() {
             return None;
         }
+        let worked = match rated {
+            Some(rates) if rates::is_currency(worked.value.split_once(' ')?.1, rates) => Worked {
+                value: rates::to_cents(&worked.value).unwrap_or(worked.value),
+                approximate: false,
+                detail: Some(format!("Rates from {}", rates.date)),
+            },
+            Some(_) | None => worked,
+        };
         let grouped = !phrase::asks_for_base(query);
         let worked = Worked {
             value: scientific(&worked.value).unwrap_or(worked.value),
@@ -143,10 +180,7 @@ impl Calculator {
             .and_then(|number| number.trim().parse::<f64>().ok())
             .filter(|number| *number > 0.0);
         match number {
-            Some(pixels_per_inch) => (
-                query[..at].to_string(),
-                Some(engine::context(pixels_per_inch, self.options.rem_pixels)),
-            ),
+            Some(pixels_per_inch) => (query[..at].to_string(), Some(self.build(pixels_per_inch))),
             None => (query.to_string(), None),
         }
     }
@@ -197,8 +231,12 @@ pub fn group(text: &str) -> String {
         let digits = &characters[at..end];
         let fraction =
             at > 0 && (characters[at - 1] == '.' || characters[at - 1].is_alphanumeric());
+        let date = characters
+            .get(end)
+            .is_some_and(|next| matches!(next, '-' | ':' | '/'));
         for (index, digit) in digits.iter().enumerate() {
             if !fraction
+                && !date
                 && digits.len() >= 4
                 && index > 0
                 && (digits.len() - index).is_multiple_of(3)
@@ -278,6 +316,7 @@ mod tests {
         assert_eq!(group("0.0000001"), "0.0000001");
         assert_eq!(group("-1234"), "-1,234");
         assert_eq!(group("1 3/4"), "1 3/4");
+        assert_eq!(group("Rates from 2026-12-15"), "Rates from 2026-12-15");
     }
 
     #[test]
