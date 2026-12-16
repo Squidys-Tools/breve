@@ -1,14 +1,14 @@
-//! The switcher's panel. DWM draws each thumbnail into the window inside its card's box, and may
-//! draw it under GPUI's drawing rather than over it, so the panel's tint is laid in pieces
-//! around the thumbnails (`model::switcher::fill`) and nothing of GPUI's covers one: the ring
-//! goes round the chosen box, and each card's icon, name and close button sit in the row under it.
+//! The switcher's panel: the frame's glass, and a card per window holding its thumbnail and
+//! title. DWM draws each thumbnail into the window and may draw it under GPUI's drawing rather
+//! than over it, so the glass and the cards are laid in pieces around the thumbnails
+//! (`model::switcher::fill`) and nothing of GPUI's covers one.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 
 use gpui::{
-    AnyElement, Context, FontWeight, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point,
-    Render, ScrollEvent, Window, div, img, prelude::*, px, rgba,
+    AnyElement, Background, Context, FontWeight, MouseButton, MouseDownEvent, MouseMoveEvent,
+    Pixels, Point, Render, ScrollEvent, Window, div, img, prelude::*, px, rgba,
 };
 
 use super::Program;
@@ -19,16 +19,16 @@ use crate::os::switcher::{self as os_switcher, Thumbs, Window as Shown};
 use model::float::Rect;
 use model::switcher::{Grid, Heard, ROWS, Sizes, fill, fit};
 
-/// The panel's tint over the glass, and the chosen card's ring.
-const TINT: u32 = 0x18181ecc;
+/// The cards over the glass, the chosen card, and the chosen card's ring.
+const CARD: u32 = 0xffffff0d;
+const CHOSEN: u32 = 0xffffff1f;
 const RING: u32 = 0x4d8dffff;
 const TEXT: u32 = 0xffffffe0;
 const DIM: u32 = 0xffffff70;
-/// A minimized window's card.
-const CARD: u32 = 0xffffff0f;
-/// The ring's width and its gap from the thumbnail's box, logical pixels.
-const RING_WIDTH: f32 = 2.5;
-const RING_GAP: f32 = 3.0;
+/// A card's corners, and the ring's width and its gap from the card, logical pixels.
+const CARD_RADIUS: f32 = 14.0;
+const RING_WIDTH: f32 = 2.0;
+const RING_GAP: f32 = 2.0;
 
 pub(crate) struct View {
     frame: Frame,
@@ -146,9 +146,8 @@ impl View {
         );
         self.grid.in_view().find(|&at| {
             self.grid.slot(at).is_some_and(|(column, row)| {
-                let cell = self.sizes.cell(column, row);
-                let bottom = cell.bottom + self.sizes.label;
-                (cell.left..cell.right).contains(&x) && (cell.top..bottom).contains(&y)
+                let card = self.sizes.card(column, row);
+                (card.left..card.right).contains(&x) && (card.top..card.bottom).contains(&y)
             })
         })
     }
@@ -202,41 +201,60 @@ impl View {
         px(v as f32 / self.scale)
     }
 
-    /// The tint around the thumbnails' boxes, round at the panel's corners.
-    fn tint(&self, size: (i32, i32), holes: &[Rect]) -> Vec<AnyElement> {
-        let radius = self.logical(self.sizes.radius);
-        fill(size, holes)
+    /// `area` covered around `holes` by pieces painted with `paint`, round at `area`'s corners.
+    fn pieces(
+        &self,
+        area: Rect,
+        holes: &[Rect],
+        radius: Pixels,
+        paint: impl Fn(Rect) -> Background,
+    ) -> Vec<AnyElement> {
+        let size = (area.right - area.left, area.bottom - area.top);
+        let shift = |rect: &Rect, by: i32, down: i32| Rect {
+            left: rect.left + by,
+            top: rect.top + down,
+            right: rect.right + by,
+            bottom: rect.bottom + down,
+        };
+        let inside: Vec<Rect> = (holes.iter())
+            .map(|hole| shift(hole, -area.left, -area.top))
+            .collect();
+        fill(size, &inside)
             .into_iter()
             .map(|piece| {
+                let at = shift(&piece, area.left, area.top);
                 let mut part = div()
                     .absolute()
-                    .left(self.logical(piece.left))
-                    .top(self.logical(piece.top))
-                    .w(self.logical(piece.right - piece.left))
-                    .h(self.logical(piece.bottom - piece.top))
-                    .bg(rgba(TINT));
+                    .left(self.logical(at.left))
+                    .top(self.logical(at.top))
+                    .w(self.logical(at.right - at.left))
+                    .h(self.logical(at.bottom - at.top))
+                    .bg(paint(at));
+                let (left, right) = (piece.left == 0, piece.right == size.0);
                 if piece.top == 0 {
-                    part = part.rounded_tl(radius).rounded_tr(radius);
+                    part = part.when(left, |part| part.rounded_tl(radius));
+                    part = part.when(right, |part| part.rounded_tr(radius));
                 }
                 if piece.bottom == size.1 {
-                    part = part.rounded_bl(radius).rounded_br(radius);
+                    part = part.when(left, |part| part.rounded_bl(radius));
+                    part = part.when(right, |part| part.rounded_br(radius));
                 }
                 part.into_any_element()
             })
             .collect()
     }
 
-    fn ring(&self, cell: Rect) -> AnyElement {
+    fn ring(&self, card: Rect) -> AnyElement {
         let out = RING_WIDTH + RING_GAP;
         div()
             .absolute()
-            .left(self.logical(cell.left) - px(out))
-            .top(self.logical(cell.top) - px(out))
-            .w(self.logical(cell.right - cell.left) + px(2.0 * out))
-            .h(self.logical(cell.bottom - cell.top) + px(2.0 * out))
+            .left(self.logical(card.left) - px(out))
+            .top(self.logical(card.top) - px(out))
+            .w(self.logical(card.right - card.left) + px(2.0 * out))
+            .h(self.logical(card.bottom - card.top) + px(2.0 * out))
             .border(px(RING_WIDTH))
             .border_color(rgba(RING))
-            .rounded(px(10.0 + out))
+            .rounded(px(CARD_RADIUS + out))
             .into_any_element()
     }
 
@@ -257,8 +275,6 @@ impl View {
                 .top(self.logical(cell.top))
                 .w(self.logical(cell.right - cell.left))
                 .h(self.logical(cell.bottom - cell.top))
-                .rounded(px(8.0))
-                .bg(rgba(CARD))
                 .flex()
                 .items_center()
                 .justify_center()
@@ -374,25 +390,51 @@ impl Render for View {
             cx,
         );
         let chosen = self.grid.chosen();
-        let cards: Vec<(usize, Rect)> = (self.grid.in_view())
+        let cards: Vec<(usize, Rect, Rect)> = (self.grid.in_view())
             .filter_map(|at| {
                 let (column, row) = self.grid.slot(at)?;
-                Some((at, self.sizes.cell(column, row)))
+                Some((
+                    at,
+                    self.sizes.card(column, row),
+                    self.sizes.cell(column, row),
+                ))
             })
             .collect();
-        let holes: Vec<Rect> = (cards.iter())
-            .filter_map(|(at, _)| self.placed.get(&self.windows[*at].id).copied())
+        let thumbnail = |at: usize| self.placed.get(&self.windows[at].id).copied();
+        let holes: Vec<Rect> = cards.iter().filter_map(|&(at, ..)| thumbnail(at)).collect();
+        let whole = Rect {
+            left: 0,
+            top: 0,
+            right: size.0,
+            bottom: size.1,
+        };
+        let height = size.1 as f32 / self.scale;
+        let panel = self.pieces(
+            whole,
+            &holes,
+            px(self.frame.float_radius(height)),
+            |piece| {
+                let (top, bottom) = (piece.top as f32, piece.bottom as f32);
+                (self.frame).glaze(height, top / self.scale, bottom / self.scale)
+            },
+        );
+        let surfaces: Vec<AnyElement> = (cards.iter())
+            .flat_map(|&(at, card, _)| {
+                let fill = if Some(at) == chosen { CHOSEN } else { CARD };
+                let hole: Vec<Rect> = thumbnail(at).into_iter().collect();
+                self.pieces(card, &hole, px(CARD_RADIUS), |_| rgba(fill).into())
+            })
             .collect();
-        let tint = self.tint(size, &holes);
         let ring = (cards.iter())
-            .find(|(at, _)| Some(*at) == chosen)
-            .map(|(_, cell)| self.ring(*cell));
+            .find(|(at, ..)| Some(*at) == chosen)
+            .map(|(_, card, _)| self.ring(*card));
         let stand_ins: Vec<AnyElement> = (cards.iter())
-            .filter_map(|&(at, cell)| self.stand_in(at, cell))
+            .filter_map(|&(at, _, cell)| self.stand_in(at, cell))
             .collect();
         let labels: Vec<AnyElement> = (cards.iter())
-            .map(|&(at, cell)| self.label(at, cell, Some(at) == chosen, cx))
+            .map(|&(at, _, cell)| self.label(at, cell, Some(at) == chosen, cx))
             .collect();
+        let rim = self.frame.rim((size.0 as f32 / self.scale, height));
         div()
             .id("switcher")
             .relative()
@@ -402,10 +444,12 @@ impl Render for View {
             .on_mouse_down(MouseButton::Left, cx.listener(Self::clicked))
             .on_mouse_down(MouseButton::Middle, cx.listener(Self::middle_clicked))
             .on_scroll(cx.listener(Self::scrolled))
-            .children(tint)
+            .children(panel)
+            .children(surfaces)
             .children(ring)
             .children(stand_ins)
             .children(labels)
             .children(self.scrollbar(size.1))
+            .children(rim)
     }
 }

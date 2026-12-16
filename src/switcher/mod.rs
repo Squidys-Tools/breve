@@ -112,7 +112,6 @@ fn open(back: bool, cx: &mut App) {
             if let Some(hwnd) = hwnd {
                 os::bring_to_front(hwnd);
             }
-            let frame = frame.with_radius(sizes.radius as f32 / scale);
             View::new(hwnd, frame, windows, grid, sizes, scale, programs, cx)
         },
     );

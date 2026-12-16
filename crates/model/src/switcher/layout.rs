@@ -1,5 +1,5 @@
-//! The panel's geometry in physical pixels: its size for a grid, each card's box, a thumbnail
-//! fitted in its box, and the tint laid around the boxes.
+//! The panel's geometry in physical pixels: its size for a grid, each card and its thumbnail's
+//! box, a thumbnail fitted in its box, and the fill laid around the thumbnails.
 
 use crate::float::Rect;
 
@@ -7,21 +7,22 @@ use crate::float::Rect;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Sizes {
     /// A card's thumbnail box.
-    pub card: (i32, i32),
-    /// Between cards across, and between a card's title and the next row.
+    pub thumb: (i32, i32),
+    /// Between the cards, across and down.
     pub gap: (i32, i32),
-    /// Around the grid, and the room under each thumbnail for its title.
+    /// Around the grid.
     pub pad: i32,
+    /// Between a card's edge and its thumbnail, and the room under the thumbnail for its title.
+    pub inset: i32,
     pub label: i32,
-    /// The panel's corners, no larger than `pad` so the corners stay clear of the cards.
-    pub radius: i32,
 }
 
-/// The cards' size at 100%, logical pixels; a screen too small for it gets smaller cards.
-const CARD: (f32, f32) = (224.0, 140.0);
-const GAP: (f32, f32) = (18.0, 6.0);
-const PAD: f32 = 20.0;
-const LABEL: f32 = 36.0;
+/// The thumbnails' size at 100%, logical pixels; a screen too small for it gets smaller cards.
+const THUMB: (f32, f32) = (224.0, 140.0);
+const GAP: (f32, f32) = (10.0, 10.0);
+const PAD: f32 = 18.0;
+const INSET: f32 = 8.0;
+const LABEL: f32 = 34.0;
 /// The share of the work area the panel may cover at most.
 const MOST: f32 = 0.9;
 
@@ -32,11 +33,11 @@ impl Sizes {
         let at = |factor: f32| {
             let px = |v: f32| (v * scale * factor).round() as i32;
             Self {
-                card: (px(CARD.0), px(CARD.1)),
+                thumb: (px(THUMB.0), px(THUMB.1)),
                 gap: (px(GAP.0), px(GAP.1)),
                 pad: px(PAD),
+                inset: px(INSET),
                 label: px(LABEL),
-                radius: px(PAD),
             }
         };
         let whole = at(1.0);
@@ -46,24 +47,46 @@ impl Sizes {
         if factor < 1.0 { at(factor) } else { whole }
     }
 
-    /// The panel for a grid of `columns` by `rows` in view.
-    pub fn panel(&self, columns: usize, rows: usize) -> (i32, i32) {
-        let (columns, rows) = (columns.max(1) as i32, rows.max(1) as i32);
+    /// A card's size: its thumbnail inset on three sides, its title under it.
+    fn card_size(&self) -> (i32, i32) {
         (
-            2 * self.pad + columns * self.card.0 + (columns - 1) * self.gap.0,
-            2 * self.pad + rows * (self.card.1 + self.label) + (rows - 1) * self.gap.1,
+            self.thumb.0 + 2 * self.inset,
+            self.inset + self.thumb.1 + self.label,
         )
     }
 
-    /// The thumbnail box at `column` and `row` in view, from the panel's top left.
-    pub fn cell(&self, column: usize, row: usize) -> Rect {
-        let left = self.pad + column as i32 * (self.card.0 + self.gap.0);
-        let top = self.pad + row as i32 * (self.card.1 + self.label + self.gap.1);
+    /// The panel for a grid of `columns` by `rows` in view.
+    pub fn panel(&self, columns: usize, rows: usize) -> (i32, i32) {
+        let (columns, rows) = (columns.max(1) as i32, rows.max(1) as i32);
+        let card = self.card_size();
+        (
+            2 * self.pad + columns * card.0 + (columns - 1) * self.gap.0,
+            2 * self.pad + rows * card.1 + (rows - 1) * self.gap.1,
+        )
+    }
+
+    /// The card at `column` and `row` in view, from the panel's top left.
+    pub fn card(&self, column: usize, row: usize) -> Rect {
+        let (width, height) = self.card_size();
+        let left = self.pad + column as i32 * (width + self.gap.0);
+        let top = self.pad + row as i32 * (height + self.gap.1);
         Rect {
             left,
             top,
-            right: left + self.card.0,
-            bottom: top + self.card.1,
+            right: left + width,
+            bottom: top + height,
+        }
+    }
+
+    /// The thumbnail box in the card at `column` and `row`.
+    pub fn cell(&self, column: usize, row: usize) -> Rect {
+        let card = self.card(column, row);
+        let (left, top) = (card.left + self.inset, card.top + self.inset);
+        Rect {
+            left,
+            top,
+            right: left + self.thumb.0,
+            bottom: top + self.thumb.1,
         }
     }
 }
@@ -132,17 +155,17 @@ mod tests {
     #[test]
     fn the_panel_fits_its_grid() {
         let sizes = Sizes::new(1.0, 4, 3, (1920, 1040));
-        assert_eq!(sizes.card, (224, 140));
+        assert_eq!(sizes.thumb, (224, 140));
         let (width, height) = sizes.panel(4, 3);
-        assert_eq!(width, 2 * 20 + 4 * 224 + 3 * 18);
-        assert_eq!(height, 2 * 20 + 3 * (140 + 36) + 2 * 6);
+        assert_eq!(width, 2 * 18 + 4 * (224 + 16) + 3 * 10);
+        assert_eq!(height, 2 * 18 + 3 * (8 + 140 + 34) + 2 * 10);
+        let card = sizes.card(1, 2);
+        assert_eq!((card.left, card.top), (18 + 240 + 10, 18 + 2 * (182 + 10)));
         let cell = sizes.cell(1, 2);
-        assert_eq!(
-            (cell.left, cell.top),
-            (20 + 224 + 18, 20 + 2 * (140 + 36 + 6))
-        );
+        assert_eq!((cell.left, cell.top), (card.left + 8, card.top + 8));
+        assert_eq!(cell.bottom + 34, card.bottom);
         // At 150% everything is half as large again.
-        assert_eq!(Sizes::new(1.5, 4, 3, (2880, 1560)).card, (336, 210));
+        assert_eq!(Sizes::new(1.5, 4, 3, (2880, 1560)).thumb, (336, 210));
     }
 
     #[test]
@@ -150,7 +173,7 @@ mod tests {
         let sizes = Sizes::new(1.0, 4, 3, (1024, 560));
         let (width, height) = sizes.panel(4, 3);
         assert!(width <= 1024 && height as f32 <= 560.0 * MOST + 1.0);
-        assert!(sizes.card.0 < 224);
+        assert!(sizes.thumb.0 < 224);
     }
 
     #[test]

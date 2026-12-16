@@ -1,8 +1,8 @@
 //! Painting a frame: the glass fill, the ears and rim, and the page capsule under the notch.
 
 use gpui::{
-    AnyElement, Background, Div, ExternalPaths, Pixels, Size, canvas, div, linear_color_stop,
-    linear_gradient, point, prelude::*, px, rgb, rgba,
+    AnyElement, Background, Div, ExternalPaths, Pixels, Point, Size, Window, canvas, div,
+    linear_color_stop, linear_gradient, point, prelude::*, px, rgb, rgba,
 };
 
 use crate::os;
@@ -84,16 +84,9 @@ impl Frame {
                 linear_color_stop(rgba(bottom), 1.0),
             )
         };
-        let fill = match look {
-            Glass::Blur | Glass::HostBlur | Glass::Tint if self.even => rgba(self.floor).into(),
-            Glass::Blur | Glass::HostBlur if self.lensed && self.is_floating() => {
-                edge_fill(FLOATING_LENS_FLOOR)
-            }
-            Glass::Blur | Glass::HostBlur if self.lensed => edge_fill(LENS_FLOOR),
-            Glass::Blur | Glass::HostBlur | Glass::Tint => edge_fill(self.floor),
-            Glass::Acrylic => edge_fill(0x00000000),
-            Glass::Solid => black.into(),
-            Glass::Clear => rgba(0x00000000).into(),
+        let fill = match self.shade() {
+            Shade::Even(fill) => fill,
+            Shade::Edge(floor) => edge_fill(floor),
         };
         let (body, radius) = if self.is_floating() {
             let radius = self.float_radius(h);
@@ -147,25 +140,7 @@ impl Frame {
                     }
                 }
                 if rim {
-                    // The stroke is centred on the path: half a pixel in keeps it whole.
-                    let (l, r, b) = (slot + 0.5, width - slot - 0.5, h - 0.5);
-                    let c = radius.min((b - rim_from).max(0.0));
-                    let k = 0.45;
-                    let mut path = gpui::PathBuilder::stroke(px(1.0));
-                    path.move_to(p(l, rim_from));
-                    path.line_to(p(l, b - c));
-                    path.cubic_bezier_to(p(l + c, b), p(l, b - c * k), p(l + c * k, b));
-                    path.line_to(p(r - c, b));
-                    path.cubic_bezier_to(p(r, b - c), p(r - c * k, b), p(r, b - c * k));
-                    path.line_to(p(r, rim_from));
-                    if let Ok(path) = path.build() {
-                        let glow = linear_gradient(
-                            180.0,
-                            linear_color_stop(rgba(RIM & 0xffffff00), 0.0),
-                            linear_color_stop(rgba(RIM), 1.0),
-                        );
-                        window.paint_path(path, glow);
-                    }
+                    paint_rim(window, o, (slot, width - slot), (rim_from, h), radius);
                 }
             },
         )
@@ -210,5 +185,106 @@ impl Frame {
             body.into_any_element(),
             shapes.into_any_element(),
         ]
+    }
+
+    /// The floating body's fill from `top` to `bottom` of a body `height` tall (logical pixels),
+    /// as [`Frame::draw`] paints it whole: for a window that paints its body in pieces.
+    pub fn glaze(&self, height: f32, top: f32, bottom: f32) -> Background {
+        match self.shade() {
+            Shade::Even(fill) => fill,
+            Shade::Edge(floor) => {
+                let knee = (height * BLACK_UNTIL).max(PEEK.1).min(height);
+                let at = |y: f32| {
+                    let share = if height > knee {
+                        ((y - knee) / (height - knee)).clamp(0.0, 1.0)
+                    } else {
+                        0.0
+                    };
+                    let alpha = 255.0 - share * (255.0 - (floor & 0xff) as f32);
+                    rgba((floor & 0xffffff00) | alpha.round() as u32)
+                };
+                let span = (bottom - top).max(1.0);
+                linear_gradient(
+                    180.0,
+                    linear_color_stop(at(top.max(knee)), ((knee - top) / span).clamp(0.0, 1.0)),
+                    linear_color_stop(at(bottom), 1.0),
+                )
+            }
+        }
+    }
+
+    /// The rim [`Frame::draw`] gives a floating body of `size`, for a window that paints its
+    /// body itself.
+    pub fn rim(&self, size: (f32, f32)) -> Option<AnyElement> {
+        if self.look() == Glass::Solid {
+            return None;
+        }
+        let (width, height) = size;
+        let from = (height * BLACK_UNTIL).max(PEEK.1).min(height);
+        let radius = self.float_radius(height);
+        let rim = canvas(
+            |_, _, _| {},
+            move |bounds, (), window, _| {
+                paint_rim(window, bounds.origin, (0.0, width), (from, height), radius);
+            },
+        )
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full();
+        Some(rim.into_any_element())
+    }
+
+    fn shade(&self) -> Shade {
+        match self.look() {
+            Glass::Blur | Glass::HostBlur | Glass::Tint if self.even => {
+                Shade::Even(rgba(self.floor).into())
+            }
+            Glass::Blur | Glass::HostBlur if self.lensed && self.is_floating() => {
+                Shade::Edge(FLOATING_LENS_FLOOR)
+            }
+            Glass::Blur | Glass::HostBlur if self.lensed => Shade::Edge(LENS_FLOOR),
+            Glass::Blur | Glass::HostBlur | Glass::Tint => Shade::Edge(self.floor),
+            Glass::Acrylic => Shade::Edge(0x00000000),
+            Glass::Solid => Shade::Even(rgba(0x000000ff).into()),
+            Glass::Clear => Shade::Even(rgba(0x00000000).into()),
+        }
+    }
+}
+
+/// How a body is filled: evenly, or black at the top giving way to glass of this floor.
+enum Shade {
+    Even(Background),
+    Edge(u32),
+}
+
+/// The rim along a body's sides from `rows.0` and round its bottom at `rows.1`, between `across`.
+fn paint_rim(
+    window: &mut Window,
+    origin: Point<Pixels>,
+    across: (f32, f32),
+    rows: (f32, f32),
+    radius: f32,
+) {
+    let p = |x: f32, y: f32| point(origin.x + px(x), origin.y + px(y));
+    // The stroke is centred on the path: half a pixel in keeps it whole.
+    let (l, r, b) = (across.0 + 0.5, across.1 - 0.5, rows.1 - 0.5);
+    let from = rows.0;
+    let c = radius.min((b - from).max(0.0));
+    let k = 0.45;
+    let mut path = gpui::PathBuilder::stroke(px(1.0));
+    path.move_to(p(l, from));
+    path.line_to(p(l, b - c));
+    path.cubic_bezier_to(p(l + c, b), p(l, b - c * k), p(l + c * k, b));
+    path.line_to(p(r - c, b));
+    path.cubic_bezier_to(p(r, b - c), p(r - c * k, b), p(r, b - c * k));
+    path.line_to(p(r, from));
+    if let Ok(path) = path.build() {
+        let glow = linear_gradient(
+            180.0,
+            linear_color_stop(rgba(RIM & 0xffffff00), 0.0),
+            linear_color_stop(rgba(RIM), 1.0),
+        );
+        window.paint_path(path, glow);
     }
 }

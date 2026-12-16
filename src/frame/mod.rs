@@ -257,7 +257,7 @@ impl Frame {
         (notch, strip)
     }
 
-    fn float_radius(&self, height: f32) -> f32 {
+    pub fn float_radius(&self, height: f32) -> f32 {
         if self.look() == Glass::Acrylic {
             DWM_RADIUS
         } else {

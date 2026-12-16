@@ -15,9 +15,10 @@ Decisions behind the [window switcher](../user/switcher.md).
   `AttachThreadInput` to the front window's thread for the moment of the switch.
 - **The thumbnails are DWM's** (`DwmRegisterThumbnail`), live and drawn by the compositor, so breve copies no
   pixels and an open panel costs nothing per frame. Whether DWM draws them above or below GPUI's DirectComposition
-  content is not documented, so the panel paints nothing over a thumbnail: the tint is laid in pieces around them
-  (`model::switcher::fill`), the ring sits outside the card and each label is in the row beneath it. A minimized
-  window has no picture worth showing, so it gets its app's icon on a card instead of a thumbnail.
+  content is not documented, so the panel paints nothing over a thumbnail: the frame's glass
+  (`Frame::glaze`, the same fill `Frame::draw` paints whole) and each card are laid in pieces around them
+  (`model::switcher::fill`), and the ring sits outside the card. A minimized window has no picture worth
+  showing, so its card holds its app's icon instead of a thumbnail.
 - **The window list follows Windows' own Alt+Tab** (Raymond Chen's rule): visible, titled, not a tool window
   unless it asks for the taskbar, not cloaked (other virtual desktops, suspended UWP frames), and the last active
   popup of its owner. `EnumWindows` already returns them in Z order, which is most recent first.
