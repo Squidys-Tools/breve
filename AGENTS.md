@@ -184,6 +184,8 @@ Rules for new and touched code. Don't sweep old code to match.
 - To see a GPUI window's real shape and transparency on Linux, run it in a headless Sway
   (`WLR_BACKENDS=headless WLR_RENDERER=pixman`) and capture with `grim`; Xvfb without a compositor draws
   transparent areas black.
+  Without a GPU, wgpu needs a software Vulkan: install `mesa-vulkan-drivers` and set
+  `VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json`, or breve fails with "Failed to create surface".
 
 ## Pull requests
 
