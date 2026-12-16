@@ -30,12 +30,11 @@ use gpui::{
 
 use crate::booking::Booking;
 use crate::frame::Glass;
-use crate::icons::Icon;
 use crate::now_playing::art::ArtSizes;
 use crate::now_playing::bars::Bars;
 use crate::now_playing::buttons::{pop_out, pressing, switch};
-use crate::now_playing::parts::{DIM, art, control, picture, play_pause_glyph, timeline};
-use crate::now_playing::session::{self as media, Button};
+use crate::now_playing::parts::{DIM, art, has_modes, picture, timeline, transport};
+use crate::now_playing::session as media;
 use crate::{Island, icon, log};
 use model::marquee;
 use model::media::{Card, Controls, Event, NowPlaying, Progress};
@@ -47,6 +46,8 @@ const PAD: f32 = 16.0;
 /// The player's height, padding included: what the open notch grows by while it shows.
 pub const HEIGHT: f32 = 14.0 + ART + 12.0 + 12.0 + 10.0 + BUTTON.1 + 10.0;
 const BUTTON: (f32, f32) = (48.0, 36.0);
+/// Shuffle and repeat, narrower than the media buttons beside them.
+const MODE_WIDTH: f32 = 36.0;
 /// How far a press on the player travels before it pulls the player out of the notch.
 const PULL: f32 = 10.0;
 
@@ -193,23 +194,11 @@ impl Media {
             controls,
             source,
         } = card.unwrap_or(idle);
-        let buttons = [
-            (Button::Previous, Icon::Previous, controls.previous),
-            (
-                Button::PlayPause,
-                play_pause_glyph(playing),
-                controls.play_pause,
-            ),
-            (Button::Next, Icon::Next, controls.next),
-        ]
-        .map(|(button, glyph, enabled)| {
-            let side = if button == Button::PlayPause {
-                30.0
-            } else {
-                26.0
-            };
-            pressing(control(button, glyph, enabled, BUTTON, side), enabled, cx)
-        });
+        let modes = has_modes(controls);
+        let buttons = transport(playing, controls, BUTTON, MODE_WIDTH)
+            .into_iter()
+            .map(|(button, enabled)| pressing(button, enabled, cx))
+            .collect::<Vec<_>>();
         let progress = card.and(self.now.progress(Instant::now()));
         if playing && let Some(p) = progress.filter(|p| p.elapsed < p.length) {
             self.tick(p, cx);
@@ -286,9 +275,9 @@ impl Media {
                     .flex()
                     .flex_row()
                     .justify_center()
-                    .gap(px(14.0))
+                    .gap(px(if modes { 6.0 } else { 14.0 }))
                     .children(buttons)
-                    .children(source.map(|app| switch(app, cx)))
+                    .children(source.map(|app| switch(app, modes, cx)))
                     .children(floating.map(|out| pop_out(out, cx))),
             )
             .on_mouse_down(

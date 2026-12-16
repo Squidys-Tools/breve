@@ -12,8 +12,10 @@ use super::{BUTTON, Effect};
 use crate::icons::{self, Icon};
 use crate::{Island, log};
 
-/// The app's name beside the buttons, at most as wide as the room left of them.
+/// The app's name beside the buttons, at most as wide as the room left of them: less when
+/// shuffle and repeat widen the row.
 const SOURCE_WIDTH: f32 = 96.0;
+const NARROW_SOURCE_WIDTH: f32 = 60.0;
 
 /// A media button in the open notch: pressing it is not a press on a chip, nor the start of a pull.
 pub(super) fn pressing(
@@ -34,15 +36,24 @@ pub(super) fn pressing(
 }
 
 /// The app playing, beside the buttons while another app has a session too: a click shows the
-/// next one.
-pub(super) fn switch(app: &str, cx: &mut Context<Island>) -> impl IntoElement + use<> {
+/// next one. `narrow` beside shuffle and repeat.
+pub(super) fn switch(
+    app: &str,
+    narrow: bool,
+    cx: &mut Context<Island>,
+) -> impl IntoElement + use<> {
+    let width = if narrow {
+        NARROW_SOURCE_WIDTH
+    } else {
+        SOURCE_WIDTH
+    };
     let button = div()
         .id("media-source")
         .absolute()
         .left_0()
         .top_0()
         .h(px(BUTTON.1))
-        .max_w(px(SOURCE_WIDTH))
+        .max_w(px(width))
         .px(px(8.0))
         .rounded(px(10.0))
         .flex()
@@ -59,7 +70,7 @@ pub(super) fn switch(app: &str, cx: &mut Context<Island>) -> impl IntoElement + 
         })
         .child(
             div()
-                .max_w(px(SOURCE_WIDTH - 16.0))
+                .max_w(px(width - 16.0))
                 // Not `truncate`: GPUI keeps a no-wrap text's first measure, so it would never cut.
                 .line_clamp(1)
                 .text_ellipsis()
