@@ -24,6 +24,17 @@ public static class SwitcherCheck {
   [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr l);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  // Every visible, titled top-level window, for the report.
+  public static string Titles() {
+    var all = new StringBuilder();
+    EnumWindows((h, l) => {
+      var s = new StringBuilder(256); GetWindowText(h, s, 256);
+      if (IsWindowVisible(h) && s.Length > 0) all.Append(s.ToString()).Append(" | ");
+      return true; }, IntPtr.Zero);
+    return all.ToString();
+  }
   [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr e);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
   public static IntPtr Titled(string title) {
@@ -45,12 +56,38 @@ function Shot($name) {
     $bitmap.Save("$Out\$name.png", [System.Drawing.Imaging.ImageFormat]::Png)
     $graphics.Dispose(); $bitmap.Dispose()
 }
+# How much of each probe's colour the panel shows: the minimized probe is blue, the off-screen one
+# gold and the transparent one orange, so blue there is the kept picture and gold or orange a
+# window that shouldn't be offered.
+function Report($name, $panel) {
+    $bitmap = New-Object System.Drawing.Bitmap "$Out\$name.png"
+    $counts = @{ blue = 0; gold = 0; orange = 0; red = 0; green = 0 }
+    for ($y = [math]::Max($panel.Top, 0); $y -lt [math]::Min($panel.Bottom, $bitmap.Height); $y += 2) {
+        for ($x = [math]::Max($panel.Left, 0); $x -lt [math]::Min($panel.Right, $bitmap.Width); $x += 2) {
+            $c = $bitmap.GetPixel($x, $y)
+            if ($c.B -gt 180 -and $c.R -lt 100 -and $c.G -gt 80 -and $c.G -lt 140) { $counts.blue++ }
+            elseif ($c.R -gt 230 -and $c.G -gt 190 -and $c.B -lt 60) { $counts.gold++ }
+            elseif ($c.R -gt 230 -and $c.G -gt 120 -and $c.G -lt 160 -and $c.B -lt 40) { $counts.orange++ }
+            elseif ($c.R -gt 160 -and $c.G -lt 60 -and $c.B -lt 60) { $counts.red++ }
+            elseif ($c.G -gt 120 -and $c.R -lt 80 -and $c.B -gt 70 -and $c.B -lt 120) { $counts.green++ }
+        }
+    }
+    $bitmap.Dispose()
+    $line = "$name`: panel $($panel.Left),$($panel.Top) to $($panel.Right),$($panel.Bottom) of $($screen.Width)x$($screen.Height); " +
+        "pixels blue $($counts.blue), red $($counts.red), green $($counts.green), gold $($counts.gold), orange $($counts.orange)"
+    $line
+    if ($env:GITHUB_ACTIONS) { "::notice title=$name::$line" }
+}
+
 # Holds Alt, presses Tab, shoots the panel, then Escape and lets go: nothing is switched to.
 function Switcher($name) {
     Key $ALT 0; Key $TAB 0; Key $TAB $UP
     $opened = Wait-Until { [SwitcherCheck]::Titled('Breve switcher') -ne [IntPtr]::Zero } 3000
     Start-Sleep -Milliseconds 800
     Shot $name
+    $panel = New-Object SwitcherCheck+RECT
+    [void][SwitcherCheck]::GetWindowRect([SwitcherCheck]::Titled('Breve switcher'), [ref]$panel)
+    Report $name $panel
     Key $ESC 0; Key $ESC $UP; Key $ALT $UP
     $closed = Wait-Until { [SwitcherCheck]::Titled('Breve switcher') -eq [IntPtr]::Zero } 3000
     if (-not $opened) { throw "$name`: Alt+Tab opened no switcher" }
@@ -77,9 +114,9 @@ $keep = @(
     (Probe 'Probe green' ([System.Drawing.Color]::SeaGreen) 300 160),
     (Probe 'Probe minimized' ([System.Drawing.Color]::RoyalBlue) 560 280)
 )
-$hidden = Probe 'Probe transparent' ([System.Drawing.Color]::Black) 200 200
+$hidden = Probe 'Probe transparent' ([System.Drawing.Color]::DarkOrange) 200 200
 $hidden.Opacity = 0
-$away = Probe 'Probe off screen' ([System.Drawing.Color]::Black) -20000 -20000
+$away = Probe 'Probe off screen' ([System.Drawing.Color]::Gold) -20000 -20000
 [System.Windows.Forms.Application]::Run()
 '@ | Set-Content -Path $fixture -Encoding UTF8
 
@@ -96,6 +133,9 @@ try {
     }
     Start-Sleep -Seconds 2
     Shot '0-desktop'
+    $titles = 'windows: ' + [SwitcherCheck]::Titles()
+    $titles
+    if ($env:GITHUB_ACTIONS) { "::notice title=windows::$titles" }
     # The first opening reads every window it lists that has no picture yet.
     Switcher '1-switcher'
     Start-Sleep -Seconds 2
