@@ -169,7 +169,7 @@ impl Menu {
             Item::Lock => Some(glyph(Icon::Lock, icon_color)),
             Item::Update(_) => Some(glyph(Icon::Download, rgb(GREEN))),
             Item::Kit(at) => (self.kits.get(at)).map(|(_, line)| glyph(line.icon, icon_color)),
-            Item::Settings | Item::Quit => None,
+            Item::CheckUpdates | Item::Settings | Item::Quit => None,
         };
         let right = match item {
             Item::Show => files(self.counts.ledge).map(|text| detail(text, lit)),
@@ -178,7 +178,12 @@ impl Menu {
             Item::Clipboard => cfg!(windows).then(|| detail("Ctrl+Alt+V".into(), lit)),
             Item::Launcher => self.counts.launcher.clone().map(|text| detail(text, lit)),
             Item::Update(version) => Some(detail(version.short(), lit)),
-            Item::Player(_) | Item::Lock | Item::Settings | Item::Kit(_) | Item::Quit => None,
+            Item::Player(_)
+            | Item::Lock
+            | Item::Settings
+            | Item::Kit(_)
+            | Item::CheckUpdates
+            | Item::Quit => None,
         };
         let row = row(
             SharedString::from(format!("item-{at}")),

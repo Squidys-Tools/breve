@@ -49,7 +49,8 @@ section) and links to the source and this help. *Quit Breve* is under General.
 
 A nightly build looks for a newer nightly when it starts and every 4 hours, and downloads it quietly into
 `%LOCALAPPDATA%\breve\update`. When one is ready the notch shows *Update ready* for a few seconds; click it for
-the settings page's About, then *Restart to update*. The tray icon's menu has *Restart to update* too. Breve swaps
+the settings page's About, then *Restart to update*. The tray icon's menu has *Restart to update* too, and
+*Check for updates* to look right away; the notch says what it found. Breve swaps
 its own `breve.exe` and starts again; *Start with Windows* keeps working. An update you don't restart into is
 installed the next time Breve starts.
 

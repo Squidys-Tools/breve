@@ -26,6 +26,7 @@ pub(super) enum Item {
     Settings,
     /// A kit's line, by its place in the menu's kit lines.
     Kit(usize),
+    CheckUpdates,
     Update(Nightly),
     Quit,
 }
@@ -42,6 +43,7 @@ impl Item {
             Item::Lock => "L&ock screen",
             Item::Settings => "Se&ttings…",
             Item::Kit(_) => "",
+            Item::CheckUpdates => "Check for &updates",
             Item::Update(_) => "&Restart to update",
             Item::Quit => "&Quit Breve",
         }
@@ -71,7 +73,8 @@ pub(super) fn height(lines: &[Line]) -> f32 {
 
 /// The menu's lines; the ledge's and the stash's only while they hold files, the floating
 /// player's only with Now Playing (`player` is whether it is out), the launcher's while its kit
-/// is on, and `kits` lines of the kits' after the clipboard.
+/// is on, `kits` lines of the kits' after the clipboard, and the update check only in a build that
+/// updates and has no update waiting.
 pub(super) fn lines(
     ledge: bool,
     stash: bool,
@@ -98,10 +101,13 @@ pub(super) fn lines(
         lines.push(Line::Gap);
         lines.extend((0..kits).map(|at| Line::Item(Item::Kit(at))));
     }
-    lines.extend([Line::Gap, Line::Item(Item::Settings)]);
-    if let Some(version) = update::ready() {
-        lines.push(Line::Item(Item::Update(version)));
+    lines.push(Line::Gap);
+    let ready = update::ready();
+    if update::STAMP.is_some() && ready.is_none() {
+        lines.push(Line::Item(Item::CheckUpdates));
     }
+    lines.push(Line::Item(Item::Settings));
+    lines.extend(ready.map(|version| Line::Item(Item::Update(version))));
     lines.push(Line::Item(Item::Quit));
     lines
 }
@@ -132,6 +138,8 @@ mod tests {
             Item::Launcher,
             Item::Lock,
             Item::Settings,
+            Item::CheckUpdates,
+            Item::Update(Nightly::parse("0.1.1-nightly.20261216.1").expect("a nightly")),
             Item::Quit,
         ]
         .map(Item::label);

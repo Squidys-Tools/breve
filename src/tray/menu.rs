@@ -171,6 +171,7 @@ impl Menu {
             | Item::Launcher
             | Item::Lock
             | Item::Settings
+            | Item::CheckUpdates
             | Item::Update(_)
             | Item::Quit => item.label(),
         }
@@ -186,6 +187,7 @@ impl Menu {
             | Item::Lock
             | Item::Settings
             | Item::Kit(_)
+            | Item::CheckUpdates
             | Item::Update(_)
             | Item::Quit => true,
         }
@@ -260,6 +262,7 @@ impl Menu {
                 };
                 (Hand::Back, TrayEvent::Kit(*kit, line.action))
             }
+            Item::CheckUpdates => (Hand::Back, TrayEvent::CheckUpdates),
             Item::Update(_) => (Hand::Back, TrayEvent::Update),
             Item::Quit => (Hand::Back, TrayEvent::Quit),
         };

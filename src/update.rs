@@ -1,14 +1,16 @@
-//! Updating a nightly build in place: a check at launch and every 4 hours, a quiet download of
-//! the newer exe, then the swap when the user restarts into it (from the settings page's About,
-//! which a click on the HUD opens, or the tray icon's menu), or at the next launch. Only a nightly updates: a
-//! local or CI build carries no release version. The rules are in `model::update`.
+//! Updating a nightly build in place: a check at launch, every 4 hours and when the tray icon's
+//! menu asks, a quiet download of the newer exe, then the swap when the user restarts into it
+//! (from the settings page's About, which a click on the HUD opens, or the tray icon's menu), or
+//! at the next launch. Only a nightly updates: a local or CI build carries no release version.
+//! The rules are in `model::update`.
 
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, RecvTimeoutError};
+use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 use gpui::{App, Entity};
@@ -19,7 +21,7 @@ use crate::os::http::{self, Response};
 use crate::transform::fetch::{self, Pinned};
 use crate::{Island, config, hud, log};
 use model::download::split_url;
-use model::update::{self, EXE, Nightly};
+use model::update::{self, Check, Nightly, PORTABLE};
 
 /// What the settings page shows: the release version a nightly is stamped with
 /// (`.github/workflows/nightly.yml`), else the crate's.
@@ -41,6 +43,15 @@ const SETTING: RegString<'static> = RegString::new(r"Software\breve", "Updates")
 static READY: Mutex<Option<Nightly>> = Mutex::new(None);
 static RESTARTING: AtomicBool = AtomicBool::new(false);
 static INSTALLING: AtomicBool = AtomicBool::new(false);
+/// Wakes the update thread to check now.
+static CHECK_NOW: OnceLock<mpsc::SyncSender<()>> = OnceLock::new();
+
+/// What a check tells the UI thread.
+enum Found {
+    Ready(Nightly),
+    /// Only for a check the user asked for, which has to answer either way.
+    Checked(Check),
+}
 
 fn running() -> Option<Nightly> {
     STAMP.and_then(Nightly::parse)
@@ -94,8 +105,8 @@ pub fn install_downloaded() -> bool {
     install(&path).log_err().is_some() && relaunch().log_err().is_some()
 }
 
-/// Check now and every 4 hours, downloading a newer nightly in the background; when one is
-/// ready, the island shows the HUD and every surface offers the restart.
+/// Check now, every 4 hours and on [`check_now`], downloading a newer nightly in the background;
+/// when one is ready, the island shows the HUD and every surface offers the restart.
 pub fn start(cx: &mut App, island: &Entity<Island>) {
     let Some(current) = running() else {
         return;
@@ -104,32 +115,53 @@ pub fn start(cx: &mut App, island: &Entity<Island>) {
         fs::remove_file(old(&exe)).missing_ok().log_err();
     }
     let (found, heard) = async_channel::bounded(1);
+    let (ask, asked) = mpsc::sync_channel(1);
+    if CHECK_NOW.set(ask).is_err() {
+        log("update: started twice");
+        return;
+    }
     let spawned = std::thread::Builder::new()
         .name("update".into())
         .spawn(move || {
             let mut offered = None;
+            let mut manual = false;
             loop {
-                if is_enabled()
-                    && let Some(version) = check(current).log_err().flatten()
-                    && offered != Some(version)
-                {
-                    offered = Some(version);
-                    if found.send_blocking(version).is_err() {
+                if manual || is_enabled() {
+                    let outcome = match check(current).log_err() {
+                        Some(Some(version)) if manual || offered != Some(version) => {
+                            offered = Some(version);
+                            Some(Found::Ready(version))
+                        }
+                        Some(Some(_)) => None,
+                        Some(None) => manual.then_some(Found::Checked(Check::UpToDate)),
+                        None => manual.then_some(Found::Checked(Check::Failed)),
+                    };
+                    if let Some(outcome) = outcome
+                        && found.send_blocking(outcome).is_err()
+                    {
                         return;
                     }
                 }
-                std::thread::sleep(EVERY);
+                manual = match asked.recv_timeout(EVERY) {
+                    Ok(()) => true,
+                    Err(RecvTimeoutError::Timeout) => false,
+                    Err(RecvTimeoutError::Disconnected) => return,
+                };
             }
         });
     spawned.log_err();
-    crate::app::forward(cx, island, heard, |island, version, cx| {
-        if let Ok(mut ready) = READY.lock() {
-            *ready = Some(version);
-        }
-        log(&format!("update: {version} ready"));
-        island.update_hud(cx, |hud, mode, cx| {
-            hud.show(hud::Event::Update(version), mode, cx)
-        });
+    crate::app::forward(cx, island, heard, |island, found, cx| {
+        let event = match found {
+            Found::Ready(version) => {
+                if let Ok(mut ready) = READY.lock() {
+                    *ready = Some(version);
+                }
+                log(&format!("update: {version} ready"));
+                hud::Event::Update(version)
+            }
+            Found::Checked(check) => hud::Event::UpdateCheck(check),
+        };
+        island.update_hud(cx, |hud, mode, cx| hud.show(event, mode, cx));
     });
     cx.on_app_quit(|_| {
         if RESTARTING.load(Ordering::Relaxed) {
@@ -138,6 +170,12 @@ pub fn start(cx: &mut App, island: &Entity<Island>) {
         async {}
     })
     .detach();
+}
+
+/// Check for a newer nightly now, even with the setting off. False when this build doesn't
+/// update, or a check is already waiting to start.
+pub fn check_now() -> bool {
+    CHECK_NOW.get().is_some_and(|ask| ask.try_send(()).is_ok())
 }
 
 /// Install the downloaded nightly and restart into it, with the install off the UI thread.
@@ -171,9 +209,8 @@ pub fn restart(cx: &mut App) {
 
 /// The newest nightly newer than `current`, downloaded and checked, if there is one.
 fn check(current: Nightly) -> io::Result<Option<Nightly>> {
-    let Some(list) = get(API, RELEASES, LIST_LIMIT) else {
-        return Ok(None);
-    };
+    let list = get(API, RELEASES, LIST_LIMIT)
+        .ok_or_else(|| io::Error::other("couldn't list the releases"))?;
     let Some(offer) = update::newest(&list, current) else {
         return Ok(None);
     };
@@ -192,7 +229,7 @@ fn check(current: Nightly) -> io::Result<Option<Nightly>> {
         .ok_or_else(|| io::Error::other("an odd checksum address"))?;
     let sums = get(sums_host, sums_path, 64 << 10)
         .ok_or_else(|| io::Error::other("couldn't get the checksums"))?;
-    let sha256 = update::sha256_of(&String::from_utf8_lossy(&sums), EXE)
+    let sha256 = update::sha256_of(&String::from_utf8_lossy(&sums), PORTABLE)
         .ok_or_else(|| io::Error::other("no checksum for the exe"))?;
     let (host, path) = split_url(&offer.exe.url, API)
         .ok_or_else(|| io::Error::other("an odd download address"))?;

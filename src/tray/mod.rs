@@ -58,6 +58,8 @@ pub enum TrayEvent {
     Lock,
     /// Hand the user's headsets to a coding agent (`headset::report`, `--do add-headset`).
     AddHeadset,
+    /// "Check for updates": look for a newer nightly now (`--do check-updates`).
+    CheckUpdates,
     /// "Restart to update": install the downloaded nightly and start it.
     Update,
     Quit,

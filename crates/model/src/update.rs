@@ -5,9 +5,19 @@ use std::fmt;
 
 use serde::Deserialize;
 
-/// The exe a nightly carries, and the checksums beside it (`.github/workflows/nightly.yml`).
+/// The exe an install runs.
 pub const EXE: &str = "breve.exe";
+/// The exe a nightly carries, and the checksums beside it (`.github/workflows/nightly.yml`).
+pub const PORTABLE: &str = "breve-portable.exe";
 pub const SUMS: &str = "SHA256SUMS";
+
+/// Where a check for updates the user asked for stands, while it has no update to offer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Check {
+    Checking,
+    UpToDate,
+    Failed,
+}
 
 /// A nightly's version, `0.1.1-nightly.20261121.12`, ordered as nightlies come out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -110,7 +120,7 @@ pub fn newest(releases: &[u8], current: Nightly) -> Option<Offer> {
             };
             Some(Offer {
                 version,
-                exe: asset(EXE)?,
+                exe: asset(PORTABLE)?,
                 sums: asset(SUMS)?,
             })
         })
@@ -184,11 +194,12 @@ mod tests {
 
     #[test]
     fn the_newest_complete_published_nightly_is_offered() {
-        let both = [EXE, SUMS];
+        let both = [PORTABLE, SUMS];
         let list = format!(
-            "[{},{},{},{},{}]",
+            "[{},{},{},{},{},{}]",
             release("v0.1.1-nightly.20261121.14", true, &both),
-            release("v0.1.1-nightly.20261121.13", false, &[EXE]),
+            release("v0.1.1-nightly.20261121.13", false, &[PORTABLE]),
+            release("v0.1.1-nightly.20261121.15", false, &[EXE, SUMS]),
             release("v0.1.1-nightly.20261121.12", false, &both),
             release("v1.0.0", false, &both),
             release("v0.1.1-nightly.20261120.9", false, &both),
@@ -199,7 +210,7 @@ mod tests {
             offer.exe,
             Asset {
                 url:
-                    "https://github.com/o/r/releases/download/v0.1.1-nightly.20261121.12/breve.exe"
+                    "https://github.com/o/r/releases/download/v0.1.1-nightly.20261121.12/breve-portable.exe"
                         .into(),
                 size: 7
             }
@@ -223,14 +234,14 @@ mod tests {
         let hash = "73CB3858A687A8494CA3323053016282F3DAD39D42CF62CA4E79DDA2AAC7D9AC";
         let lower = hash.to_ascii_lowercase();
         assert_eq!(
-            sha256_of(&format!("{hash}  breve.exe\n"), EXE),
+            sha256_of(&format!("{hash}  breve-portable.exe\n"), PORTABLE),
             Some(lower.clone())
         );
         assert_eq!(
-            sha256_of(&format!("{hash} *breve.exe\r\n"), EXE),
+            sha256_of(&format!("{hash} *breve-portable.exe\r\n"), PORTABLE),
             Some(lower)
         );
-        assert_eq!(sha256_of(&format!("{hash}  other.exe\n"), EXE), None);
-        assert_eq!(sha256_of("abc  breve.exe\n", EXE), None);
+        assert_eq!(sha256_of(&format!("{hash}  breve.exe\n"), PORTABLE), None);
+        assert_eq!(sha256_of("abc  breve-portable.exe\n", PORTABLE), None);
     }
 }

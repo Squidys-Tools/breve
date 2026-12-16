@@ -39,8 +39,8 @@ stops the scheduled runs.
 
 It calls `build.yml`, so a nightly passes the same gates as every PR. The tag is
 `v<next patch>-nightly.<UTC date>.<run number>`, as T3 Code's nightlies are. The release carries
-`breve-setup.exe`, which people download; `breve.exe` under that same name, which a nightly updates itself to (so
-replacing it keeps *Start with Windows* pointing at it); and their `SHA256SUMS`. A
+`breve-setup.exe`, which people download; `breve-portable.exe`, the bare app, which a nightly downloads and puts in
+place of its own `breve.exe` (so *Start with Windows* keeps pointing at it); and their `SHA256SUMS`. A
 nightly is never marked latest, so a stable release later takes `releases/latest` without a change here.
 
 The build stamps `BREVE_RELEASE_VERSION` into the exe, which the settings page's About shows in place of the crate
