@@ -7,7 +7,7 @@ mod keys;
 mod layout;
 
 pub use keys::{Heard, Key, Keys, Verdict};
-pub use layout::{Sizes, fill, fit};
+pub use layout::{Sizes, fit};
 
 use std::ops::Range;
 

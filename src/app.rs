@@ -5,7 +5,6 @@ use std::time::{Duration, Instant};
 
 use gpui::{App, Bounds, Context, point, prelude::*, px, size};
 
-use crate::config::Lens;
 pub(crate) use crate::forward::forward;
 use crate::frame::{Frame, Glass, PEEK, open_glass, when_open};
 use crate::log::LogErr;
@@ -261,14 +260,10 @@ pub fn run() {
                 move |hwnd, glass, backdrop, window, cx| {
                     let scale = window.scale_factor();
                     let backdrop = match (backdrop, hwnd) {
-                        (Some(backdrop), Some(hwnd)) if config.lens != Lens::Off => {
-                            let live = match config.lens {
-                                Lens::Snapshot => false,
-                                Lens::Live => true,
-                                Lens::Setting | Lens::Off => look::is_live_lens(),
-                            };
-                            Some(backdrop.with_lens(hwnd, live, cx))
-                        }
+                        (Some(backdrop), Some(hwnd)) => match look::lens() {
+                            Some(live) => Some(backdrop.with_lens(hwnd, live, cx)),
+                            None => Some(backdrop),
+                        },
                         (backdrop, _) => backdrop,
                     };
                     let frame = Frame::new(hwnd, scale, glass, black, backdrop);

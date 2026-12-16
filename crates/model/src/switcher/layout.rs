@@ -1,5 +1,5 @@
 //! The panel's geometry in physical pixels: its size for a grid, each card and its thumbnail's
-//! box, a thumbnail fitted in its box, and the fill laid around the thumbnails.
+//! box, and a thumbnail fitted in its box.
 
 use crate::float::Rect;
 
@@ -114,40 +114,6 @@ pub fn fit(source: (i32, i32), cell: Rect) -> Rect {
     }
 }
 
-/// The panel's tint as rectangles covering a panel of `size` except `holes`, where the
-/// thumbnails go: DWM may draw them under the window's own drawing, so nothing is drawn there.
-/// Each band between the holes' tops and bottoms is cut around the holes it crosses.
-pub fn fill(size: (i32, i32), holes: &[Rect]) -> Vec<Rect> {
-    let mut edges: Vec<i32> = vec![0, size.1];
-    for hole in holes {
-        edges.extend([hole.top.clamp(0, size.1), hole.bottom.clamp(0, size.1)]);
-    }
-    edges.sort_unstable();
-    edges.dedup();
-    let mut pieces = Vec::new();
-    for band in edges.windows(2) {
-        let (top, bottom) = (band[0], band[1]);
-        let mut across: Vec<(i32, i32)> = (holes.iter())
-            .filter(|hole| hole.top <= top && hole.bottom >= bottom)
-            .map(|hole| (hole.left, hole.right))
-            .collect();
-        across.sort_unstable();
-        let mut left = 0;
-        for (start, end) in across.into_iter().chain([(size.0, size.0)]) {
-            if start > left {
-                pieces.push(Rect {
-                    left,
-                    top,
-                    right: start,
-                    bottom,
-                });
-            }
-            left = left.max(end);
-        }
-    }
-    pieces
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -194,37 +160,5 @@ mod tests {
         // A tiny one isn't blown up.
         let tiny = fit((100, 50), cell);
         assert_eq!((tiny.right - tiny.left, tiny.bottom - tiny.top), (100, 50));
-    }
-
-    #[test]
-    fn the_tint_leaves_the_thumbnails_clear() {
-        let sizes = Sizes::new(1.0, 2, 1, (1920, 1040));
-        let size = sizes.panel(2, 1);
-        let holes = [sizes.cell(0, 0), sizes.cell(1, 0)];
-        let pieces = fill(size, &holes);
-        // Above the cards, three pieces across them, and below: five.
-        assert_eq!(pieces.len(), 5);
-        let area = |r: &Rect| (r.right - r.left) * (r.bottom - r.top);
-        let covered: i32 = pieces.iter().map(area).sum();
-        assert_eq!(
-            covered,
-            size.0 * size.1 - holes.iter().map(area).sum::<i32>()
-        );
-        for piece in &pieces {
-            for hole in &holes {
-                let overlaps = piece.left < hole.right
-                    && hole.left < piece.right
-                    && piece.top < hole.bottom
-                    && hole.top < piece.bottom;
-                assert!(!overlaps, "{piece:?} covers {hole:?}");
-            }
-        }
-        // The top and bottom pieces span the panel, so they take its round corners.
-        assert_eq!(
-            (pieces[0].left, pieces[0].right, pieces[0].top),
-            (0, size.0, 0)
-        );
-        let last = pieces[pieces.len() - 1];
-        assert_eq!((last.left, last.right, last.bottom), (0, size.0, size.1));
     }
 }

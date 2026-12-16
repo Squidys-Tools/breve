@@ -1,23 +1,24 @@
 //! The switcher's panel: the frame's glass, and a card per window holding its thumbnail and
 //! title. DWM draws each thumbnail into the window and may draw it under GPUI's drawing rather
-//! than over it, so the glass and the cards are laid in pieces around the thumbnails
-//! (`model::switcher::fill`) and nothing of GPUI's covers one.
+//! than over it, so the glass and the cards are painted with the thumbnails cut out and nothing
+//! of GPUI's covers one.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 
 use gpui::{
-    AnyElement, Background, Context, FontWeight, MouseButton, MouseDownEvent, MouseMoveEvent,
-    Pixels, Point, Render, ScrollEvent, Window, div, img, prelude::*, px, rgba,
+    AnyElement, Context, FontWeight, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point,
+    Render, ScrollEvent, Window, canvas, div, img, prelude::*, px, rgba,
 };
 
 use super::Program;
+use super::shape::{Outline, Shape};
 use crate::frame::Frame;
 use crate::icons::{Icon, icon};
 use crate::os::HWND;
 use crate::os::switcher::{self as os_switcher, Thumbs, Window as Shown};
 use model::float::Rect;
-use model::switcher::{Grid, Heard, ROWS, Sizes, fill, fit};
+use model::switcher::{Grid, Heard, ROWS, Sizes, fit};
 
 /// The cards over the glass, the chosen card, and the chosen card's ring.
 const CARD: u32 = 0xffffff0d;
@@ -201,47 +202,15 @@ impl View {
         px(v as f32 / self.scale)
     }
 
-    /// `area` covered around `holes` by pieces painted with `paint`, round at `area`'s corners.
-    fn pieces(
-        &self,
-        area: Rect,
-        holes: &[Rect],
-        radius: Pixels,
-        paint: impl Fn(Rect) -> Background,
-    ) -> Vec<AnyElement> {
-        let size = (area.right - area.left, area.bottom - area.top);
-        let shift = |rect: &Rect, by: i32, down: i32| Rect {
-            left: rect.left + by,
-            top: rect.top + down,
-            right: rect.right + by,
-            bottom: rect.bottom + down,
-        };
-        let inside: Vec<Rect> = (holes.iter())
-            .map(|hole| shift(hole, -area.left, -area.top))
-            .collect();
-        fill(size, &inside)
-            .into_iter()
-            .map(|piece| {
-                let at = shift(&piece, area.left, area.top);
-                let mut part = div()
-                    .absolute()
-                    .left(self.logical(at.left))
-                    .top(self.logical(at.top))
-                    .w(self.logical(at.right - at.left))
-                    .h(self.logical(at.bottom - at.top))
-                    .bg(paint(at));
-                let (left, right) = (piece.left == 0, piece.right == size.0);
-                if piece.top == 0 {
-                    part = part.when(left, |part| part.rounded_tl(radius));
-                    part = part.when(right, |part| part.rounded_tr(radius));
-                }
-                if piece.bottom == size.1 {
-                    part = part.when(left, |part| part.rounded_bl(radius));
-                    part = part.when(right, |part| part.rounded_br(radius));
-                }
-                part.into_any_element()
-            })
-            .collect()
+    /// `rect` (physical pixels) in logical pixels.
+    fn logical_rect(&self, rect: Rect) -> Outline {
+        let at = |v: i32| v as f32 / self.scale;
+        Outline {
+            left: at(rect.left),
+            top: at(rect.top),
+            right: at(rect.right),
+            bottom: at(rect.bottom),
+        }
     }
 
     fn ring(&self, card: Rect) -> AnyElement {
@@ -386,7 +355,7 @@ impl Render for View {
             size.1 as f32 / self.scale,
             0.0,
             window.scale_factor(),
-            false,
+            true,
             cx,
         );
         let chosen = self.grid.chosen();
@@ -401,30 +370,46 @@ impl Render for View {
             })
             .collect();
         let thumbnail = |at: usize| self.placed.get(&self.windows[at].id).copied();
-        let holes: Vec<Rect> = cards.iter().filter_map(|&(at, ..)| thumbnail(at)).collect();
-        let whole = Rect {
-            left: 0,
-            top: 0,
-            right: size.0,
-            bottom: size.1,
-        };
         let height = size.1 as f32 / self.scale;
-        let panel = self.pieces(
-            whole,
-            &holes,
-            px(self.frame.float_radius(height)),
-            |piece| {
-                let (top, bottom) = (piece.top as f32, piece.bottom as f32);
-                (self.frame).glaze(height, top / self.scale, bottom / self.scale)
-            },
-        );
-        let surfaces: Vec<AnyElement> = (cards.iter())
-            .flat_map(|&(at, card, _)| {
-                let fill = if Some(at) == chosen { CHOSEN } else { CARD };
-                let hole: Vec<Rect> = thumbnail(at).into_iter().collect();
-                self.pieces(card, &hole, px(CARD_RADIUS), |_| rgba(fill).into())
-            })
+        let holes: Vec<Outline> = (cards.iter())
+            .filter_map(|&(at, ..)| thumbnail(at))
+            .map(|hole| self.logical_rect(hole))
             .collect();
+        let panel = Outline {
+            left: 0.0,
+            top: 0.0,
+            right: size.0 as f32 / self.scale,
+            bottom: height,
+        };
+        let mut shapes = vec![Shape {
+            outline: panel,
+            radius: self.frame.float_radius(height),
+            holes,
+            fill: self.frame.body_fill(height),
+        }];
+        shapes.extend(cards.iter().map(|&(at, card, _)| {
+            let fill = if Some(at) == chosen { CHOSEN } else { CARD };
+            Shape {
+                outline: self.logical_rect(card),
+                radius: CARD_RADIUS,
+                holes: (thumbnail(at).into_iter())
+                    .map(|hole| self.logical_rect(hole))
+                    .collect(),
+                fill: rgba(fill).into(),
+            }
+        }));
+        let surfaces = canvas(
+            |_, _, _| {},
+            move |bounds, (), window, _| {
+                for shape in &shapes {
+                    shape.paint(bounds.origin, window);
+                }
+            },
+        )
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full();
         let ring = (cards.iter())
             .find(|(at, ..)| Some(*at) == chosen)
             .map(|(_, card, _)| self.ring(*card));
@@ -434,7 +419,7 @@ impl Render for View {
         let labels: Vec<AnyElement> = (cards.iter())
             .map(|&(at, _, cell)| self.label(at, cell, Some(at) == chosen, cx))
             .collect();
-        let rim = self.frame.rim((size.0 as f32 / self.scale, height));
+        let rim = self.frame.rim(height);
         div()
             .id("switcher")
             .relative()
@@ -444,8 +429,7 @@ impl Render for View {
             .on_mouse_down(MouseButton::Left, cx.listener(Self::clicked))
             .on_mouse_down(MouseButton::Middle, cx.listener(Self::middle_clicked))
             .on_scroll(cx.listener(Self::scrolled))
-            .children(panel)
-            .children(surfaces)
+            .child(surfaces)
             .children(ring)
             .children(stand_ins)
             .children(labels)

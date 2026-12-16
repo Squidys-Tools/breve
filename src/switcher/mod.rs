@@ -4,6 +4,7 @@
 //! are read on their way to the app in front (`os::switcher`), and the thumbnails are DWM's.
 //! The rules are `model::switcher`; the kit that turns it on is `kits::switcher`.
 
+mod shape;
 mod view;
 
 use std::collections::HashMap;
@@ -106,7 +107,7 @@ fn open(back: bool, cx: &mut App) {
             size: (width as f32 / scale, height as f32 / scale),
             scale,
             activate: false,
-            shape: Shape::Floating,
+            shape: Shape::Panel,
         },
         move |hwnd, frame, _, cx| {
             if let Some(hwnd) = hwnd {

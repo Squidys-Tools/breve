@@ -187,52 +187,36 @@ impl Frame {
         ]
     }
 
-    /// The floating body's fill from `top` to `bottom` of a body `height` tall (logical pixels),
-    /// as [`Frame::draw`] paints it whole: for a window that paints its body in pieces.
-    pub fn glaze(&self, height: f32, top: f32, bottom: f32) -> Background {
+    /// A floating body's fill as [`Frame::draw`] paints it, for a window that paints its body
+    /// itself (the window switcher, around DWM's thumbnails), for a body `height` tall.
+    pub fn body_fill(&self, height: f32) -> Background {
         match self.shade() {
             Shade::Even(fill) => fill,
             Shade::Edge(floor) => {
                 let knee = (height * BLACK_UNTIL).max(PEEK.1).min(height);
-                let at = |y: f32| {
-                    let share = if height > knee {
-                        ((y - knee) / (height - knee)).clamp(0.0, 1.0)
-                    } else {
-                        0.0
-                    };
-                    let alpha = 255.0 - share * (255.0 - (floor & 0xff) as f32);
-                    rgba((floor & 0xffffff00) | alpha.round() as u32)
-                };
-                let span = (bottom - top).max(1.0);
                 linear_gradient(
                     180.0,
-                    linear_color_stop(at(top.max(knee)), ((knee - top) / span).clamp(0.0, 1.0)),
-                    linear_color_stop(at(bottom), 1.0),
+                    linear_color_stop(rgba(0x000000ff), (knee / height.max(1.0)).min(1.0)),
+                    linear_color_stop(rgba(floor), 1.0),
                 )
             }
         }
     }
 
-    /// The rim [`Frame::draw`] gives a floating body of `size`, for a window that paints its
-    /// body itself.
-    pub fn rim(&self, size: (f32, f32)) -> Option<AnyElement> {
+    /// The edge round an evenly glazed floating body `height` tall.
+    pub fn rim(&self, height: f32) -> Option<AnyElement> {
         if self.look() == Glass::Solid {
             return None;
         }
-        let (width, height) = size;
-        let from = (height * BLACK_UNTIL).max(PEEK.1).min(height);
-        let radius = self.float_radius(height);
-        let rim = canvas(
-            |_, _, _| {},
-            move |bounds, (), window, _| {
-                paint_rim(window, bounds.origin, (0.0, width), (from, height), radius);
-            },
-        )
-        .absolute()
-        .top_0()
-        .left_0()
-        .size_full();
-        Some(rim.into_any_element())
+        let edge = div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full()
+            .rounded(px(self.float_radius(height)))
+            .border_1()
+            .border_color(rgba(CAPSULE_EDGE));
+        Some(edge.into_any_element())
     }
 
     fn shade(&self) -> Shade {
