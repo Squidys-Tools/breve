@@ -7,6 +7,7 @@ pub mod app_icon;
 pub mod archive;
 pub mod browser_download;
 pub mod calendar;
+pub mod camera;
 pub mod clamp;
 pub mod cleaner;
 pub mod clip_actions;

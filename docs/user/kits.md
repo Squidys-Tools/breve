@@ -46,6 +46,11 @@ Scroll the wheel or swipe sideways to move along it; a swipe past either end tur
   8×, Ctrl+scroll to change its size, click or press Esc to put it away. Breve remembers the zoom and size.
 - **Emoji picker**: every emoji in a searchable grid, after Droppy's. It has no card: press Alt+Shift+E, or type
   "emoji" in the [app launcher](launcher.md#emoji) and open *Emojis*. Its settings choose the skin tone and the grid's columns.
+- **Camera**: a mirror in the notch, to check how you look before a call, after Droppy's. Click its card, or choose
+  *Camera* in the tray icon's menu (`breve --do camera`), and the camera fills the open notch, mirrored. The ✕,
+  the Kits button, turning the page or folding the notch puts it away, and the camera turns off with it. Nothing
+  is recorded or saved. On Windows it needs *Let desktop apps access your camera* in Privacy & security; on
+  Linux it reads the first `/dev/video*` camera, which you may need to be in the `video` group for.
 
 ## Choosing them
 

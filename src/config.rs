@@ -77,6 +77,8 @@ pub struct Config {
     /// `BREVE_FAKE_DEVICE=slug[:power]`: show a headset connecting at startup, a catalog entry
     /// or a shape, with `80` or `L80,R75,C40` for its batteries.
     pub fake_device: Option<String>,
+    /// `BREVE_FAKE_CAMERA=<image>`: the Camera kit shows this picture in place of a camera.
+    pub fake_camera: Option<PathBuf>,
     /// `BREVE_REPLACES=<pid>`: set by an update's restart. This breve waits for that one to exit
     /// before it starts.
     pub replaces: Option<u32>,
@@ -147,6 +149,9 @@ impl Config {
             },
             state: var("BREVE_STATE"),
             fake_device: text("BREVE_FAKE_DEVICE").filter(|v| !v.is_empty()),
+            fake_camera: var("BREVE_FAKE_CAMERA")
+                .filter(|v| !v.is_empty())
+                .map(PathBuf::from),
             replaces: text(REPLACES)
                 .or_else(|| text(LEGACY_REPLACES))
                 .and_then(|v| v.parse().ok()),
@@ -197,7 +202,7 @@ mod tests {
         assert!(!c.no_lock_hud && config(&[("BREVE_NO_LOCK_HUD", "1")]).no_lock_hud);
         assert!(c.seed.is_none() && c.exit_after.is_none() && c.state.is_none());
         assert!(c.transform.is_none() && c.replaces.is_none() && c.fake_device.is_none());
-        assert!(c.player.is_none());
+        assert!(c.player.is_none() && c.fake_camera.is_none());
         let fake = config(&[("BREVE_FAKE_DEVICE", "buds:L80,R75")]).fake_device;
         assert_eq!(fake.as_deref(), Some("buds:L80,R75"));
         assert_eq!(config(&[("BREVE_PLAYER", "mini")]).player, Some(Size::Mini));

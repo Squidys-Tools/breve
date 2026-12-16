@@ -157,8 +157,12 @@ impl Island {
             } else {
                 rgba(DIM)
             };
-            // The Kits button, with its page up, is Edit; while editing it is Done.
-            let done = page == Page::Kits && self.pager.page == page && self.kits.editing();
+            // The Kits button, with its page up, is Edit; while editing it is Done. Over a kit's
+            // stage it puts the stage away.
+            let done = page == Page::Kits
+                && self.pager.page == page
+                && self.kits.editing()
+                && self.kits.stage().is_none();
             let (glyph, badge) = match page {
                 Page::Home => (Icon::Home, None),
                 Page::Ledge => (Icon::Tray, (count > 0).then(|| count.to_string())),
@@ -198,7 +202,9 @@ impl Island {
                 .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                     cx.stop_propagation();
                     if page == Page::Kits && this.pager.page == page {
-                        if !config::get().no_kits {
+                        if this.kits.stage().is_some() {
+                            this.update_kits(cx, |kits, _, cx| kits.unstage(cx));
+                        } else if !config::get().no_kits {
                             let editing = this.kits.editing();
                             this.update_kits(cx, |kits, _, _| kits.set_editing(!editing));
                         }

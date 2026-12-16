@@ -46,6 +46,14 @@ impl Island {
                 self.update_glances(cx, |glances| glances.show(key, glance, Instant::now()));
             }
             Some(Effect::OpenStore) => self.open_store(cx),
+            Some(Effect::ShowKits) => {
+                let shown = self.kits_visible();
+                self.open_tray(OpenCause::Kits, cx);
+                if shown {
+                    self.kits.shown(cx);
+                    self.retarget();
+                }
+            }
             Some(Effect::Refit) if self.mode == Mode::Open => self.set_mode(Mode::Open, cx),
             Some(Effect::Refit) | None => {}
         }
@@ -292,7 +300,10 @@ impl Island {
                 (w + pane, now_playing::HEIGHT)
             }
             Page::Ledge => (frame::LEDGE_WIDTH, h),
-            Page::Kits => self.kits.size(),
+            Page::Kits => match self.kits.stage() {
+                Some(stage) => stage.size(),
+                None => self.kits.size(),
+            },
             Page::Settings => (settings::WIDTH, self.settings.height(h)),
         };
         (w.max(page_w), page_h)
@@ -378,7 +389,10 @@ impl Island {
         let page = match self.pager.page() {
             Page::Home => self.home(cx),
             Page::Ledge => self.ledge_section(cx).into_any_element(),
-            Page::Kits => self.kits.page(self.kits_visible(), cx),
+            Page::Kits => match self.kits.stage() {
+                Some(stage) => stage.render(cx),
+                None => self.kits.page(self.kits_visible(), cx),
+            },
             Page::Settings => self.settings.view(h, cx).into_any_element(),
         };
         div()
