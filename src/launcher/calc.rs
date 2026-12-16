@@ -245,6 +245,7 @@ impl Palette {
             Action::OpenApplication
             | Action::RunCommand
             | Action::OpenPage
+            | Action::Quick(_)
             | Action::RunAsAdministrator
             | Action::OpenFileLocation
             | Action::AddFavorite

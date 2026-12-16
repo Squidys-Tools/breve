@@ -349,12 +349,14 @@ impl Palette {
         let answer = self.is_answer(self.selected);
         let has_entry = entry.is_some() || answer;
         let open_label = match entry {
-            None if answer => Action::CopyAnswer.label().into(),
+            None if answer => Action::CopyAnswer.label(&[]).to_owned().into(),
             Some(entry) => match entry.kind {
                 Kind::Page => SharedString::from(format!("Open {}", entry.name)),
-                Kind::App | Kind::Command => primary(entry.kind).label().into(),
+                Kind::App | Kind::Command => {
+                    primary(entry.kind).label(&entry.quick).to_owned().into()
+                }
             },
-            None => primary(Kind::App).label().into(),
+            None => SharedString::from("Open Application"),
         };
         let settings = div()
             .id("settings")

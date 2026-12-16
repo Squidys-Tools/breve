@@ -16,9 +16,9 @@ Keep this honest: remove a gap you close, add one you find and leave.
   once as it opens and never live, at whole scales only, and only where the screen can be read (not GNOME or
   KDE). The page capsule, the floating windows and a closing notch keep the tint. The Wayland read is tested
   live on wlroots (`wlr-screencopy`) only, not the ext protocol, rotated outputs or COSMIC.
-  The launcher finds app icons in the hicolor theme and `pixmaps` only, not the desktop's icon theme; it
-  leaves out terminal apps and desktop actions, and a shortcut changed in breve's settings never reaches the
-  portal, which keeps the keys it first offered. The emoji picker copies rather than types, and shows emoji in
+  A launcher shortcut changed in breve's settings never reaches the portal, which keeps the keys it first
+  offered, and the launcher reads the desktop's icon theme once, so a theme changed while breve runs shows
+  after a restart (and app icons already cached keep their old look). The emoji picker copies rather than types, and shows emoji in
   colour only where Noto Color Emoji is installed.
   The volume HUD needs `pactl`
   (PulseAudio's or PipeWire's) and also shows changes made by other apps; there is no lock-key or

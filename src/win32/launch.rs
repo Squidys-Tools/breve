@@ -9,24 +9,28 @@ use windows::core::{HSTRING, PCWSTR, w};
 
 use crate::log::LogErr;
 use crate::os;
-use model::launcher::{Entry, Kind};
+use model::launcher::{Entry, Kind, Launch};
 
 /// Windows can open an app elevated, through UAC.
 pub const CAN_ELEVATE: bool = true;
 
-/// Open the app as a click in the Start menu does, and let it take the foreground. `elevated`
-/// opens it as administrator: the shortcut's target `path` when there is one, else the
-/// AppsFolder item.
-pub(crate) fn open(entry: &Entry, elevated: bool) {
+/// Open the app as a click in the Start menu does, and let it take the foreground. Elevated, it
+/// opens as administrator: the shortcut's target `path` when there is one, else the AppsFolder
+/// item. Start's apps have no quick actions.
+pub(crate) fn open(entry: &Entry, how: Launch) {
     if !app(entry) {
         return;
     }
-    allow_foreground();
-    let (target, verb) = match (elevated, entry.path.clone()) {
-        (true, Some(path)) => (Target::File(path), Verb::RunAs),
-        (true, None) => (Target::App(entry.id.clone()), Verb::RunAs),
-        (false, _) => (Target::App(entry.id.clone()), Verb::Open),
+    let (target, verb) = match (how, entry.path.clone()) {
+        (Launch::Elevated, Some(path)) => (Target::File(path), Verb::RunAs),
+        (Launch::Elevated, None) => (Target::App(entry.id.clone()), Verb::RunAs),
+        (Launch::Normal, _) => (Target::App(entry.id.clone()), Verb::Open),
+        (Launch::Quick(_), _) => {
+            eprintln!("breve: {} has no quick actions on Windows", entry.name);
+            return;
+        }
     };
+    allow_foreground();
     let name = entry.name.clone();
     spawn(format!("open {name}"), move || execute(target, verb, &name));
 }

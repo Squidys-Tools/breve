@@ -9,6 +9,8 @@ pub enum Action {
     OpenApplication,
     RunCommand,
     OpenPage,
+    /// The app's quick action at this place in its entry's `quick`.
+    Quick(usize),
     RunAsAdministrator,
     OpenFileLocation,
     AddFavorite,
@@ -26,8 +28,10 @@ pub enum Action {
 }
 
 impl Action {
-    pub fn label(self) -> &'static str {
+    /// What the panel calls it; a quick action is named by the entry's `quick`.
+    pub fn label(self, quick: &[String]) -> &str {
         match self {
+            Action::Quick(at) => quick.get(at).map_or("", String::as_str),
             Action::OpenApplication => "Open Application",
             Action::RunCommand => "Run Command",
             Action::OpenPage => "Open",
@@ -51,7 +55,7 @@ impl Action {
         match self {
             Action::OpenApplication | Action::RunCommand | Action::OpenPage => &["\u{21b5}"],
             Action::RunAsAdministrator => &["Ctrl", "\u{21b5}"],
-            Action::OpenFileLocation | Action::CopyPath => &[],
+            Action::OpenFileLocation | Action::CopyPath | Action::Quick(_) => &[],
             Action::AddFavorite | Action::RemoveFavorite => &["Ctrl", "Shift", "F"],
             Action::MoveUpFavorite => &["Ctrl", "Shift", "\u{2191}"],
             Action::MoveDownFavorite => &["Ctrl", "Shift", "\u{2193}"],
@@ -84,6 +88,7 @@ pub fn actions(
 ) -> Vec<Action> {
     let mut actions = vec![primary(entry.kind)];
     if entry.kind == Kind::App {
+        actions.extend((0..entry.quick.len()).map(Action::Quick));
         if can_elevate {
             actions.push(Action::RunAsAdministrator);
         }
@@ -121,7 +126,7 @@ pub fn calculator(swappable: bool, query: &str) -> Vec<Action> {
         actions.push(Action::SwapUnits);
     }
     actions.push(Action::ShowHistory);
-    retain_matching(actions, query)
+    retain_matching(actions, &[], query)
 }
 
 /// The applicable actions every word of `query` finds in the label, ignoring case.
@@ -140,15 +145,15 @@ pub fn matching(
         is_last_favorite,
         can_elevate,
     );
-    retain_matching(listed, query)
+    retain_matching(listed, &entry.quick, query)
 }
 
-fn retain_matching(actions: Vec<Action>, query: &str) -> Vec<Action> {
+fn retain_matching(actions: Vec<Action>, quick: &[String], query: &str) -> Vec<Action> {
     let query = query.to_lowercase();
     actions
         .into_iter()
         .filter(|action| {
-            let label = action.label().to_lowercase();
+            let label = action.label(quick).to_lowercase();
             query.split_whitespace().all(|word| label.contains(word))
         })
         .collect()
@@ -165,6 +170,7 @@ mod tests {
             name: "Entry".into(),
             kind,
             path,
+            quick: Vec::new(),
         }
     }
 
@@ -202,6 +208,22 @@ mod tests {
         assert_eq!(
             actions(&page, false, false, false, true),
             [Action::OpenPage, Action::AddFavorite]
+        );
+    }
+
+    #[test]
+    fn an_apps_quick_actions_follow_open_and_are_found_by_name() {
+        let mut entry = entry(Kind::App, None);
+        entry.quick = vec!["New Window".into(), "New Private Window".into()];
+        let got = actions(&entry, false, false, false, false);
+        assert_eq!(
+            got[..3],
+            [Action::OpenApplication, Action::Quick(0), Action::Quick(1)]
+        );
+        assert_eq!(Action::Quick(1).label(&entry.quick), "New Private Window");
+        assert_eq!(
+            matching(&entry, false, false, false, false, "private"),
+            [Action::Quick(1)]
         );
     }
 

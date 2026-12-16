@@ -138,6 +138,7 @@ fn entries_for(shown: impl Fn(Shown) -> bool) -> Vec<Entry> {
             name: command.name.into(),
             kind: command.kind,
             path: None,
+            quick: Vec::new(),
         })
         .collect()
 }

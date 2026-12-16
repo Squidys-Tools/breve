@@ -16,8 +16,8 @@ use super::{commands, emoji, history, store};
 use crate::clipboard::motion::ease_out;
 use crate::clipboard::view::{DIM, FAINT, TEXT};
 use crate::os;
-use model::launcher::Kind;
 use model::launcher::actions::{Action, calculator, matching};
+use model::launcher::{Kind, Launch};
 use model::menu::step;
 
 const WIDTH: f32 = 320.0;
@@ -53,7 +53,10 @@ impl Palette {
             return;
         };
         match entry.kind {
-            Kind::App => self.open_app(at, as_admin, cx),
+            Kind::App if as_admin && os::launch::CAN_ELEVATE => {
+                self.open_app(at, Launch::Elevated, cx);
+            }
+            Kind::App => self.open_app(at, Launch::Normal, cx),
             Kind::Command if !as_admin => self.run_command(at, window, cx),
             Kind::Page if !as_admin => self.open_page(at, cx),
             Kind::Command | Kind::Page => {}
@@ -79,7 +82,7 @@ impl Palette {
     }
 
     /// Open an app, normally or elevated, and fold without handing focus back first.
-    pub(super) fn open_app(&mut self, at: usize, as_admin: bool, cx: &mut Context<Self>) {
+    pub(super) fn open_app(&mut self, at: usize, how: Launch, cx: &mut Context<Self>) {
         let Some(entry) = self.entry(at).cloned() else {
             return;
         };
@@ -87,7 +90,7 @@ impl Palette {
             return;
         }
         store::record(&entry.id, now());
-        os::launch::open(&entry, as_admin && os::launch::CAN_ELEVATE);
+        os::launch::open(&entry, how);
         self.fold(cx, false);
     }
 
@@ -216,10 +219,11 @@ impl Palette {
         };
         self.close_panel(cx);
         match action {
-            Action::OpenApplication => self.open_app(at, false, cx),
+            Action::OpenApplication => self.open_app(at, Launch::Normal, cx),
+            Action::Quick(quick) => self.open_app(at, Launch::Quick(quick), cx),
             Action::RunCommand => self.run_command(at, window, cx),
             Action::OpenPage => self.open_page(at, cx),
-            Action::RunAsAdministrator => self.open_app(at, true, cx),
+            Action::RunAsAdministrator => self.open_app(at, Launch::Elevated, cx),
             Action::OpenFileLocation => self.open_location(at, cx),
             Action::AddFavorite | Action::RemoveFavorite => self.toggle_favorite(at, cx),
             Action::MoveUpFavorite => self.move_favorite(at, -1, cx),
@@ -325,6 +329,7 @@ impl Palette {
         &self,
         at: usize,
         action: Action,
+        label: SharedString,
         lit: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -340,7 +345,7 @@ impl Palette {
             .pr(px(7.0))
             .rounded(px(10.0))
             .when(lit, |row| row.bg(rgba(SOFT)))
-            .child(div().flex_1().child(action.label()))
+            .child(div().flex_1().line_clamp(1).text_ellipsis().child(label))
             .child(div().flex().gap(px(3.0)).children(keys))
             .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
                 if *hovered && let Some(panel) = this.panel.as_mut() {
@@ -357,13 +362,17 @@ impl Palette {
     pub(super) fn panel_layer(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let panel = self.panel.as_ref()?;
         let (at, listed) = self.panel_actions()?;
-        let title = match self.is_answer(at) {
-            true => "CALCULATOR".to_string(),
-            false => self.entry(at)?.name.to_uppercase(),
+        let (title, quick) = match self.is_answer(at) {
+            true => ("CALCULATOR".to_string(), &[][..]),
+            false => {
+                let entry = self.entry(at)?;
+                (entry.name.to_uppercase(), &entry.quick[..])
+            }
         };
         let mut rows = Vec::new();
         for (row, action) in listed.iter().enumerate() {
-            rows.push(self.panel_row(row, *action, panel.highlight == Some(row), cx));
+            let label = SharedString::from(action.label(quick).to_owned());
+            rows.push(self.panel_row(row, *action, label, panel.highlight == Some(row), cx));
         }
         let empty = listed.is_empty().then(|| {
             div()

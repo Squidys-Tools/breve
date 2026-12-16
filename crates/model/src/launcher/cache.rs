@@ -49,12 +49,14 @@ mod tests {
                 name: "Notepad".into(),
                 kind: Kind::App,
                 path: Some(PathBuf::from(r"C:\Windows\notepad.exe")),
+                quick: Vec::new(),
             },
             Entry {
                 id: "breve:settings".into(),
                 name: "Open settings".into(),
                 kind: Kind::Command,
                 path: None,
+                quick: Vec::new(),
             },
         ]
     }

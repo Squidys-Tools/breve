@@ -234,6 +234,7 @@ mod tests {
             name: name.into(),
             kind,
             path: None,
+            quick: Vec::new(),
         }
     }
 
