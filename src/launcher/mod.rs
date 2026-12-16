@@ -9,6 +9,7 @@ mod cache;
 mod calc;
 pub(crate) mod commands;
 pub(crate) mod emoji;
+pub(crate) mod history;
 mod icons;
 pub(crate) mod index;
 mod keys;

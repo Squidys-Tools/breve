@@ -13,9 +13,9 @@ use gpui::{
     SharedString, div, prelude::*, px, rgba,
 };
 
-use super::cache;
 use super::palette::Palette;
 use super::view::{MUTED, ROW};
+use super::{cache, store};
 use crate::clipboard::view::{DIM, TEXT};
 use crate::log::LogErr;
 use crate::os::http::{self, Response};
@@ -224,6 +224,7 @@ impl Palette {
         };
         match action {
             Action::CopyAnswer => {
+                store::record_calculation(&self.query, &answer.value, seconds_now());
                 cx.write_to_clipboard(ClipboardItem::new_string(answer.value));
                 self.fold(cx, true);
             }
@@ -231,7 +232,11 @@ impl Palette {
                 cx.write_to_clipboard(ClipboardItem::new_string(self.query.clone()));
                 self.fold(cx, true);
             }
-            Action::PutAnswerInSearch => self.search_for(answer.value, cx),
+            Action::PutAnswerInSearch => {
+                store::record_calculation(&self.query, &answer.value, seconds_now());
+                self.search_for(answer.value, cx);
+            }
+            Action::ShowHistory => self.show_history(cx),
             Action::SwapUnits => {
                 if let Some(swapped) = self.calc.calculator.swapped(&self.query, &answer) {
                     self.search_for(swapped, cx);

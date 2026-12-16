@@ -12,7 +12,7 @@ use gpui::{
 
 use super::palette::{Palette, now};
 use super::view::{FOOTER, KEYCAP, MUTED, SOFT, keycap};
-use super::{commands, emoji, store};
+use super::{commands, emoji, history, store};
 use crate::clipboard::motion::ease_out;
 use crate::clipboard::view::{DIM, FAINT, TEXT};
 use crate::os;
@@ -68,6 +68,7 @@ impl Palette {
         store::record(&id, now());
         match id.as_str() {
             emoji::ID => self.show_emoji(true, cx),
+            history::ID => self.show_history(cx),
             _ => eprintln!("breve: the launcher has no page {id}"),
         }
     }
@@ -227,7 +228,8 @@ impl Palette {
             Action::CopyAnswer
             | Action::CopyQuestion
             | Action::PutAnswerInSearch
-            | Action::SwapUnits => self.run_answer(action, cx),
+            | Action::SwapUnits
+            | Action::ShowHistory => self.run_answer(action, cx),
         }
     }
 

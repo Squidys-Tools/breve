@@ -176,7 +176,7 @@ Keep this honest: remove a gap you close, add one you find and leave.
   [Measurements](../operations/measurements.md).
 - **Calculator.** Raycast's weather, flight, travel-time and stock lookups need paid or keyed data services and
   aren't there; nor are airport codes (`time in JFK`) or places outside the zone database's cities and the
-  calculator's own list of nicknames and countries. There is no calculator history yet.
+  calculator's own list of nicknames and countries.
 - **Kits** are compiled into breve: there is no way to load one someone else built. Unlike Droppy's, none can
   show on the lock screen: Windows lets no app draw there, and on Linux the lock screen is breve's own and shows the player only. Options are switches and choices only, no text.
 - **Updates.** A nightly trusts what it downloads over HTTPS from the GitHub release, and the `SHA256SUMS` beside

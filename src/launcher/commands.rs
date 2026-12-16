@@ -53,7 +53,7 @@ const fn listed(words: &'static str, name: &'static str, icon: Icon, shown: Show
 
 /// Every command the launcher can list. Each kit's own command is here beside breve's, so the
 /// launcher reaches everything a click in the notch or the tray does.
-const COMMANDS: [Listed; 14] = [
+const COMMANDS: [Listed; 15] = [
     listed("open ledge", "Show Ledge", Icon::Inbox, Shown::Always),
     listed("clear-ledge", "Clear Ledge", Icon::Delete, Shown::Always),
     listed("stash", "Show Stash", Icon::Stash, Shown::Always),
@@ -80,6 +80,15 @@ const COMMANDS: [Listed; 14] = [
     Listed {
         kind: Kind::Page,
         ..listed("emoji", "Emojis", Icon::Smile, Shown::Kit("emoji"))
+    },
+    Listed {
+        kind: Kind::Page,
+        ..listed(
+            "calculator-history",
+            "Calculator History",
+            Icon::Reset,
+            Shown::Always,
+        )
     },
     listed("magnify", "Magnify", Icon::Search, Shown::Kit("magnify")),
     listed(
@@ -159,6 +168,7 @@ pub(crate) fn run(id: &str, previous: usize, cx: &mut App) {
         | Command::Tray(_)
         | Command::Launcher
         | Command::Emoji
+        | Command::CalculatorHistory
         | Command::Magnify
         | Command::Spotless
         | Command::Camera => {

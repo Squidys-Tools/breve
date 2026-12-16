@@ -22,6 +22,7 @@ pub enum Action {
     PutAnswerInSearch,
     /// A conversion turned around: `10ft in m` to `3.048 m in ft`.
     SwapUnits,
+    ShowHistory,
 }
 
 impl Action {
@@ -41,6 +42,7 @@ impl Action {
             Action::CopyQuestion => "Copy Question",
             Action::PutAnswerInSearch => "Put Answer in Search",
             Action::SwapUnits => "Swap Units",
+            Action::ShowHistory => "Show History",
         }
     }
 
@@ -54,7 +56,7 @@ impl Action {
             Action::MoveUpFavorite => &["Ctrl", "Shift", "\u{2191}"],
             Action::MoveDownFavorite => &["Ctrl", "Shift", "\u{2193}"],
             Action::CopyAnswer => &["\u{21b5}"],
-            Action::CopyQuestion => &[],
+            Action::CopyQuestion | Action::ShowHistory => &[],
             Action::PutAnswerInSearch => &["Ctrl", "\u{21b5}"],
             Action::SwapUnits => &["Ctrl", "Shift", "\u{21b5}"],
         }
@@ -118,6 +120,7 @@ pub fn calculator(swappable: bool, query: &str) -> Vec<Action> {
     if swappable {
         actions.push(Action::SwapUnits);
     }
+    actions.push(Action::ShowHistory);
     retain_matching(actions, query)
 }
 
@@ -262,7 +265,8 @@ mod tests {
             [
                 Action::CopyAnswer,
                 Action::CopyQuestion,
-                Action::PutAnswerInSearch
+                Action::PutAnswerInSearch,
+                Action::ShowHistory
             ]
         );
         assert!(calculator(true, "").contains(&Action::SwapUnits));

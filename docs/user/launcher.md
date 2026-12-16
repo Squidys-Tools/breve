@@ -25,6 +25,10 @@ mph`), money (`15% tip on $80`, `20% off 80 split 3`, `$1000 at 5% for 10 years`
 - **Ctrl+Shift+Enter** turns a conversion around: `10ft in m` becomes `3.048 m in ft`.
 - **Ctrl+K** lists these, and Copy Question.
 
+Answers you copy or reuse are kept in **Calculator History** (type it in the launcher, or *Show History* under
+Ctrl+K): search it, **Enter** copies an answer again, **Ctrl+Enter** puts its question back in the search, and
+**Ctrl+Backspace** forgets one.
+
 Exchange rates are fetched only when you type a currency, at most every six hours, and kept for when you are
 offline. Times follow your system's 12- or 24-hour clock.
 
