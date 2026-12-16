@@ -1,5 +1,5 @@
-//! What the AI stats card draws by hand: the month as columns, the tokens by kind and a limit's
-//! bar, dithered on the panel's grid.
+//! What the AI stats card draws by hand: the month as columns and the tokens by kind, dithered on
+//! the panel's grid.
 
 use gpui::{Bounds, Pixels, Window, canvas, prelude::*, px, rgba};
 
@@ -7,11 +7,9 @@ use super::{CLAUDE, CODEX};
 use crate::kits::panel::{Grid, tint};
 
 pub(super) const HISTORY_HEIGHT: f32 = 30.0;
-pub(super) const BAR_HEIGHT: f32 = 8.0;
 pub(super) const KINDS_HEIGHT: f32 = 6.0;
 /// A day with nothing: a short stub, so the month still reads as thirty days.
 const IDLE: u32 = 0xffffff1f;
-const TICK: u32 = 0xf3f3f3ff;
 
 /// The days as stacked columns, Claude's share (cost or tokens) under Codex's. The last `live`
 /// columns, the days the period counts, are solid; the days before them are the same shapes
@@ -94,36 +92,5 @@ pub(super) fn kinds(parts: Vec<(u64, u32)>) -> impl IntoElement {
     )
     .w_full()
     .h(px(KINDS_HEIGHT))
-    .flex_shrink_0()
-}
-
-/// A limit's bar: what is left as a solid fill over a dithered track, with a tick at how much
-/// of the window is still to run. A fill that reaches past the tick is ahead of pace.
-pub(super) fn bar(left: f32, time_left: f32, colour: u32) -> impl IntoElement {
-    canvas(
-        |_, _, _| {},
-        move |bounds: Bounds<Pixels>, (), window: &mut Window, _| {
-            let grid = Grid::new(window);
-            let width: f32 = bounds.size.width.into();
-            let (x, y): (f32, f32) = (bounds.origin.x.into(), bounds.origin.y.into());
-            let reach = x + width * left;
-            grid.checker(
-                window,
-                (reach, x + width),
-                (y, y + BAR_HEIGHT),
-                tint(colour, 0x66),
-            );
-            grid.rect(window, (x, reach), (y, y + BAR_HEIGHT), tint(colour, 0xff));
-            let tick = (x + width * time_left).clamp(x + 1.0, x + width - 1.0);
-            grid.rect(
-                window,
-                (tick - 1.0, tick + 1.0),
-                (y - 2.0, y + BAR_HEIGHT + 2.0),
-                rgba(TICK).into(),
-            );
-        },
-    )
-    .w_full()
-    .h(px(BAR_HEIGHT))
     .flex_shrink_0()
 }

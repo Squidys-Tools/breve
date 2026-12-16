@@ -1,6 +1,6 @@
 //! The AI stats kit's rules, after T3 Code's usage page: what each coding agent's tokens would
-//! have cost at API prices, the tokens by kind, how long you worked with them, your streak of days,
-//! and Codex's plan limits. Read from the transcripts Claude Code and Codex keep on disk, one line
+//! have cost at API prices, the tokens by kind, how long you worked with them, your streak of days.
+//! Read from the transcripts Claude Code and Codex keep on disk, one line
 //! at a time; nothing here touches a file or reads the clock.
 
 mod lines;
@@ -71,44 +71,6 @@ impl Usage {
     }
 }
 
-/// One of a plan's limits, as Codex last reported it.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Limit {
-    pub used: f32,
-    pub window_minutes: u32,
-    /// Unix seconds.
-    pub resets_at: i64,
-}
-
-impl Limit {
-    /// How much of the window is still to use, as a fraction.
-    pub fn left(self) -> f32 {
-        (1.0 - self.used / 100.0).clamp(0.0, 1.0)
-    }
-
-    /// How much of the window is still to run at `now` (unix seconds), as a fraction: the
-    /// pace to keep so the allowance lasts. `left` above it means you are ahead.
-    pub fn time_left(self, now: i64) -> f32 {
-        let window = i64::from(self.window_minutes) * 60;
-        ((self.resets_at - now) as f32 / window as f32).clamp(0.0, 1.0)
-    }
-
-    /// Seconds until it resets at `now`.
-    pub fn resets_in(self, now: i64) -> i64 {
-        (self.resets_at - now).max(0)
-    }
-
-    /// Short name of its window: `5h`, `Week`, `Month`.
-    pub fn label(self) -> String {
-        match self.window_minutes {
-            m if m >= 28 * 24 * 60 => "Month".into(),
-            m if m >= 7 * 24 * 60 => "Week".into(),
-            m if m >= 24 * 60 => format!("{}d", m / (24 * 60)),
-            m => format!("{}h", (m / 60).max(1)),
-        }
-    }
-}
-
 /// What the reader keeps of one transcript between reads.
 #[derive(Debug)]
 pub struct Transcript {
@@ -148,7 +110,6 @@ pub struct Ledger {
     events: Vec<i64>,
     /// Claude repeats a turn's usage on each line of its reply; counted once by message id.
     counted: HashSet<u64>,
-    limits: Option<(i64, Vec<Limit>)>,
 }
 
 /// One agent's share of a period.
@@ -216,7 +177,6 @@ pub struct Report {
     /// Each of the last [`WINDOW_DAYS`] days, today last.
     pub daily: Vec<Daily>,
     pub streak: u32,
-    pub limits: Vec<Limit>,
 }
 
 impl Report {
@@ -275,14 +235,9 @@ impl Ledger {
             Tool::Claude => claude(line),
             Tool::Codex => codex(transcript, line),
         };
-        let Some(Read { at, turn, limits }) = read else {
+        let Some(Read { at, turn }) = read else {
             return;
         };
-        if let Some(limits) = limits
-            && self.limits.as_ref().is_none_or(|(seen, _)| *seen <= at)
-        {
-            self.limits = Some((at, limits));
-        }
         let Some(Turn { key, model, usage }) = turn else {
             return;
         };
@@ -372,7 +327,7 @@ impl Ledger {
     }
 
     /// What the card shows at `now` (unix seconds), priced at `prices`: each period, the
-    /// streak and Codex's limits.
+    /// streak.
     pub fn report(&mut self, now: i64, prices: &Prices) -> Report {
         let today = self.today(now);
         let since = now - (WINDOW_DAYS + 1) * DAY;
@@ -383,19 +338,7 @@ impl Ledger {
                 .map(|day| self.daily(day, prices))
                 .collect(),
             streak: self.streak(today),
-            limits: self.limits(now),
         }
-    }
-
-    /// Codex's plan limits as last reported, those yet to reset at `now`.
-    fn limits(&self, now: i64) -> Vec<Limit> {
-        let Some((_, limits)) = &self.limits else {
-            return Vec::new();
-        };
-        (limits.iter())
-            .filter(|limit| limit.resets_at > now)
-            .copied()
-            .collect()
     }
 }
 
@@ -431,16 +374,6 @@ pub fn worked(minutes: u32) -> String {
     match minutes {
         0..60 => format!("{minutes}m"),
         _ => format!("{}h {:02}m", minutes / 60, minutes % 60),
-    }
-}
-
-/// Time until a limit resets: `12m`, `2h 14m`, `3d 4h`.
-pub fn resets_in(secs: i64) -> String {
-    let minutes = secs.max(0) / 60;
-    match minutes {
-        0..60 => format!("{}m", minutes.max(1)),
-        60..1440 => format!("{}h {:02}m", minutes / 60, minutes % 60),
-        _ => format!("{}d {}h", minutes / 1440, minutes % 1440 / 60),
     }
 }
 

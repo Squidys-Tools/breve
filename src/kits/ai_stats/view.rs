@@ -1,21 +1,18 @@
 //! The AI stats card's layout, after T3 Code's usage page: a dark card with the side's name,
 //! the streak, a chip for the period and a dot per side, then the period's cost or tokens, each
-//! agent's share and the month's columns, or Codex's limits as bars with a pace tick and a reset
-//! countdown.
-
-use std::time::{SystemTime, UNIX_EPOCH};
+//! agent's share and the month's columns or the tokens by kind.
 
 use gpui::{
     AnyElement, ClickEvent, Context, Div, FontWeight, MouseButton, div, prelude::*, px, rgba,
 };
 
-use super::paint::{self, BAR_HEIGHT};
+use super::paint;
 use super::{CLAUDE, CODEX, Face, State};
 use crate::Island;
 use crate::icons::{self, Icon};
 use crate::kits::keep_press;
-use crate::kits::panel::{AMBER, DIM, FAINT, RED, TEXT, label, opaque, panel};
-use model::ai_stats::{Limit, Period, Report, Summary, Tool, dollars, resets_in, tokens, worked};
+use crate::kits::panel::{DIM, FAINT, TEXT, label, opaque, panel};
+use model::ai_stats::{Period, Report, Summary, Tool, dollars, tokens, worked};
 
 const CHIP: u32 = 0x000000bf;
 const CHOSEN: u32 = 0xffffff24;
@@ -43,9 +40,8 @@ impl State {
         let dots = self.dots();
         let streak = self.report.as_ref().map(|report| report.streak);
         match (&self.report, self.face) {
-            (None, Face::Cost | Face::Tokens | Face::Limits) => card
-                .child(head("Cost", None, Some(self.period), dots, cx))
-                .child(
+            (None, Face::Cost | Face::Tokens) => {
+                card.child(head("Cost", None, self.period, dots, cx)).child(
                     div()
                         .flex_1()
                         .flex()
@@ -54,15 +50,13 @@ impl State {
                         .text_size(px(10.0))
                         .text_color(rgba(DIM))
                         .child("Reading transcripts…"),
-                ),
-            (Some(report), Face::Limits) => card
-                .child(head("Codex limits", None, None, dots, cx))
-                .child(limits(&report.limits, unix_now())),
+                )
+            }
             (Some(report), Face::Cost) => card
-                .child(head("Cost", streak, Some(self.period), dots, cx))
+                .child(head("Cost", streak, self.period, dots, cx))
                 .child(cost(report, self.period)),
             (Some(report), Face::Tokens) => card
-                .child(head("Tokens", streak, Some(self.period), dots, cx))
+                .child(head("Tokens", streak, self.period, dots, cx))
                 .child(used(report, self.period)),
         }
         .into_any_element()
@@ -70,20 +64,12 @@ impl State {
 
     /// A dot per side, the one showing lit.
     fn dots(&self) -> (usize, usize) {
-        let pages = if self.has_limits() { 3 } else { 2 };
         let page = match self.face {
             Face::Cost => 0,
             Face::Tokens => 1,
-            Face::Limits => 2,
         };
-        (page, pages)
+        (page, 2)
     }
-}
-
-fn unix_now() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |elapsed| elapsed.as_secs() as i64)
 }
 
 /// The sparkle and the side's name, the streak if it has one, the period's chip, and a dot for
@@ -91,7 +77,7 @@ fn unix_now() -> i64 {
 fn head(
     title: &str,
     streak: Option<u32>,
-    period: Option<Period>,
+    period: Period,
     (page, pages): (usize, usize),
     cx: &mut Context<Island>,
 ) -> Div {
@@ -123,7 +109,7 @@ fn head(
         .child(icons::icon(Icon::Sparkles, 11.0, rgba(TEXT)))
         .child(label(title.to_uppercase()).flex_1())
         .children(streak)
-        .children(period.map(|period| chip(period, cx)))
+        .child(chip(period, cx))
         .child(div().flex().flex_row().gap(px(3.0)).children(dots))
 }
 
@@ -326,70 +312,4 @@ fn used(report: &Report, period: Period) -> Div {
                         .children(saved),
                 ),
         )
-}
-
-/// Each of Codex's plan limits: how much is left, when it resets, and a bar for the window.
-fn limits(limits: &[Limit], now: i64) -> Div {
-    let rows = limits.iter().map(|limit| {
-        let left = limit.left();
-        let hue = match left {
-            l if l <= 0.1 => RED,
-            l if l <= 0.3 => AMBER,
-            _ => CODEX,
-        };
-        let reset = div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .gap(px(3.0))
-            .px(px(5.0))
-            .py(px(1.0))
-            .rounded(px(4.0))
-            .bg(rgba(CHIP))
-            .text_size(px(9.5))
-            .font_weight(FontWeight::SEMIBOLD)
-            .child(icons::icon(Icon::Rotate, 9.0, rgba(DIM)))
-            .child(resets_in(limit.resets_in(now)));
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(4.0))
-            .child(
-                div()
-                    .flex()
-                    .flex_row()
-                    .items_center()
-                    .gap(px(5.0))
-                    .child(label(limit.label().to_uppercase()).w(px(30.0)))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_row()
-                            .items_baseline()
-                            .gap(px(3.0))
-                            .flex_1()
-                            .child(
-                                div()
-                                    .text_size(px(16.0))
-                                    .line_height(px(17.0))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(rgba(if hue == CODEX { TEXT } else { opaque(hue) }))
-                                    .child(format!("{:.0}%", left * 100.0)),
-                            )
-                            .child(label("left")),
-                    )
-                    .child(reset),
-            )
-            .child(
-                div()
-                    .h(px(BAR_HEIGHT))
-                    .child(paint::bar(left, limit.time_left(now), hue)),
-            )
-    });
-    div()
-        .flex_1()
-        .flex()
-        .flex_col()
-        .justify_evenly()
-        .children(rows)
 }

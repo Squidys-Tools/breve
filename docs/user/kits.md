@@ -30,10 +30,8 @@ Scroll the wheel or swipe sideways to move along it; a swipe past either end tur
   the notch for a moment; click it there to open its app.
 - **AI stats**: what your Claude Code and Codex use would have cost at API prices, after T3 Code's usage
   page: the total, each agent's share, and a column per day for the last 30 days (Claude in coral, Codex in
-  blue). Click it to see the tokens instead (cached, fresh input and output, with what the cache saved, and how
-  long you worked), then Codex's plan limits when Codex reports them: what is left of each, when it resets, and a
-  white tick for how much of the window is still to run, so a bar that reaches past the tick is ahead of pace.
-  The chip in its corner picks today, the last 7 days or the last 30.
+  blue). Click it to see the tokens instead: cached, fresh input and output, with what the cache saved, and how
+  long you worked. The chip in its corner picks today, the last 7 days or the last 30.
 - **Cleaner**: finds what your PC keeps only to be quick again, in four groups: temporary files, app caches,
   browser caches and developer caches (npm, pip, NuGet, Cargo, Gradle). Click **Scan** to see each group's size,
   untick the ones to keep, then **Clean**. Everything goes to the Recycle Bin (the Trash on Linux), so a cleaning

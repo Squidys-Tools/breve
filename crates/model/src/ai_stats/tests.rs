@@ -31,7 +31,7 @@ fn a_claude_reply_counts_once_at_api_prices() {
 }
 
 #[test]
-fn codex_turns_take_the_model_of_their_context_and_report_limits() {
+fn codex_turns_take_the_model_of_their_context() {
     let mut ledger = Ledger::new(0);
     let mut transcript = Transcript::new(Tool::Codex);
     ledger.read(
@@ -73,20 +73,6 @@ fn codex_turns_take_the_model_of_their_context_and_report_limits() {
     );
     assert!((priced.cache_savings - 0.00063).abs() < 1e-12);
     assert_eq!(priced.usage().cache_read, 700);
-    let limits = ledger.limits(1_796_233_925);
-    assert_eq!(limits.len(), 2);
-    assert_eq!(
-        (limits[0].label(), limits[0].used),
-        ("5h".to_string(), 42.0)
-    );
-    assert_eq!(
-        (limits[1].label(), limits[1].used),
-        ("Week".to_string(), 100.0)
-    );
-    let week = ledger.limits(1_796_300_000);
-    assert_eq!(week.len(), 1, "the 5h window has reset");
-    assert_eq!(week[0].label(), "Week");
-    assert!(ledger.limits(1_796_800_000).is_empty(), "all reset since");
 }
 
 #[test]
@@ -173,25 +159,6 @@ fn the_report_splits_each_day_by_agent_and_ends_today() {
 }
 
 #[test]
-fn a_limit_knows_what_is_left_and_when_it_resets() {
-    let limit = Limit {
-        used: 30.0,
-        window_minutes: 300,
-        resets_at: 10_000,
-    };
-    assert_eq!(limit.left(), 0.7);
-    assert_eq!(limit.time_left(10_000 - 9_000), 0.5);
-    assert_eq!(limit.time_left(20_000), 0.0, "past its reset");
-    assert_eq!(limit.resets_in(4_000), 6_000);
-    assert_eq!(limit.resets_in(20_000), 0);
-    let over = Limit {
-        used: 120.0,
-        ..limit
-    };
-    assert_eq!(over.left(), 0.0);
-}
-
-#[test]
 fn card_figures() {
     assert_eq!(tokens(950), "950");
     assert_eq!(tokens(12_400), "12.4K");
@@ -201,8 +168,4 @@ fn card_figures() {
     assert_eq!(dollars(1_234_567.0), "$1,234,567");
     assert_eq!(worked(25), "25m");
     assert_eq!(worked(185), "3h 05m");
-    assert_eq!(resets_in(20), "1m");
-    assert_eq!(resets_in(25 * 60), "25m");
-    assert_eq!(resets_in(134 * 60), "2h 14m");
-    assert_eq!(resets_in(100 * 3600), "4d 4h");
 }

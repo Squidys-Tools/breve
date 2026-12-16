@@ -1,7 +1,7 @@
 //! The AI stats card, after T3 Code's usage page: what your coding agents' tokens would have
 //! cost at API prices, the tokens by kind, your time and streak, over a month of days as columns.
-//! A click turns it from cost to tokens, then to Codex's plan limits when Codex reports them; the
-//! chip in its corner picks today, the last 7 days or the last 30. The transcripts are read on a
+//! A click turns it between cost and tokens; the chip in its corner picks today, the last 7 days
+//! or the last 30. The transcripts are read on a
 //! thread of their own when the Kits page shows (`scan`), at most every [`RESCAN`]; the rules
 //! are in `model::ai_stats`.
 
@@ -33,7 +33,6 @@ const CODEX: u32 = 0x7fadfb;
 enum Face {
     Cost,
     Tokens,
-    Limits,
 }
 
 pub struct State {
@@ -94,10 +93,6 @@ impl State {
                     if stats.generation == generation {
                         stats.scanner = Some(scanner);
                         stats.scanned = Some(Instant::now());
-                        // Limits that have all reset since leave nothing to turn to.
-                        if stats.face == Face::Limits && report.limits.is_empty() {
-                            stats.face = Face::Cost;
-                        }
                         stats.report = Some(report);
                         if visible {
                             cx.notify();
@@ -111,17 +106,11 @@ impl State {
         .detach();
     }
 
-    /// The next side: cost, tokens, then the limits while Codex reports any.
     fn turn(&mut self) {
         self.face = match self.face {
             Face::Cost => Face::Tokens,
-            Face::Tokens if self.has_limits() => Face::Limits,
-            Face::Tokens | Face::Limits => Face::Cost,
+            Face::Tokens => Face::Cost,
         };
-    }
-
-    fn has_limits(&self) -> bool {
-        self.report.as_ref().is_some_and(|r| !r.limits.is_empty())
     }
 }
 
