@@ -9,8 +9,9 @@ The window you were last in is already chosen, so a quick Alt+Tab goes straight 
 - The **×** beside the chosen window's name, or a middle click on any window, closes that window.
 
 Up to four windows share a row and up to three rows are shown. With more than twelve windows, keep pressing Tab
-past the last row, or scroll, and the panel scrolls to show the rest. A minimized window shows its app's icon in
-place of a picture.
+past the last row, or scroll, and the panel scrolls to show the rest. A minimized window shows how it looked
+the last time it was in front while Breve was running, or its app's icon if it hasn't been. Windows an app keeps
+hidden (fully transparent, of no size, or off every screen) are left out, as Windows' own Alt+Tab leaves them.
 
 The switcher is a kit, on to begin with. Turn it off in the [Kit Store](kits.md#the-kit-store) to give Alt+Tab
 back to Windows. If you already used Breve before the switcher came, it is off until you add it there.

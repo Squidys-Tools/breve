@@ -30,6 +30,18 @@ pub fn windows() -> Vec<Window> {
 
 pub fn activate(_id: usize) {}
 
+pub struct Snap {
+    pub width: u32,
+    pub height: u32,
+    pub bgra: Vec<u8>,
+}
+
+pub fn snap(_id: usize) -> Option<std::sync::Arc<Snap>> {
+    None
+}
+
+pub fn refresh(_ids: Vec<usize>) {}
+
 pub fn close(_id: usize) {}
 
 pub struct Thumbs;

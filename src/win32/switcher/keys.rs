@@ -18,6 +18,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_QUIT, WM_SYSKEYDOWN,
 };
 
+use super::snaps;
 use crate::log::LogErr;
 use model::switcher::{Heard, Key, Keys};
 
@@ -75,11 +76,13 @@ fn spawn_hook() -> Option<u32> {
                     return;
                 }
             };
+            let snapping = snaps::watch();
             ready.send(Some(GetCurrentThreadId())).log_err();
             let mut msg = MSG::default();
             while GetMessageW(&mut msg, None, 0, 0).as_bool() {
                 DispatchMessageW(&msg);
             }
+            snaps::unwatch(snapping);
             UnhookWindowsHookEx(hook).log_err();
         });
     spawned.ok()?;

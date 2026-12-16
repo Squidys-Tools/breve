@@ -5,10 +5,11 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use gpui::{
     AnyElement, Context, FontWeight, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point,
-    Render, ScrollEvent, Window, canvas, div, img, prelude::*, px, rgba,
+    Render, RenderImage, ScrollEvent, Window, canvas, div, img, prelude::*, px, rgba,
 };
 
 use super::Program;
@@ -40,6 +41,8 @@ pub(crate) struct View {
     /// Where each thumbnail was last put, so DWM is told only of changes.
     placed: HashMap<usize, Rect>,
     programs: HashMap<PathBuf, Program>,
+    /// Pictures kept of the minimized windows, and their sizes.
+    snaps: HashMap<usize, (Arc<RenderImage>, (i32, i32))>,
     /// Where the pointer was first seen: it chooses a card only once it moves, so a panel
     /// opening under a still pointer keeps the window Alt+Tab chose.
     pointer: Option<Point<Pixels>>,
@@ -62,6 +65,7 @@ impl View {
             HashMap<PathBuf, Program>,
             async_channel::Receiver<(PathBuf, Program)>,
         ),
+        snaps: HashMap<usize, (Arc<RenderImage>, (i32, i32))>,
         cx: &mut Context<Self>,
     ) -> Self {
         cx.spawn(async move |view, cx| {
@@ -86,6 +90,7 @@ impl View {
             thumbs: Thumbs::new(hwnd.unwrap_or_default()),
             placed: HashMap::new(),
             programs,
+            snaps,
             pointer: None,
             closing: false,
         }
@@ -226,12 +231,25 @@ impl View {
             .into_any_element()
     }
 
-    /// A minimized window's card, which DWM has no picture for: its program's icon in the
-    /// middle of the box.
+    /// A minimized window's picture, which DWM has none of: the one kept of it, else its
+    /// program's icon in the middle of the box.
     fn stand_in(&self, at: usize, cell: Rect) -> Option<AnyElement> {
         let shown = &self.windows[at];
         if !shown.minimized {
             return None;
+        }
+        if let Some((image, size)) = self.snaps.get(&shown.id) {
+            let at = fit(*size, cell);
+            return Some(
+                img(image.clone())
+                    .absolute()
+                    .left(self.logical(at.left))
+                    .top(self.logical(at.top))
+                    .w(self.logical(at.right - at.left))
+                    .h(self.logical(at.bottom - at.top))
+                    .rounded(px(THUMB_RADIUS))
+                    .into_any_element(),
+            );
         }
         let image = (shown.exe.as_ref())
             .and_then(|exe| self.programs.get(exe))
@@ -380,7 +398,10 @@ impl Render for View {
         }];
         shapes.extend(
             (cards.iter())
-                .filter(|&&(at, ..)| self.windows[at].minimized)
+                .filter(|&&(at, ..)| {
+                    let shown = &self.windows[at];
+                    shown.minimized && !self.snaps.contains_key(&shown.id)
+                })
                 .map(|&(_, _, cell)| Shape {
                     outline: self.logical_rect(cell),
                     radius: THUMB_RADIUS,

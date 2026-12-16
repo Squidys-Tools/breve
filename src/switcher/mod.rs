@@ -12,9 +12,10 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use gpui::{App, Global, RenderImage, Task, WindowHandle};
+use image::{Frame, RgbaImage};
 
 use crate::frame::{Popup, Shape, open_window, when_open};
-use crate::os::switcher::{self as keys, Window};
+use crate::os::switcher::{self as keys, Snap, Window};
 use crate::{log, os};
 use model::switcher::{Grid, Heard, Sizes};
 use view::View;
@@ -97,6 +98,14 @@ fn open(back: bool, cx: &mut App) {
     let (width, height) = sizes.panel(grid.columns(), grid.rows_in_view());
     let center = ((work.left + work.right) / 2, (work.top + work.bottom) / 2);
     let programs = programs(&windows, (48.0 * scale).round() as u32, cx);
+    keys::refresh(windows.iter().map(|shown| shown.id).collect());
+    let snaps: HashMap<usize, (Arc<RenderImage>, (i32, i32))> = (windows.iter())
+        .filter(|shown| shown.minimized)
+        .filter_map(|shown| {
+            let snap = keys::snap(shown.id)?;
+            Some((shown.id, picture(&snap)?))
+        })
+        .collect();
     cx.default_global::<Switcher>().0 = Phase::Opening(Vec::new());
     let opening = open_window(
         cx,
@@ -112,7 +121,9 @@ fn open(back: bool, cx: &mut App) {
             if let Some(hwnd) = hwnd {
                 os::bring_to_front(hwnd);
             }
-            View::new(hwnd, frame, windows, grid, sizes, scale, programs, cx)
+            View::new(
+                hwnd, frame, windows, grid, sizes, scale, programs, snaps, cx,
+            )
         },
     );
     when_open(cx, opening, |opened, cx| match opened {
@@ -177,4 +188,12 @@ fn programs(
 /// Keep a program read for the switcher's next opening.
 fn remember(exe: PathBuf, program: Program, cx: &mut App) {
     cx.default_global::<Programs>().0.insert(exe, program);
+}
+
+/// A kept picture of a window, as GPUI draws it, and its size.
+fn picture(snap: &Snap) -> Option<(Arc<RenderImage>, (i32, i32))> {
+    // GPUI's images are BGRA, whatever the buffer's type says.
+    let image = RgbaImage::from_raw(snap.width, snap.height, snap.bgra.clone())?;
+    let size = (snap.width as i32, snap.height as i32);
+    Some((Arc::new(RenderImage::new(vec![Frame::new(image)])), size))
 }

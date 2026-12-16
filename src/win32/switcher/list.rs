@@ -3,17 +3,19 @@
 
 use std::path::PathBuf;
 
-use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
+use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONULL, MonitorFromRect};
 use windows::Win32::System::Threading::{
     AttachThreadInput, GetCurrentProcessId, GetCurrentThreadId,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_MOUSE, SendInput};
 use windows::Win32::UI::WindowsAndMessaging::{
     BringWindowToTop, EnumWindows, GA_ROOTOWNER, GWL_EXSTYLE, GetAncestor, GetForegroundWindow,
-    GetLastActivePopup, GetWindowLongPtrW, GetWindowTextLengthW, GetWindowTextW,
-    GetWindowThreadProcessId, IsIconic, IsWindowVisible, PostMessageW, SW_RESTORE,
-    SetForegroundWindow, ShowWindow, WM_CLOSE, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+    GetLastActivePopup, GetLayeredWindowAttributes, GetWindowLongPtrW, GetWindowRect,
+    GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
+    LAYERED_WINDOW_ATTRIBUTES_FLAGS, LWA_ALPHA, PostMessageW, SW_RESTORE, SetForegroundWindow,
+    ShowWindow, WM_CLOSE, WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
 };
 use windows::core::BOOL;
 
@@ -27,7 +29,8 @@ pub struct Window {
     pub title: String,
     /// The program that made it, for its icon and name.
     pub exe: Option<PathBuf>,
-    /// DWM has no picture of a minimized window: its card shows the program's icon.
+    /// DWM has no picture of a minimized window: its card shows the one kept of it, or its
+    /// program's icon.
     pub minimized: bool,
 }
 
@@ -71,7 +74,7 @@ fn title(hwnd: HWND) -> String {
 
 /// Windows' own test, after Raymond Chen's account of it: a visible, uncloaked window with a
 /// title, that its owner chain would activate, and not a tool window unless it asks to be on the
-/// taskbar.
+/// taskbar; and one that can really be seen.
 fn offered(hwnd: HWND) -> bool {
     // SAFETY: plain queries on a window handle, which may have gone; each then answers no.
     unsafe {
@@ -93,12 +96,39 @@ fn offered(hwnd: HWND) -> bool {
         if read.is_ok() && cloaked != 0 {
             return false;
         }
+        if !IsIconic(hwnd).as_bool() && !seen(hwnd, ex) {
+            return false;
+        }
         let mut pid = 0;
         GetWindowThreadProcessId(hwnd, Some(&mut pid));
         if pid == GetCurrentProcessId() {
             return false;
         }
         app || last_active(hwnd) == hwnd
+    }
+}
+
+/// Whether a window that isn't minimized could be seen at all: not wholly transparent, of some
+/// size, and on a screen. Apps keep windows "hidden" these ways (a launcher waiting for its
+/// shortcut) that Windows still calls visible.
+fn seen(hwnd: HWND, ex: u32) -> bool {
+    // SAFETY: plain queries on a window handle.
+    unsafe {
+        if ex & WS_EX_LAYERED.0 != 0 {
+            let (mut alpha, mut flags) = (0u8, LAYERED_WINDOW_ATTRIBUTES_FLAGS(0));
+            let read = GetLayeredWindowAttributes(hwnd, None, Some(&mut alpha), Some(&mut flags));
+            if read.is_ok() && flags.contains(LWA_ALPHA) && alpha == 0 {
+                return false;
+            }
+        }
+        let mut rect = RECT::default();
+        if GetWindowRect(hwnd, &mut rect).is_err()
+            || rect.right <= rect.left
+            || rect.bottom <= rect.top
+        {
+            return false;
+        }
+        !MonitorFromRect(&rect, MONITOR_DEFAULTTONULL).is_invalid()
     }
 }
 
