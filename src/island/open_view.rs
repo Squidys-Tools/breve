@@ -1,11 +1,11 @@
-//! What the island shows: the peek's line, and the open notch's page (Home's player, the ledge's header
-//! and its chips, the kits, or the settings).
+//! How the island opens and folds: the entry points features reach it through, the size each mode
+//! and page wants, and the springs that take it there. The ledge's page is drawn in `ledge_view`.
 
-mod ledge_view;
+pub(super) mod ledge_view;
 
 use std::time::{Duration, Instant};
 
-use gpui::{AnyElement, Context, Div, ScrollEvent, Window, div, prelude::*, px};
+use gpui::Context;
 
 use crate::island::PEEK_LINGER;
 use crate::kits::{self, Effect, Kit};
@@ -13,6 +13,7 @@ use crate::{Island, Mode, frame, glance, hud, now_playing, os, settings, update}
 use model::media;
 use model::open_cause::OpenCause;
 use model::pager::Page;
+use model::spring::SpringConfig;
 
 /// Long enough for the settings page's widest close to settle before the update starts.
 const UPDATE_CLOSE: Duration = Duration::from_millis(650);
@@ -28,7 +29,7 @@ impl Island {
     }
 
     /// The Kits page is on screen: a card's redraws are worth booking.
-    fn kits_visible(&self) -> bool {
+    pub(super) fn kits_visible(&self) -> bool {
         self.mode == Mode::Open && self.pager.page() == Page::Kits
     }
 
@@ -83,7 +84,7 @@ impl Island {
         });
     }
 
-    fn media_shown(&self) -> now_playing::Shown {
+    pub(super) fn media_shown(&self) -> now_playing::Shown {
         let tray = self.mode == Mode::Open;
         now_playing::Shown {
             open: self.mode != Mode::Hidden,
@@ -246,29 +247,6 @@ impl Island {
         }
     }
 
-    /// What the peek says: the HUD, the Glance, a kit's line, the playing title with
-    /// its art, or what is on the ledge.
-    pub(crate) fn peek_content(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        if let Some(hud) = self.hud.peek() {
-            return hud;
-        }
-        if let Some(glances) = self.glance.peek(self.scale, window, cx) {
-            return glances;
-        }
-        let count = self.ledge.len();
-        if let Some(glance) = self.kits.peek(cx) {
-            return glance.render(count);
-        }
-        if let Some(hint) = (self.media).peek_hint(count, self.media_shown(), cx) {
-            return hint;
-        }
-        let label = match count {
-            0 => "Breve".to_string(),
-            n => format!("{n} on ledge"),
-        };
-        div().text_xs().child(label)
-    }
-
     /// Fold back to rest now, cancelling any collapse already scheduled (Escape, the tray icon).
     pub(crate) fn fold(&mut self, cx: &mut Context<Self>) {
         self.collapse_generation += 1;
@@ -318,11 +296,19 @@ impl Island {
         size | self.pager.step(dt) | self.kits.step(dt) | self.settings.step(dt)
     }
 
-    /// Spring to the size the mode and its page want, and the page capsule out or away.
+    /// Spring to the size the mode and its page want, and the page capsule out or away. The notch
+    /// opens with a little bounce and folds away from open without one.
     pub(crate) fn retarget(&mut self) {
         let (w, h) = self.size_for(self.mode);
-        self.width.set_target(w);
-        self.height.set_target(h);
+        let motion = match (self.mode, self.pager.shown) {
+            (Mode::Open, _) => SpringConfig::OPEN,
+            (Mode::Hidden | Mode::Peek, true) => SpringConfig::FOLD,
+            (Mode::Hidden | Mode::Peek, false) => SpringConfig::ISLAND,
+        };
+        for (spring, target) in [(&mut self.width, w), (&mut self.height, h)] {
+            spring.set_config(motion);
+            spring.set_target(target);
+        }
         self.pager.show_capsule(self.mode == Mode::Open);
         if self.mode != Mode::Open || self.pager.page() != Page::Settings {
             self.settings.stop_recording();
@@ -356,64 +342,6 @@ impl Island {
             self.retarget();
         }
     }
-
-    /// The player, with a kit's pane beside it while one is open.
-    fn home(&self, cx: &mut Context<Self>) -> AnyElement {
-        let badge = self.kits.badge(cx);
-        let player = self.media.player(self.media_shown(), badge, cx);
-        let Some(pane) = self.kits.pane() else {
-            return player.into_any_element();
-        };
-        div()
-            .flex()
-            .flex_row()
-            .child(
-                div()
-                    .w(px(Mode::Open.size().0))
-                    .flex_shrink_0()
-                    .child(player),
-            )
-            .child(
-                div()
-                    .w(px(pane.width()))
-                    .flex_shrink_0()
-                    .child(pane.render(true, cx)),
-            )
-            .into_any_element()
-    }
-
-    /// The open notch: the page that is up. After a page turn it slides in from the page's
-    /// side.
-    pub(crate) fn open_content(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        // Fixed size and centred in the window, so it is revealed (not squashed) while the
-        // pill springs open.
-        let (w, h) = self.size_for(Mode::Open);
-        let slide = self.pager.slide();
-        let page = match self.pager.page() {
-            Page::Home => self.home(cx),
-            Page::Ledge => self.ledge_section(cx).into_any_element(),
-            Page::Kits => match self.kits.stage() {
-                Some(stage) => stage.render(cx),
-                None => self.kits.page(self.kits_visible(), cx),
-            },
-            Page::Settings => self.settings.view(h, cx).into_any_element(),
-        };
-        div()
-            .id("tray")
-            .w(px(w))
-            .h(px(h))
-            .flex_shrink_0()
-            .flex()
-            .flex_col()
-            .relative()
-            .left(px(slide))
-            .opacity(1.0 - (slide.abs() / 60.0).min(0.7))
-            .on_scroll(cx.listener(|this, event: &ScrollEvent, window, cx| {
-                this.on_scroll(event, window, cx);
-            }))
-            .child(page)
-            .children(self.hud.over_tray())
-    }
 }
 
 /// A notch body the open notch's pages fit in.
@@ -433,7 +361,7 @@ mod tests {
     use model::spring::{Spring, SpringConfig};
 
     fn settled_after(delta: f32) -> Duration {
-        let mut spring = Spring::new(delta, SpringConfig::ISLAND);
+        let mut spring = Spring::new(delta, SpringConfig::FOLD);
         spring.set_target(0.0);
         let frame = 1.0 / 120.0;
         let mut elapsed = 0.0;
