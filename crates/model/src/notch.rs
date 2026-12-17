@@ -72,7 +72,7 @@ pub fn page_shown(height: f32, floor: f32, opening: bool) -> f32 {
 }
 
 /// How much of the peek's line shows in a notch `height` tall, for a peek `peek` tall: whole at the
-/// peek's size, gone once the notch has grown a little past it, on its way open.
+/// peek's size, fading in over the last of a fold from open onto the peek.
 pub fn peek_shown(height: f32, peek: f32) -> f32 {
     1.0 - smoothstep(peek + 6.0, peek + 30.0, height)
 }

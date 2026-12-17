@@ -9,7 +9,8 @@ use model::pager::Page;
 
 impl Island {
     /// What the body of `notch`, this frame's, holds: the open notch's page while it is big
-    /// enough, else the peek's line once it is tall enough to read.
+    /// enough, else the peek's line once it is tall enough to read. The line belongs to the
+    /// peek alone: a notch folding away or opening passes through the peek's size empty.
     pub(super) fn body_content(
         &mut self,
         notch: &Notch,
@@ -18,7 +19,7 @@ impl Island {
     ) -> AnyElement {
         if self.shows_tray(notch.body_width, notch.height) {
             self.open_content(notch.height, cx).into_any_element()
-        } else if notch.height >= 20.0 {
+        } else if self.mode == Mode::Peek && notch.height >= 20.0 {
             self.peek_content(notch.height, window, cx)
                 .into_any_element()
         } else {
@@ -28,7 +29,7 @@ impl Island {
 
     /// What the peek says: the HUD, the Glance, a kit's line, the playing title with
     /// its art, or what is on the ledge.
-    /// It gives way as the notch grows open from it, and comes back as the notch folds onto it.
+    /// It comes back as the notch folds onto it from open.
     fn peek_content(&self, height: f32, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let shown = peek_shown(height, self.size_for(Mode::Peek).1);
         div().opacity(shown).child(self.peek_line(window, cx))

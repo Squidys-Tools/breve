@@ -218,6 +218,9 @@ impl Island {
                 .id("capsule")
                 .relative()
                 .size_full()
+                // Its buttons show over the second half of its way out, so a fold doesn't
+                // carry them up into the shrinking notch.
+                .opacity((self.pager.strip() / STRIP * 2.0 - 1.0).clamp(0.0, 1.0))
                 .flex()
                 .flex_row()
                 .items_center()

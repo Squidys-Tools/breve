@@ -44,7 +44,9 @@ pub struct Spring {
 }
 
 const SUBSTEP: f32 = 1.0 / 240.0;
-const MAX_FRAME: f32 = 0.1;
+/// The most of a spring's motion one frame may cover. A frame that comes late (the first draw
+/// of a page, a busy machine) pauses the motion for its length instead of jumping it ahead.
+const MAX_FRAME: f32 = 1.0 / 30.0;
 const REST_DELTA: f32 = 0.05;
 const REST_SPEED: f32 = 0.5;
 
@@ -183,6 +185,18 @@ mod tests {
                 assert!(s.value < 10.0, "only {}% folded at 0.2s", 100.0 - s.value);
             }
         }
+    }
+
+    #[test]
+    fn a_late_frame_pauses_the_motion_instead_of_jumping_it() {
+        let mut late = Spring::new(0.0, SpringConfig::OPEN);
+        late.set_target(100.0);
+        late.step(0.3);
+        let mut on_time = Spring::new(0.0, SpringConfig::OPEN);
+        on_time.set_target(100.0);
+        on_time.step(1.0 / 30.0);
+        assert_eq!(late.value, on_time.value);
+        assert!(late.value < 30.0, "jumped to {}", late.value);
     }
 
     #[test]
