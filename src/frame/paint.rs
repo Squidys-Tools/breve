@@ -68,6 +68,7 @@ impl Frame {
         let reach = target_height.max(h);
         let black_px = (reach * recipe.black_until).max(PEEK.1).min(reach);
         let black_until = (black_px / h).min(1.0);
+        let clear_from = ((reach * recipe.clear_from).max(black_px) / h).min(1.0);
         let glass_share = if reach > black_px {
             ((h - black_px) / (reach - black_px)).clamp(0.0, 1.0)
         } else {
@@ -79,7 +80,7 @@ impl Frame {
             linear_gradient(
                 180.0,
                 linear_color_stop(black, black_until),
-                linear_color_stop(rgba(bottom), 1.0),
+                linear_color_stop(rgba(bottom), clear_from),
             )
         };
         let fill = match self.shade() {

@@ -9,17 +9,18 @@ pub enum Style {
     /// A soft round bevel, a light blur and a lit rim: the look breve shipped with.
     #[default]
     Breve,
-    /// A thick lens: the deepest bend, from far in, sharp, with a strong colour split, a short
-    /// black band and a nearly clear bottom. No rim, and plain glyphs on the glass.
+    /// Clear dark glass: black only where the peek sits, then a long fade into a deep, sharp bend
+    /// across the whole lower body. No rim, and plain glyphs on the glass.
     Deep,
-    /// Milky glass: a deep bend under a soft blur and a white haze that pales what is behind,
-    /// an opaque dark page capsule, and glass pills under the buttons that are on.
+    /// Milky glass: a grey tint and a white haze over a deep, lightly blurred bend, so what is
+    /// behind turns pale, with an opaque dark page capsule and glass pills under the buttons that
+    /// are on.
     Pearl,
-    /// Clear glass with a bright lit rim, a long fade out of the black, a glass page capsule that
-    /// bends too, and rounded-square glass pills under the buttons.
+    /// Clear glass lit from its rim: a bright edge and glow, a warm dark top fading out early, a
+    /// glass page capsule that bends too, and rounded-square glass pills under the buttons.
     Halo,
-    /// Smoked sapphire: a crisp slab whose bevel focuses light into a glow along its bottom
-    /// edge, a cool tint and rim, and round glass pills.
+    /// Frosted cobalt: a blue tint through the whole body, no black band beyond the peek, a heavy
+    /// blur and a cool lit rim, with round glass pills.
     Lumen,
 }
 
@@ -71,8 +72,10 @@ impl Style {
                     rim_light: 1.0,
                     rim_shade: 0.15,
                     glow: 0.0,
+                    soften: 0.0,
                 },
                 black_until: 0.45,
+                clear_from: 1.0,
                 lens_floor: 0x00000040,
                 floating_lens_floor: 0x00000090,
                 tint: 0x000000,
@@ -92,20 +95,22 @@ impl Style {
             },
             Style::Deep => Recipe {
                 optics: Optics {
-                    bevel: 56.0,
-                    strength: 72.0,
-                    profile: 1.6,
-                    dispersion: 0.15,
-                    blur: 0.3,
-                    saturation: 1.2,
+                    bevel: 80.0,
+                    strength: 85.0,
+                    profile: 1.4,
+                    dispersion: 0.03,
+                    blur: 0.15,
+                    saturation: 1.45,
                     haze: 0.0,
-                    rim_light: 0.35,
-                    rim_shade: 0.35,
+                    rim_light: 0.25,
+                    rim_shade: 0.25,
                     glow: 0.0,
+                    soften: 0.8,
                 },
-                black_until: 0.30,
-                lens_floor: 0x00000010,
-                floating_lens_floor: 0x00000080,
+                black_until: 0.20,
+                clear_from: 0.42,
+                lens_floor: 0x00000000,
+                floating_lens_floor: 0x00000060,
                 tint: 0x000000,
                 rim: None,
                 edge: 0xffffff14,
@@ -123,25 +128,27 @@ impl Style {
             },
             Style::Pearl => Recipe {
                 optics: Optics {
-                    bevel: 56.0,
-                    strength: 60.0,
-                    profile: 1.8,
-                    dispersion: 0.06,
-                    blur: 1.8,
-                    saturation: 1.1,
-                    haze: 0.22,
-                    rim_light: 0.8,
-                    rim_shade: 0.08,
+                    bevel: 80.0,
+                    strength: 80.0,
+                    profile: 1.5,
+                    dispersion: 0.02,
+                    blur: 0.9,
+                    saturation: 0.75,
+                    haze: 0.38,
+                    rim_light: 0.9,
+                    rim_shade: 0.05,
                     glow: 0.0,
+                    soften: 1.0,
                 },
-                black_until: 0.32,
-                lens_floor: 0x00000018,
-                floating_lens_floor: 0x00000070,
-                tint: 0x000000,
-                rim: Some(0xffffff22),
-                edge: 0xffffff2a,
+                black_until: 0.20,
+                clear_from: 0.48,
+                lens_floor: 0x00000010,
+                floating_lens_floor: 0x00000090,
+                tint: 0x262a31,
+                rim: Some(0xffffff30),
+                edge: 0xffffff38,
                 capsule: Capsule {
-                    fill: 0x000000eb,
+                    fill: 0x0a0b0df0,
                     edge: 0xffffff33,
                     active: 0xffffff29,
                     lens: false,
@@ -149,69 +156,73 @@ impl Style {
                 button: Button {
                     radius: 12.0,
                     hover: 0xffffff1f,
-                    on: Some(0xffffff1a),
+                    on: Some(0xffffff24),
                 },
             },
             Style::Halo => Recipe {
                 optics: Optics {
-                    bevel: 46.0,
-                    strength: 52.0,
-                    profile: 2.2,
-                    dispersion: 0.11,
-                    blur: 0.6,
-                    saturation: 1.3,
-                    haze: 0.05,
-                    rim_light: 1.8,
-                    rim_shade: 0.12,
-                    glow: 0.0,
+                    bevel: 75.0,
+                    strength: 78.0,
+                    profile: 1.1,
+                    dispersion: 0.02,
+                    blur: 0.4,
+                    saturation: 1.35,
+                    haze: 0.04,
+                    rim_light: 3.2,
+                    rim_shade: 0.1,
+                    glow: 0.35,
+                    soften: 0.9,
                 },
-                black_until: 0.40,
-                lens_floor: 0x00000020,
-                floating_lens_floor: 0x00000080,
-                tint: 0x000000,
-                rim: Some(0xffffff5c),
-                edge: 0xffffff38,
+                black_until: 0.26,
+                clear_from: 0.56,
+                lens_floor: 0x00000008,
+                floating_lens_floor: 0x00000070,
+                tint: 0x0d0a07,
+                rim: Some(0xffffff70),
+                edge: 0xffffff48,
                 capsule: Capsule {
-                    fill: 0x00000070,
-                    edge: 0xffffff38,
-                    active: 0xffffff38,
+                    fill: 0x00000060,
+                    edge: 0xffffff48,
+                    active: 0xffffff40,
                     lens: true,
                 },
                 button: Button {
                     radius: 14.0,
                     hover: 0xffffff24,
-                    on: Some(0xffffff24),
+                    on: Some(0xffffff2c),
                 },
             },
             Style::Lumen => Recipe {
                 optics: Optics {
-                    bevel: 40.0,
-                    strength: 42.0,
-                    profile: 2.4,
-                    dispersion: 0.14,
-                    blur: 0.9,
-                    saturation: 1.25,
+                    bevel: 70.0,
+                    strength: 60.0,
+                    profile: 2.0,
+                    dispersion: 0.12,
+                    blur: 2.2,
+                    saturation: 1.2,
                     haze: 0.0,
-                    rim_light: 0.6,
-                    rim_shade: 0.2,
-                    glow: 0.55,
+                    rim_light: 1.4,
+                    rim_shade: 0.15,
+                    glow: 0.9,
+                    soften: 1.0,
                 },
-                black_until: 0.42,
-                lens_floor: 0x00000048,
-                floating_lens_floor: 0x00000098,
-                tint: 0x0b1430,
-                rim: Some(0x9fc3ff40),
-                edge: 0xb4d2ff30,
+                black_until: 0.0,
+                clear_from: 0.6,
+                lens_floor: 0x00000078,
+                floating_lens_floor: 0x000000b0,
+                tint: 0x0d1c5c,
+                rim: Some(0x9fc3ff60),
+                edge: 0xb4d2ff40,
                 capsule: Capsule {
-                    fill: 0x0b1430a0,
-                    edge: 0xb4d2ff30,
-                    active: 0xb4d2ff30,
+                    fill: 0x0d1c5c90,
+                    edge: 0xb4d2ff40,
+                    active: 0xb4d2ff38,
                     lens: true,
                 },
                 button: Button {
                     radius: 18.0,
                     hover: 0xb4d2ff1f,
-                    on: Some(0xb4d2ff1a),
+                    on: Some(0xb4d2ff24),
                 },
             },
         }
@@ -241,6 +252,9 @@ pub struct Optics {
     pub rim_shade: f32,
     /// Light the bevel focuses along an edge facing down, in the colour of what is behind.
     pub glow: f32,
+    /// How round the bevel's corners are, as a share of its width: a deep bevel rounded this
+    /// way bends smoothly round the corners instead of creasing from them. 0 follows the notch.
+    pub soften: f32,
 }
 
 /// Everything a style sets. Colours are 0xRRGGBBAA unless said otherwise.
@@ -249,6 +263,9 @@ pub struct Recipe {
     pub optics: Optics,
     /// The share of a notch that stays solid black before the glass fades in.
     pub black_until: f32,
+    /// The share of a notch by which the fade has reached the floor: below it the glass is as
+    /// clear as the floor lets it be.
+    pub clear_from: f32,
     /// The open notch's floor over the lens, and a floating window's.
     pub lens_floor: u32,
     pub floating_lens_floor: u32,
@@ -307,6 +324,6 @@ mod tests {
     #[test]
     fn a_shade_takes_the_tint_and_keeps_the_floor() {
         assert_eq!(Style::Breve.recipe().shade(0x00000070), 0x00000070);
-        assert_eq!(Style::Lumen.recipe().shade(0x000000e0), 0x0b1430e0);
+        assert_eq!(Style::Lumen.recipe().shade(0x000000e0), 0x0d1c5ce0);
     }
 }

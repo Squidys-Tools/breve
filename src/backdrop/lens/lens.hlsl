@@ -21,7 +21,8 @@ cbuffer Params : register(b0) {
     float profile;       // the power of the bevel's depth: how the bend grows to the edge
     float4 capsule;      // a second shape, the page capsule: x, y, width, height; none if 0 wide
     float capsule_radius;
-    float3 unused;
+    float soften;        // the bevel's corners rounded as wide as this share of it
+    float2 unused;
 };
 
 struct Vertex { float4 pos : SV_Position; };
@@ -39,10 +40,21 @@ float rounded(float2 p, float4 rect, float corner) {
     return length(max(q, 0)) + min(max(q.x, q.y), 0) - corner;
 }
 
-float shape(float2 p) {
-    float notch = rounded(p, outline, radius);
+// The shapes with their corners rounded at least `corner`: the notch, and the page capsule if
+// there is one.
+float shaped(float2 p, float corner) {
+    float notch = rounded(p, outline, max(radius, corner));
     if (capsule.z <= 0) return notch;
     return min(notch, rounded(p, capsule, capsule_radius));
+}
+
+float shape(float2 p) { return shaped(p, 0); }
+
+// The shape the bevel follows: corners rounded as wide as a share of the bevel, so the bend has
+// no crease running in from them. Never rounder than the notch is wide or tall.
+float bevel_shape(float2 p) {
+    float widest = min(outline.z, outline.w) * 0.5;
+    return shaped(p, min(soften * bevel * scale, widest));
 }
 
 // A Gaussian of `blur`, as taps on a golden-angle spiral out to two deviations, each read from
@@ -72,12 +84,12 @@ float4 ps(Vertex input) : SV_Target {
     if (alpha <= 0) return 0;
 
     float2 normal = normalize(float2(
-        shape(p + float2(1, 0)) - shape(p - float2(1, 0)),
-        shape(p + float2(0, 1)) - shape(p - float2(0, 1))) + 1e-5);
+        bevel_shape(p + float2(1, 0)) - bevel_shape(p - float2(1, 0)),
+        bevel_shape(p + float2(0, 1)) - bevel_shape(p - float2(0, 1))) + 1e-5);
 
     // 1 at the edge, 0 where the bevel meets the flat face. A soft round bevel bends gently
     // from far in and most at the edge.
-    float rim = 1 - saturate(-d / (bevel * scale));
+    float rim = 1 - saturate(-bevel_shape(p) / (bevel * scale));
     float bend = pow(max(rim, 1e-4), profile);
     float2 displacement = normal * bend * strength * scale;
 

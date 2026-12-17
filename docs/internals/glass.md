@@ -38,16 +38,19 @@ only, so each pane keeps its own and they share the device.
 ## Glass styles
 
 The *Glass style* setting (`model::glass::Style`, saved as `GlassStyle`, forced by `BREVE_GLASS_STYLE`) picks a
-`Recipe` that the material doesn't cover: how the lens bends (`Optics`: bevel width, strength, the bend's
-`profile` from edge to centre, fringing, blur as a multiple of the material's, saturation, a milky `haze`, the
-lit and shaded rim and a `glow` along the bottom edge), how far down the notch stays black, the lens floor
-darkness and a tint colour, the rim stroke, the page capsule's fill, edge and selected pill, and the media
-buttons' pill (its radius, hover and whether an active shuffle or repeat sits on a glass pill). *Breve* is the
-look from before styles; *Deep*, *Pearl* and *Halo* follow three reference apps (a deep clear bend with strong
-fringing and no rim stroke; a milky, softer one with an opaque capsule; a clear lens with a lit lower rim and a
-capsule that is glass itself), and *Lumen* is a smoked blue glass with a light along its bottom edge. The style
-is cached in an atomic beside the material (`look::style`), and changing it draws every glass again as a change
-of material does. Both shaders take the optics as parameters, so the styles look the same on Windows and Linux
+`Recipe` that the material doesn't cover: how the lens bends (`Optics`: bevel width, strength, the bend's `profile`
+from edge to centre, fringing, blur as a multiple of the material's, saturation, a milky `haze`, the lit and shaded
+rim, a `glow` along the bottom edge, and `soften`, which rounds the bevel's corners so a wide bevel doesn't crease
+from the notch's corners), how far down the notch stays black and where the fade from black reaches the lens floor
+(`clear_from`), the lens floor darkness and a tint colour, the rim stroke, the page capsule's fill, edge and
+selected pill, and the media buttons' pill (its radius, hover and whether an active shuffle or repeat sits on a
+glass pill). *Breve* is the look from before styles; *Deep*, *Pearl* and *Halo* follow three reference apps (clear
+dark glass whose deep bend fills the lower body, with no rim stroke; milky grey glass that pales what is behind,
+with an opaque capsule; clear glass lit from a bright rim, with a capsule that is glass itself), and *Lumen* is
+frosted cobalt glass, tinted blue through the whole body. Each style changes the whole body, not only its edge: the
+black band, the fade and the floor's tint and darkness set how much of the notch is glass at all. The style is
+cached in an atomic beside the material (`look::style`), and changing it draws every glass again as a change of
+material does. Both shaders take the optics as parameters, so the styles look the same on Windows and Linux
 wherever a lens is drawn.
 
 A style whose capsule is glass (`Capsule::lens`) gives the lens a second shape: the shader bends inside the

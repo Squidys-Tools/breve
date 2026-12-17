@@ -333,7 +333,7 @@ impl Painter {
             0.0,
             0.0,
             0.0,
-            0.0,
+            optics.soften,
             0.0,
             0.0,
         ];

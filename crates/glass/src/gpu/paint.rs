@@ -55,7 +55,8 @@ struct Params {
     profile: f32,
     capsule: [f32; 4],
     capsule_radius: f32,
-    unused: [f32; 3],
+    soften: f32,
+    unused: [f32; 2],
 }
 
 pub(super) fn lens_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
@@ -172,7 +173,8 @@ impl Gpu {
             profile: optics.profile,
             capsule: [capsule.x, capsule.y, capsule.width, capsule.height],
             capsule_radius: capsule.radius,
-            unused: [0.0; 3],
+            soften: optics.soften,
+            unused: [0.0; 2],
         };
         // One per draw: a lens window drawing while another is, on the one queue, can't share it.
         let uniforms = self.device.create_buffer(&wgpu::BufferDescriptor {

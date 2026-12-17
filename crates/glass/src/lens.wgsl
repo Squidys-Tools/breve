@@ -23,7 +23,7 @@ struct Params {
     capsule: vec4<f32>,      // a second shape, the page capsule: x, y, width, height; none if 0 wide
     capsule_radius: f32,
     // Scalars, not a vec3, whose 16-byte alignment would move it off the Rust struct's layout.
-    unused0: f32,
+    soften: f32,
     unused1: f32,
     unused2: f32,
 }
@@ -41,12 +41,25 @@ fn rounded(p: vec2<f32>, rect: vec4<f32>, radius: f32) -> f32 {
     return length(max(q, vec2<f32>(0.0))) + min(max(q.x, q.y), 0.0) - radius;
 }
 
-fn shape(p: vec2<f32>) -> f32 {
-    let notch = rounded(p, params.outline, params.radius);
+// The shapes with their corners rounded at least `corner`: the notch, and the page capsule if
+// there is one.
+fn shaped(p: vec2<f32>, corner: f32) -> f32 {
+    let notch = rounded(p, params.outline, max(params.radius, corner));
     if params.capsule.z <= 0.0 {
         return notch;
     }
     return min(notch, rounded(p, params.capsule, params.capsule_radius));
+}
+
+fn shape(p: vec2<f32>) -> f32 {
+    return shaped(p, 0.0);
+}
+
+// The shape the bevel follows: corners rounded as wide as a share of the bevel, so the bend has
+// no crease running in from them. Never rounder than the notch is wide or tall.
+fn bevel_shape(p: vec2<f32>) -> f32 {
+    let widest = min(params.outline.z, params.outline.w) * 0.5;
+    return shaped(p, min(params.soften * params.bevel * params.scale, widest));
 }
 
 // A Gaussian of `blur`, as taps on a golden-angle spiral out to two deviations, each read from
@@ -84,13 +97,13 @@ fn fs(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     }
 
     let normal = normalize(vec2<f32>(
-        shape(p + vec2<f32>(1.0, 0.0)) - shape(p - vec2<f32>(1.0, 0.0)),
-        shape(p + vec2<f32>(0.0, 1.0)) - shape(p - vec2<f32>(0.0, 1.0)),
+        bevel_shape(p + vec2<f32>(1.0, 0.0)) - bevel_shape(p - vec2<f32>(1.0, 0.0)),
+        bevel_shape(p + vec2<f32>(0.0, 1.0)) - bevel_shape(p - vec2<f32>(0.0, 1.0)),
     ) + vec2<f32>(1e-5));
 
     // 1 at the edge, 0 where the bevel meets the flat face. A soft round bevel bends gently
     // from far in and most at the edge.
-    let rim = 1.0 - clamp(-d / (params.bevel * params.scale), 0.0, 1.0);
+    let rim = 1.0 - clamp(-bevel_shape(p) / (params.bevel * params.scale), 0.0, 1.0);
     let bend = pow(max(rim, 1e-4), params.profile);
     let displacement = normal * bend * params.strength * params.scale;
 
