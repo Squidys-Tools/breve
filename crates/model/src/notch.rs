@@ -55,6 +55,33 @@ impl Notch {
     }
 }
 
+/// How far the open notch's page drops into place as it fades in, at most.
+pub const SETTLE: f32 = 6.0;
+
+/// How much of the open notch's page shows in a notch `height` tall, for a page at least `floor`
+/// tall: 0 to 1. Opening, it fades in over the second half of the growth, so the shape leads and
+/// the page arrives as it lands; folding, it is gone within the first quarter, before the shape
+/// has shrunk under it. A page turn, never shorter than `floor`, doesn't fade it.
+pub fn page_shown(height: f32, floor: f32, opening: bool) -> f32 {
+    let share = height / floor.max(1.0);
+    if opening {
+        smoothstep(0.45, 1.0, share)
+    } else {
+        smoothstep(0.72, 0.98, share)
+    }
+}
+
+/// How much of the peek's line shows in a notch `height` tall, for a peek `peek` tall: whole at the
+/// peek's size, gone once the notch has grown a little past it, on its way open.
+pub fn peek_shown(height: f32, peek: f32) -> f32 {
+    1.0 - smoothstep(peek + 6.0, peek + 30.0, height)
+}
+
+fn smoothstep(from: f32, to: f32, value: f32) -> f32 {
+    let t = ((value - from) / (to - from)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -83,5 +110,29 @@ mod tests {
         assert!(n.is_hidden());
         assert_eq!((n.height, n.ear, n.radius), (0.0, 0.0, 0.0));
         assert!(!Notch::new(200.0, 1.0, true).is_hidden());
+    }
+
+    #[test]
+    fn the_page_arrives_late_opening_and_leaves_early_folding() {
+        let floor = 152.0;
+        assert_eq!(page_shown(40.0, floor, true), 0.0);
+        assert!(page_shown(100.0, floor, true) < 0.5, "the shape leads");
+        assert_eq!(page_shown(floor, floor, true), 1.0);
+        assert_eq!(page_shown(floor * 1.1, floor, true), 1.0, "overshooting");
+        assert_eq!(page_shown(floor, floor, false), 1.0);
+        assert_eq!(
+            page_shown(floor * 0.7, floor, false),
+            0.0,
+            "gone a third of the way in"
+        );
+        assert!(page_shown(floor * 0.9, floor, false) < page_shown(floor * 0.9, floor, true));
+    }
+
+    #[test]
+    fn the_peek_line_gives_way_as_the_notch_grows() {
+        assert_eq!(peek_shown(32.0, 32.0), 1.0);
+        assert_eq!(peek_shown(20.0, 32.0), 1.0);
+        assert!((0.0..1.0).contains(&peek_shown(50.0, 32.0)));
+        assert_eq!(peek_shown(70.0, 32.0), 0.0);
     }
 }

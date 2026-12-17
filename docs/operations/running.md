@@ -6,6 +6,7 @@ row here.
 | Switch | What it does |
 |---|---|
 | `BREVE_DEMO=1` | Expand and collapse the island by itself. |
+| `BREVE_SLOW_MOTION=<n>` | Run the island's springs `n` times slower, to record or judge its motion frame by frame. |
 | `BREVE_LOG=1` | Event trace on stderr. |
 | `BREVE_EXIT_AFTER_MS=<n>` | Quit after `n` ms. |
 | `BREVE_NO_HOOK=1` | Don't install the mouse hook. The notch then rests peeking, as nothing could reveal it. |

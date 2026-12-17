@@ -34,3 +34,9 @@ and re-centred every frame as the spring moves (see [Glass](glass.md)). User-fac
   and a light rim along the bottom edge, fading out up the sides where the notch is black. The closed notch is
   black all the way down. The ears are GPUI paths with their handles halfway in (softer than a circle, as
   Droppy's are) and are part of the window region.
+- **It opens with a bounce and folds without one.** Opening springs a little looser than the rest of breve
+  (`SpringConfig::OPEN`, about 10% over, as macOS notch apps do); folding from open is critically damped
+  (`FOLD`), since a bounce against the top edge reads as a glitch. The page fades in over the second half of the
+  growth and is held to the notch's top, not centred, so it doesn't ride the overshoot; folding, it is gone in
+  the first quarter, before the shape shrinks under it. GPUI can't blur an element, so where those apps blur the
+  page into focus, breve fades it and lets it drop a few pixels into place.

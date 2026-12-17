@@ -17,6 +17,22 @@ impl SpringConfig {
         damping: 28.0,
         mass: 1.0,
     };
+
+    /// The notch opening: a little more give than [`Self::ISLAND`], overshooting about 10% and
+    /// peaking a fifth of a second in, as macOS notch apps open.
+    pub const OPEN: Self = Self {
+        stiffness: 360.0,
+        damping: 22.0,
+        mass: 1.0,
+    };
+
+    /// The notch folding away from open: critically damped, so it tucks back in fast and never
+    /// bounces against the edge.
+    pub const FOLD: Self = Self {
+        stiffness: 576.0,
+        damping: 48.0,
+        mass: 1.0,
+    };
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -44,6 +60,11 @@ impl Spring {
 
     pub fn set_target(&mut self, target: f32) {
         self.target = target;
+    }
+
+    /// Move with `config` from now on, keeping the value and speed it has.
+    pub fn set_config(&mut self, config: SpringConfig) {
+        self.config = config;
     }
 
     pub fn is_settled(&self) -> bool {
@@ -127,6 +148,41 @@ mod tests {
         }
         assert!(peak > 100.0, "expected overshoot, peak was {peak}");
         assert!(peak < 120.0, "overshoot should be modest, peak was {peak}");
+    }
+
+    /// The peak and when it comes, for a move from 0 to 100.
+    fn peak(config: SpringConfig) -> (f32, f32) {
+        let mut s = Spring::new(0.0, config);
+        s.set_target(100.0);
+        let (mut peak, mut at, mut t) = (0.0f32, 0.0, 0.0);
+        while s.step(1.0 / 240.0) {
+            t += 1.0 / 240.0;
+            if s.value > peak {
+                (peak, at) = (s.value, t);
+            }
+        }
+        (peak, at)
+    }
+
+    #[test]
+    fn opening_overshoots_about_a_tenth_and_peaks_a_fifth_of_a_second_in() {
+        let (peak, at) = peak(SpringConfig::OPEN);
+        assert!((107.0..113.0).contains(&peak), "peak {peak}");
+        assert!((0.17..0.24).contains(&at), "peak at {at}s");
+    }
+
+    #[test]
+    fn folding_is_quick_and_never_overshoots() {
+        let mut s = Spring::new(100.0, SpringConfig::FOLD);
+        s.set_target(0.0);
+        let mut t = 0.0;
+        while s.step(1.0 / 240.0) {
+            t += 1.0 / 240.0;
+            assert!(s.value >= 0.0, "passed the target: {}", s.value);
+            if (0.19..0.2).contains(&t) {
+                assert!(s.value < 10.0, "only {}% folded at 0.2s", 100.0 - s.value);
+            }
+        }
     }
 
     #[test]
