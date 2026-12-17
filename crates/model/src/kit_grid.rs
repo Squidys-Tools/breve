@@ -1,18 +1,24 @@
-//! The Kits page's strip, after niri's scrollable tiling: every kit that is on, as a tile that is a
-//! whole number of columns wide, in columns of up to [`STACK`] tiles laid side by side on a strip
-//! that scrolls sideways, and the stagger the tiles come in with when the page is turned to.
+//! The Kits page's strip: every kit that is on, as a tile that is a whole number of grid columns
+//! wide, in columns of up to [`STACK`] tiles, [`PAGE`] columns to a page. The page grows to fit
+//! one page and turns between them a whole page at a time, and the tiles come in one after
+//! another when it is turned to.
 
 use std::ops::Range;
+use std::time::Instant;
+
+use crate::pager::{Step, Swipe};
 
 /// One grid column and the gap after it. Cards are 3, 4 or 5 grid columns wide, so tiles line up
 /// whatever they hold.
 pub const PITCH: f32 = 64.0;
 /// Between tiles, across and down.
 pub const GAP: f32 = 8.0;
-/// The most grid columns the page shows at once; past that the strip scrolls rather than grows.
+/// The most grid columns of tiles that sit side by side in one row.
 pub const COLUMNS: usize = 8;
 /// The most tiles stacked in one column of the strip.
 pub const STACK: usize = 2;
+/// The columns on one page, so a page holds up to four tiles.
+pub const PAGE: usize = 2;
 
 /// How many grid columns a card `width` wide needs.
 pub fn span(width: f32) -> usize {
@@ -46,22 +52,89 @@ pub fn column_spans(spans: &[usize], columns: &[Range<usize>]) -> Vec<usize> {
         .collect()
 }
 
-/// How wide the page shows the strip of `columns` (in grid columns each). The whole strip while it
-/// fits in `fit` grid columns; otherwise the columns that fit whole, at least one, and `peek` of
-/// the next, so a strip that scrolls says so.
-pub fn view(columns: &[usize], fit: usize, peek: f32) -> f32 {
-    let total: usize = columns.iter().sum();
-    if total <= fit {
-        return span_width(total);
+/// The strip's `columns` (in grid columns each), [`PAGE`] to a page, as ranges of them.
+pub fn pages(columns: &[usize]) -> Vec<Range<usize>> {
+    (0..columns.len())
+        .step_by(PAGE)
+        .map(|start| start..(start + PAGE).min(columns.len()))
+        .collect()
+}
+
+/// How wide a page of the strip of `columns` is: as wide as its widest page, so turning to a page
+/// with less on it doesn't change the notch's size.
+pub fn page_width(columns: &[usize]) -> f32 {
+    (pages(columns).into_iter())
+        .map(|page| columns[page].iter().sum::<usize>())
+        .max()
+        .map_or(0.0, span_width)
+}
+
+/// What a scroll over the strip did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Scrolled {
+    /// It turned the strip a page.
+    Turned,
+    /// The strip kept it: it is on its way to a turn, or the rest of a swipe that made one.
+    Kept,
+    /// There is no page its way: the island's own pages take it.
+    Passed,
+}
+
+/// Which page of the strip shows. A swipe or the wheel turns it a page at a time, never part way,
+/// and a swipe that turned it is kept until it ends, so one swipe can't turn the strip and then
+/// the island's page too.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Pages {
+    at: usize,
+    swipe: Swipe,
+}
+
+impl Pages {
+    /// The page that shows, from 0.
+    pub fn at(&self) -> usize {
+        self.at
     }
-    let mut whole = 0;
-    for (at, column) in columns.iter().enumerate() {
-        if at > 0 && whole + column > fit {
-            break;
+
+    /// Show page `at`, or the last of `count` if there are fewer.
+    pub fn show(&mut self, at: usize, count: usize) {
+        self.at = at.min(count.saturating_sub(1));
+    }
+
+    /// A scroll of `dx`, `dy` (logical pixels, GPUI's sign) over a strip of `count` pages. Either
+    /// way turns it, as the wheel scrolls a sideways strip: down and right move on. `notch`: it is
+    /// a mouse wheel's notch, which turns a page by itself; a touchpad's swipe travels first.
+    pub fn scroll(
+        &mut self,
+        dx: f32,
+        dy: f32,
+        notch: bool,
+        count: usize,
+        now: Instant,
+    ) -> Scrolled {
+        let delta = if dx.abs() >= dy.abs() { dx } else { dy };
+        if self.swipe.turned(now) {
+            self.swipe.scroll(delta, 0.0, now);
+            return Scrolled::Kept;
         }
-        whole += column;
+        let room = match delta {
+            delta if delta < 0.0 => self.at + 1 < count,
+            delta if delta > 0.0 => self.at > 0,
+            _ => false,
+        };
+        if !room {
+            return Scrolled::Passed;
+        }
+        let turn = match notch {
+            true => self.swipe.notch(delta, now),
+            false => self.swipe.scroll(delta, 0.0, now),
+        };
+        match turn {
+            Some(Step::On) => self.at += 1,
+            Some(Step::Back) => self.at -= 1,
+            None => return Scrolled::Kept,
+        }
+        Scrolled::Turned
     }
-    span_width(whole) + GAP + peek
 }
 
 /// Each tile starts this much of the reveal after the one before it, at most.
@@ -115,15 +188,73 @@ mod tests {
     }
 
     #[test]
-    fn the_view_shows_whole_columns_then_a_peek() {
-        assert_eq!(view(&[5, 3], 8, 40.0), span_width(8), "it all fits");
-        assert_eq!(view(&[4, 4, 3], 8, 40.0), span_width(8) + GAP + 40.0);
-        assert_eq!(view(&[3, 4, 5], 8, 40.0), span_width(7) + GAP + 40.0);
+    fn four_tiles_to_a_page_and_the_page_as_wide_as_the_widest() {
+        assert_eq!(pages(&[5, 3]), [Range { start: 0, end: 2 }], "one row");
         assert_eq!(
-            view(&[9, 3], 8, 40.0),
-            span_width(9) + GAP + 40.0,
-            "a column wider than the page still shows whole"
+            pages(&[5, 4]),
+            [Range { start: 0, end: 2 }],
+            "four tiles in two columns"
         );
+        assert_eq!(pages(&[5, 4, 3]), [0..2, 2..3]);
+        assert_eq!(pages(&[]), Vec::<Range<usize>>::new());
+        assert_eq!(page_width(&[5, 4]), span_width(9), "it grows to fit four");
+        assert_eq!(page_width(&[3, 3, 5, 4, 3]), span_width(9));
+        assert_eq!(page_width(&[]), 0.0);
+    }
+
+    #[test]
+    fn a_swipe_turns_one_page_and_keeps_the_rest_of_itself() {
+        let start = Instant::now();
+        let at = |ms| start + std::time::Duration::from_millis(ms);
+        let mut pages = Pages::default();
+        assert_eq!(pages.scroll(-20.0, 0.0, false, 3, at(0)), Scrolled::Kept);
+        assert_eq!(pages.scroll(-20.0, 0.0, false, 3, at(16)), Scrolled::Turned);
+        assert_eq!(pages.at(), 1);
+        assert_eq!(
+            pages.scroll(-200.0, 0.0, false, 3, at(32)),
+            Scrolled::Kept,
+            "the same swipe neither turns again nor reaches the island"
+        );
+        assert_eq!(
+            pages.scroll(-60.0, 0.0, false, 3, at(500)),
+            Scrolled::Turned
+        );
+        assert_eq!(pages.at(), 2);
+        assert_eq!(
+            pages.scroll(-60.0, 0.0, false, 3, at(1000)),
+            Scrolled::Passed,
+            "past the last page, the island turns"
+        );
+        assert_eq!(
+            pages.scroll(60.0, 0.0, false, 3, at(1500)),
+            Scrolled::Turned
+        );
+        assert_eq!(pages.at(), 1);
+    }
+
+    #[test]
+    fn the_wheel_turns_a_page_a_notch() {
+        let start = Instant::now();
+        let at = |ms| start + std::time::Duration::from_millis(ms);
+        let mut pages = Pages::default();
+        assert_eq!(
+            pages.scroll(0.0, -16.0, true, 2, at(0)),
+            Scrolled::Turned,
+            "down moves on"
+        );
+        assert_eq!(pages.scroll(0.0, -16.0, true, 2, at(400)), Scrolled::Passed);
+        assert_eq!(pages.scroll(0.0, 16.0, true, 2, at(800)), Scrolled::Turned);
+        assert_eq!(pages.at(), 0);
+        assert_eq!(pages.scroll(0.0, 16.0, true, 1, at(1200)), Scrolled::Passed);
+    }
+
+    #[test]
+    fn a_shorter_strip_shows_its_last_page() {
+        let mut pages = Pages::default();
+        pages.show(3, 2);
+        assert_eq!(pages.at(), 1);
+        pages.show(3, 0);
+        assert_eq!(pages.at(), 0);
     }
 
     #[test]
