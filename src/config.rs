@@ -7,6 +7,7 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 use crate::frame::{Glass, Mode};
+use model::glass::Style;
 use model::player::Size;
 
 /// The open notch's lens glass, as `BREVE_LENS` asks.
@@ -39,6 +40,9 @@ pub struct Config {
     /// screen once or to follow it whatever the *Live glass* setting says. `off` also leaves the
     /// floating player without one.
     pub lens: Lens,
+    /// `BREVE_GLASS_STYLE=breve|deep|pearl|halo|lumen`: every glass in this look, whatever the
+    /// *Glass style* setting says, and the setting left as it is.
+    pub glass_style: Option<Style>,
     /// What the island folds back to: `BREVE_IDLE=peek|open` keeps it down for the live checks,
     /// and without the mouse hook nothing could reveal it, so it peeks.
     pub rest: Mode,
@@ -123,6 +127,7 @@ impl Config {
                 Some("live") => Lens::Live,
                 _ => Lens::Setting,
             },
+            glass_style: text("BREVE_GLASS_STYLE").and_then(|id| Style::from_id(&id)),
             rest: match text("BREVE_IDLE").as_deref() {
                 Some("peek") => Mode::Peek,
                 Some("open") => Mode::Open,
@@ -284,6 +289,11 @@ mod tests {
             Some(Glass::HostBlur)
         );
         assert_eq!(config(&[("BREVE_GLASS", "")]).glass, Some(Glass::Blur));
+        assert_eq!(
+            config(&[("BREVE_GLASS_STYLE", "halo")]).glass_style,
+            Some(Style::Halo)
+        );
+        assert_eq!(config(&[("BREVE_GLASS_STYLE", "bogus")]).glass_style, None);
     }
 
     #[test]

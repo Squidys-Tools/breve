@@ -26,9 +26,9 @@ pub const LEDGE_WIDTH: f32 = 460.0;
 /// below the notch.
 pub const CAPSULE: (f32, f32) = (176.0, 32.0);
 pub const STRIP: f32 = 8.0 + CAPSULE.1;
-/// The capsule's fill and edge on the glass.
+/// The capsule's least darkness where no glass is behind it. On glass, the *Glass style*
+/// setting fills and edges it.
 const CAPSULE_FILL: u32 = 0x000000b3;
-const CAPSULE_EDGE: u32 = 0xffffff24;
 
 /// DWM's fixed window corner, which clips the window-wide acrylic of [`Glass::Acrylic`].
 const DWM_RADIUS: f32 = 8.0;
@@ -39,15 +39,11 @@ const MENU_RADIUS: f32 = 12.0;
 
 /// The acrylic fallback's own tint (0xRRGGBBAA).
 pub const ACRYLIC_TINT: u32 = 0x0c101c8c;
-/// Droppy's recipe, measured from its screenshots: solid black for the top 45% of the notch,
-/// then fading to about 44% black at the bottom edge, so the backdrop's own colour shows
-/// through, darkened but not greyed. The stash is filled the same way, to a darker floor.
-const BLACK_UNTIL: f32 = 0.45;
+/// Droppy's recipe, measured from its screenshots: solid black for the top of the notch (how
+/// much is the *Glass style* setting's), then fading to about 44% black at the bottom edge, so
+/// the backdrop's own colour shows through, darkened but not greyed. The stash is filled the
+/// same way, to a darker floor. Over a lens the style sets the floor too.
 const GLASS_FLOOR: u32 = 0x00000070;
-/// The open notch's floor over the lens glass: lighter, so the bend shows. A floating window's is
-/// darker, since its text sits low, over whatever is behind it.
-const LENS_FLOOR: u32 = 0x00000040;
-const FLOATING_LENS_FLOOR: u32 = 0x00000090;
 /// The tray icon's menu: one even shade of glass, dark enough that it only just shows.
 const MENU_FLOOR: u32 = 0x000000c4;
 /// The window switcher's panel: one even shade, dark enough for its titles over any backdrop
@@ -55,8 +51,6 @@ const MENU_FLOOR: u32 = 0x000000c4;
 const PANEL_FLOOR: u32 = 0x0000008c;
 /// The stash's floor, sampled from Droppy's: about 88% black at the bottom edge.
 pub const STASH_FLOOR: u32 = 0x000000e0;
-/// A light rim along the bottom edge, fading out up the sides where the notch turns black.
-const RIM: u32 = 0xffffff38;
 
 /// The window that stays in front of every other frame while it is open (the clipboard palette,
 /// which hangs where the island does), as a raw handle; 0 for none. A frame that appears is
@@ -216,6 +210,11 @@ impl Frame {
     /// What the notch is drawn with right now.
     fn look(&self) -> Glass {
         if self.black { Glass::Solid } else { self.glass }
+    }
+
+    /// Whether glass is behind the page capsule, so its fill can be the style's.
+    fn capsule_glazed(&self) -> bool {
+        (self.backdrop.as_ref()).is_some_and(|backdrop| backdrop.glazes_capsule(self.lensed))
     }
 
     fn is_floating(&self) -> bool {
@@ -412,9 +411,11 @@ impl Frame {
             }
         };
         self.glass_outline = Some(glass);
+        let capsule = capsule_glass.filter(|_| blur).unwrap_or_default();
         cx.spawn(async move |_| {
             // The lens reads the screen as it opens: before the window grows over it.
             if let Some(shape) = &shape {
+                shape.bend_capsule(capsule);
                 shape.set(origin, size, s, glass, open);
             }
             let on_top = ON_TOP.load(Ordering::Relaxed);
@@ -429,8 +430,6 @@ impl Frame {
                 shape.restack();
             }
             if let Some(shape) = capsule_shape {
-                let none = Outline::default();
-                let capsule = capsule_glass.filter(|_| blur).unwrap_or(none);
                 shape.set(origin, size, s, capsule, false);
             }
         })

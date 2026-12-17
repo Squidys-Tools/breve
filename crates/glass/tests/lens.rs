@@ -5,7 +5,7 @@
 #![expect(clippy::unwrap_used, reason = "tests")]
 
 use glass::{Gpu, Image, Outline, Placed};
-use model::glass::Material;
+use model::glass::{Material, Style};
 
 fn live_required() -> bool {
     std::env::var_os("BREVE_LIVE_TESTS").is_some()
@@ -61,6 +61,8 @@ fn placed() -> Placed {
             radius: 30.0,
         },
         blur: Material::Clear.blur(),
+        optics: Style::Breve.recipe().optics,
+        capsule: None,
     }
 }
 
@@ -151,4 +153,62 @@ fn stripes_behind_are_blurred_and_saturated_colour_survives() {
         .unwrap();
     let [b, _, r, _] = pixel(&red, 200, 80);
     assert!(r >= 200 && b == 0, "{:?}", pixel(&red, 200, 80));
+}
+
+#[test]
+fn the_capsule_is_glass_of_its_own_under_the_notch() {
+    let Some(gpu) = gpu() else { return };
+    let source = gpu.source(&solid(600, 300, [90, 90, 90])).unwrap();
+    // A 160 px tall window: the notch's body ends at 110, a 120x32 capsule hangs at 120..152.
+    let notch = Outline {
+        height: 160.0,
+        ..placed().outline
+    };
+    let capsule = Outline {
+        x: 140.0,
+        y: 120.0,
+        width: 120.0,
+        height: 32.0,
+        radius: 16.0,
+    };
+    let lens = gpu
+        .render(
+            &source,
+            Placed {
+                outline: notch,
+                capsule: Some(capsule),
+                ..placed()
+            },
+        )
+        .unwrap();
+    assert_eq!(pixel(&lens, 200, 136)[3], 255, "inside the capsule");
+    assert_eq!(
+        pixel(&lens, 200, 115),
+        [0, 0, 0, 0],
+        "between notch and capsule"
+    );
+    assert_eq!(pixel(&lens, 20, 136), [0, 0, 0, 0], "beside the capsule");
+}
+
+#[test]
+fn a_haze_pales_what_is_behind_and_a_glow_lights_the_bottom_edge() {
+    let Some(gpu) = gpu() else { return };
+    let source = gpu.source(&solid(600, 300, [90, 90, 90])).unwrap();
+    let with = |optics| {
+        let placed = Placed { optics, ..placed() };
+        gpu.render(&source, placed).unwrap()
+    };
+    let breve = Style::Breve.recipe().optics;
+    let hazy = with(model::glass::Optics { haze: 0.3, ..breve });
+    assert!(
+        pixel(&hazy, 200, 80)[1] > 110,
+        "{:?}",
+        pixel(&hazy, 200, 80)
+    );
+    let plain = with(breve);
+    let glowing = with(model::glass::Optics { glow: 0.6, ..breve });
+    let bottom = (pixel(&glowing, 200, 157)[1], pixel(&plain, 200, 157)[1]);
+    assert!(bottom.0 > bottom.1 + 20, "{bottom:?}");
+    // The top of the face, far from any edge facing down, is unchanged.
+    assert_eq!(pixel(&glowing, 200, 60), pixel(&plain, 200, 60));
 }

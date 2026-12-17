@@ -2,7 +2,9 @@
 
 use bytemuck::{Pod, Zeroable};
 
-use super::{BEVEL, DISPERSION, Gpu, STRENGTH, Source, failed};
+use model::glass::Optics;
+
+use super::{Gpu, Source, failed};
 use crate::Error;
 
 /// The notch's shape in window pixels: a rounded rectangle at `x`, `y`.
@@ -23,8 +25,13 @@ pub struct Placed {
     pub size: (u32, u32),
     pub scale: f32,
     pub outline: Outline,
-    /// The blur's standard deviation, logical pixels.
+    /// The blur's standard deviation, logical pixels: the *Glass* setting's, before the style's
+    /// share of it.
     pub blur: f32,
+    /// The *Glass style* setting's lens.
+    pub optics: Optics,
+    /// The page capsule, a second shape the lens bends behind too.
+    pub capsule: Option<Outline>,
 }
 
 /// `Params` in lens.wgsl.
@@ -40,7 +47,15 @@ struct Params {
     strength: f32,
     blur: f32,
     dispersion: f32,
-    unused: [f32; 2],
+    saturation: f32,
+    haze: f32,
+    rim_light: f32,
+    rim_shade: f32,
+    glow: f32,
+    profile: f32,
+    capsule: [f32; 4],
+    capsule_radius: f32,
+    unused: [f32; 3],
 }
 
 pub(super) fn lens_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
@@ -137,17 +152,27 @@ impl Gpu {
             height,
             radius,
         } = placed.outline;
+        let optics = placed.optics;
+        let capsule = placed.capsule.unwrap_or_default();
         let params = Params {
             source_size: [source.size.0 as f32, source.size.1 as f32],
             origin: [placed.origin.0 as f32, placed.origin.1 as f32],
             outline: [x, y, width, height],
             radius,
             scale: placed.scale,
-            bevel: BEVEL,
-            strength: STRENGTH,
-            blur: placed.blur * placed.scale,
-            dispersion: DISPERSION,
-            unused: [0.0; 2],
+            bevel: optics.bevel,
+            strength: optics.strength,
+            blur: placed.blur * optics.blur * placed.scale,
+            dispersion: optics.dispersion,
+            saturation: optics.saturation,
+            haze: optics.haze,
+            rim_light: optics.rim_light,
+            rim_shade: optics.rim_shade,
+            glow: optics.glow,
+            profile: optics.profile,
+            capsule: [capsule.x, capsule.y, capsule.width, capsule.height],
+            capsule_radius: capsule.radius,
+            unused: [0.0; 3],
         };
         // One per draw: a lens window drawing while another is, on the one queue, can't share it.
         let uniforms = self.device.create_buffer(&wgpu::BufferDescriptor {

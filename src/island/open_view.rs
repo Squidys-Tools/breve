@@ -9,7 +9,9 @@ use gpui::{AnyElement, Context, Div, ScrollEvent, Window, div, prelude::*, px};
 
 use crate::island::PEEK_LINGER;
 use crate::kits::{self, Effect, Kit};
-use crate::{Island, Mode, frame, glance, hud, now_playing, os, settings, update};
+use crate::settings::Setting;
+use crate::{Island, Mode, frame, glance, hud, look, now_playing, os, settings, update};
+use model::glass::Material;
 use model::media;
 use model::open_cause::OpenCause;
 use model::pager::Page;
@@ -134,6 +136,11 @@ impl Island {
                 self.set_mode(Mode::Open, cx)
             }
             Some(settings::Effect::Refit) => {}
+            // A new style draws every glass again, as a change of material does.
+            Some(settings::Effect::Restyle) => {
+                let frosted = look::material() == Material::Frosted;
+                self.on_setting(Setting::Frosted, frosted, cx)
+            }
             Some(settings::Effect::Redraw) | None => {}
         }
         cx.notify();

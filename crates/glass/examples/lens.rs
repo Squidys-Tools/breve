@@ -1,9 +1,11 @@
 //! Draw the lens over a screen reading and write the result as a PNG: the Linux counterpart of
 //! scripts/shot.ps1 for the glass.
 //!
-//! Usage: `cargo run -p breve-glass --example lens -- <out.png> [screen]` draws over a test
-//! pattern, or over the real screen behind the notch's reach (a 1000x400 pixel area at the top
-//! centre of the primary screen) with `screen`.
+//! Usage: `cargo run -p breve-glass --example lens -- <out.png> [screen|<backdrop.png>] [style]`
+//! draws over a test pattern, over the real screen behind the notch's reach (a 1000x400 pixel
+//! area at the top centre of the primary screen) with `screen`, or over the top centre of a
+//! picture, in a *Glass style* (`breve`, `deep`, `pearl`, `halo`, `lumen`), with the page
+//! capsule under the notch where the style bends behind it.
 
 #[cfg(not(target_os = "linux"))]
 fn main() {
@@ -20,6 +22,7 @@ mod linux {
     use glass::capture::{Image, detect, read};
     use glass::{Gpu, Outline, Placed};
     use model::float::Rect;
+    use model::glass::Style;
 
     const REACH: (u32, u32) = (1000, 400);
 
@@ -44,9 +47,36 @@ mod linux {
         }
     }
 
+    /// The top centre of a picture, `REACH` big.
+    fn picture(path: &str) -> Result<Image, Box<dyn std::error::Error>> {
+        let picture = image::open(path)?.to_rgba8();
+        let left = picture.width().saturating_sub(REACH.0) / 2;
+        let mut bgra = Vec::new();
+        for y in 0..REACH.1 {
+            for x in 0..REACH.0 {
+                let [r, g, b, _] = picture
+                    .get_pixel_checked(left + x, y)
+                    .map_or([0; 4], |pixel| pixel.0);
+                bgra.extend_from_slice(&[b, g, r, 255]);
+            }
+        }
+        Ok(Image {
+            width: REACH.0,
+            height: REACH.1,
+            bgra,
+        })
+    }
+
     pub fn main() -> Result<(), Box<dyn std::error::Error>> {
         let args: Vec<String> = std::env::args().skip(1).collect();
-        let out = args.first().ok_or("usage: lens <out.png> [screen]")?;
+        let out = args
+            .first()
+            .ok_or("usage: lens <out.png> [screen|<backdrop.png>] [style]")?;
+        let style = match args.get(2) {
+            Some(id) => Style::from_id(id).ok_or("no such style")?,
+            None => Style::Breve,
+        };
+        let recipe = style.recipe();
         let backdrop = if args.get(1).is_some_and(|arg| arg == "screen") {
             let rect = Rect {
                 left: 0,
@@ -55,6 +85,8 @@ mod linux {
                 bottom: REACH.1 as i32,
             };
             read(detect()?, rect)?
+        } else if let Some(path) = args.get(1) {
+            picture(path)?
         } else {
             pattern()
         };
@@ -63,7 +95,7 @@ mod linux {
         // An open notch: 640x220 hanging from the top edge, its top corners above the window.
         let placed = Placed {
             origin: (180, 0),
-            size: (640, 220),
+            size: (640, 260),
             scale: 1.0,
             outline: Outline {
                 x: 0.0,
@@ -73,6 +105,14 @@ mod linux {
                 radius: 40.0,
             },
             blur: 4.0,
+            optics: recipe.optics,
+            capsule: recipe.capsule.lens.then_some(Outline {
+                x: 232.0,
+                y: 228.0,
+                width: 176.0,
+                height: 32.0,
+                radius: 16.0,
+            }),
         };
         let lens = gpu.render(&source, placed)?;
 

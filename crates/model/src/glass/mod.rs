@@ -1,5 +1,9 @@
-//! The glass every panel shares: how heavy it is (the *Glass* setting), and how often a live
-//! glass redraws.
+//! The glass every panel shares: how heavy it is (the *Glass* setting), how it looks (the *Glass
+//! style* setting, [`style`]), and how often a live glass redraws.
+
+pub mod style;
+
+pub use self::style::{Optics, Recipe, Style};
 
 /// How much the glass hides what is behind it. Every pane, lens and fill reads it from here, so
 /// they all match.

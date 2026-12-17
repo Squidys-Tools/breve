@@ -125,6 +125,11 @@ impl Backdrop {
         }
     }
 
+    /// The page capsule always has a compositor pane of its own here, lensed or not.
+    pub fn glazes_capsule(&self, _lensed: bool) -> bool {
+        true
+    }
+
     /// The page capsule's pane, the same kind of handle. The lens is the window's alone.
     pub fn capsule(&self) -> Shape {
         Shape {
@@ -162,6 +167,9 @@ pub struct Shape {
 }
 
 impl Shape {
+    /// The capsule has a compositor pane of its own here, so the lens leaves it alone.
+    pub fn bend_capsule(&self, _outline: Outline) {}
+
     /// Shape the glass of a window whose top-left corner is at `origin` and whose size is `size`
     /// (physical screen pixels), on a monitor of `scale`. The lens takes the glass while `open`.
     pub fn set(

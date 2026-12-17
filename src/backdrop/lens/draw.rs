@@ -32,12 +32,8 @@ use crate::log::log;
 use model::float::Rect;
 
 const SHADER: &str = include_str!("lens.hlsl");
-/// The soft round bevel: how far in from the edge it curves and how far the very edge bends
-/// what is behind it, both in logical pixels.
-const BEVEL: f32 = 36.0;
-const STRENGTH: f32 = 34.0;
-/// The colour split at the edge, as a share of the bend.
-const DISPERSION: f32 = 0.08;
+/// The shader's constant buffer, `Params` in lens.hlsl.
+type Params = [f32; 28];
 /// Mip levels of the screen read: enough for the blur's level and the taps around it.
 const MIPS: u32 = 6;
 /// `D3DCOMPILE_OPTIMIZATION_LEVEL3`.
@@ -170,7 +166,7 @@ impl Gpu {
             let mut params = None;
             device.CreateBuffer(
                 &D3D11_BUFFER_DESC {
-                    ByteWidth: size_of::<[f32; 16]>() as u32,
+                    ByteWidth: size_of::<Params>() as u32,
                     Usage: D3D11_USAGE_DEFAULT,
                     BindFlags: D3D11_BIND_CONSTANT_BUFFER.0 as u32,
                     ..Default::default()
@@ -309,7 +305,9 @@ impl Painter {
             height,
             radius,
         } = placed.outline;
-        let params: [f32; 16] = [
+        let optics = placed.optics;
+        // `Params` in lens.hlsl; the page capsule has a pane of its own here, so no second shape.
+        let params: Params = [
             (source.rect.right - source.rect.left) as f32,
             (source.rect.bottom - source.rect.top) as f32,
             (placed.origin.0 - source.rect.left) as f32,
@@ -320,10 +318,22 @@ impl Painter {
             height,
             radius,
             placed.scale,
-            BEVEL,
-            STRENGTH,
-            placed.blur * placed.scale,
-            DISPERSION,
+            optics.bevel,
+            optics.strength,
+            placed.blur * optics.blur * placed.scale,
+            optics.dispersion,
+            optics.saturation,
+            optics.haze,
+            optics.rim_light,
+            optics.rim_shade,
+            optics.glow,
+            optics.profile,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
             0.0,
             0.0,
         ];

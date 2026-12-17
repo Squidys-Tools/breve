@@ -36,6 +36,8 @@ struct State {
     source: Option<(Source, Rect)>,
     /// What was last drawn from that reading: a frame that changes nothing draws nothing.
     drawn: Option<Placed>,
+    /// The page capsule, drawn as the lens's second shape.
+    capsule: Option<Outline>,
 }
 
 impl Lens {
@@ -63,6 +65,7 @@ impl Lens {
             backend,
             source: None,
             drawn: None,
+            capsule: None,
         }))))
     }
 
@@ -85,6 +88,14 @@ impl Lens {
     pub(super) fn hide(&self) {
         if let Ok(mut state) = self.0.try_borrow_mut() {
             state.hide();
+        }
+    }
+
+    /// Bend behind the page capsule too, or no longer, from the next drawing on. Drawing now as
+    /// well would present twice before the island commits, which waits on a frame that never comes.
+    pub(super) fn set_capsule(&self, capsule: Option<Outline>) {
+        if let Ok(mut state) = self.0.try_borrow_mut() {
+            state.capsule = capsule;
         }
     }
 }
@@ -112,14 +123,10 @@ impl State {
             origin: (left - reading.left, monitor.top - reading.top),
             size: (size.0.max(1) as u32, size.1.max(1) as u32),
             scale,
-            outline: glass::Outline {
-                x: outline.x,
-                y: outline.y,
-                width: outline.width,
-                height: outline.height,
-                radius: outline.radius,
-            },
+            outline: glass_outline(outline),
             blur: look::material().blur(),
+            optics: look::recipe().optics,
+            capsule: self.capsule.map(glass_outline),
         };
         if self.drawn == Some(placed) {
             return Ok(());
@@ -143,9 +150,21 @@ impl State {
             scale: 1.0,
             outline: glass::Outline::default(),
             blur: 0.0,
+            optics: look::recipe().optics,
+            capsule: None,
         };
         if let Err(why) = self.painter.draw(&read, clear) {
             log(&format!("lens glass not cleared ({why})"));
         }
+    }
+}
+
+fn glass_outline(outline: Outline) -> glass::Outline {
+    glass::Outline {
+        x: outline.x,
+        y: outline.y,
+        width: outline.width,
+        height: outline.height,
+        radius: outline.radius,
     }
 }

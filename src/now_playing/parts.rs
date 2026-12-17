@@ -9,8 +9,8 @@ use gpui::{
 };
 
 use crate::icons::{self, Icon};
-use crate::log;
 use crate::now_playing::session::{self as media, Button};
+use crate::{log, look};
 use model::media::{Controls, Progress, Repeat, clock};
 
 pub(super) const DIM: u32 = 0xffffff80;
@@ -105,7 +105,15 @@ pub(super) fn control(
     size: (f32, f32),
     glyph_side: f32,
 ) -> Stateful<Div> {
-    pressable(button, glyph, rgb(GLYPH).into(), enabled, size, glyph_side)
+    pressable(
+        button,
+        glyph,
+        rgb(GLYPH).into(),
+        enabled,
+        false,
+        size,
+        glyph_side,
+    )
 }
 
 /// The media buttons in a row, `size` big: previous, play/pause and next, between shuffle and
@@ -134,7 +142,7 @@ pub(super) fn transport(
             rgba(DIM).into()
         };
         (
-            pressable(button, glyph, colour, true, (mode_width, size.1), 20.0),
+            pressable(button, glyph, colour, true, on, (mode_width, size.1), 20.0),
             true,
         )
     };
@@ -152,20 +160,24 @@ pub(super) fn has_modes(controls: Controls) -> bool {
     controls.shuffle.is_some() || controls.repeat.is_some()
 }
 
+/// A media button, sitting on the glass as the *Glass style* setting has it: a pill under the
+/// pointer, and under a mode that is `on` where the style draws one.
 fn pressable(
     button: Button,
     glyph: Icon,
     colour: Hsla,
     enabled: bool,
+    on: bool,
     size: (f32, f32),
     glyph_side: f32,
 ) -> Stateful<Div> {
+    let style = look::recipe().button;
     let base = div()
         .id(("media", button as usize))
         .w(px(size.0))
         .h(px(size.1))
         .flex_shrink_0()
-        .rounded(px(10.0))
+        .rounded(px(style.radius.min(size.1 / 2.0)))
         .flex()
         .items_center()
         .justify_center()
@@ -173,8 +185,15 @@ fn pressable(
     if !enabled {
         return base.opacity(0.3);
     }
+    let base = match style.on.filter(|_| on) {
+        Some(fill) => base
+            .bg(rgba(fill))
+            .border_1()
+            .border_color(rgba(look::recipe().edge)),
+        None => base,
+    };
     base.cursor_pointer()
-        .hover(|style| style.bg(rgba(0xffffff14)))
+        .hover(move |hovered| hovered.bg(rgba(style.hover)))
         .on_click(move |_: &ClickEvent, _window, cx| {
             cx.stop_propagation();
             log(&format!("media press {button:?}"));

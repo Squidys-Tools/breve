@@ -35,6 +35,27 @@ atomic (`look::material`), since the panes read it on every frame of a spring; c
 which is what sets the new blur. One live copy can't back every pane: a DirectComposition visual sits in one place
 only, so each pane keeps its own and they share the device.
 
+## Glass styles
+
+The *Glass style* setting (`model::glass::Style`, saved as `GlassStyle`, forced by `BREVE_GLASS_STYLE`) picks a
+`Recipe` that the material doesn't cover: how the lens bends (`Optics`: bevel width, strength, the bend's
+`profile` from edge to centre, fringing, blur as a multiple of the material's, saturation, a milky `haze`, the
+lit and shaded rim and a `glow` along the bottom edge), how far down the notch stays black, the lens floor
+darkness and a tint colour, the rim stroke, the page capsule's fill, edge and selected pill, and the media
+buttons' pill (its radius, hover and whether an active shuffle or repeat sits on a glass pill). *Breve* is the
+look from before styles; *Deep*, *Pearl* and *Halo* follow three reference apps (a deep clear bend with strong
+fringing and no rim stroke; a milky, softer one with an opaque capsule; a clear lens with a lit lower rim and a
+capsule that is glass itself), and *Lumen* is a smoked blue glass with a light along its bottom edge. The style
+is cached in an atomic beside the material (`look::style`), and changing it draws every glass again as a change
+of material does. Both shaders take the optics as parameters, so the styles look the same on Windows and Linux
+wherever a lens is drawn.
+
+A style whose capsule is glass (`Capsule::lens`) gives the lens a second shape: the shader bends inside the
+union of the notch and the capsule's rounded rectangle. On Linux the capsule is in the island's window, so the
+notch's lens draws it; the frame hands the capsule's outline to the lens (`Shape::bend_capsule`) before the
+notch's, because a second draw before the island commits would wait for a frame that never comes. On Windows
+the capsule keeps its own compositor pane, so the style changes its fill and edge only.
+
 ## The lens: the open notch bends what is behind it
 
 The open notch is Liquid Glass: what is behind it, bent by a soft round bevel toward its edge, blurred as much as

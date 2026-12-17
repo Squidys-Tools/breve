@@ -14,7 +14,18 @@ struct Params {
     strength: f32,           // how far the very edge bends, logical px
     blur: f32,               // the blur's standard deviation, px
     dispersion: f32,         // colour split, as a share of the bend
-    unused: vec2<f32>,
+    saturation: f32,
+    haze: f32,               // how far what is behind is paled toward white
+    rim_light: f32,          // the lit rim facing the light
+    rim_shade: f32,          // the darker inner rim on the far side
+    glow: f32,               // light focused along an edge facing down
+    profile: f32,            // the power of the bevel's depth: how the bend grows to the edge
+    capsule: vec4<f32>,      // a second shape, the page capsule: x, y, width, height; none if 0 wide
+    capsule_radius: f32,
+    // Scalars, not a vec3, whose 16-byte alignment would move it off the Rust struct's layout.
+    unused0: f32,
+    unused1: f32,
+    unused2: f32,
 }
 @group(0) @binding(2) var<uniform> params: Params;
 
@@ -24,10 +35,18 @@ fn vs(@builtin(vertex_index) id: u32) -> @builtin(position) vec4<f32> {
     return vec4<f32>(uv * vec2<f32>(2.0, -2.0) + vec2<f32>(-1.0, 1.0), 0.0, 1.0);
 }
 
+fn rounded(p: vec2<f32>, rect: vec4<f32>, radius: f32) -> f32 {
+    let half_size = rect.zw * 0.5;
+    let q = abs(p - rect.xy - half_size) - half_size + radius;
+    return length(max(q, vec2<f32>(0.0))) + min(max(q.x, q.y), 0.0) - radius;
+}
+
 fn shape(p: vec2<f32>) -> f32 {
-    let half_size = params.outline.zw * 0.5;
-    let q = abs(p - params.outline.xy - half_size) - half_size + params.radius;
-    return length(max(q, vec2<f32>(0.0))) + min(max(q.x, q.y), 0.0) - params.radius;
+    let notch = rounded(p, params.outline, params.radius);
+    if params.capsule.z <= 0.0 {
+        return notch;
+    }
+    return min(notch, rounded(p, params.capsule, params.capsule_radius));
 }
 
 // A Gaussian of `blur`, as taps on a golden-angle spiral out to two deviations, each read from
@@ -72,7 +91,7 @@ fn fs(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     // 1 at the edge, 0 where the bevel meets the flat face. A soft round bevel bends gently
     // from far in and most at the edge.
     let rim = 1.0 - clamp(-d / (params.bevel * params.scale), 0.0, 1.0);
-    let bend = rim * rim;
+    let bend = pow(max(rim, 1e-4), params.profile);
     let displacement = normal * bend * params.strength * params.scale;
 
     let q = p + params.origin;
@@ -82,14 +101,17 @@ fn fs(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     color.b = blurred(q + displacement * (1.0 - params.dispersion)).b;
 
     let luma = dot(color, vec3<f32>(0.2126, 0.7152, 0.0722));
-    color = mix(vec3<f32>(luma), color, 1.35);
+    color = mix(vec3<f32>(luma), color, params.saturation);
+    color = mix(color, vec3<f32>(1.0), params.haze * (0.3 + 0.7 * clamp(luma, 0.0, 1.0)));
 
     // Light from above left: a soft bright rim, brighter where it faces the light, and a
-    // darker inner rim on the far side for thickness.
+    // darker inner rim on the far side for thickness. An edge facing down gathers what is
+    // behind into a glow.
     let light = normalize(vec2<f32>(-0.55, -0.85));
     let facing = clamp(dot(normal, light) * 0.5 + 0.5, 0.0, 1.0);
-    color += pow(rim, 6.0) * (0.10 + 0.35 * facing * facing);
-    color *= 1.0 - 0.15 * pow(rim, 3.0) * (1.0 - facing);
+    color += params.rim_light * pow(rim, 6.0) * (0.10 + 0.35 * facing * facing);
+    color *= 1.0 - params.rim_shade * pow(rim, 3.0) * (1.0 - facing);
+    color += params.glow * pow(rim, 2.5) * max(normal.y, 0.0) * (vec3<f32>(0.25) + color);
 
     return vec4<f32>(color * alpha, alpha);
 }

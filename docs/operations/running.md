@@ -29,6 +29,7 @@ row here.
 | `BREVE_WELCOME=1\|0` | Drop the notch down shortly after launch to say where it is (the first-run hint) on every launch, recording nothing, or never. Unset, only a first launch says it, and never an update's restart or a run with `BREVE_STATE` set. |
 | `BREVE_LOCK_PAM=<service>` | Linux. The PAM service `breve --lock` checks the password with, in place of `breve-lock` where `/etc/pam.d` has one and `login` where it doesn't. |
 | `BREVE_REPLACES=<pid>` | Wait for that process to exit before starting. An update's restart sets it on the new breve; nothing else needs it. |
+| `BREVE_GLASS_STYLE=breve\|deep\|pearl\|halo\|lumen` | Draw the glass in this style, whatever the *Glass style* setting says. See [Glass](../internals/glass.md). |
 | `BREVE_GLASS=host\|acrylic\|tint\|solid\|clear` | Force a fill and ignore the *Black notch* setting; the default is the notch-shaped live blur, and `host` holds it to the system's host backdrop. See [Glass](../internals/glass.md). |
 
 ## Driving a running breve

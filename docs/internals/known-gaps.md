@@ -72,6 +72,10 @@ Keep this honest: remove a gap you close, add one you find and leave.
   changes (Windows 11 24H2); elsewhere it costs a few percent of GPU for as long as the notch is open, and a
   floating player left out about 2% of a core, even over a still desktop. For a moment after it opens the
   player's lens shows the screen as it was. Whether the live copy reports only real changes is unmeasured.
+  The *Glass style* setting's looks were tuned against three reference apps' screenshots over generated
+  backdrops in a headless Sway, never on Windows: there the capsule isn't bent (its compositor pane draws no
+  lens) and nothing about the styles was seen. On Linux only the open notch and its capsule bend; the floating
+  player, the stash, the palettes and the menus take a style's tint, rim and buttons only.
   *Frosted* adds no blur to the host backdrop (`BREVE_GLASS=host`), only its denser tint. The lenses are untested on a second monitor and at scales other
   than 100%. Not verified: Windows 10
   (falls back to acrylic with square corners), behaviour with "Transparency effects" turned off, and light

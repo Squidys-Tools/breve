@@ -1,7 +1,7 @@
 //! The glass behind the notch on Linux: the lens alone (docs/internals/linux.md). No compositor
 //! here gives a client its blur, so only the island gets a [`Backdrop`], for its open notch's
 //! lens; elsewhere [`Backdrop::new`] refuses and the window keeps its tint, as Windows 10 falls
-//! back to acrylic.
+//! back to acrylic. Where the *Glass style* asks, the lens bends behind the page capsule too.
 
 mod lens;
 mod subsurface;
@@ -9,6 +9,7 @@ mod subsurface;
 use std::io;
 
 use self::lens::Lens;
+use crate::look;
 use crate::os::{self, HWND};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -58,12 +59,18 @@ impl Backdrop {
     /// The lens reads the screen once as the notch opens; it can't follow it yet.
     pub fn set_live_lens(&self, _live: bool) {}
 
+    /// Glass is behind the page capsule only while the lens is and the style bends it there.
+    pub fn glazes_capsule(&self, lensed: bool) -> bool {
+        lensed && look::recipe().capsule.lens
+    }
+
     pub fn shape(&self) -> Shape {
         Shape {
             lens: Some(self.lens.clone()),
         }
     }
 
+    /// The capsule has no glass of its own: [`Shape::bend_capsule`] puts it in the notch's lens.
     pub fn capsule(&self) -> Shape {
         Shape { lens: None }
     }
@@ -85,6 +92,15 @@ pub struct Shape {
 }
 
 impl Shape {
+    /// The page capsule's glass, in the window as `set`'s outline is: the lens bends behind it too
+    /// from its next drawing on, where the style asks. Set before `set`, so one frame draws both.
+    pub fn bend_capsule(&self, outline: Outline) {
+        if let Some(lens) = &self.lens {
+            let glass = outline.height > 0.0 && look::recipe().capsule.lens;
+            lens.set_capsule(glass.then_some(outline));
+        }
+    }
+
     /// Shape the glass of a window of `size` (physical pixels) on a monitor of `scale`. Only the
     /// open notch has any: the lens.
     pub fn set(

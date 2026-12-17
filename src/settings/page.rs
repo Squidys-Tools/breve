@@ -14,8 +14,8 @@ use super::store::{self, Store};
 use crate::kits::{CATALOG, options};
 use crate::os::hotkey::Slot;
 use crate::settings::Setting;
-use crate::{Island, app_icon, clipboard, config, kits, sheen, update};
-use model::glass::Material;
+use crate::{Island, app_icon, clipboard, config, kits, look, sheen, update};
+use model::glass::{Material, Style};
 use model::icon_choice::Choice;
 use model::kit_options::Values;
 use model::kits::Lineup;
@@ -78,6 +78,8 @@ pub enum Effect {
     PickFile,
     /// The page wants another height: the open notch springs to it.
     Refit,
+    /// The *Glass style* setting changed: every glass is drawn again.
+    Restyle,
     Redraw,
 }
 
@@ -86,6 +88,7 @@ pub struct State {
     on: [bool; Setting::ALL.len()],
     keep_days: u32,
     icon: Choice,
+    style: Style,
     pub(super) lineup: Lineup,
     /// Each kit's options, in the catalog's order.
     pub(super) options: Vec<Values>,
@@ -102,6 +105,7 @@ impl Default for State {
             on: [false; Setting::ALL.len()],
             keep_days: clipboard::DEFAULT_DAYS,
             icon: Choice::Auto,
+            style: Style::default(),
             lineup: Lineup::new([]),
             options: Vec::new(),
             store: Store::default(),
@@ -119,6 +123,7 @@ impl State {
         self.on = Setting::ALL.map(Setting::is_on);
         self.keep_days = clipboard::keep_days();
         self.icon = app_icon::choice();
+        self.style = look::style();
         self.lineup = kits::saved();
         self.options = CATALOG.iter().map(options::saved).collect();
         self.reload_shortcuts();
@@ -168,6 +173,15 @@ impl State {
             self.on[at] = on;
         }
         Some(Effect::Setting(setting, on))
+    }
+
+    fn choose_style(&mut self, style: Style) -> Option<Effect> {
+        match look::set_style(style) {
+            // `BREVE_GLASS_STYLE` outranks the setting, so the choice shows the style in force.
+            Ok(()) => self.style = look::style(),
+            Err(err) => eprintln!("breve: could not change the glass style: {err}"),
+        }
+        Some(Effect::Restyle)
     }
 
     fn keep(&mut self, days: u32) -> Option<Effect> {
@@ -302,7 +316,14 @@ impl State {
             });
             rows.push(row("Quit Breve", "Until you start it again", quit));
         }
-        grid(rows)
+        if section != Section::Notch {
+            return grid(rows);
+        }
+        // Five choices need the whole width, so the glass style gets a line of its own.
+        let choices = Style::ALL.map(|style| (style, style.label().into()));
+        let style = segments("glass-style", choices, self.style, cx, State::choose_style);
+        let style = row("Glass style", "How the glass bends and shines", style);
+        div().flex().flex_col().child(grid(rows)).child(style)
     }
 
     pub(super) fn switch_row(&self, setting: Setting, cx: &mut Context<Island>) -> Div {

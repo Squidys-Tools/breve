@@ -28,7 +28,7 @@ use super::live::Shared;
 use crate::log::{LogErr, log};
 use crate::look;
 use model::float::Rect;
-use model::glass::Pace;
+use model::glass::{Optics, Pace};
 use model::lens::{around, holds, source};
 
 /// How often the open notch's live lens follows the screen.
@@ -88,6 +88,8 @@ struct Placed {
     outline: Outline,
     /// The *Glass* setting's blur, logical pixels.
     blur: f32,
+    /// The *Glass style* setting's lens.
+    optics: Optics,
 }
 
 struct State {
@@ -188,6 +190,7 @@ impl Lens {
             scale,
             outline,
             blur: look::material().blur(),
+            optics: look::recipe().optics,
         };
         self.ask(|wanted| wanted.placed = Some(placed));
         !self.0.failed.get()
@@ -372,7 +375,7 @@ impl State {
         else {
             return Ok(());
         };
-        let margin = (MARGIN * placed.scale).round() as i32;
+        let margin = (MARGIN.max(placed.optics.strength) * placed.scale).round() as i32;
         if holds(aimed, placed.origin, placed.size, margin) {
             return Ok(());
         }

@@ -391,7 +391,7 @@ impl LiveShape {
                 .ok()
                 .log_err();
             }
-            let blur = look::material().blur() * scale;
+            let blur = look::material().blur() * look::recipe().optics.blur * scale;
             if parts.blurred.replace(blur) != blur {
                 parts.blur.SetStandardDeviation2(blur).log_err();
             }

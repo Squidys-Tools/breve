@@ -12,7 +12,7 @@ use gpui::{
 
 use crate::frame::{CAPSULE, STRIP};
 use crate::icons::{Icon, icon};
-use crate::{Island, Mode, config, log};
+use crate::{Island, Mode, config, log, look};
 use model::pager::{Page, Swipe};
 use model::spring::{Spring, SpringConfig};
 
@@ -24,7 +24,6 @@ const INNER: (f32, f32) = (
 );
 /// One page's button. The content slides by as much when the page turns, as the highlight does.
 const SEGMENT: f32 = INNER.0 / Page::ALL.len() as f32;
-const ACTIVE: u32 = 0xffffff2e;
 const DIM: u32 = 0xffffff8c;
 
 pub struct State {
@@ -149,7 +148,7 @@ impl Island {
             .w(px(SEGMENT))
             .h(px(INNER.1))
             .rounded_full()
-            .bg(rgba(ACTIVE));
+            .bg(rgba(look::recipe().capsule.active));
         let count = self.ledge.len();
         let buttons = Page::ALL.map(|page| {
             let color = if page == self.pager.page {

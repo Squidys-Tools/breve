@@ -7,10 +7,7 @@ use gpui::{
 
 use crate::{look, os};
 
-use super::{
-    BLACK_UNTIL, CAPSULE, CAPSULE_EDGE, CAPSULE_FILL, DWM_RADIUS, FLOATING_LENS_FLOOR, Frame,
-    Glass, LENS_FLOOR, PEEK, RIM,
-};
+use super::{CAPSULE, CAPSULE_FILL, DWM_RADIUS, Frame, Glass, PEEK};
 
 impl Frame {
     /// The page capsule holding `capsule`, the body holding `content`, then the ears and rim
@@ -47,6 +44,7 @@ impl Frame {
         }
         let (notch, strip) = self.outline(viewport);
         let look = self.look();
+        let recipe = look::recipe();
         let black = rgba(0x000000ff);
         let body = |fill: Background| -> Div {
             div()
@@ -68,7 +66,7 @@ impl Frame {
         // rises out of the black as it opens rather than the black sliding down with it.
         let h = notch.height.max(1.0);
         let reach = target_height.max(h);
-        let black_px = (reach * BLACK_UNTIL).max(PEEK.1).min(reach);
+        let black_px = (reach * recipe.black_until).max(PEEK.1).min(reach);
         let black_until = (black_px / h).min(1.0);
         let glass_share = if reach > black_px {
             ((h - black_px) / (reach - black_px)).clamp(0.0, 1.0)
@@ -111,7 +109,9 @@ impl Frame {
         let ear = notch.ear;
         let slot = notch.ear_slot;
         let rim_from = black_px.min(h);
-        let rim = look != Glass::Solid && notch.height >= PEEK.1;
+        let rim = recipe
+            .rim
+            .filter(|_| look != Glass::Solid && notch.height >= PEEK.1);
         let hwnd = self.hwnd;
         let shapes = canvas(
             |_, _, _| {},
@@ -139,8 +139,8 @@ impl Frame {
                         }
                     }
                 }
-                if rim {
-                    paint_rim(window, o, (slot, width - slot), (rim_from, h), radius);
+                if let Some(rim) = rim {
+                    paint_rim(window, o, (slot, width - slot), (rim_from, h), radius, rim);
                 }
             },
         )
@@ -150,10 +150,15 @@ impl Frame {
         .w_full()
         .h(px(notch.height));
 
-        // The capsule slides out from under the notch, so it shows only below it.
+        // The capsule slides out from under the notch, so it shows only below it. Where no
+        // glass is behind it, it keeps at least the default's darkness, to stay legible.
+        let unglazed = |fill: u32| (fill & 0xffffff00) | (fill & 0xff).max(CAPSULE_FILL & 0xff);
         let capsule_fill = match look {
+            Glass::Blur | Glass::HostBlur if self.capsule_glazed() => {
+                rgba(look::material().tint(recipe.capsule.fill))
+            }
             Glass::Blur | Glass::HostBlur | Glass::Tint => {
-                rgba(look::material().tint(CAPSULE_FILL))
+                rgba(look::material().tint(unglazed(recipe.capsule.fill)))
             }
             Glass::Solid => black,
             Glass::Acrylic | Glass::Clear => rgba(0x00000000),
@@ -178,7 +183,7 @@ impl Frame {
                         .rounded_full()
                         .bg(capsule_fill)
                         .border_1()
-                        .border_color(rgba(CAPSULE_EDGE))
+                        .border_color(rgba(recipe.capsule.edge))
                         .child(inner),
                 )
         });
@@ -195,7 +200,9 @@ impl Frame {
         match self.shade() {
             Shade::Even(fill) => fill,
             Shade::Edge(floor) => {
-                let knee = (height * BLACK_UNTIL).max(PEEK.1).min(height);
+                let knee = (height * look::recipe().black_until)
+                    .max(PEEK.1)
+                    .min(height);
                 linear_gradient(
                     180.0,
                     linear_color_stop(rgba(0x000000ff), (knee / height.max(1.0)).min(1.0)),
@@ -217,21 +224,22 @@ impl Frame {
             .size_full()
             .rounded(px(self.float_radius(height)))
             .border_1()
-            .border_color(rgba(CAPSULE_EDGE));
+            .border_color(rgba(look::recipe().edge));
         Some(edge.into_any_element())
     }
 
-    /// The body's fill, in the *Glass* setting's material.
+    /// The body's fill, in the *Glass* setting's material and the *Glass style* setting's tint.
     fn shade(&self) -> Shade {
-        let tint = |floor: u32| look::material().tint(floor);
+        let recipe = look::recipe();
+        let tint = |floor: u32| look::material().tint(recipe.shade(floor));
         match self.look() {
             Glass::Blur | Glass::HostBlur | Glass::Tint if self.even => {
                 Shade::Even(rgba(tint(self.floor)).into())
             }
             Glass::Blur | Glass::HostBlur if self.lensed && self.is_floating() => {
-                Shade::Edge(tint(FLOATING_LENS_FLOOR))
+                Shade::Edge(tint(recipe.floating_lens_floor))
             }
-            Glass::Blur | Glass::HostBlur if self.lensed => Shade::Edge(tint(LENS_FLOOR)),
+            Glass::Blur | Glass::HostBlur if self.lensed => Shade::Edge(tint(recipe.lens_floor)),
             Glass::Blur | Glass::HostBlur | Glass::Tint => Shade::Edge(tint(self.floor)),
             Glass::Acrylic => Shade::Edge(tint(0x00000000)),
             Glass::Solid => Shade::Even(rgba(0x000000ff).into()),
@@ -253,6 +261,7 @@ fn paint_rim(
     across: (f32, f32),
     rows: (f32, f32),
     radius: f32,
+    rim: u32,
 ) {
     let p = |x: f32, y: f32| point(origin.x + px(x), origin.y + px(y));
     // The stroke is centred on the path: half a pixel in keeps it whole.
@@ -270,8 +279,8 @@ fn paint_rim(
     if let Ok(path) = path.build() {
         let glow = linear_gradient(
             180.0,
-            linear_color_stop(rgba(RIM & 0xffffff00), 0.0),
-            linear_color_stop(rgba(RIM), 1.0),
+            linear_color_stop(rgba(rim & 0xffffff00), 0.0),
+            linear_color_stop(rgba(rim), 1.0),
         );
         window.paint_path(path, glow);
     }

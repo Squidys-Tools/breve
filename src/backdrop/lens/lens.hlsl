@@ -13,7 +13,15 @@ cbuffer Params : register(b0) {
     float strength;      // how far the very edge bends, logical px
     float blur;          // the blur's standard deviation, px
     float dispersion;    // colour split, as a share of the bend
-    float2 unused;
+    float saturation;
+    float haze;          // how far what is behind is paled toward white
+    float rim_light;     // the lit rim facing the light
+    float rim_shade;     // the darker inner rim on the far side
+    float glow;          // light focused along an edge facing down
+    float profile;       // the power of the bevel's depth: how the bend grows to the edge
+    float4 capsule;      // a second shape, the page capsule: x, y, width, height; none if 0 wide
+    float capsule_radius;
+    float3 unused;
 };
 
 struct Vertex { float4 pos : SV_Position; };
@@ -25,10 +33,16 @@ Vertex vs(uint id : SV_VertexID) {
     return o;
 }
 
+float rounded(float2 p, float4 rect, float corner) {
+    float2 half_size = rect.zw * 0.5;
+    float2 q = abs(p - rect.xy - half_size) - half_size + corner;
+    return length(max(q, 0)) + min(max(q.x, q.y), 0) - corner;
+}
+
 float shape(float2 p) {
-    float2 half_size = outline.zw * 0.5;
-    float2 q = abs(p - outline.xy - half_size) - half_size + radius;
-    return length(max(q, 0)) + min(max(q.x, q.y), 0) - radius;
+    float notch = rounded(p, outline, radius);
+    if (capsule.z <= 0) return notch;
+    return min(notch, rounded(p, capsule, capsule_radius));
 }
 
 // A Gaussian of `blur`, as taps on a golden-angle spiral out to two deviations, each read from
@@ -64,7 +78,7 @@ float4 ps(Vertex input) : SV_Target {
     // 1 at the edge, 0 where the bevel meets the flat face. A soft round bevel bends gently
     // from far in and most at the edge.
     float rim = 1 - saturate(-d / (bevel * scale));
-    float bend = rim * rim;
+    float bend = pow(max(rim, 1e-4), profile);
     float2 displacement = normal * bend * strength * scale;
 
     float2 q = p + origin;
@@ -74,14 +88,17 @@ float4 ps(Vertex input) : SV_Target {
     color.b = blurred(q + displacement * (1 - dispersion)).b;
 
     float luma = dot(color, float3(0.2126, 0.7152, 0.0722));
-    color = lerp(luma, color, 1.35);
+    color = lerp(luma, color, saturation);
+    color = lerp(color, 1, haze * (0.3 + 0.7 * saturate(luma)));
 
     // Light from above left: a soft bright rim, brighter where it faces the light, and a
-    // darker inner rim on the far side for thickness.
+    // darker inner rim on the far side for thickness. An edge facing down gathers what is
+    // behind into a glow.
     float2 light = normalize(float2(-0.55, -0.85));
     float facing = saturate(dot(normal, light) * 0.5 + 0.5);
-    color += pow(rim, 6) * (0.10 + 0.35 * facing * facing);
-    color *= 1 - 0.15 * pow(rim, 3) * (1 - facing);
+    color += rim_light * pow(rim, 6) * (0.10 + 0.35 * facing * facing);
+    color *= 1 - rim_shade * pow(rim, 3) * (1 - facing);
+    color += glow * pow(rim, 2.5) * max(normal.y, 0) * (0.25 + color);
 
     return float4(color * alpha, alpha);
 }
