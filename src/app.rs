@@ -8,8 +8,7 @@ use gpui::{App, Bounds, Context, point, prelude::*, px, size};
 pub(crate) use crate::forward::forward;
 use crate::frame::{Frame, Glass, PEEK, open_glass, when_open};
 use crate::log::LogErr;
-use crate::os::inbox::Delivery;
-use crate::os::sendto;
+use crate::os::{inbox::Delivery, sendto};
 use crate::settings::Setting;
 use crate::stash::Stash;
 use crate::tray::{self, TrayEvent};
@@ -126,7 +125,8 @@ impl Island {
                     (glances.sync_countdowns(live, now)).or(Some(glance::Effect::Changed(now)))
                 })
             }
-            Setting::Autostart
+            Setting::OpenOnHover
+            | Setting::Autostart
             | Setting::SendTo
             | Setting::Clipboard
             | Setting::VolumeHud

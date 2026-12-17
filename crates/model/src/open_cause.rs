@@ -17,6 +17,8 @@ pub enum OpenCause {
     Dropped,
     /// A click on the notch or the tray icon: opened to look.
     Opened,
+    /// The cursor rested on the top edge (*Open on hover*): opened to look, without a click.
+    Hovered,
     /// *Show ledge* from the tray icon's menu: opened to look at the ledge.
     Ledge,
     /// *Settings…* from a menu, or a click on the update HUD: opened on the settings.
@@ -38,6 +40,9 @@ impl OpenCause {
         match self {
             OpenCause::Drag => None,
             OpenCause::Dropped => Some(Duration::from_millis(4000)),
+            // Brought down by the cursor resting on the edge, so it is under the cursor already; it
+            // folds as soon as the cursor has gone, as the peek did, so brushing the top costs little.
+            OpenCause::Hovered => Some(Duration::from_millis(400)),
             // Time for the cursor to arrive.
             OpenCause::Opened | OpenCause::Ledge | OpenCause::Settings | OpenCause::Kits => {
                 Some(Duration::from_millis(5000))
@@ -45,12 +50,13 @@ impl OpenCause {
         }
     }
 
-    /// Opened by hand, to look or to change something: Escape folds it. A drag's or a drop's open notch
-    /// is not the user's to dismiss with a key they may be using elsewhere.
+    /// Opened by hand, to look or to change something: Escape folds it. A drag's or a drop's open notch,
+    /// or one the cursor brought down in passing, is not the user's to dismiss with a key they may be
+    /// using elsewhere.
     pub fn escape_folds(self) -> bool {
         match self {
             OpenCause::Opened | OpenCause::Ledge | OpenCause::Settings | OpenCause::Kits => true,
-            OpenCause::Drag | OpenCause::Dropped => false,
+            OpenCause::Drag | OpenCause::Dropped | OpenCause::Hovered => false,
         }
     }
 
@@ -58,7 +64,7 @@ impl OpenCause {
     /// and its player, as Droppy does.
     pub fn page(self) -> Page {
         match self {
-            OpenCause::Opened => Page::Home,
+            OpenCause::Opened | OpenCause::Hovered => Page::Home,
             OpenCause::Drag | OpenCause::Dropped | OpenCause::Ledge => Page::Ledge,
             OpenCause::Settings => Page::Settings,
             OpenCause::Kits => Page::Kits,
@@ -107,6 +113,7 @@ mod tests {
         // because a text selection happened to cross it.
         for cause in [
             OpenCause::Opened,
+            OpenCause::Hovered,
             OpenCause::Ledge,
             OpenCause::Settings,
             OpenCause::Kits,
@@ -129,6 +136,14 @@ mod tests {
         );
         assert_eq!(OpenCause::Settings.page(), Page::Settings);
         assert_eq!(OpenCause::Kits.page(), Page::Kits, "Camera, from the menu");
+    }
+
+    #[test]
+    fn a_hover_opens_on_home_and_folds_soon_without_taking_escape() {
+        assert_eq!(OpenCause::Hovered.page(), Page::Home);
+        assert!(!OpenCause::Hovered.escape_folds(), "Escape stays the app's");
+        let hovered = OpenCause::Hovered.folds_after().unwrap();
+        assert!(hovered < OpenCause::Opened.folds_after().unwrap());
     }
 
     #[test]
