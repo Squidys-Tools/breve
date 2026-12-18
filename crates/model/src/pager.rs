@@ -62,13 +62,7 @@ impl Swipe {
     /// A scroll of `dx`, `dy` (logical pixels, GPUI's sign: negative `dx` moves the content left,
     /// so the page on the right comes in).
     pub fn scroll(&mut self, dx: f32, dy: f32, now: Instant) -> Option<Step> {
-        if self
-            .last
-            .is_none_or(|last| now.saturating_duration_since(last) > QUIET)
-        {
-            *self = Swipe::default();
-        }
-        self.last = Some(now);
+        self.carry_on(now);
         if self.turned || dx.abs() <= SIDEWAYS * dy.abs() {
             return None;
         }
@@ -76,6 +70,38 @@ impl Swipe {
         if self.travel.abs() < TRAVEL {
             return None;
         }
+        self.turn()
+    }
+
+    /// A mouse wheel's notch of `delta`: it turns at once, unless this swipe already has.
+    pub fn notch(&mut self, delta: f32, now: Instant) -> Option<Step> {
+        self.carry_on(now);
+        if self.turned || delta == 0.0 {
+            return None;
+        }
+        self.travel = delta;
+        self.turn()
+    }
+
+    /// This swipe has turned a page and is still going at `now`.
+    pub fn turned(&self, now: Instant) -> bool {
+        self.turned && !self.paused(now)
+    }
+
+    fn paused(&self, now: Instant) -> bool {
+        self.last
+            .is_none_or(|last| now.saturating_duration_since(last) > QUIET)
+    }
+
+    /// A scroll at `now`: after a pause, it starts a new swipe.
+    fn carry_on(&mut self, now: Instant) {
+        if self.paused(now) {
+            *self = Swipe::default();
+        }
+        self.last = Some(now);
+    }
+
+    fn turn(&mut self) -> Option<Step> {
         self.turned = true;
         Some(if self.travel < 0.0 {
             Step::On

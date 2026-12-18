@@ -2,9 +2,9 @@
 
 The open notch's third page, after Droppy's, is a grid of small kits: click the grid icon in the capsule under the
 open notch, or swipe sideways past the [ledge](ledge.md) (see [The notch](notch.md)). The kits come in one
-after another as the page turns. They sit side by side, then in columns of two that run on to the right; past
-the width of a few cards the page keeps its size and scrolls sideways, with a peek of the next column showing.
-Scroll the wheel or swipe sideways to move along it; a swipe past either end turns the page.
+after another as the page turns. They sit side by side, then in columns of two, and the page grows to show four.
+Past four, the kits go on to further pages of four, with a dot under them for each page. Scroll the wheel, swipe
+sideways or click a dot to turn to another page of kits; a swipe past the first or last turns the notch's page.
 
 - **Calendar**: today, its week number and the month. The arrows look at other months; click the date to come
   back to this one.

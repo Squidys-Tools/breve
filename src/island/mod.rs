@@ -4,6 +4,7 @@
 //! `update_glances`, `update_settings`) and the effects those apply.
 
 pub(crate) mod chip;
+mod content;
 mod ledge_keeping;
 mod open_view;
 pub(crate) mod pager;
@@ -234,7 +235,7 @@ impl Render for Island {
         let now = Instant::now();
         let dt = self
             .last_frame
-            .map(|t| now.duration_since(t).as_secs_f32())
+            .map(|t| now.duration_since(t).as_secs_f32() / config::get().slow_motion)
             .unwrap_or(1.0 / 120.0);
         let moving = self.step_springs(dt);
         self.last_frame = moving.then_some(now);
@@ -248,15 +249,7 @@ impl Render for Island {
         // really has, so the notch's edge always lines up with the window's (and the blur's).
         let (viewport, target) = (window.viewport_size(), self.height.target);
         let (notch, _) = self.frame.outline(viewport);
-        let show_tray = self.shows_tray(notch.body_width, notch.height);
-
-        let content = if show_tray {
-            self.open_content(cx).into_any_element()
-        } else if notch.height >= 20.0 {
-            self.peek_content(window, cx).into_any_element()
-        } else {
-            div().into_any_element()
-        };
+        let content = self.body_content(&notch, window, cx);
 
         div()
             .id("island")

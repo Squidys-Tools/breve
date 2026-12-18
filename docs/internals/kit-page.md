@@ -8,14 +8,17 @@ Decisions behind [Kits](../user/kits.md). Each card is a [kit](kits.md) in
   only), the ledge, the kits and the settings (`src/island/pager.rs`, rules in `model::pager`), and the
   capsule always hangs under it, so there is always a way to another page. `OpenCause::page` picks the first:
   a drag, a drop or *Show ledge* is about the ledge, a look opens on Home, which is never empty.
-- **The Kits page is a strip of columns, as niri tiles windows** (`src/kits/page.rs`, rules in
+- **The Kits page is a strip of columns, a page of four tiles at a time** (`src/kits/page.rs`, rules in
   `model::kit_grid`): a card takes 3, 4 or 5 grid columns of a 64 px pitch (184, 248, 312 px), whatever width
   it asks for, so tiles line up without a card's own number deciding the notch's shape. A lineup that fits in 8
   grid columns sits side by side; a longer one stacks two tiles to a column, top then bottom, in lineup order,
   and the columns run on to the right, so what you drag is what you read. A column is as wide as its widest
-  tile. The page grows to 8 grid columns and then keeps its size and scrolls sideways (a peek of the next column
-  says so), so a long lineup can't push the notch past a monitor and the notch keeps the shape of a top-edge
-  bar. GPUI turns the vertical wheel into sideways scrolling on a strip that scrolls only that way; a card's
+  tile. The page grows to fit two columns, four tiles, and past that the strip turns a whole page at a time
+  (`src/kits/strip.rs`), with a dot for each page under the tiles. Every page is as wide as the widest, so
+  turning doesn't change the notch's size. A swipe turns one page however far it runs, a mouse wheel's notch
+  turns one, and a click on a dot turns to its page; the strip springs to the page and is never left part
+  way, as a free scroll would leave it. A swipe that turned the strip keeps the rest of itself, so it can't
+  run on into the island's next page; one with no page left its way turns the island's page instead. A card's
   own list keeps the vertical wheel it scrolls by (`keep_wheel` in `src/kits/page.rs`). Turning to it springs a
   reveal from 0 that staggers the tiles in; edit mode is a second spring that dims the cards and grows the
   badges. Editing covers each card so a press drags it (GPUI's `on_drag`) instead of using it, and it ends
@@ -24,7 +27,7 @@ Decisions behind [Kits](../user/kits.md). Each card is a [kit](kits.md) in
 - **Edit lives in the capsule.** The page has no header strip: pressing the Kits button while its page is up
   toggles editing, and the button reads *Done* until it ends. A strip for one pill cost a quarter of a
   one-row page's height, and widening the capsule's glass pane for a button beside it touches every backend.
-  The Kit Store is the last tile while editing. Dragging to a column scrolled out of sight is not supported.
+  The Kit Store is the last tile while editing. Dragging a tile to another page is not supported.
 - **The page capsule hangs below the notch, outside it.** The window grows by a strip under the notch for it,
   sprung out from under the notch and back, and its region and compositor glass take a second rounded pane
   (`win32::Capsule`, `Backdrop::capsule`). The window takes a new size a frame after it is asked for, so the
@@ -32,7 +35,8 @@ Decisions behind [Kits](../user/kits.md). Each card is a [kit](kits.md) in
 - **A swipe turns one page.** Windows delivers a touchpad's two-finger swipe as horizontal wheel messages, as it
   does a tilt wheel and Shift with the wheel, so GPUI sees scroll deltas with no gesture phases. `model::pager`'s
   `Swipe` turns once a sideways scroll travels 30 px and ignores the rest until the scrolling pauses for 250 ms.
-  The ledge's chips and the Kits page's strip take the swipe while they can still scroll that way. The vertical wheel never turns the page.
+  The ledge's chips take the swipe while they can still scroll that way, and the Kits page's strip while it has a
+  page that way. The vertical wheel never turns the page.
 - **Nothing runs off screen.** A card books its next redraw (the stats' next sample, the countdown's next
   second) from its own render as a `Booking`, and the callback redraws only while the island says the Kits page shows.
   The weather fetches from its render when one is due, so a retry waits for the next look. Off screen, the page

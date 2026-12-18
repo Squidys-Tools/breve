@@ -90,7 +90,7 @@ let_underscore_must_use = "warn"
 redundant_clone = "warn"
 ignore_without_reason = "warn"
 
-# What CI ships (the artifacts and nightlies): one codegen unit with whole-program LTO and no symbols,
+# What nightlies ship: one codegen unit with whole-program LTO and no symbols,
 # about 40% smaller than `release` and faster. A build takes twice as long, so `release` stays the
 # quick one for trying changes locally.
 [profile.dist]

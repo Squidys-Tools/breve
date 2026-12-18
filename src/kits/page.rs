@@ -1,9 +1,12 @@
 //! The Kits page, the open notch's third, after Droppy's: every kit that is on, as a tile in a
-//! column of a strip that scrolls sideways, as niri lays out windows. The page grows to eight grid
-//! columns and then scrolls. Turned to, the tiles come in one after another. Edit (the capsule's Kits button, while the page
+//! column of a strip. The page grows to fit four tiles, two columns of two; past that the strip
+//! turns a whole page at a time, with a dot for each page. Turned to, the tiles come in one after
+//! another. Edit (the capsule's Kits button, while the page
 //! is up) lifts the cards' own controls off: a tile is then dragged to reorder, its badge takes it
 //! off, the kits that are off wait as dashed tiles to be clicked on, and the last tile opens the
 //! settings page's Kit Store.
+
+use std::ops::Range;
 
 use gpui::{
     AnyElement, App, ClickEvent, Context, Div, ElementId, FontWeight, MouseButton, Rgba,
@@ -15,9 +18,9 @@ use crate::icons::{Icon, icon};
 use crate::{Island, config};
 use model::kit_grid::{self, COLUMNS, GAP, entrance};
 
-const PAD: f32 = 10.0;
-/// How much of the next column shows beside the last whole one, so a page that scrolls says so.
-const PEEK: f32 = 40.0;
+pub(super) const PAD: f32 = 10.0;
+/// The room under the tiles for the page dots, while there is more than one page.
+pub(super) const DOTS: f32 = 10.0;
 /// The Kit Store tile's width, in columns.
 const STORE_COLUMNS: usize = 3;
 const RADIUS: f32 = 18.0;
@@ -34,7 +37,7 @@ const DIM: u32 = 0xffffff80;
 const BADGE: f32 = 20.0;
 
 /// One tile: a kit's card, or, while editing, a kit that is off.
-struct Tile<'a> {
+pub(super) struct Tile<'a> {
     id: &'static str,
     name: &'static str,
     card: &'a dyn Card,
@@ -45,6 +48,14 @@ impl Tile<'_> {
     fn columns(&self) -> usize {
         kit_grid::span(self.card.width())
     }
+}
+
+/// Where the tiles go: the strip's columns of them, how many grid columns each takes, and the pages
+/// of those columns.
+pub(super) struct Layout {
+    columns: Vec<Range<usize>>,
+    widths: Vec<usize>,
+    pub(super) pages: Vec<Range<usize>>,
 }
 
 /// A tile being dragged to a new place; it is its own preview.
@@ -77,7 +88,7 @@ impl Render for Moving {
 impl State {
     /// The tiles, left to right and down: the cards that are on in the lineup's order, then,
     /// while editing, those that are off in the catalog's.
-    fn tiles(&self) -> Vec<Tile<'_>> {
+    pub(super) fn tiles(&self) -> Vec<Tile<'_>> {
         let on = (self.lineup.ids().iter())
             .filter_map(|id| CATALOG.iter().position(|entry| entry.id == *id))
             .map(|at| (at, true));
@@ -104,20 +115,35 @@ impl State {
         tiles.iter().map(Tile::columns).chain(store).collect()
     }
 
+    pub(super) fn layout(&self, tiles: &[Tile]) -> Layout {
+        let spans = self.spans(tiles);
+        let columns = kit_grid::columns(&spans, COLUMNS);
+        let widths = kit_grid::column_spans(&spans, &columns);
+        let pages = kit_grid::pages(&widths);
+        Layout {
+            columns,
+            widths,
+            pages,
+        }
+    }
+
     /// The page's size, padding included. With no tile it is as small as the plain open notch, and
-    /// says so. Otherwise it is as tall as its tallest column and as wide as the strip, up to
-    /// [`COLUMNS`] grid columns of it and a peek of the next column.
+    /// says so. Otherwise it is as wide as the strip's widest page and as tall as its tallest
+    /// column, with room under it for the dots once there is more than one page.
     pub(crate) fn size(&self) -> (f32, f32) {
         let tiles = self.tiles();
         if tiles.is_empty() {
             return (0.0, EMPTY);
         }
-        let spans = self.spans(&tiles);
-        let columns = kit_grid::columns(&spans, COLUMNS);
-        let wide = kit_grid::view(&kit_grid::column_spans(&spans, &columns), COLUMNS, PEEK);
-        let stack = columns.iter().map(|column| column.len()).max().unwrap_or(1) as f32;
+        let layout = self.layout(&tiles);
+        let wide = kit_grid::page_width(&layout.widths);
+        let stack = (layout.columns.iter())
+            .map(|column| column.len())
+            .max()
+            .unwrap_or(1) as f32;
         let tall = stack * CARD + (stack - 1.0) * GAP;
-        (wide + 2.0 * PAD, tall + 2.0 * PAD)
+        let dots = if layout.pages.len() > 1 { DOTS } else { 0.0 };
+        (wide + 2.0 * PAD, tall + 2.0 * PAD + dots)
     }
 
     /// The page. `visible`: it is on screen, so the cards' redraws are worth booking.
@@ -126,17 +152,19 @@ impl State {
         if tiles.is_empty() {
             return empty(cx).into_any_element();
         }
-        let spans = self.spans(&tiles);
-        let columns = kit_grid::columns(&spans, COLUMNS);
-        let widths = kit_grid::column_spans(&spans, &columns);
+        let Layout {
+            columns,
+            widths,
+            pages,
+        } = self.layout(&tiles);
         // A tile is as wide as its column, so the two in a column line up.
-        let mut wide = vec![0.0; spans.len()];
+        let mut wide = vec![0.0; columns.last().map_or(0, |column| column.end)];
         for (column, span) in columns.iter().zip(&widths) {
             for at in column.clone() {
                 wide[at] = kit_grid::span_width(*span);
             }
         }
-        let count = spans.len();
+        let count = wide.len();
         let reveal = self.reveal.value / FULL;
         let edit = (self.edit.value / FULL).clamp(0.0, 1.0);
         let mut elements = Vec::new();
@@ -153,7 +181,7 @@ impl State {
         }
         let mut elements = elements.into_iter().enumerate();
         let mut strip = Vec::new();
-        for column in columns {
+        for column in &columns {
             let stack = elements
                 .by_ref()
                 .take(column.len())
@@ -173,28 +201,41 @@ impl State {
                     .children(stack),
             );
         }
+        let (stride, _) = self.size();
+        let mut strip = strip.into_iter();
+        let leaves = pages.iter().map(|page| {
+            div()
+                .w(px(stride))
+                .flex_shrink_0()
+                .flex()
+                .justify_center()
+                .gap(px(GAP))
+                .p(px(PAD))
+                .children(strip.by_ref().take(page.len()))
+        });
+        let dots = (pages.len() > 1).then(|| self.dots(pages.len(), cx));
         div()
             .id("kits")
             .size_full()
+            .flex()
+            .justify_center()
             .on_mouse_down(MouseButton::Left, cx.listener(keep_press))
             .child(
                 div()
                     .id("kits-strip")
-                    .size_full()
-                    .flex()
-                    .overflow_x_scroll()
-                    .track_scroll(&self.scroll)
+                    .relative()
+                    .w(px(stride))
+                    .h_full()
+                    .overflow_hidden()
+                    .on_scroll(cx.listener(super::strip::scrolled))
                     .child(
-                        // Auto margins centre a strip narrower than the notch, and give way once
-                        // it overflows, so its start stays in reach.
                         div()
+                            .relative()
+                            .left(px(-self.slide.value / FULL * stride))
                             .flex()
-                            .flex_shrink_0()
-                            .mx_auto()
-                            .gap(px(GAP))
-                            .p(px(PAD))
-                            .children(strip),
-                    ),
+                            .children(leaves),
+                    )
+                    .children(dots),
             )
             .into_any_element()
     }
@@ -357,7 +398,7 @@ fn dashed(
     div().w(px(width)).h(px(CARD)).flex_shrink_0().child(button)
 }
 
-fn white(alpha: f32) -> Rgba {
+pub(super) fn white(alpha: f32) -> Rgba {
     Rgba {
         r: 1.0,
         g: 1.0,

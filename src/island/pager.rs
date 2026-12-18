@@ -98,8 +98,8 @@ impl Island {
         cx.notify();
     }
 
-    /// A sideways swipe turns the page, once the chips or the kits' strip under the cursor can
-    /// scroll no further.
+    /// A sideways swipe turns the page, once the chips under the cursor can scroll no further. The
+    /// Kits page's strip keeps the swipes that turn its own pages.
     pub(crate) fn on_scroll(
         &mut self,
         event: &ScrollEvent,
@@ -113,8 +113,7 @@ impl Island {
         let (dx, dy) = (f32::from(delta.x), f32::from(delta.y));
         let strip = match self.pager.page {
             Page::Ledge => Some(&self.pager.chips),
-            Page::Kits => Some(self.kits.strip()),
-            Page::Home | Page::Settings => None,
+            Page::Home | Page::Kits | Page::Settings => None,
         };
         if let Some(strip) = strip
             && strip.bounds().contains(&event.position)
@@ -218,6 +217,9 @@ impl Island {
                 .id("capsule")
                 .relative()
                 .size_full()
+                // Its buttons show over the second half of its way out, so a fold doesn't
+                // carry them up into the shrinking notch.
+                .opacity((self.pager.strip() / STRIP * 2.0 - 1.0).clamp(0.0, 1.0))
                 .flex()
                 .flex_row()
                 .items_center()
