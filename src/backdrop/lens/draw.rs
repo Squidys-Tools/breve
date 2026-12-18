@@ -33,7 +33,7 @@ use model::float::Rect;
 
 const SHADER: &str = include_str!("lens.hlsl");
 /// The shader's constant buffer, `Params` in lens.hlsl.
-type Params = [f32; 28];
+type Params = [f32; 32];
 /// Mip levels of the screen read: enough for the blur's level and the taps around it.
 const MIPS: u32 = 6;
 /// `D3DCOMPILE_OPTIMIZATION_LEVEL3`.
@@ -306,6 +306,7 @@ impl Painter {
             radius,
         } = placed.outline;
         let optics = placed.optics;
+        let form = optics.model.form();
         // `Params` in lens.hlsl; the page capsule has a pane of its own here, so no second shape.
         let params: Params = [
             (source.rect.right - source.rect.left) as f32,
@@ -318,8 +319,7 @@ impl Painter {
             height,
             radius,
             placed.scale,
-            optics.bevel,
-            optics.strength,
+            optics.model.index(),
             placed.blur * optics.blur * placed.scale,
             optics.dispersion,
             optics.saturation,
@@ -327,13 +327,18 @@ impl Painter {
             optics.rim_light,
             optics.rim_shade,
             optics.glow,
-            optics.profile,
+            0.0,
+            0.0,
+            form[0],
+            form[1],
+            form[2],
+            form[3],
             0.0,
             0.0,
             0.0,
             0.0,
             0.0,
-            optics.soften,
+            0.0,
             0.0,
             0.0,
         ];

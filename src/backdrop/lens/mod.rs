@@ -375,7 +375,7 @@ impl State {
         else {
             return Ok(());
         };
-        let margin = (MARGIN.max(placed.optics.strength) * placed.scale).round() as i32;
+        let margin = (MARGIN.max(placed.optics.model.reach()) * placed.scale).round() as i32;
         if holds(aimed, placed.origin, placed.size, margin) {
             return Ok(());
         }

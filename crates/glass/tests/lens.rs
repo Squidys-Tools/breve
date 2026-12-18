@@ -212,3 +212,58 @@ fn a_haze_pales_what_is_behind_and_a_glow_lights_the_bottom_edge() {
     // The top of the face, far from any edge facing down, is unchanged.
     assert_eq!(pixel(&glowing, 200, 60), pixel(&plain, 200, 60));
 }
+
+#[test]
+fn the_thick_glass_turns_up_what_is_above_its_bottom_edge() {
+    let Some(gpu) = gpu() else { return };
+    // White behind the window down to 30 px above the notch's bottom edge, black below it.
+    let source = gpu
+        .source(&filled(
+            600,
+            300,
+            |_, y| if y < 150 { [255; 3] } else { [0; 3] },
+        ))
+        .unwrap();
+    let near_edge = |style: Style| {
+        let optics = style.recipe().optics;
+        let lens = gpu.render(&source, Placed { optics, ..placed() }).unwrap();
+        pixel(&lens, 200, 152)[1]
+    };
+    // The bevel pushes outward, so just above the edge it shows the black there.
+    assert!(near_edge(Style::Breve) < 40);
+    // The slab and the fold read from further in, so the white above comes down to the edge.
+    for style in [Style::Deep, Style::Halo] {
+        assert!(near_edge(style) > 80, "{style:?}: {}", near_edge(style));
+    }
+}
+
+#[test]
+fn every_style_draws_its_own_glass() {
+    let Some(gpu) = gpu() else { return };
+    let stripes = filled(600, 300, |x, y| {
+        if (x + y) / 24 % 2 == 0 {
+            [40, 120, 240]
+        } else {
+            [10, 10, 10]
+        }
+    });
+    let source = gpu.source(&stripes).unwrap();
+    let drawn: Vec<Image> = Style::ALL
+        .into_iter()
+        .map(|style| {
+            let optics = style.recipe().optics;
+            gpu.render(&source, Placed { optics, ..placed() }).unwrap()
+        })
+        .collect();
+    for (at, one) in drawn.iter().enumerate() {
+        for other in &drawn[at + 1..] {
+            let differing = one
+                .bgra
+                .chunks(4)
+                .zip(other.bgra.chunks(4))
+                .filter(|(a, b)| a.iter().zip(b.iter()).any(|(a, b)| a.abs_diff(*b) > 24))
+                .count();
+            assert!(differing > one.bgra.len() / 4 / 10, "{differing}");
+        }
+    }
+}

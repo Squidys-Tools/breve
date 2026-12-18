@@ -38,20 +38,27 @@ only, so each pane keeps its own and they share the device.
 ## Glass styles
 
 The *Glass style* setting (`model::glass::Style`, saved as `GlassStyle`, forced by `BREVE_GLASS_STYLE`) picks a
-`Recipe` that the material doesn't cover: how the lens bends (`Optics`: bevel width, strength, the bend's `profile`
-from edge to centre, fringing, blur as a multiple of the material's, saturation, a milky `haze`, the lit and shaded
-rim, a `glow` along the bottom edge, and `soften`, which rounds the bevel's corners so a wide bevel doesn't crease
-from the notch's corners), how far down the notch stays black and where the fade from black reaches the lens floor
-(`clear_from`), the lens floor darkness and a tint colour, the rim stroke, the page capsule's fill, edge and
-selected pill, and the media buttons' pill (its radius, hover and whether an active shuffle or repeat sits on a
-glass pill). *Breve* is the look from before styles; *Deep*, *Pearl* and *Halo* follow three reference apps (clear
-dark glass whose deep bend fills the lower body, with no rim stroke; milky grey glass that pales what is behind,
-with an opaque capsule; clear glass lit from a bright rim, with a capsule that is glass itself), and *Lumen* is
-frosted cobalt glass, tinted blue through the whole body. Each style changes the whole body, not only its edge: the
-black band, the fade and the floor's tint and darkness set how much of the notch is glass at all. The style is
+`Recipe` that the material doesn't cover. Its heart is the kind of glass (`Optics::model`, a
+`model::glass::Model`), and each kind is its own function in both lens shaders, not a setting of a shared one.
+*Breve* keeps the bevel the lens had before styles: a flat face whose edge pushes what is behind outward along the
+edge's normal. *Deep* (`Slab`) is a thick slab with a quarter-round edge held above the screen: a ray straight down
+is refracted into it and out of its flat back by Snell's law, once per colour on its own index, and dimmed by how
+far it travels inside, with what lies past the edge reflected where the surface turns away. Because a convex edge
+refracts inward, it magnifies what is behind and turns it over near the bottom, so stripes fold into the chevrons
+of the first reference app. *Pearl* (`Milk`) is a soft cushion refracted once whose glass scatters light: it blurs
+more where it is thicker, and the scattered light blooms what is bright toward white, under a gloss. *Halo*
+(`Fold`) mirrors: within a band of the edge the glass shows what lies just past the band turned over, and the face
+beyond it magnifies, so stripes fold into sharp Vs along a crease, each colour's crease a little apart, with
+highlights eased rather than clipped. *Lumen* (`Film`) is a cushion under a thin coating whose reflection is worked
+out per colour from interference in the coating, so its colour shifts with the coating's thickness and the angle,
+and what it reflects it takes from what passes. The kinds that bend inward read their depth from a shape rounded at
+least as wide as their edge, so the way in turns smoothly round the corners. The recipe also sets the grading every
+kind shares (blur as a multiple of the material's, saturation, haze, the light off the surface), how far down the
+notch stays black and where the fade from black reaches the lens floor (`clear_from`), the floor's darkness and
+tint, the rim stroke, the page capsule's fill, edge and selected pill, and the media buttons' pill. The style is
 cached in an atomic beside the material (`look::style`), and changing it draws every glass again as a change of
-material does. Both shaders take the optics as parameters, so the styles look the same on Windows and Linux
-wherever a lens is drawn.
+material does. Both shaders take the kind and its four numbers (`Model::form`) as parameters, so the styles look
+the same on Windows and Linux wherever a lens is drawn.
 
 A style whose capsule is glass (`Capsule::lens`) gives the lens a second shape: the shader bends inside the
 union of the notch and the capsule's rounded rectangle. On Linux the capsule is in the island's window, so the

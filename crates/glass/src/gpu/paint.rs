@@ -43,8 +43,7 @@ struct Params {
     outline: [f32; 4],
     radius: f32,
     scale: f32,
-    bevel: f32,
-    strength: f32,
+    model: f32,
     blur: f32,
     dispersion: f32,
     saturation: f32,
@@ -52,11 +51,11 @@ struct Params {
     rim_light: f32,
     rim_shade: f32,
     glow: f32,
-    profile: f32,
+    unused: [f32; 2],
+    form: [f32; 4],
     capsule: [f32; 4],
     capsule_radius: f32,
-    soften: f32,
-    unused: [f32; 2],
+    unused_tail: [f32; 3],
 }
 
 pub(super) fn lens_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
@@ -161,8 +160,7 @@ impl Gpu {
             outline: [x, y, width, height],
             radius,
             scale: placed.scale,
-            bevel: optics.bevel,
-            strength: optics.strength,
+            model: optics.model.index(),
             blur: placed.blur * optics.blur * placed.scale,
             dispersion: optics.dispersion,
             saturation: optics.saturation,
@@ -170,11 +168,11 @@ impl Gpu {
             rim_light: optics.rim_light,
             rim_shade: optics.rim_shade,
             glow: optics.glow,
-            profile: optics.profile,
+            unused: [0.0; 2],
+            form: optics.model.form(),
             capsule: [capsule.x, capsule.y, capsule.width, capsule.height],
             capsule_radius: capsule.radius,
-            soften: optics.soften,
-            unused: [0.0; 2],
+            unused_tail: [0.0; 3],
         };
         // One per draw: a lens window drawing while another is, on the one queue, can't share it.
         let uniforms = self.device.create_buffer(&wgpu::BufferDescriptor {

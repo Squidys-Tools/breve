@@ -2,25 +2,26 @@
 //! behind it, and how the fills, rims, page capsule and media buttons sit on it. Every glass reads
 //! its recipe from here, as it reads its weight from [`super::Material`].
 
+use super::{Model, Optics};
+
 /// A look for every glass. Breve's own is the default; Deep, Pearl and Halo follow three
 /// notch apps' liquid glass, and Lumen is breve's take on where they lead.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Style {
-    /// A soft round bevel, a light blur and a lit rim: the look breve shipped with.
+    /// A flat face with a soft round bevel, a light blur and a lit rim: the look breve shipped
+    /// with.
     #[default]
     Breve,
-    /// Clear dark glass: black only where the peek sits, then a long fade into a deep, sharp bend
-    /// across the whole lower body. No rim, and plain glyphs on the glass.
+    /// A thick, dark slab of refracting glass that magnifies what is behind and folds it near
+    /// the bottom, with colour split at the folds. No rim, and plain glyphs on the glass.
     Deep,
-    /// Milky glass: a grey tint and a white haze over a deep, lightly blurred bend, so what is
-    /// behind turns pale, with an opaque dark page capsule and glass pills under the buttons that
-    /// are on.
+    /// Milky glass that scatters light, so bright things bloom white, with an opaque dark page
+    /// capsule and glass pills under the buttons that are on.
     Pearl,
-    /// Clear glass lit from its rim: a bright edge and glow, a warm dark top fading out early, a
-    /// glass page capsule that bends too, and rounded-square glass pills under the buttons.
+    /// A mirrored edge that folds what is behind into sharp Vs along a lit crease, a page
+    /// capsule that is glass too, and rounded-square glass pills under the buttons.
     Halo,
-    /// Frosted cobalt: a blue tint through the whole body, no black band beyond the peek, a heavy
-    /// blur and a cool lit rim, with round glass pills.
+    /// Coated glass whose colour shifts across its curve, tinted blue, with round glass pills.
     Lumen,
 }
 
@@ -62,9 +63,12 @@ impl Style {
         match self {
             Style::Breve => Recipe {
                 optics: Optics {
-                    bevel: 36.0,
-                    strength: 34.0,
-                    profile: 2.0,
+                    model: Model::Bevel {
+                        width: 36.0,
+                        strength: 34.0,
+                        profile: 2.0,
+                        soften: 0.0,
+                    },
                     dispersion: 0.08,
                     blur: 1.0,
                     saturation: 1.35,
@@ -72,7 +76,6 @@ impl Style {
                     rim_light: 1.0,
                     rim_shade: 0.15,
                     glow: 0.0,
-                    soften: 0.0,
                 },
                 black_until: 0.45,
                 clear_from: 1.0,
@@ -95,17 +98,19 @@ impl Style {
             },
             Style::Deep => Recipe {
                 optics: Optics {
-                    bevel: 80.0,
-                    strength: 85.0,
-                    profile: 1.4,
-                    dispersion: 0.03,
-                    blur: 0.15,
-                    saturation: 1.45,
+                    model: Model::Slab {
+                        thickness: 45.0,
+                        depth: 100.0,
+                        ior: 1.5,
+                        absorb: 0.006,
+                    },
+                    dispersion: 0.025,
+                    blur: 0.2,
+                    saturation: 1.3,
                     haze: 0.0,
                     rim_light: 0.25,
-                    rim_shade: 0.25,
+                    rim_shade: 0.0,
                     glow: 0.0,
-                    soften: 0.8,
                 },
                 black_until: 0.20,
                 clear_from: 0.42,
@@ -128,17 +133,19 @@ impl Style {
             },
             Style::Pearl => Recipe {
                 optics: Optics {
-                    bevel: 80.0,
-                    strength: 80.0,
-                    profile: 1.5,
-                    dispersion: 0.02,
-                    blur: 0.9,
-                    saturation: 0.75,
-                    haze: 0.38,
-                    rim_light: 0.9,
-                    rim_shade: 0.05,
+                    model: Model::Milk {
+                        thickness: 40.0,
+                        depth: 110.0,
+                        ior: 1.45,
+                        scatter: 0.5,
+                    },
+                    dispersion: 0.0,
+                    blur: 0.4,
+                    saturation: 0.9,
+                    haze: 0.25,
+                    rim_light: 0.8,
+                    rim_shade: 0.0,
                     glow: 0.0,
-                    soften: 1.0,
                 },
                 black_until: 0.20,
                 clear_from: 0.48,
@@ -161,17 +168,18 @@ impl Style {
             },
             Style::Halo => Recipe {
                 optics: Optics {
-                    bevel: 75.0,
-                    strength: 78.0,
-                    profile: 1.1,
-                    dispersion: 0.02,
-                    blur: 0.4,
-                    saturation: 1.35,
-                    haze: 0.04,
-                    rim_light: 3.2,
-                    rim_shade: 0.1,
-                    glow: 0.35,
-                    soften: 0.9,
+                    model: Model::Fold {
+                        band: 30.0,
+                        magnify: 1.8,
+                        exposure: 1.3,
+                    },
+                    dispersion: 0.06,
+                    blur: 0.3,
+                    saturation: 1.2,
+                    haze: 0.0,
+                    rim_light: 0.25,
+                    rim_shade: 0.0,
+                    glow: 0.0,
                 },
                 black_until: 0.26,
                 clear_from: 0.56,
@@ -194,17 +202,19 @@ impl Style {
             },
             Style::Lumen => Recipe {
                 optics: Optics {
-                    bevel: 70.0,
-                    strength: 60.0,
-                    profile: 2.0,
-                    dispersion: 0.12,
-                    blur: 2.2,
-                    saturation: 1.2,
+                    model: Model::Film {
+                        thickness: 30.0,
+                        depth: 90.0,
+                        ior: 1.5,
+                        coating: 380.0,
+                    },
+                    dispersion: 0.0,
+                    blur: 1.0,
+                    saturation: 1.1,
                     haze: 0.0,
-                    rim_light: 1.4,
-                    rim_shade: 0.15,
-                    glow: 0.9,
-                    soften: 1.0,
+                    rim_light: 1.0,
+                    rim_shade: 0.0,
+                    glow: 0.0,
                 },
                 black_until: 0.0,
                 clear_from: 0.6,
@@ -227,34 +237,6 @@ impl Style {
             },
         }
     }
-}
-
-/// What the lens shader does with what is behind it. Lengths are logical pixels.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Optics {
-    /// How far in from the edge the bevel curves.
-    pub bevel: f32,
-    /// How far the very edge bends what is behind it.
-    pub strength: f32,
-    /// How the bend grows toward the edge: the power of the bevel's depth. Lower bends from
-    /// further in, higher keeps the face flat and the edge sharp.
-    pub profile: f32,
-    /// The colour split at the edge, as a share of the bend.
-    pub dispersion: f32,
-    /// A multiple of the *Glass* setting's blur.
-    pub blur: f32,
-    pub saturation: f32,
-    /// How far what is behind is paled toward white, more where it is bright: milky glass.
-    pub haze: f32,
-    /// The lit rim where the edge faces the light (above left).
-    pub rim_light: f32,
-    /// The darker inner rim on the far side.
-    pub rim_shade: f32,
-    /// Light the bevel focuses along an edge facing down, in the colour of what is behind.
-    pub glow: f32,
-    /// How round the bevel's corners are, as a share of its width: a deep bevel rounded this
-    /// way bends smoothly round the corners instead of creasing from them. 0 follows the notch.
-    pub soften: f32,
 }
 
 /// Everything a style sets. Colours are 0xRRGGBBAA unless said otherwise.

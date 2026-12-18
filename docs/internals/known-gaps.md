@@ -74,8 +74,11 @@ Keep this honest: remove a gap you close, add one you find and leave.
   player's lens shows the screen as it was. Whether the live copy reports only real changes is unmeasured.
   The *Glass style* setting's looks were tuned against three reference apps' screenshots over generated
   backdrops in a headless Sway, never on Windows: there the capsule isn't bent (its compositor pane draws no
-  lens) and nothing about the styles was seen. On Linux only the open notch and its capsule bend; the floating
-  player, the stash, the palettes and the menus take a style's tint, rim and buttons only.
+  lens) and nothing about the styles was seen; the HLSL kinds of glass were only compiled by glslang, never by
+  `D3DCompile` or on a GPU. On Linux only the open notch and its capsule bend; the floating
+  player, the stash, the palettes and the menus take a style's tint, rim and buttons only. The kinds of glass
+  that read inward (all but *Breve*) reach the part of the Linux read where the closed notch was, so a faint
+  dark shape of it can show high in the open notch.
   *Frosted* adds no blur to the host backdrop (`BREVE_GLASS=host`), only its denser tint. The lenses are untested on a second monitor and at scales other
   than 100%. Not verified: Windows 10
   (falls back to acrylic with square corners), behaviour with "Transparency effects" turned off, and light

@@ -25,9 +25,10 @@ section) and links to the source and this help. *Quit Breve* is under General.
 - **Glass** is *Clear* or *Frosted*. Frosted blurs what is behind more and darkens it a little, so text on the
   notch, the stash, the player and the menus stays easy to read over a busy screen. Saved in
   `HKCU\Software\breve\Glass`.
-- **Glass style** is how the glass bends and shines: *Breve*, *Deep* (clear dark glass with a deep bend),
-  *Pearl* (milky grey glass), *Halo* (clear glass with a bright rim, and the page switcher is glass too) or
-  *Lumen* (frosted blue glass). Saved in `HKCU\Software\breve\GlassStyle`.
+- **Glass style** is the kind of glass: *Breve* (a flat face with a soft bevel), *Deep* (a thick, dark slab
+  that magnifies what is behind and folds it near the bottom), *Pearl* (milky glass that turns bright things
+  white), *Halo* (a mirrored edge that folds stripes into sharp Vs, and the page switcher is glass too) or
+  *Lumen* (coated glass whose colour shifts across its curve). Saved in `HKCU\Software\breve\GlassStyle`.
 - **Live glass** keeps what the open notch bends up to date as the screen behind it changes. Without it the glass
   shows what was there when the notch opened. It uses a little graphics power while the notch is open. The floating
   player's glass always follows the screen, more slowly while the pointer is away from it. Saved in
