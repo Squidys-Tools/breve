@@ -53,7 +53,7 @@ that exe, 2 no such command. A script or an agent drives the island with it, and
 | `calculator-history` | *Calculator History* in the launcher: the launcher on the calculator's history page. |
 | `emoji` | Alt+Shift+E: the launcher on its emoji page, when the Emoji picker kit is on (otherwise logged and ignored). |
 | `magnify`, `spotless`, `camera`, `cutout` | *Magnify the screen*, *Wipe the keyboard*, *Camera* and *Remove background…* in the tray icon's menu, when their kits are on (otherwise logged and ignored). Magnify and Camera toggle; Spotless starts a lock for the chosen minutes; Remove background asks for pictures. |
-| `set <setting> on\|off` | The switch on the settings page. Settings: `black`, `frosted`, `live-glass`, `autostart`, `send-to`, `clipboard`, `quick-convert`, `volume-hud`, `lock-hud`, `glance`, `updates`, `lock-screen` (Linux). |
+| `set <setting> on\|off` | The switch on the settings page. Settings: `black`, `frosted`, `live-glass`, `open-on-hover`, `autostart`, `send-to`, `clipboard`, `quick-convert`, `volume-hud`, `lock-hud`, `glance`, `updates`, `lock-screen` (Linux). |
 
 Files go on the ledge as Explorer's Send to puts them: `breve <path>...`. A new action a person can take gets a
 name here too (`src/command.rs`).

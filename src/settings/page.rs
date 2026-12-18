@@ -371,6 +371,7 @@ impl Setting {
             Setting::Black
             | Setting::Frosted
             | Setting::LiveGlass
+            | Setting::OpenOnHover
             | Setting::VolumeHud
             | Setting::LockHud
             | Setting::Glance => Section::Notch,
@@ -388,6 +389,7 @@ impl Setting {
             Setting::Black => "Plain black instead of glass",
             Setting::LiveGlass => "Glass follows the screen behind it",
             Setting::Frosted => "Frosted is easier to read",
+            Setting::OpenOnHover => "Rest at the top to open it",
             Setting::Autostart => "Start Breve when you sign in",
             Setting::SendTo => "In Explorer's right-click menu",
             Setting::Clipboard => "Keep what you copy, to paste it again later",

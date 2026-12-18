@@ -52,6 +52,7 @@ mod os;
 #[path = "linux/mod.rs"]
 mod os;
 mod quick_convert;
+mod reveal;
 mod ring;
 mod settings;
 mod sheen;
