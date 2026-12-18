@@ -43,6 +43,7 @@ impl Tone {
         Tone::ALL.get(index).copied().unwrap_or_default()
     }
 
+    #[cfg(any(test, feature = "test-support"))]
     pub fn label(self) -> &'static str {
         match self {
             Tone::Default => "Yellow",

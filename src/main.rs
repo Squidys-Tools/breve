@@ -1,6 +1,7 @@
 // A release build is a GUI app: a console window would take the focus at launch. Debug keeps it.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod action_panel;
 mod app;
 mod app_icon;
 mod archive;

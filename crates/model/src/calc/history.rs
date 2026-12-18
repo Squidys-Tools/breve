@@ -18,6 +18,7 @@ pub struct Past {
 pub struct History(Vec<Past>);
 
 impl History {
+    #[cfg(test)]
     pub fn entries(&self) -> &[Past] {
         &self.0
     }
@@ -42,10 +43,6 @@ impl History {
 
     pub fn remove(&mut self, question: &str) {
         self.0.retain(|past| past.question != question);
-    }
-
-    pub fn clear(&mut self) {
-        self.0.clear();
     }
 
     /// The calculations whose question or answer holds every word of `query`, ignoring case.

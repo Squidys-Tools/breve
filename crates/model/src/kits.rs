@@ -54,15 +54,6 @@ impl Lineup {
         let moved = self.0.remove(at);
         self.0.insert(index.min(self.0.len()), moved);
     }
-
-    /// Every kit of `known`, those on first in their order, then those off in `known`'s: the
-    /// settings' kit pills.
-    pub fn rows(&self, known: &[&'static str]) -> Vec<(&'static str, bool)> {
-        let off = known.iter().filter(|id| !self.contains(id));
-        (self.0.iter().map(|id| (*id, true)))
-            .chain(off.map(|id| (*id, false)))
-            .collect()
-    }
 }
 
 #[cfg(test)]
@@ -107,20 +98,5 @@ mod tests {
         assert_eq!(lineup.serialize(), "stats,focus,calendar", "past the end");
         lineup.move_to("weather", 0);
         assert_eq!(lineup.serialize(), "stats,focus,calendar", "an off kit");
-    }
-
-    #[test]
-    fn rows_list_the_lineup_then_the_rest() {
-        let rows = Lineup::parse("stats,calendar", &KNOWN).rows(&KNOWN);
-        assert_eq!(
-            rows,
-            [
-                ("stats", true),
-                ("calendar", true),
-                ("focus", false),
-                ("weather", false),
-                ("audio", false),
-            ]
-        );
     }
 }

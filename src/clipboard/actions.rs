@@ -1,39 +1,29 @@
-//! The palette's actions panel (Ctrl+K, the footer's Actions, a right-click): what can be done
-//! with the selected copy, drawn in the palette itself rather than as a Win32 menu, so it is the
-//! same dark glass and never takes the focus away. It has a search of its own; arrows choose,
-//! Enter runs, Esc or a click outside closes it.
-
-use std::time::Duration;
+//! The palette's actions panel (`crate::action_panel`): what can be done with the selected copy.
 
 use gpui::{
-    Animation, AnimationExt, AnyElement, Context, FontWeight, KeyDownEvent, MouseButton,
-    MouseDownEvent, SharedString, Window, div, prelude::*, px, rgba,
+    AnyElement, Context, KeyDownEvent, MouseButton, MouseDownEvent, Window, div, prelude::*, px,
+    rgba,
 };
 
-use super::motion::ease_out;
 use super::palette::Palette;
-use super::view::{DIM, FAINT, FOOTER, SELECT, TEXT, key};
+use super::view::{FAINT, FOOTER, SELECT, key};
+use crate::action_panel::{self, Key, Look};
 use model::clip_actions::{Action, actions};
 use model::clip_kind::Kind;
 use model::clip_list::title;
-use model::menu::step;
 
-const WIDTH: f32 = 300.0;
-const ROW: f32 = 34.0;
-const PAD: f32 = 6.0;
 const RED: u32 = 0xff6961ff;
-/// Darker than the palette's glass, so the panel lifts off what it covers.
-const FILL: u32 = 0x161618f7;
-/// The panel rises out of the footer's Actions as it opens.
-const OPEN: Duration = Duration::from_millis(160);
-const RISE: f32 = 8.0;
+const LOOK: Look = Look {
+    width: 300.0,
+    footer: FOOTER,
+    radius: 20.0,
+    pills: true,
+    lit: SELECT,
+    title: FAINT,
+    field: 0xffffff12,
+};
 
-/// The open panel: whose actions, what its search says, and which row is highlighted.
-pub struct Panel {
-    pub(super) id: u64,
-    query: String,
-    highlight: Option<usize>,
-}
+pub type Panel = action_panel::Panel<u64>;
 
 impl Palette {
     pub(super) fn open_panel(&mut self, at: usize, cx: &mut Context<Self>) {
@@ -41,11 +31,7 @@ impl Palette {
             return;
         };
         self.select(at, cx);
-        self.panel = Some(Panel {
-            id,
-            query: String::new(),
-            highlight: Some(0),
-        });
+        self.panel = Some(Panel::new(id));
         cx.notify();
     }
 
@@ -59,7 +45,7 @@ impl Palette {
         let panel = self.panel.as_ref()?;
         let at = self.position(panel.id)?;
         let pinned = self.entry(at)?.pinned;
-        Some((at, actions(pinned, &panel.query)))
+        Some((at, actions(pinned, panel.query())))
     }
 
     fn run(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {
@@ -81,78 +67,21 @@ impl Palette {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let key = &event.keystroke;
-        let command = key.modifiers.control || key.modifiers.alt || key.modifiers.platform;
         let Some((_, listed)) = self.panel_actions() else {
             return self.close_panel(cx);
         };
         let Some(panel) = self.panel.as_mut() else {
             return;
         };
-        match key.key.as_str() {
-            "escape" if !panel.query.is_empty() => panel.query.clear(),
-            "escape" => return self.close_panel(cx),
-            "k" if key.modifiers.control => return self.close_panel(cx),
-            "enter" => {
-                if let Some(action) = panel.highlight.and_then(|at| listed.get(at)) {
-                    return self.run(*action, window, cx);
-                }
-                return;
+        match panel.key(&event.keystroke, listed.len()) {
+            Key::Close => self.close_panel(cx),
+            Key::Run(row) => self.run(listed[row], window, cx),
+            Key::Handled => {
+                cx.stop_propagation();
+                cx.notify();
             }
-            "up" | "down" => {
-                let choosable = vec![true; listed.len()];
-                panel.highlight = step(&choosable, panel.highlight, key.key == "down");
-            }
-            "backspace" => {
-                panel.query.pop();
-                panel.highlight = Some(0);
-            }
-            "space" if !command => {
-                panel.query.push(' ');
-                panel.highlight = Some(0);
-            }
-            _ => match key.key_char.as_deref() {
-                Some(typed) if !command && !typed.chars().any(char::is_control) => {
-                    panel.query.push_str(typed);
-                    panel.highlight = Some(0);
-                }
-                _ => return,
-            },
+            Key::Ignored => {}
         }
-        cx.stop_propagation();
-        cx.notify();
-    }
-
-    fn panel_row(
-        &self,
-        at: usize,
-        action: Action,
-        lit: bool,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let keys = action.keys().iter().map(|label| key(label));
-        div()
-            .id(("action", at))
-            .h(px(ROW))
-            .flex_none()
-            .flex()
-            .items_center()
-            .gap(px(8.0))
-            .pl(px(12.0))
-            .pr(px(7.0))
-            .rounded_full()
-            .when(lit, |row| row.bg(rgba(SELECT)))
-            .when(action.destructive(), |row| row.text_color(rgba(RED)))
-            .child(div().flex_1().child(action.label()))
-            .child(div().flex().gap(px(3.0)).children(keys))
-            .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
-                if *hovered && let Some(panel) = this.panel.as_mut() {
-                    panel.highlight = Some(at);
-                    cx.notify();
-                }
-            }))
-            .on_click(cx.listener(move |this, _, window, cx| this.run(action, window, cx)))
-            .into_any_element()
     }
 
     /// The panel over the bottom right of the palette, and a layer behind it that closes it on
@@ -163,7 +92,7 @@ impl Palette {
         let entry = self.entry(at)?;
         let kind: Kind = self.kinds[self.shown[at]];
         let mut rows = Vec::new();
-        for (row, action) in listed.iter().enumerate() {
+        for (row, action) in listed.iter().copied().enumerate() {
             if action.destructive() && row > 0 {
                 let rule = div()
                     .h(px(1.0))
@@ -172,87 +101,26 @@ impl Palette {
                     .bg(rgba(0xffffff17));
                 rows.push(rule.into_any_element());
             }
-            rows.push(self.panel_row(row, *action, panel.highlight == Some(row), cx));
+            let keys = action.keys().iter().map(|label| key(label));
+            let element = action_panel::row(row, action.label(), keys, panel.lit(row), &LOOK)
+                .when(action.destructive(), |row| row.text_color(rgba(RED)))
+                .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
+                    if *hovered && let Some(panel) = this.panel.as_mut() {
+                        panel.hover(row);
+                        cx.notify();
+                    }
+                }))
+                .on_click(cx.listener(move |this, _, window, cx| this.run(action, window, cx)));
+            rows.push(element.into_any_element());
         }
-        let empty = listed.is_empty().then(|| {
-            div()
-                .h(px(ROW))
-                .flex()
-                .items_center()
-                .px(px(10.0))
-                .text_color(rgba(DIM))
-                .child("No matching actions")
-        });
-        let search = if panel.query.is_empty() {
-            div().text_color(rgba(FAINT)).child("Search for actions")
-        } else {
-            div().child(format!("{}\u{258f}", panel.query))
-        };
-        let card = div()
-            .id("panel")
-            .absolute()
-            .right(px(12.0))
-            .bottom(px(FOOTER))
-            .w(px(WIDTH))
-            .flex()
-            .flex_col()
-            .p(px(PAD))
-            .rounded(px(20.0))
-            .bg(rgba(FILL))
-            .border_1()
-            .border_color(rgba(0xffffff1f))
-            .shadow_lg()
-            .occlude()
-            .text_size(px(13.0))
-            .text_color(rgba(TEXT))
-            .child(
-                // One line at a set width; see the detail pane's values.
-                div()
-                    .px(px(12.0))
-                    .py(px(6.0))
-                    .w(px(WIDTH - 2.0 * PAD))
-                    .text_size(px(11.0))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(rgba(FAINT))
-                    .line_clamp(1)
-                    .text_ellipsis()
-                    .child(SharedString::from(
-                        title(&entry.content, kind).to_uppercase(),
-                    )),
-            )
-            .child(div().flex().flex_col().children(rows).children(empty))
-            .child(
-                div()
-                    .mt(px(6.0))
-                    .h(px(34.0))
-                    .flex()
-                    .items_center()
-                    .px(px(14.0))
-                    .rounded_full()
-                    .bg(rgba(0xffffff12))
-                    .child(search),
-            );
+        let heading = title(&entry.content, kind).to_uppercase().into();
         let close =
             |this: &mut Palette, _: &MouseDownEvent, _: &mut Window, cx: &mut Context<Palette>| {
                 this.close_panel(cx);
             };
-        Some(
-            div()
-                .id("panel-layer")
-                .absolute()
-                .top_0()
-                .left_0()
-                .size_full()
-                .on_mouse_down(MouseButton::Left, cx.listener(close))
-                .on_mouse_down(MouseButton::Right, cx.listener(close))
-                .child(
-                    card.with_animation("open", Animation::new(OPEN), |card, t| {
-                        let shown = ease_out(t);
-                        card.bottom(px(FOOTER - RISE * (1.0 - shown)))
-                            .opacity(shown)
-                    }),
-                )
-                .into_any_element(),
-        )
+        let layer = action_panel::layer(&LOOK, heading, panel.query(), rows)
+            .on_mouse_down(MouseButton::Left, cx.listener(close))
+            .on_mouse_down(MouseButton::Right, cx.listener(close));
+        Some(layer.into_any_element())
     }
 }

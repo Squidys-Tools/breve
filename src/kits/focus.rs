@@ -4,14 +4,11 @@
 //! card is on screen and says so with a sound and a passing glance; the countdown itself
 //! is redrawn only while the card is drawn.
 
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
-use gpui::{
-    AnyElement, ClickEvent, Context, Div, FontWeight, MouseButton, Rgba, Stateful, div, prelude::*,
-    px, rgb, rgba,
-};
+use gpui::{AnyElement, Context, Div, FontWeight, Rgba, Stateful, div, prelude::*, px, rgb, rgba};
 
-use super::{Card, Effect, Kit, MenuItem, PeekLine, keep_press};
+use super::{Card, Effect, Kit, MenuItem, PeekLine, pressable, redraw_after};
 use crate::booking::Booking;
 use crate::icons::{self, Icon};
 use crate::{Island, log};
@@ -160,7 +157,7 @@ impl Card for State {
         let timer = &self.timer;
         let now = Instant::now();
         if let Some(after) = timer.until_next_second(now) {
-            self.tick(after, cx);
+            redraw_after(&self.ticking, after, cx);
         }
         let running = match timer.clock() {
             Clock::Running { .. } => true,
@@ -201,8 +198,8 @@ impl Card for State {
             .flex_row()
             .justify_center()
             .gap(px(12.0))
-            .child(pressable(play, Press::PlayPause, cx))
-            .child(pressable(reset, Press::Reset, cx));
+            .child(pressable(play, Press::PlayPause, cx, State::press))
+            .child(pressable(reset, Press::Reset, cx, State::press));
         div()
             .size_full()
             .flex()
@@ -281,18 +278,6 @@ impl State {
         }
         Some(Effect::Glance(Key::Timer, Glance::PhaseOver { ended }))
     }
-
-    /// Redraw when the countdown next reads a new second, while the card is drawn.
-    fn tick(&self, after: Duration, cx: &mut Context<Island>) {
-        self.ticking.book(after, cx, |island, cx| {
-            island.update_kits(cx, |_, visible, cx| {
-                if visible {
-                    cx.notify();
-                }
-                None
-            });
-        });
-    }
 }
 
 /// Five minutes less or more; only an idle timer shows them, but they keep their room.
@@ -317,7 +302,7 @@ fn step(timer: &FocusTimer, steps: i32, cx: &mut Context<Island>) -> Stateful<Di
         .bg(rgba(0xffffff14))
         .child(icons::icon(glyph, 12.0, rgb(0xffffff)));
     if timer.can_adjust(steps) {
-        pressable(base, Press::Adjust(steps), cx)
+        pressable(base, Press::Adjust(steps), cx, State::press)
     } else {
         base.opacity(0.3)
     }
@@ -340,7 +325,12 @@ fn tab(phase: Phase, chosen: Phase, cx: &mut Context<Island>) -> Stateful<Div> {
     if phase == chosen {
         base.bg(rgba(ORANGE_TINT)).text_color(rgb(ORANGE))
     } else {
-        pressable(base.text_color(rgba(DIM)), Press::Choose(phase), cx)
+        pressable(
+            base.text_color(rgba(DIM)),
+            Press::Choose(phase),
+            cx,
+            State::press,
+        )
     }
 }
 
@@ -354,20 +344,4 @@ fn round(id: &'static str, glyph: Icon, fill: Rgba, color: Rgba) -> Stateful<Div
         .items_center()
         .justify_center()
         .child(icons::icon(glyph, 14.0, color))
-}
-
-/// Make `element` a button for `press`. The press stays inside the card: the island under it
-/// neither starts a drag nor opens.
-fn pressable(element: Stateful<Div>, press: Press, cx: &mut Context<Island>) -> Stateful<Div> {
-    element
-        .cursor_pointer()
-        .hover(|style| style.opacity(0.8))
-        .on_mouse_down(MouseButton::Left, cx.listener(keep_press))
-        .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-            cx.stop_propagation();
-            this.update_kit(cx, |focus: &mut State, _, cx| {
-                focus.press(press, cx);
-                None
-            });
-        }))
 }

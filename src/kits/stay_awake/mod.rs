@@ -11,12 +11,9 @@ mod side;
 
 use std::time::{Duration, Instant};
 
-use gpui::{
-    Animation, AnimationExt, AnyElement, ClickEvent, Context, Div, MouseButton, Stateful, div,
-    prelude::*, px,
-};
+use gpui::{Animation, AnimationExt, AnyElement, Context, div, prelude::*, px};
 
-use super::{Card, Effect, Kit, MenuItem, PeekLine, keep_press};
+use super::{Card, Effect, Kit, MenuItem, PeekLine, redraw_after};
 use crate::booking::Booking;
 use crate::icons::Icon;
 use crate::os::power::KeepAwake;
@@ -150,7 +147,7 @@ impl Card for State {
     fn render(&self, _visible: bool, cx: &mut Context<Island>) -> AnyElement {
         let now = Instant::now();
         if let Some(after) = self.stay.until_next_second(now) {
-            self.tick(after, cx);
+            redraw_after(&self.ticking, after, cx);
         }
         let awake = self.stay.awake();
         let along = self.switching.progress(now);
@@ -295,18 +292,6 @@ impl State {
             cx.notify();
         }
     }
-
-    /// Redraw when the countdown next reads a new second, while the card is drawn.
-    fn tick(&self, after: Duration, cx: &mut Context<Island>) {
-        self.ticking.book(after, cx, |island, cx| {
-            island.update_kits(cx, |_, visible, cx| {
-                if visible {
-                    cx.notify();
-                }
-                None
-            });
-        });
-    }
 }
 
 /// An empty element that asks GPUI for a frame until `over` has passed: the card reads where its
@@ -324,20 +309,4 @@ fn mix(from: u32, to: u32, share: f32) -> u32 {
         let [from, to] = [from, to].map(|colour| ((colour >> shift) & 0xff) as f32);
         colour | (((from + (to - from) * share).round() as u32) << shift)
     })
-}
-
-/// Make `element` a button for `press`. The press stays inside the card: the island under it
-/// neither starts a drag nor opens.
-fn pressable(element: Stateful<Div>, press: Press, cx: &mut Context<Island>) -> Stateful<Div> {
-    element
-        .cursor_pointer()
-        .hover(|style| style.opacity(0.8))
-        .on_mouse_down(MouseButton::Left, cx.listener(keep_press))
-        .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-            cx.stop_propagation();
-            this.update_kit(cx, |stay: &mut State, _, cx| {
-                stay.press(press, cx);
-                None::<Effect>
-            });
-        }))
 }
