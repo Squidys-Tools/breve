@@ -27,6 +27,7 @@ mod peek_line;
 pub(crate) mod spotless;
 mod stats;
 mod stay_awake;
+mod strip;
 mod switcher;
 #[cfg(test)]
 pub(crate) use stay_awake::MENU_LABELS as STAY_AWAKE_LABELS;
@@ -35,7 +36,7 @@ mod weather;
 use std::any::Any;
 use std::path::PathBuf;
 
-use gpui::{AnyElement, Context, MouseDownEvent, ScrollHandle, Window, point, px};
+use gpui::{AnyElement, Context, MouseDownEvent, Window};
 
 pub(crate) use catalog::{CATALOG, Category, Entry};
 pub(crate) use kit::{Card, Effect, Kit, LedgeAction, MenuItem, Stage};
@@ -44,6 +45,7 @@ pub(crate) use peek_line::PeekLine;
 use crate::autostart::RegString;
 use crate::{Island, config, log};
 use model::glance::{Glance, Key};
+use model::kit_grid::Pages;
 use model::kit_options::Values;
 use model::kits::Lineup;
 use model::ledge::Item;
@@ -65,8 +67,10 @@ pub struct State {
     edit: Spring,
     /// 0 to 100 as the page comes on screen, the tiles following it in one after another.
     reveal: Spring,
-    /// The page's strip, once it runs wider than the page shows at a time.
-    scroll: ScrollHandle,
+    /// Which page of the strip shows, past four tiles.
+    pages: Pages,
+    /// The strip's place, in pages times [`FULL`], springing to the page that shows.
+    slide: Spring,
 }
 
 impl Default for State {
@@ -86,7 +90,8 @@ impl Default for State {
             editing: false,
             edit: Spring::new(0.0, SpringConfig::ISLAND),
             reveal: Spring::new(FULL, REVEAL),
-            scroll: ScrollHandle::new(),
+            pages: Pages::default(),
+            slide: Spring::new(0.0, SpringConfig::ISLAND),
         }
     }
 }
@@ -232,7 +237,8 @@ impl State {
     pub(crate) fn shown(&mut self, cx: &mut Context<Island>) {
         self.reveal = Spring::new(0.0, REVEAL);
         self.reveal.set_target(FULL);
-        self.scroll.set_offset(point(px(0.0), px(0.0)));
+        self.pages = Pages::default();
+        self.slide = Spring::new(0.0, SpringConfig::ISLAND);
         for (entry, kit) in CATALOG.iter().zip(&mut self.kits) {
             if self.lineup.contains(entry.id) {
                 kit.shown(cx);
@@ -248,13 +254,8 @@ impl State {
 
     /// Advance the page's springs and every kit's motion; true while any still moves.
     pub(crate) fn step(&mut self, dt: f32) -> bool {
-        let page = self.edit.step(dt) | self.reveal.step(dt);
+        let page = self.edit.step(dt) | self.reveal.step(dt) | self.slide.step(dt);
         (self.kits.iter_mut()).fold(page, |moving, kit| kit.step(dt) | moving)
-    }
-
-    /// The page's strip, which takes a sideways swipe until it can scroll no further.
-    pub(crate) fn strip(&self) -> &ScrollHandle {
-        &self.scroll
     }
 
     pub(crate) fn editing(&self) -> bool {
@@ -265,6 +266,7 @@ impl State {
         log(&format!("kits editing {editing}"));
         self.editing = editing;
         self.edit.set_target(if editing { FULL } else { 0.0 });
+        self.turn(self.pages.at());
         Some(Effect::Refit)
     }
 
@@ -313,6 +315,7 @@ impl State {
             }
         }
         self.lineup = lineup;
+        self.turn(self.pages.at());
         Some(Effect::Refit)
     }
 }

@@ -46,7 +46,10 @@ impl Button {
 
 impl Island {
     /// The header's buttons and the chips, or the hint when the ledge is empty.
-    pub(super) fn ledge_section(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    pub(in crate::island) fn ledge_section(
+        &self,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         let picking = self.ledge.is_picking();
         let picked = !self.ledge.selection().is_empty();
         let targets = self.ledge.picked_or_all();

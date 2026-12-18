@@ -66,6 +66,9 @@ pub struct Config {
     pub player: Option<Size>,
     /// `BREVE_DEMO`: open and fold on a timer, to watch the motion without a mouse.
     pub demo: bool,
+    /// `BREVE_SLOW_MOTION`: the island's springs run this many times slower, to record or judge
+    /// the motion frame by frame. 1 is real time.
+    pub slow_motion: f32,
     /// `BREVE_SEED=path;path`: files put on the ledge at startup.
     pub seed: Option<Vec<PathBuf>>,
     /// `BREVE_TRANSFORM=path;path`: open the Transform panel with these files at startup.
@@ -143,6 +146,10 @@ impl Config {
             no_quick_convert: var("BREVE_NO_QUICK_CONVERT").is_some(),
             player: text("BREVE_PLAYER").and_then(|v| Size::parse(&v)),
             demo: var("BREVE_DEMO").is_some(),
+            slow_motion: text("BREVE_SLOW_MOTION")
+                .and_then(|v| v.parse::<f32>().ok())
+                .filter(|v| v.is_finite())
+                .map_or(1.0, |v| v.max(1.0)),
             #[cfg(target_os = "linux")]
             x11: var("BREVE_X11").is_some(),
             seed: var("BREVE_SEED").map(|s| std::env::split_paths(&s).collect()),
@@ -210,6 +217,11 @@ mod tests {
         assert!(!c.no_quick_convert && config(&[("BREVE_NO_QUICK_CONVERT", "1")]).no_quick_convert);
         assert!(!c.no_lock_hud && config(&[("BREVE_NO_LOCK_HUD", "1")]).no_lock_hud);
         assert!(c.seed.is_none() && c.exit_after.is_none() && c.state.is_none());
+        let slow = |v: &str| config(&[("BREVE_SLOW_MOTION", v)]).slow_motion;
+        assert_eq!(
+            (c.slow_motion, slow("4"), slow("0.5"), slow("x")),
+            (1.0, 4.0, 1.0, 1.0)
+        );
         assert!(
             c.transform.is_none()
                 && c.cutout.is_none()
