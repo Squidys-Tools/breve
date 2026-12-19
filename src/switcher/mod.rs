@@ -71,9 +71,7 @@ fn on_heard(heard: Heard, cx: &mut App) {
         (Phase::Opening(queued), heard) => queued.push(heard),
         (Phase::Open(handle), heard) => {
             let handle = *handle;
-            handle
-                .update(cx, |view, window, cx| view.heard(heard, window, cx))
-                .ok();
+            handle.update(cx, |view, _, cx| view.heard(heard, cx)).ok();
         }
     }
 }

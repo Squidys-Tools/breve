@@ -5,9 +5,11 @@
 
 mod keys;
 mod layout;
+mod motion;
 
 pub use keys::{Heard, Key, Keys, Verdict};
 pub use layout::{Sizes, fit};
+pub use motion::Motion;
 
 use std::ops::Range;
 
