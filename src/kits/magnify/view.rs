@@ -9,9 +9,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
-    BoxShadow, Context, FocusHandle, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
-    ObjectFit, Pixels, Point, Render, RenderImage, ScrollEvent, Window, div, hsla, img, point,
-    prelude::*, px, rgba,
+    Context, FocusHandle, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, ObjectFit,
+    Pixels, Point, Render, RenderImage, ScrollEvent, Window, div, img, prelude::*, px, rgba,
 };
 use image::{Frame, RgbaImage};
 
@@ -91,7 +90,7 @@ impl View {
             return;
         };
         let lens = self.lens.get();
-        let side = (lens.diameter() * self.scale).round().max(1.0) as u32;
+        let (side, full) = self.sides(lens);
         let screen = Screen {
             width: self.width,
             height: self.height,
@@ -99,7 +98,7 @@ impl View {
         };
         let center = (f32::from(at.x) * self.scale, f32::from(at.y) * self.scale);
         let drawn = render(&screen, center, lens.zoom(), lens.style(), side);
-        let Some(buffer) = RgbaImage::from_raw(side, side, drawn) else {
+        let Some(buffer) = RgbaImage::from_raw(full, full, drawn) else {
             return;
         };
         let made = Arc::new(RenderImage::new(vec![Frame::new(buffer)]));
@@ -107,6 +106,12 @@ impl View {
             crate::icon::forget(vec![old], cx);
         }
         cx.notify();
+    }
+
+    /// Across the glass, and across its picture with the shadow round it, in physical pixels.
+    fn sides(&self, lens: Lens) -> (u32, u32) {
+        let side = (lens.diameter() * self.scale).round().max(1.0) as u32;
+        (side, side + 2 * lens.style().margin(side))
     }
 
     fn moved(&mut self, event: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
@@ -147,32 +152,6 @@ impl View {
         self.lens.set(lens);
         self.refresh(cx);
     }
-}
-
-/// The glass's own shadow, and the light halo around it, where its look has them.
-fn shadow(style: Style) -> Vec<BoxShadow> {
-    let mut shadows = Vec::new();
-    let halo = style.halo();
-    if halo > 0.0 {
-        shadows.push(BoxShadow {
-            color: hsla(0.0, 0.0, 1.0, halo),
-            offset: point(px(0.0), px(0.0)),
-            blur_radius: px(36.0),
-            spread_radius: px(6.0),
-            inset: false,
-        });
-    }
-    let depth = style.shadow();
-    if depth > 0.0 {
-        shadows.push(BoxShadow {
-            color: hsla(0.0, 0.0, 0.0, depth),
-            offset: point(px(0.0), px(8.0)),
-            blur_radius: px(28.0),
-            spread_radius: px(0.0),
-            inset: false,
-        });
-    }
-    shadows
 }
 
 /// Which look is on, and how to change it, under the glass, or over it at the bottom of the screen.
@@ -219,15 +198,14 @@ impl Render for View {
         let lens = self.lens.get();
         let (diameter, style) = (lens.diameter(), lens.style());
         let height = window.viewport_size().height;
+        let across = self.sides(lens).1 as f32 / self.scale;
         let glass = self.glass.clone().zip(self.pointer).map(|(glass, at)| {
-            div()
+            img(glass)
                 .absolute()
-                .left(at.x - px(diameter / 2.0))
-                .top(at.y - px(diameter / 2.0))
-                .size(px(diameter))
-                .rounded_full()
-                .shadow(shadow(style))
-                .child(img(glass).size_full().object_fit(ObjectFit::Fill))
+                .left(at.x - px(across / 2.0))
+                .top(at.y - px(across / 2.0))
+                .size(px(across))
+                .object_fit(ObjectFit::Fill)
         });
         let caption = self.pointer.map(|at| caption(style, at, diameter, height));
         div()

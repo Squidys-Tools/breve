@@ -19,9 +19,10 @@ pub enum Style {
     Seamless,
     /// The Lens with a highlight at the top left and a brighter rim.
     Lit,
-    /// After Droppy's: even zoom almost to the rim, where a thin band squeezes a wide ring of the
-    /// screen around it, under a frosted edge and a soft light halo.
-    Halo,
+    /// After Droppy's: the zoom falls off gently from the middle, then a ring near the rim squeezes
+    /// in a wide band of the screen, so text streaks round the edge, and the rim shows a little
+    /// past the glass, under a soft shadow all round.
+    Ring,
 }
 
 const STYLES: [Style; 6] = [
@@ -30,30 +31,50 @@ const STYLES: [Style; 6] = [
     Style::Deep,
     Style::Seamless,
     Style::Lit,
-    Style::Halo,
+    Style::Ring,
 ];
+
+/// How the glass bends what is under it, from its middle to its rim. Lengths are shares of the
+/// radius.
+enum Edge {
+    /// Even zoom out to `flat`, then easing `bend` of the way back to the screen's own size.
+    Eased { flat: f32, bend: f32 },
+    /// A zoom that falls off gently from the middle (`barrel` of the way by the rim), and a ring
+    /// from `from` to `to` that squeezes the rest of the way, until the rim shows the screen
+    /// `beyond` the radius out, as the thick edge of real glass does.
+    Ring {
+        barrel: f32,
+        from: f32,
+        to: f32,
+        beyond: f32,
+    },
+}
+
+/// The shadow under the glass, its lengths shares of the radius.
+struct Shadow {
+    /// From 0 (none) to 1.
+    darkness: f32,
+    /// How far down it falls.
+    drop: f32,
+    blur: f32,
+}
 
 /// What sets one look apart from another.
 struct Glass {
-    /// Where the zoom stops being even and the edge starts to bend, as a share of the radius.
-    flat: f32,
-    /// How much of the way back to the screen's own size the very edge bends; past 1 it shows
-    /// what lies beyond the glass.
-    bend: f32,
+    edge: Edge,
     /// How far apart red and blue land at the very edge, as a share of the distance.
     fringe: f32,
-    /// How dark the ring just inside the rim is.
+    /// The most samples of the screen one pixel averages where the edge squeezes: more blur
+    /// it into streaks, one keeps it crisp.
+    blend: usize,
+    /// How dark the ring just inside the rim is, and how wide, as a share of the radius.
     depth: f32,
+    depth_width: f32,
     /// How bright the rim is.
     rim: f32,
     /// How bright the highlight at the top left is.
     glint: f32,
-    /// How much the bending edge is whitened, as if frosted.
-    frost: f32,
-    /// How dark the shadow under the glass is.
-    shadow: f32,
-    /// How bright the light halo around the glass is.
-    halo: f32,
+    shadow: Shadow,
 }
 
 /// One pixel of the glass, for [`Style::light`].
@@ -74,7 +95,7 @@ impl Style {
             Style::Deep => "Deep",
             Style::Seamless => "Seamless",
             Style::Lit => "Lit",
-            Style::Halo => "Halo",
+            Style::Ring => "Ring",
         }
     }
 
@@ -86,7 +107,7 @@ impl Style {
             Style::Deep => 3,
             Style::Seamless => 4,
             Style::Lit => 5,
-            Style::Halo => 6,
+            Style::Ring => 6,
         }
     }
 
@@ -106,119 +127,188 @@ impl Style {
         STYLES[to % count]
     }
 
-    /// How dark the shadow under the glass is, from 0 (none) to 1.
-    pub fn shadow(self) -> f32 {
-        self.glass().shadow
+    /// How many pixels the shadow reaches past a glass `side` pixels across, on every side.
+    pub fn margin(self, side: u32) -> u32 {
+        let shadow = self.glass().shadow;
+        if shadow.darkness == 0.0 {
+            return 0;
+        }
+        ((shadow.drop + shadow.blur) * side as f32 / 2.0).ceil() as u32
     }
 
-    /// How bright the light halo around the glass is, from 0 (none) to 1.
-    pub fn halo(self) -> f32 {
-        self.glass().halo
+    /// How dark the shadow is at (`dx`, `dy`) from the middle of a glass of `radius`.
+    pub(super) fn shade(self, dx: f32, dy: f32, radius: f32) -> f32 {
+        let shadow = self.glass().shadow;
+        let dy = dy - shadow.drop * radius;
+        let beyond = ((dx * dx + dy * dy).sqrt() - radius) / (shadow.blur * radius).max(1.0);
+        shadow.darkness * (1.0 - smoother(beyond, 0.0, 1.0))
     }
 
     fn glass(self) -> Glass {
         match self {
             Style::Lens => Glass {
-                flat: 0.62,
-                bend: 0.45,
+                edge: Edge::Eased {
+                    flat: 0.62,
+                    bend: 0.45,
+                },
                 fringe: 0.02,
+                blend: 8,
                 depth: 0.18,
+                depth_width: 0.06,
                 rim: 0.55,
                 glint: 0.0,
-                frost: 0.0,
-                shadow: 0.35,
-                halo: 0.0,
+                shadow: Shadow {
+                    darkness: 0.22,
+                    drop: 0.07,
+                    blur: 0.23,
+                },
             },
             Style::Clear => Glass {
-                flat: 0.76,
-                bend: 0.3,
+                edge: Edge::Eased {
+                    flat: 0.76,
+                    bend: 0.3,
+                },
                 fringe: 0.0,
+                blend: 8,
                 depth: 0.1,
+                depth_width: 0.06,
                 rim: 0.45,
                 glint: 0.0,
-                frost: 0.0,
-                shadow: 0.25,
-                halo: 0.0,
+                shadow: Shadow {
+                    darkness: 0.15,
+                    drop: 0.07,
+                    blur: 0.23,
+                },
             },
             Style::Deep => Glass {
-                flat: 0.5,
-                bend: 0.65,
+                edge: Edge::Eased {
+                    flat: 0.5,
+                    bend: 0.65,
+                },
                 fringe: 0.03,
+                blend: 8,
                 depth: 0.28,
+                depth_width: 0.06,
                 rim: 0.6,
                 glint: 0.0,
-                frost: 0.0,
-                shadow: 0.5,
-                halo: 0.0,
+                shadow: Shadow {
+                    darkness: 0.3,
+                    drop: 0.07,
+                    blur: 0.23,
+                },
             },
             Style::Seamless => Glass {
-                flat: 0.66,
-                bend: 1.0,
+                edge: Edge::Eased {
+                    flat: 0.66,
+                    bend: 1.0,
+                },
                 fringe: 0.012,
+                blend: 8,
                 depth: 0.0,
+                depth_width: 0.06,
                 rim: 0.3,
                 glint: 0.0,
-                frost: 0.0,
-                shadow: 0.0,
-                halo: 0.0,
+                shadow: Shadow {
+                    darkness: 0.0,
+                    drop: 0.07,
+                    blur: 0.23,
+                },
             },
             Style::Lit => Glass {
-                flat: 0.62,
-                bend: 0.45,
+                edge: Edge::Eased {
+                    flat: 0.62,
+                    bend: 0.45,
+                },
                 fringe: 0.015,
+                blend: 8,
                 depth: 0.14,
+                depth_width: 0.06,
                 rim: 0.75,
                 glint: 0.22,
-                frost: 0.0,
-                shadow: 0.35,
-                halo: 0.0,
+                shadow: Shadow {
+                    darkness: 0.22,
+                    drop: 0.07,
+                    blur: 0.23,
+                },
             },
-            Style::Halo => Glass {
-                flat: 0.8,
-                bend: 2.2,
+            Style::Ring => Glass {
+                edge: Edge::Ring {
+                    barrel: 0.35,
+                    from: 0.74,
+                    to: 0.94,
+                    beyond: 1.12,
+                },
                 fringe: 0.0,
-                depth: 0.06,
-                rim: 0.4,
+                blend: 1,
+                depth: 0.05,
+                depth_width: 0.06,
+                rim: 0.0,
                 glint: 0.0,
-                frost: 0.14,
-                shadow: 0.18,
-                halo: 0.22,
+                shadow: Shadow {
+                    darkness: 0.16,
+                    drop: 0.0,
+                    blur: 0.1,
+                },
             },
         }
     }
 
-    /// How far into the bending edge `distance` is, from 0 where it starts to 1 at the rim.
-    fn band(glass: &Glass, distance: f32, radius: f32) -> f32 {
-        ((distance - radius * glass.flat) / (radius * (1.0 - glass.flat))).max(0.0)
-    }
-
     /// How far from the pointer, on the screen, the glass shows what is `distance` from its middle.
     pub(super) fn reach(self, distance: f32, radius: f32, zoom: f32) -> f32 {
-        let glass = self.glass();
-        let band = Self::band(&glass, distance, radius);
-        // Even (slope 1/zoom) up to the edge, then easing towards the screen's own point.
-        distance / zoom + (radius - radius / zoom) * glass.bend * band * band
+        let out = distance / radius;
+        distance / zoom
+            + match self.glass().edge {
+                Edge::Eased { flat, bend } => {
+                    (radius - radius / zoom) * bend * eased(out, flat).powi(2)
+                }
+                Edge::Ring {
+                    barrel,
+                    from,
+                    to,
+                    beyond,
+                } => {
+                    (radius * beyond - radius / zoom)
+                        * (barrel * out.powi(3) + (1.0 - barrel) * smoother(out, from, to))
+                }
+            }
+    }
+
+    /// The most samples of the screen one pixel of the glass averages where its edge squeezes.
+    pub(super) fn blend(self) -> usize {
+        self.glass().blend
     }
 
     /// How far apart red lands outward and blue inward, as a share of the reach.
     pub(super) fn fringe(self, distance: f32, radius: f32) -> f32 {
         let glass = self.glass();
-        let band = Self::band(&glass, distance, radius);
-        glass.fringe * band * band
+        match glass.edge {
+            Edge::Eased { flat, .. } => glass.fringe * eased(distance / radius, flat).powi(2),
+            Edge::Ring { .. } => 0.0,
+        }
     }
 
     /// Light and shade on the glass at `spot`, over `color` (B, G, R).
     pub(super) fn light(self, color: &mut [f32; 3], spot: &Spot) {
         let glass = self.glass();
         // A darker ring just inside the rim gives the glass its thickness.
-        let deep = 1.0 - ((spot.inside - 1.5) / 7.0).clamp(0.0, 1.0);
+        let deep = 1.0 - ((spot.inside - 1.5) / (glass.depth_width * spot.radius)).clamp(0.0, 1.0);
         toward(color, 0.0, deep * glass.depth);
         let (x, y) = (spot.dx / spot.radius + 0.45, spot.dy / spot.radius + 0.5);
         let glint = (-(x * x + y * y) / (2.0 * 0.22 * 0.22)).exp() * glass.glint;
         let rim = (1.0 - (spot.inside / 1.5).clamp(0.0, 1.0)) * glass.rim;
-        let frost = Self::band(&glass, spot.radius - spot.inside, spot.radius).sqrt() * glass.frost;
-        toward(color, 255.0, glint + rim + frost);
+        toward(color, 255.0, glint + rim);
     }
+}
+
+/// How far `out` is into the edge that starts at `flat`, from 0 there to 1 at the rim.
+fn eased(out: f32, flat: f32) -> f32 {
+    ((out - flat) / (1.0 - flat)).max(0.0)
+}
+
+/// 0 up to `from`, 1 from `to`, and an S between with no jump in its slope at either end.
+fn smoother(out: f32, from: f32, to: f32) -> f32 {
+    let t = ((out - from) / (to - from)).clamp(0.0, 1.0);
+    t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
 }
 
 fn toward(color: &mut [f32; 3], target: f32, amount: f32) {
@@ -238,7 +328,7 @@ mod tests {
             style = style.next(true);
         }
         assert_eq!(style, Style::default());
-        assert_eq!(Style::Lens.next(false), Style::Halo);
+        assert_eq!(Style::Lens.next(false), Style::Ring);
         for style in STYLES {
             assert_eq!(Style::numbered(style.number()), Some(style));
         }
@@ -247,26 +337,41 @@ mod tests {
     }
 
     #[test]
-    fn each_look_zooms_evenly_until_its_edge_where_seamless_meets_the_screen_and_halo_passes_it() {
+    fn the_eased_looks_zoom_evenly_until_their_edge_and_bend_part_way_back() {
         let (radius, zoom) = (100.0, 2.0);
         for style in STYLES {
-            let flat = style.glass().flat * radius;
+            let Edge::Eased { flat, .. } = style.glass().edge else {
+                continue;
+            };
+            let flat = flat * radius;
             assert!(
                 (style.reach(flat, radius, zoom) - flat / zoom).abs() < 1e-3,
                 "{style:?}"
             );
             let edge = style.reach(radius, radius, zoom);
-            let beyond = style == Style::Halo;
             assert!(
-                edge > radius / zoom && (beyond || edge < radius + 1e-3),
+                edge > radius / zoom && edge < radius + 1e-3,
                 "{style:?} reached {edge}"
             );
         }
-        assert!(
-            Style::Halo.reach(radius, radius, zoom) > radius * 1.5,
-            "Halo shows past its rim"
-        );
         assert!((Style::Seamless.reach(radius, radius, zoom) - radius).abs() < 1e-3);
+    }
+
+    #[test]
+    fn the_ring_falls_off_gently_then_squeezes_to_just_past_the_glass() {
+        let (radius, zoom) = (100.0, 2.0);
+        let slope = |at: f32| {
+            Style::Ring.reach(at + 0.5, radius, zoom) - Style::Ring.reach(at - 0.5, radius, zoom)
+        };
+        assert!((slope(1.0) - 1.0 / zoom).abs() < 0.01, "even in the middle");
+        assert!(slope(60.0) > slope(20.0), "less zoom further out");
+        assert!(slope(60.0) < 1.0, "still magnifying before the ring");
+        assert!(slope(84.0) > 3.0, "the ring squeezes");
+        let rim = Style::Ring.reach(radius, radius, zoom);
+        assert!(
+            rim > radius && rim < radius * 1.2,
+            "and shows a little past the glass, {rim}"
+        );
     }
 
     #[test]

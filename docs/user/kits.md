@@ -49,9 +49,9 @@ sideways or click a dot to turn to another page of kits; a swipe past the first 
   The lens zooms evenly across its middle, and its thick glass edge bends what is around it into view. Press Tab
   (Shift+Tab goes back) or 1 to 6 to switch between variants of that edge: *Lens*, with a fringe of colour and a
   soft shadow; *Clear*, thinner and gentler with no colour; *Deep*, wider and stronger; *Seamless*, which bends all
-  the way back so it meets the screen around it; *Lit*, with a highlight at the top left; *Halo*, after Droppy's,
-  even almost to the rim, where a thin frosted band squeezes in a wide ring of the screen around it, with a soft
-  light around the lens. A caption under the lens names the one in use.
+  the way back so it meets the screen around it; *Lit*, with a highlight at the top left; *Ring*, after Droppy's,
+  whose zoom falls off gently from the middle and whose rim squeezes in a wide band of the screen around it, so
+  text streaks round the edge. A caption under the lens names the one in use.
   Breve remembers the zoom, size and look until it quits.
 - **Emoji picker**: every emoji in a searchable grid, after Droppy's. It has no card: press Alt+Shift+E, or type
   "emoji" in the [app launcher](launcher.md#emoji) and open *Emojis*. Its settings choose the skin tone and the grid's columns.

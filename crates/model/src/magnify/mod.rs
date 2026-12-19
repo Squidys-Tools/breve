@@ -100,49 +100,59 @@ impl Screen<'_> {
     }
 }
 
-/// The lens as `size` by `size` BGRA pixels with straight alpha, as GPUI draws them: the part of
-/// `screen` around `center` (its pixels) at `zoom` times, inside a circle, bent and lit as `style`
-/// has it, and clear outside it.
+/// The lens as BGRA pixels with straight alpha, as GPUI draws them: the part of `screen` around
+/// `center` (its pixels) at `zoom` times, in a circle `size` pixels across, bent and lit as `style`
+/// has it, over its shadow, and clear beyond. The picture is `style.margin(size)` wider than the
+/// circle on every side, for the shadow; the shadow is drawn here, not by GPUI, so the glass over
+/// it is never darkened by it.
 pub fn render(screen: &Screen, center: (f32, f32), zoom: f32, style: Style, size: u32) -> Vec<u8> {
     let size = size.max(1);
+    let margin = style.margin(size);
+    let full = size + 2 * margin;
     let radius = size as f32 / 2.0;
-    let mut out = vec![0u8; size as usize * size as usize * 4];
+    let middle = full as f32 / 2.0;
+    let mut out = vec![0u8; full as usize * full as usize * 4];
     if screen.width == 0 || screen.height == 0 {
         return out;
     }
-    for row in 0..size {
-        for column in 0..size {
-            let (dx, dy) = (column as f32 + 0.5 - radius, row as f32 + 0.5 - radius);
+    for row in 0..full {
+        for column in 0..full {
+            let (dx, dy) = (column as f32 + 0.5 - middle, row as f32 + 0.5 - middle);
             let distance = (dx * dx + dy * dy).sqrt();
             let inside = radius - distance;
             let coverage = (inside + 0.5).clamp(0.0, 1.0);
+            let shade = if margin > 0 {
+                style.shade(dx, dy, radius)
+            } else {
+                0.0
+            };
+            let alpha = coverage + shade * (1.0 - coverage);
+            let at = (row as usize * full as usize + column as usize) * 4;
             if coverage == 0.0 {
+                out[at + 3] = (alpha * 255.0).round() as u8;
                 continue;
             }
             // Where the edge squeezes more than a screen pixel into one of the glass's, it is
             // averaged across the squeeze, so what it shows streaks rather than shimmers.
-            let span = style.reach(distance + SQUEEZE, radius, zoom)
-                - style.reach((distance - SQUEEZE).max(0.0), radius, zoom);
-            let mut color = if span > 1.0 {
-                let mut sum = [0.0; 3];
-                for step in [-SQUEEZE, 0.0, SQUEEZE] {
-                    let one = look(
-                        screen,
-                        center,
-                        (dx, dy),
-                        distance + step,
-                        style,
-                        radius,
-                        zoom,
-                    );
-                    for (total, channel) in sum.iter_mut().zip(one) {
-                        *total += channel / 3.0;
-                    }
+            let span = style.reach(distance + 0.5, radius, zoom)
+                - style.reach((distance - 0.5).max(0.0), radius, zoom);
+            let samples = (span.ceil() as usize).clamp(1, style.blend());
+            let mut color = [0.0; 3];
+            for sample in 0..samples {
+                let step = (sample as f32 + 0.5) / samples as f32 - 0.5;
+                let one = look(
+                    screen,
+                    center,
+                    (dx, dy),
+                    (distance + step).max(0.0),
+                    style,
+                    radius,
+                    zoom,
+                );
+                for (total, channel) in color.iter_mut().zip(one) {
+                    *total += channel / samples as f32;
                 }
-                sum
-            } else {
-                look(screen, center, (dx, dy), distance, style, radius, zoom)
-            };
+            }
             let spot = Spot {
                 dx,
                 dy,
@@ -150,18 +160,15 @@ pub fn render(screen: &Screen, center: (f32, f32), zoom: f32, style: Style, size
                 radius,
             };
             style.light(&mut color, &spot);
-            let at = (row as usize * size as usize + column as usize) * 4;
+            // Over the black of the shadow, kept as straight alpha.
             for (byte, channel) in out[at..at + 3].iter_mut().zip(color) {
-                *byte = channel.round().clamp(0.0, 255.0) as u8;
+                *byte = (channel * coverage / alpha).round().clamp(0.0, 255.0) as u8;
             }
-            out[at + 3] = (coverage * 255.0).round() as u8;
+            out[at + 3] = (alpha * 255.0).round() as u8;
         }
     }
     out
 }
-
-/// Across a third of a glass pixel either side, where the edge is averaged.
-const SQUEEZE: f32 = 1.0 / 3.0;
 
 /// The colour the glass shows at `offset` from its middle, as if that pixel were `distance` out:
 /// what `style` reaches there, with red and blue apart where it has a fringe.
@@ -207,9 +214,31 @@ mod tests {
         bgra
     }
 
-    fn pixel(lens: &[u8], size: u32, x: u32, y: u32) -> [u8; 4] {
-        let at = ((y * size + x) * 4) as usize;
-        [lens[at], lens[at + 1], lens[at + 2], lens[at + 3]]
+    /// The lens, with its picture's width, and where the circle starts in it.
+    struct Drawn {
+        bgra: Vec<u8>,
+        full: u32,
+        margin: u32,
+    }
+
+    fn draw(screen: &Screen, center: (f32, f32), zoom: f32, style: Style, size: u32) -> Drawn {
+        let margin = style.margin(size);
+        Drawn {
+            bgra: render(screen, center, zoom, style, size),
+            full: size + 2 * margin,
+            margin,
+        }
+    }
+
+    /// The pixel at (`x`, `y`) from the corner of the circle's square.
+    fn pixel(lens: &Drawn, x: u32, y: u32) -> [u8; 4] {
+        let at = (((y + lens.margin) * lens.full + x + lens.margin) * 4) as usize;
+        [
+            lens.bgra[at],
+            lens.bgra[at + 1],
+            lens.bgra[at + 2],
+            lens.bgra[at + 3],
+        ]
     }
 
     #[test]
@@ -239,10 +268,10 @@ mod tests {
             bgra: &bgra,
         };
         let size = 40;
-        let lens = render(&screen, (50.0, 50.0), 2.0, Style::Lens, size);
+        let lens = draw(&screen, (50.0, 50.0), 2.0, Style::Lens, size);
         // Ten pixels right of the middle of the lens is five pixels right of the pointer.
-        let middle = pixel(&lens, size, 20, 20);
-        let right = pixel(&lens, size, 30, 20);
+        let middle = pixel(&lens, 20, 20);
+        let right = pixel(&lens, 30, 20);
         assert_eq!(middle[3], 255);
         assert!((i32::from(right[0]) - i32::from(middle[0]) - 5).abs() <= 1);
         assert_eq!(right[1], middle[1]);
@@ -257,10 +286,33 @@ mod tests {
             bgra: &bgra,
         };
         let size = 40;
-        let lens = render(&screen, (50.0, 50.0), 2.0, Style::Lens, size);
-        assert_eq!(pixel(&lens, size, 0, 0), [0, 0, 0, 0]);
-        assert!(pixel(&lens, size, 20, 0)[0] > 60, "the rim lightens black");
-        assert_eq!(pixel(&lens, size, 20, 20)[0], 0, "the middle doesn't");
+        let lens = draw(&screen, (50.0, 50.0), 2.0, Style::Lens, size);
+        assert_eq!(pixel(&lens, 0, 0), [0, 0, 0, 0]);
+        assert!(pixel(&lens, 20, 0)[0] > 60, "the rim lightens black");
+        assert_eq!(pixel(&lens, 20, 20)[0], 0, "the middle doesn't");
+    }
+
+    #[test]
+    fn the_shadow_falls_around_the_glass_and_never_over_it() {
+        let bgra = vec![255u8; 200 * 200 * 4];
+        let screen = Screen {
+            width: 200,
+            height: 200,
+            bgra: &bgra,
+        };
+        let size = 100;
+        for style in [Style::Lens, Style::Ring] {
+            let lens = draw(&screen, (100.0, 100.0), 2.0, style, size);
+            assert!(lens.margin > 0, "{style:?} has a shadow");
+            assert_eq!(
+                pixel(&lens, 50, 75),
+                [255, 255, 255, 255],
+                "{style:?} under the glass"
+            );
+            let below = pixel(&lens, 50, size + 1);
+            assert!(below[3] > 0 && below[0] == 0, "{style:?} shadow {below:?}");
+        }
+        assert_eq!(Style::Seamless.margin(size), 0);
     }
 
     #[test]
@@ -271,8 +323,8 @@ mod tests {
             height: 10,
             bgra: &bgra,
         };
-        let lens = render(&screen, (0.0, 5.0), 2.0, Style::Lens, 20);
-        let far_left = pixel(&lens, 20, 2, 10);
+        let lens = draw(&screen, (0.0, 5.0), 2.0, Style::Lens, 20);
+        let far_left = pixel(&lens, 2, 10);
         assert_eq!(far_left[0], 0);
         assert_eq!(far_left[3], 255);
     }
@@ -290,9 +342,9 @@ mod tests {
             let Some(style) = Style::numbered(number) else {
                 panic!("no look numbered {number}");
             };
-            let lens = render(&screen, (128.0, 128.0), 2.0, style, size);
-            let middle = pixel(&lens, size, 100, 100);
-            let right = pixel(&lens, size, 110, 100);
+            let lens = draw(&screen, (128.0, 128.0), 2.0, style, size);
+            let middle = pixel(&lens, 100, 100);
+            let right = pixel(&lens, 110, 100);
             let step = i32::from(right[0]) - i32::from(middle[0]);
             assert!((step - 5).abs() <= 1, "{style:?} moved {step}");
         }
@@ -311,14 +363,10 @@ mod tests {
             let Some(style) = Style::numbered(number) else {
                 panic!("no look numbered {number}");
             };
-            // Halo's frost whitens its edge, which the ratio below can't see through.
-            if style == Style::Halo {
-                continue;
-            }
-            let lens = render(&screen, (100.0, 100.0), 4.0, style, size);
+            let lens = draw(&screen, (100.0, 100.0), 4.0, style, size);
             // Halfway down, 46.5 pixels right of the middle: the rim shades blue and green alike,
             // so their ratio still tells how far right on the screen it shows.
-            let edge = pixel(&lens, size, size - 4, size / 2);
+            let edge = pixel(&lens, size - 4, size / 2);
             let reach = f32::from(edge[0]) * 100.0 / f32::from(edge[1]) - 100.0;
             let expected = style.reach(46.5, 50.0, 4.0);
             assert!((reach - expected).abs() <= 1.5, "{style:?} reached {reach}");
