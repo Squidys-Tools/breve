@@ -19,21 +19,26 @@ pub enum Style {
     Seamless,
     /// The Lens with a highlight at the top left and a brighter rim.
     Lit,
+    /// After Droppy's: even zoom almost to the rim, where a thin band squeezes a wide ring of the
+    /// screen around it, under a frosted edge and a soft light halo.
+    Halo,
 }
 
-const STYLES: [Style; 5] = [
+const STYLES: [Style; 6] = [
     Style::Lens,
     Style::Clear,
     Style::Deep,
     Style::Seamless,
     Style::Lit,
+    Style::Halo,
 ];
 
 /// What sets one look apart from another.
 struct Glass {
     /// Where the zoom stops being even and the edge starts to bend, as a share of the radius.
     flat: f32,
-    /// How much of the way back to the screen's own size the very edge bends.
+    /// How much of the way back to the screen's own size the very edge bends; past 1 it shows
+    /// what lies beyond the glass.
     bend: f32,
     /// How far apart red and blue land at the very edge, as a share of the distance.
     fringe: f32,
@@ -43,8 +48,12 @@ struct Glass {
     rim: f32,
     /// How bright the highlight at the top left is.
     glint: f32,
+    /// How much the bending edge is whitened, as if frosted.
+    frost: f32,
     /// How dark the shadow under the glass is.
     shadow: f32,
+    /// How bright the light halo around the glass is.
+    halo: f32,
 }
 
 /// One pixel of the glass, for [`Style::light`].
@@ -65,6 +74,7 @@ impl Style {
             Style::Deep => "Deep",
             Style::Seamless => "Seamless",
             Style::Lit => "Lit",
+            Style::Halo => "Halo",
         }
     }
 
@@ -76,6 +86,7 @@ impl Style {
             Style::Deep => 3,
             Style::Seamless => 4,
             Style::Lit => 5,
+            Style::Halo => 6,
         }
     }
 
@@ -100,6 +111,11 @@ impl Style {
         self.glass().shadow
     }
 
+    /// How bright the light halo around the glass is, from 0 (none) to 1.
+    pub fn halo(self) -> f32 {
+        self.glass().halo
+    }
+
     fn glass(self) -> Glass {
         match self {
             Style::Lens => Glass {
@@ -109,7 +125,9 @@ impl Style {
                 depth: 0.18,
                 rim: 0.55,
                 glint: 0.0,
+                frost: 0.0,
                 shadow: 0.35,
+                halo: 0.0,
             },
             Style::Clear => Glass {
                 flat: 0.76,
@@ -118,7 +136,9 @@ impl Style {
                 depth: 0.1,
                 rim: 0.45,
                 glint: 0.0,
+                frost: 0.0,
                 shadow: 0.25,
+                halo: 0.0,
             },
             Style::Deep => Glass {
                 flat: 0.5,
@@ -127,7 +147,9 @@ impl Style {
                 depth: 0.28,
                 rim: 0.6,
                 glint: 0.0,
+                frost: 0.0,
                 shadow: 0.5,
+                halo: 0.0,
             },
             Style::Seamless => Glass {
                 flat: 0.66,
@@ -136,7 +158,9 @@ impl Style {
                 depth: 0.0,
                 rim: 0.3,
                 glint: 0.0,
+                frost: 0.0,
                 shadow: 0.0,
+                halo: 0.0,
             },
             Style::Lit => Glass {
                 flat: 0.62,
@@ -145,7 +169,20 @@ impl Style {
                 depth: 0.14,
                 rim: 0.75,
                 glint: 0.22,
+                frost: 0.0,
                 shadow: 0.35,
+                halo: 0.0,
+            },
+            Style::Halo => Glass {
+                flat: 0.8,
+                bend: 2.2,
+                fringe: 0.0,
+                depth: 0.06,
+                rim: 0.4,
+                glint: 0.0,
+                frost: 0.14,
+                shadow: 0.18,
+                halo: 0.22,
             },
         }
     }
@@ -179,7 +216,8 @@ impl Style {
         let (x, y) = (spot.dx / spot.radius + 0.45, spot.dy / spot.radius + 0.5);
         let glint = (-(x * x + y * y) / (2.0 * 0.22 * 0.22)).exp() * glass.glint;
         let rim = (1.0 - (spot.inside / 1.5).clamp(0.0, 1.0)) * glass.rim;
-        toward(color, 255.0, glint + rim);
+        let frost = Self::band(&glass, spot.radius - spot.inside, spot.radius).sqrt() * glass.frost;
+        toward(color, 255.0, glint + rim + frost);
     }
 }
 
@@ -200,7 +238,7 @@ mod tests {
             style = style.next(true);
         }
         assert_eq!(style, Style::default());
-        assert_eq!(Style::Lens.next(false), Style::Lit);
+        assert_eq!(Style::Lens.next(false), Style::Halo);
         for style in STYLES {
             assert_eq!(Style::numbered(style.number()), Some(style));
         }
@@ -209,7 +247,7 @@ mod tests {
     }
 
     #[test]
-    fn each_look_zooms_evenly_until_its_edge_and_the_seamless_one_meets_the_screen() {
+    fn each_look_zooms_evenly_until_its_edge_where_seamless_meets_the_screen_and_halo_passes_it() {
         let (radius, zoom) = (100.0, 2.0);
         for style in STYLES {
             let flat = style.glass().flat * radius;
@@ -218,11 +256,16 @@ mod tests {
                 "{style:?}"
             );
             let edge = style.reach(radius, radius, zoom);
+            let beyond = style == Style::Halo;
             assert!(
-                edge > radius / zoom && edge < radius + 1e-3,
+                edge > radius / zoom && (beyond || edge < radius + 1e-3),
                 "{style:?} reached {edge}"
             );
         }
+        assert!(
+            Style::Halo.reach(radius, radius, zoom) > radius * 1.5,
+            "Halo shows past its rim"
+        );
         assert!((Style::Seamless.reach(radius, radius, zoom) - radius).abs() < 1e-3);
     }
 

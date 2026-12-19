@@ -1,7 +1,7 @@
 //! What Magnify puts over a display: the screen as it was when it was asked for, held still, and
 //! the glass over it where the pointer is, with the pointer itself hidden. The rules, and the
 //! drawing of the glass, are in `model::magnify`; every move of the pointer, turn of the wheel or
-//! change of look draws it again, and nothing else does. Tab and Shift+Tab, or 1 to 5, change the
+//! change of look draws it again, and nothing else does. Tab and Shift+Tab, or 1 to 6, change the
 //! look; a caption under the glass names it.
 
 use std::cell::Cell;
@@ -149,19 +149,30 @@ impl View {
     }
 }
 
-/// The glass's own shadow, when its look has one.
+/// The glass's own shadow, and the light halo around it, where its look has them.
 fn shadow(style: Style) -> Vec<BoxShadow> {
-    let depth = style.shadow();
-    if depth == 0.0 {
-        return Vec::new();
+    let mut shadows = Vec::new();
+    let halo = style.halo();
+    if halo > 0.0 {
+        shadows.push(BoxShadow {
+            color: hsla(0.0, 0.0, 1.0, halo),
+            offset: point(px(0.0), px(0.0)),
+            blur_radius: px(36.0),
+            spread_radius: px(6.0),
+            inset: false,
+        });
     }
-    vec![BoxShadow {
-        color: hsla(0.0, 0.0, 0.0, depth),
-        offset: point(px(0.0), px(8.0)),
-        blur_radius: px(28.0),
-        spread_radius: px(0.0),
-        inset: false,
-    }]
+    let depth = style.shadow();
+    if depth > 0.0 {
+        shadows.push(BoxShadow {
+            color: hsla(0.0, 0.0, 0.0, depth),
+            offset: point(px(0.0), px(8.0)),
+            blur_radius: px(28.0),
+            spread_radius: px(0.0),
+            inset: false,
+        });
+    }
+    shadows
 }
 
 /// Which look is on, and how to change it, under the glass, or over it at the bottom of the screen.

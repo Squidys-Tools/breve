@@ -60,8 +60,10 @@ dies leaves no veil behind.
   as long as it lives, so every way the glass closes shows the pointer again.
 - **Magnify's looks** (`model::magnify::Style`) are one round lens: each pixel of the glass shows the screen at
   `reach` from the pointer, even zoom out to a share of the radius and then easing back towards the screen's own
-  size. The looks differ only in that share, how far the edge bends back, the colour fringe, the light and the
-  shadow. Tab and 1 to 5 switch them while the glass is up, and the choice lasts until breve quits, like the zoom
+  size, or past it (Halo's edge shows the screen beyond the glass, squeezed). The looks differ only in that share,
+  how far the edge bends, the colour fringe, the light, the shadow and the halo. Where the edge squeezes more than a
+  screen pixel into one of the glass's, `render` averages across it so it streaks rather than shimmers. Tab and 1
+  to 6 switch them while the glass is up, and the choice lasts until breve quits, like the zoom
   and size.
 - **Cleaner never deletes.** It moves to the Recycle Bin or the FreeDesktop Trash. `model::cleaner::removable`
   refuses short or relative paths, so a bad root can't send a whole drive there.
