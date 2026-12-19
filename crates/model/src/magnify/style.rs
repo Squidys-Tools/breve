@@ -19,9 +19,9 @@ pub enum Style {
     Seamless,
     /// The Lens with a highlight at the top left and a brighter rim.
     Lit,
-    /// After Droppy's: the zoom falls off gently from the middle, then a ring near the rim squeezes
-    /// in a wide band of the screen, so text streaks round the edge, and the rim shows a little
-    /// past the glass, under a soft shadow all round.
+    /// After Droppy's: a nearly even zoom, then a band at the rim that squeezes the rest of the way
+    /// to the screen's own size, hardest at the very edge, so text streaks round it and meets the
+    /// screen; a faint outline and no shadow.
     Ring,
 }
 
@@ -39,15 +39,10 @@ const STYLES: [Style; 6] = [
 enum Edge {
     /// Even zoom out to `flat`, then easing `bend` of the way back to the screen's own size.
     Eased { flat: f32, bend: f32 },
-    /// A zoom that falls off gently from the middle (`barrel` of the way by the rim), and a ring
-    /// from `from` to `to` that squeezes the rest of the way, until the rim shows the screen
-    /// `beyond` the radius out, as the thick edge of real glass does.
-    Ring {
-        barrel: f32,
-        from: f32,
-        to: f32,
-        beyond: f32,
-    },
+    /// A zoom that falls off a little from the middle (`barrel` of the way by the rim), and from
+    /// `from` a squeeze to the screen's own size at the rim, hardest at the very edge (`steep`,
+    /// its power).
+    Ring { barrel: f32, from: f32, steep: f32 },
 }
 
 /// The shadow under the glass, its lengths shares of the radius.
@@ -233,21 +228,20 @@ impl Style {
             },
             Style::Ring => Glass {
                 edge: Edge::Ring {
-                    barrel: 0.35,
-                    from: 0.74,
-                    to: 0.94,
-                    beyond: 1.12,
+                    barrel: 0.06,
+                    from: 0.8,
+                    steep: 2.5,
                 },
                 fringe: 0.0,
-                blend: 1,
-                depth: 0.05,
-                depth_width: 0.06,
+                blend: 4,
+                depth: 0.12,
+                depth_width: 0.02,
                 rim: 0.0,
                 glint: 0.0,
                 shadow: Shadow {
-                    darkness: 0.16,
+                    darkness: 0.0,
                     drop: 0.0,
-                    blur: 0.1,
+                    blur: 0.0,
                 },
             },
         }
@@ -264,11 +258,10 @@ impl Style {
                 Edge::Ring {
                     barrel,
                     from,
-                    to,
-                    beyond,
+                    steep,
                 } => {
-                    (radius * beyond - radius / zoom)
-                        * (barrel * out.powi(3) + (1.0 - barrel) * smoother(out, from, to))
+                    let squeeze = eased(out, from).powf(steep);
+                    (radius - radius / zoom) * (barrel * out.powi(3) + (1.0 - barrel) * squeeze)
                 }
             }
     }
@@ -358,20 +351,20 @@ mod tests {
     }
 
     #[test]
-    fn the_ring_falls_off_gently_then_squeezes_to_just_past_the_glass() {
+    fn the_ring_is_nearly_even_then_squeezes_hardest_at_the_edge_to_meet_the_screen() {
         let (radius, zoom) = (100.0, 2.0);
         let slope = |at: f32| {
             Style::Ring.reach(at + 0.5, radius, zoom) - Style::Ring.reach(at - 0.5, radius, zoom)
         };
         assert!((slope(1.0) - 1.0 / zoom).abs() < 0.01, "even in the middle");
-        assert!(slope(60.0) > slope(20.0), "less zoom further out");
-        assert!(slope(60.0) < 1.0, "still magnifying before the ring");
-        assert!(slope(84.0) > 3.0, "the ring squeezes");
-        let rim = Style::Ring.reach(radius, radius, zoom);
+        assert!(slope(50.0) < 0.6, "and still nearly even half way out");
         assert!(
-            rim > radius && rim < radius * 1.2,
-            "and shows a little past the glass, {rim}"
+            slope(97.0) > slope(88.0),
+            "squeezing harder towards the edge"
         );
+        assert!(slope(97.0) > 3.0, "the very edge squeezes");
+        let rim = Style::Ring.reach(radius, radius, zoom);
+        assert!((rim - radius).abs() < 1e-3, "and meets the screen, {rim}");
     }
 
     #[test]

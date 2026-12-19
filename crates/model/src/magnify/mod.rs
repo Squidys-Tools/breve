@@ -301,7 +301,7 @@ mod tests {
             bgra: &bgra,
         };
         let size = 100;
-        for style in [Style::Lens, Style::Ring] {
+        for style in [Style::Lens, Style::Deep] {
             let lens = draw(&screen, (100.0, 100.0), 2.0, style, size);
             assert!(lens.margin > 0, "{style:?} has a shadow");
             assert_eq!(
@@ -313,6 +313,7 @@ mod tests {
             assert!(below[3] > 0 && below[0] == 0, "{style:?} shadow {below:?}");
         }
         assert_eq!(Style::Seamless.margin(size), 0);
+        assert_eq!(Style::Ring.margin(size), 0);
     }
 
     #[test]
