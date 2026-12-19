@@ -5,7 +5,7 @@
 
 use std::time::{Duration, Instant};
 
-use gpui::{AnyElement, ClickEvent, Context, Div, Window, div, prelude::*, px, rgb, rgba};
+use gpui::{AnyElement, ClickEvent, Context, Div, Rgba, Window, div, prelude::*, px, rgb, rgba};
 
 use super::State;
 use super::card::{self, Picture};
@@ -86,7 +86,8 @@ impl State {
             | Glance::PhaseOver { .. }
             | Glance::Archiving { .. }
             | Glance::ArchiveFailed { .. }
-            | Glance::Notified { .. } => None,
+            | Glance::Notified { .. }
+            | Glance::Ended(_) => None,
         });
         if let Some(after) = ends.filter_map(|ends| next_second(ends, now)).min() {
             self.ticking.book(after, cx, |_, cx| cx.notify());
@@ -145,7 +146,8 @@ fn clickable(row: Div, key: &Key, glance: &Glance, cx: &mut Context<Island>) -> 
         | Glance::PhaseOver { .. }
         | Glance::ArchiveFailed { .. }
         | Glance::Notified { .. }
-        | Glance::Countdown { .. } => row.into_any_element(),
+        | Glance::Countdown { .. }
+        | Glance::Ended(_) => row.into_any_element(),
     }
 }
 
@@ -178,6 +180,21 @@ fn notification(row: Div, glance: &Glance) -> AnyElement {
 }
 
 fn row(glance: &Glance, now: Instant) -> Div {
+    let (glyph, color, name, trailing) = parts(glance, now);
+    div()
+        .flex_1()
+        .min_w(px(0.0))
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap(px(8.0))
+        .child(icons::icon(glyph, 16.0, color).flex_shrink_0())
+        .child(div().flex_1().min_w(px(0.0)).truncate().child(name))
+        .child(trailing.flex_shrink_0())
+}
+
+/// A row's icon, its colour, its name, and what it's at on the right.
+fn parts(glance: &Glance, now: Instant) -> (Icon, Rgba, String, Div) {
     let (glyph, color, name, trailing) = match glance {
         Glance::Downloading { name, bytes } => (
             Icon::Download,
@@ -261,23 +278,28 @@ fn row(glance: &Glance, now: Instant) -> Div {
                 div().text_color(rgba(DIM)).child(next),
             )
         }
+        Glance::Ended(was) => return ended(was, now),
     };
-    div()
-        .flex_1()
-        .min_w(px(0.0))
-        .flex()
-        .flex_row()
-        .items_center()
-        .gap(px(8.0))
-        .child(icons::icon(glyph, 16.0, color).flex_shrink_0())
-        .child(
-            div()
-                .flex_1()
-                .min_w(px(0.0))
-                .truncate()
-                .child(name.to_owned()),
-        )
-        .child(trailing.flex_shrink_0())
+    (glyph, color, name.to_owned(), trailing)
+}
+
+/// What a tucked-away glance with no known end says as it goes: a zip is made, a download
+/// stopped growing or was cancelled, a stay was switched off.
+fn ended(was: &Glance, now: Instant) -> (Icon, Rgba, String, Div) {
+    let (glyph, color, name, _) = parts(was, now);
+    let (glyph, color, word) = match was {
+        Glance::Archiving { .. } => (Icon::Tick, rgb(GREEN), "Done"),
+        Glance::Downloading { .. } => (glyph, rgba(DIM), "Stopped"),
+        Glance::Countdown { .. } => (glyph, color, "Off"),
+        Glance::Downloaded { .. }
+        | Glance::Connected { .. }
+        | Glance::Disconnected { .. }
+        | Glance::PhaseOver { .. }
+        | Glance::ArchiveFailed { .. }
+        | Glance::Notified { .. }
+        | Glance::Ended(_) => (glyph, color, "Ended"),
+    };
+    (glyph, color, name, div().text_color(rgba(DIM)).child(word))
 }
 
 fn archive_glyph(verb: Verb) -> Icon {
