@@ -1,7 +1,7 @@
 //! What Magnify puts over a display: the screen as it was when it was asked for, held still, and
 //! the glass over it where the pointer is, with the pointer itself hidden. The rules, and the
 //! drawing of the glass, are in `model::magnify`; every move of the pointer, turn of the wheel or
-//! change of look draws it again, and nothing else does. Tab and Shift+Tab, or 1 to 4, change the
+//! change of look draws it again, and nothing else does. Tab and Shift+Tab, or 1 to 5, change the
 //! look; a caption under the glass names it.
 
 use std::cell::Cell;
@@ -214,7 +214,7 @@ impl Render for View {
                 .left(at.x - px(diameter / 2.0))
                 .top(at.y - px(diameter / 2.0))
                 .size(px(diameter))
-                .rounded(px(style.corner(diameter)))
+                .rounded_full()
                 .shadow(shadow(style))
                 .child(img(glass).size_full().object_fit(ObjectFit::Fill))
         });

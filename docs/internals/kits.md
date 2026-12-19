@@ -58,9 +58,11 @@ dies leaves no veil behind.
   counts the UI thread's cursor display count below zero, and on Linux the vendored `gpui_platform_linux` takes
   a flag (`hide_pointer`) that sets no cursor image on Enter and ignores the window's style. The view holds it for
   as long as it lives, so every way the glass closes shows the pointer again.
-- **Magnify's looks** (`model::magnify::Style`) differ in shape, in how far from the pointer each pixel of the
-  glass shows (`reach`: even zoom, a bent edge, a fisheye) and in their light; Tab and 1 to 4 switch them while
-  the glass is up, and the choice lasts until breve quits, like the zoom and size.
+- **Magnify's looks** (`model::magnify::Style`) are one round lens: each pixel of the glass shows the screen at
+  `reach` from the pointer, even zoom out to a share of the radius and then easing back towards the screen's own
+  size. The looks differ only in that share, how far the edge bends back, the colour fringe, the light and the
+  shadow. Tab and 1 to 5 switch them while the glass is up, and the choice lasts until breve quits, like the zoom
+  and size.
 - **Cleaner never deletes.** It moves to the Recycle Bin or the FreeDesktop Trash. `model::cleaner::removable`
   refuses short or relative paths, so a bad root can't send a whole drive there.
 
