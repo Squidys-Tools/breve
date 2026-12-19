@@ -53,6 +53,14 @@ dies leaves no veil behind.
   picture on the CPU (`model::magnify::render`) only when the pointer or wheel moves, so an idle lens costs
   nothing and the screen is never read again. Reading it live would need a capture session held open, which breaks
   the idle budget. Wayland gives no app the pointer position, so the lens starts at the top centre.
+- **Magnify hides the pointer.** The glass marks where the pointer is, so the pointer itself would only cover the
+  middle of what it magnifies. GPUI's `CursorStyle` has no hidden style: on Windows `os::screen::hide_pointer`
+  counts the UI thread's cursor display count below zero, and on Linux the vendored `gpui_platform_linux` takes
+  a flag (`hide_pointer`) that sets no cursor image on Enter and ignores the window's style. The view holds it for
+  as long as it lives, so every way the glass closes shows the pointer again.
+- **Magnify's looks** (`model::magnify::Style`) differ in shape, in how far from the pointer each pixel of the
+  glass shows (`reach`: even zoom, a bent edge, a fisheye) and in their light; Tab and 1 to 4 switch them while
+  the glass is up, and the choice lasts until breve quits, like the zoom and size.
 - **Cleaner never deletes.** It moves to the Recycle Bin or the FreeDesktop Trash. `model::cleaner::removable`
   refuses short or relative paths, so a bad root can't send a whole drive there.
 

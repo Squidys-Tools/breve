@@ -1,19 +1,24 @@
-//! Magnify's rules, after Droppy's: a round glass that shows the part of the screen under the
-//! pointer, larger. The scroll wheel zooms it and, with Control, resizes it. Drawing is a plain
-//! function from the pixels read off the screen to the lens's own, so it is tested without a window.
+//! Magnify's rules, after Droppy's: a glass that shows the part of the screen under the pointer,
+//! larger. The scroll wheel zooms it and, with Control, resizes it; its look is one of [`Style`].
+//! Drawing is a plain function from the pixels read off the screen to the lens's own, so it is
+//! tested without a window.
+
+mod style;
+
+use style::Spot;
+pub use style::Style;
 
 const ZOOM: (f32, f32, f32) = (1.5, 2.0, 8.0);
 const DIAMETER: (f32, f32, f32) = (120.0, 240.0, 480.0);
 /// One notch of the wheel: a tenth more or less zoom, twenty logical pixels more or less glass.
 const ZOOM_PER_NOTCH: f32 = 1.1;
 const SIZE_PER_NOTCH: f32 = 20.0;
-/// The lit edge of the glass, in physical pixels.
-const RIM: f32 = 2.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Lens {
     zoom: f32,
     diameter: f32,
+    style: Style,
 }
 
 impl Default for Lens {
@@ -21,6 +26,7 @@ impl Default for Lens {
         Lens {
             zoom: ZOOM.1,
             diameter: DIAMETER.1,
+            style: Style::default(),
         }
     }
 }
@@ -33,6 +39,14 @@ impl Lens {
     /// Across the glass, in logical pixels.
     pub fn diameter(&self) -> f32 {
         self.diameter
+    }
+
+    pub fn style(&self) -> Style {
+        self.style
+    }
+
+    pub fn set_style(&mut self, style: Style) {
+        self.style = style;
     }
 
     /// The wheel turned `notches` (positive away from the user, which magnifies more); `resize`
@@ -65,8 +79,12 @@ impl Screen<'_> {
         }
     }
 
-    /// The colour at (`x`, `y`) in pixels, blended between the four around it.
-    fn sample(&self, x: f32, y: f32) -> [f32; 3] {
+    /// The colour at (`x`, `y`) in pixels: of the pixel it falls in if `crisp`, otherwise blended
+    /// between the four around it.
+    fn sample(&self, x: f32, y: f32, crisp: bool) -> [f32; 3] {
+        if crisp {
+            return self.at(x.floor() as i64, y.floor() as i64);
+        }
         let (left, top) = ((x - 0.5).floor(), (y - 0.5).floor());
         let (fx, fy) = (x - 0.5 - left, y - 0.5 - top);
         let (left, top) = (left as i64, top as i64);
@@ -87,11 +105,13 @@ impl Screen<'_> {
 }
 
 /// The lens as `size` by `size` BGRA pixels with straight alpha, as GPUI draws them: the part of
-/// `screen` around `center` (its pixels) at `zoom` times, inside a circle with a lit rim, and
-/// clear outside it.
-pub fn render(screen: &Screen, center: (f32, f32), zoom: f32, size: u32) -> Vec<u8> {
+/// `screen` around `center` (its pixels) at `zoom` times, shaped, bent and lit as `style` has it,
+/// and clear outside it.
+pub fn render(screen: &Screen, center: (f32, f32), zoom: f32, style: Style, size: u32) -> Vec<u8> {
     let size = size.max(1);
     let radius = size as f32 / 2.0;
+    let corner = style.corner(size as f32);
+    let crisp = style.crisp();
     let mut out = vec![0u8; size as usize * size as usize * 4];
     if screen.width == 0 || screen.height == 0 {
         return out;
@@ -99,25 +119,53 @@ pub fn render(screen: &Screen, center: (f32, f32), zoom: f32, size: u32) -> Vec<
     for row in 0..size {
         for column in 0..size {
             let (dx, dy) = (column as f32 + 0.5 - radius, row as f32 + 0.5 - radius);
-            let inside = radius - (dx * dx + dy * dy).sqrt();
+            let inside = inside_rounded_square(dx, dy, radius, corner);
             let coverage = (inside + 0.5).clamp(0.0, 1.0);
             if coverage == 0.0 {
                 continue;
             }
-            let mut color = screen.sample(center.0 + dx / zoom, center.1 + dy / zoom);
-            // A white band at the edge, strongest on its outer side, so the glass reads as glass.
-            let lit = (1.0 - (inside / RIM).clamp(0.0, 1.0)) * 0.6;
-            for channel in &mut color {
-                *channel += (255.0 - *channel) * lit;
-            }
+            let distance = (dx * dx + dy * dy).sqrt();
+            let along = if distance > 0.0 {
+                style.reach(distance, radius, zoom) / distance
+            } else {
+                1.0 / zoom
+            };
+            let source = (center.0 + dx * along, center.1 + dy * along);
+            let fringe = style.fringe(distance, radius);
+            let mut color = if fringe > 0.0 {
+                let at = |spread: f32| {
+                    let along = along * (1.0 + spread);
+                    screen.sample(center.0 + dx * along, center.1 + dy * along, crisp)
+                };
+                [at(-fringe)[0], at(0.0)[1], at(fringe)[2]]
+            } else {
+                screen.sample(source.0, source.1, crisp)
+            };
+            let spot = Spot {
+                dx,
+                dy,
+                inside,
+                radius,
+                source,
+                zoom,
+            };
+            style.light(&mut color, &spot);
             let at = (row as usize * size as usize + column as usize) * 4;
             for (byte, channel) in out[at..at + 3].iter_mut().zip(color) {
-                *byte = channel.round() as u8;
+                *byte = channel.round().clamp(0.0, 255.0) as u8;
             }
             out[at + 3] = (coverage * 255.0).round() as u8;
         }
     }
     out
+}
+
+/// How far (`dx`, `dy`) is inside a square `half` from middle to side whose corners are rounded
+/// by `corner`: a circle when `corner` is `half`. Negative outside.
+fn inside_rounded_square(dx: f32, dy: f32, half: f32, corner: f32) -> f32 {
+    let (x, y) = (dx.abs() - (half - corner), dy.abs() - (half - corner));
+    let beyond = (x.max(0.0).powi(2) + y.max(0.0).powi(2)).sqrt() + x.max(y).min(0.0);
+    corner - beyond
 }
 
 #[cfg(test)]
@@ -167,7 +215,7 @@ mod tests {
             bgra: &bgra,
         };
         let size = 40;
-        let lens = render(&screen, (50.0, 50.0), 2.0, size);
+        let lens = render(&screen, (50.0, 50.0), 2.0, Style::Classic, size);
         // Ten pixels right of the middle of the lens is five pixels right of the pointer.
         let middle = pixel(&lens, size, 20, 20);
         let right = pixel(&lens, size, 30, 20);
@@ -185,7 +233,7 @@ mod tests {
             bgra: &bgra,
         };
         let size = 40;
-        let lens = render(&screen, (50.0, 50.0), 2.0, size);
+        let lens = render(&screen, (50.0, 50.0), 2.0, Style::Classic, size);
         assert_eq!(pixel(&lens, size, 0, 0), [0, 0, 0, 0]);
         assert!(pixel(&lens, size, 20, 0)[0] > 60, "the rim lightens black");
         assert_eq!(pixel(&lens, size, 20, 20)[0], 0, "the middle doesn't");
@@ -199,9 +247,75 @@ mod tests {
             height: 10,
             bgra: &bgra,
         };
-        let lens = render(&screen, (0.0, 5.0), 2.0, 20);
+        let lens = render(&screen, (0.0, 5.0), 2.0, Style::Classic, 20);
         let far_left = pixel(&lens, 20, 2, 10);
         assert_eq!(far_left[0], 0);
         assert_eq!(far_left[3], 255);
+    }
+
+    #[test]
+    fn every_look_magnifies_the_middle_by_the_zoom() {
+        let bgra = ramp(256, 256);
+        let screen = Screen {
+            width: 256,
+            height: 256,
+            bgra: &bgra,
+        };
+        let size = 200;
+        for number in 1..=Style::count() {
+            let Some(style) = Style::numbered(number) else {
+                panic!("no look numbered {number}");
+            };
+            let lens = render(&screen, (128.0, 128.0), 2.0, style, size);
+            let middle = pixel(&lens, size, 100, 100);
+            let right = pixel(&lens, size, 110, 100);
+            let step = i32::from(right[0]) - i32::from(middle[0]);
+            assert!((step - 5).abs() <= 1, "{style:?} moved {step}");
+        }
+    }
+
+    #[test]
+    fn the_lens_and_the_bubble_bend_more_toward_their_edge() {
+        let bgra = ramp(256, 256);
+        let screen = Screen {
+            width: 256,
+            height: 256,
+            bgra: &bgra,
+        };
+        let size = 100;
+        for style in [Style::Lens, Style::Bubble] {
+            let lens = render(&screen, (100.0, 100.0), 4.0, style, size);
+            // Halfway down, 46.5 pixels right of the middle: the rim shades blue and green alike,
+            // so their ratio still tells how far right on the screen it shows.
+            let edge = pixel(&lens, size, size - 4, size / 2);
+            let reach = f32::from(edge[0]) * 100.0 / f32::from(edge[1]) - 100.0;
+            let expected = style.reach(46.5, 50.0, 4.0);
+            assert!((reach - expected).abs() <= 1.5, "{style:?} reached {reach}");
+            assert!(expected > 46.5 / 4.0 * 1.5, "{style:?} bends");
+        }
+    }
+
+    #[test]
+    fn the_loupe_is_square_cornered_and_crisp() {
+        let bgra = ramp(100, 100);
+        let screen = Screen {
+            width: 100,
+            height: 100,
+            bgra: &bgra,
+        };
+        let size = 80;
+        let lens = render(&screen, (50.0, 50.0), 8.0, Style::Loupe, size);
+        assert_eq!(pixel(&lens, size, 0, 0)[3], 0, "the corner is cut");
+        assert_eq!(
+            pixel(&lens, size, 12, 12)[3],
+            255,
+            "but less than a circle's"
+        );
+        assert_eq!(
+            render(&screen, (50.0, 50.0), 8.0, Style::Classic, size)[(8 * 80 + 8) * 4 + 3],
+            0
+        );
+        // Eight glass pixels to one screen pixel: two inside one screen pixel match exactly.
+        assert_eq!(pixel(&lens, size, 42, 30), pixel(&lens, size, 43, 30));
     }
 }

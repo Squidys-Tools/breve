@@ -45,7 +45,11 @@ sideways or click a dot to turn to another page of kits; a swipe past the first 
 - **Magnify**: a magnifying glass for the screen, after Droppy's. It has no card: press Alt+Shift+M (changed
   beside the other shortcuts on the settings page) or choose *Magnify the screen* in the tray icon's menu. The
   display holding the pointer freezes, and a round lens follows the pointer over it. Scroll to zoom from 1.5× to
-  8×, Ctrl+scroll to change its size, click or press Esc to put it away. Breve remembers the zoom and size.
+  8×, Ctrl+scroll to change its size, click or press Esc to put it away. The pointer hides while the lens is up.
+  Press Tab (Shift+Tab goes back) or 1 to 4 to switch between its looks: *Classic*, an even zoom; *Lens*, an even
+  zoom with a thick glass edge that bends; *Bubble*, a drop of water that zooms most in the middle; *Loupe*, a
+  rounded square of crisp pixels with a grid between them close in. A caption under the lens names the look.
+  Breve remembers the zoom, size and look until it quits.
 - **Emoji picker**: every emoji in a searchable grid, after Droppy's. It has no card: press Alt+Shift+E, or type
   "emoji" in the [app launcher](launcher.md#emoji) and open *Emojis*. Its settings choose the skin tone and the grid's columns.
 - **Camera**: a mirror in the notch, to check how you look before a call, after Droppy's. Click its card, or choose
