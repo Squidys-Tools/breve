@@ -2,8 +2,8 @@
 
 While something is going on, the notch stays down a little wider and shows it, after Droppy's:
 
-- **A browser download**, with its name and the size it has reached, then a green tick and *Done*. It stays for
-  as long as the download runs, or a minute after it stops growing (paused or failed), and goes 3 s after it
+- **A browser download**, with its name and the size it has reached, then a green tick and *Done*. It runs for
+  as long as the download grows, or a minute after it stops growing (paused or failed), and goes 3 s after it
   finishes. Clicking a finished download shows it in Explorer.
 - **Bluetooth headphones or a speaker** connecting: a card with its shape, its name and its battery where
   Windows knows it (AirPods and Beats show each bud and the case), which shrinks to a row after 3 s. Leaving shows for 3 s too, and a connected one comes back
@@ -12,6 +12,10 @@ While something is going on, the notch stays down a little wider and shows it, a
   Clicking it cancels it. A failed one says so for 6 s.
 - **A [Focus mode](kits.md) session ending**, with what comes next, for 3 s.
 - **A running Focus mode or Stay Awake**, counting down, for as long as it runs.
+
+What runs on (a download, a zip or an extraction, Focus mode, Stay Awake) shows for 10 s, then tucks away and
+lets the notch fold. One with an end it counts down to comes back for its last 20 s. One with no known end comes
+back for 20 s when it ends: a download's *Done* (or *Stopped*), a zip's *Done*, Stay Awake's *Off*.
 
 Two show side by side, newest first. Clicking anything else opens the notch as usual, and an
 open notch folds back to the glance. A HUD takes over the notch for its moment, and a fullscreen app in front

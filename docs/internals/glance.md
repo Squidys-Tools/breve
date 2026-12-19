@@ -28,5 +28,11 @@ Decisions behind [Glance](../user/glance.md). Nothing polls.
   headset connects and whenever Windows' battery for it moves, then stops: it is radio time, so it never runs
   on its own. Strangers' AirPods broadcast too, so a scan takes only its model's, at -70 dBm or nearer, and
   keeps the nearest. Once the buds have spoken, Windows' single number only starts another scan.
-- **The notch rests in the peek** while a glance lasts: the folds that went to the island's rest go to
+- **What runs on tucks away**: a download, a zip or a countdown shows for 10 s (`GLIMPSE`), then leaves the
+  peek, so the notch folds as if nothing lasted. A countdown comes back for its last 20 s (`FINALE`); one with no
+  known end comes back for 20 s as it ends, as what followed it (a finished download, a failed zip) or as
+  `Glance::Ended`. Each turn is one booked timer, like any expiry, and a tucked countdown doesn't tick, so
+  nothing redraws while it is out of sight. A countdown that changes (started, resumed, its next phase) is new
+  and shows again. A tucked zip can't be clicked to cancel; open on hover or a click opens the notch as usual.
+- **The notch rests in the peek** while a glance shows: the folds that went to the island's rest go to
   `resting()` instead, and a drag up to the edge opens the notch from that peek as it does from hidden.

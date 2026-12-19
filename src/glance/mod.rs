@@ -1,8 +1,8 @@
 //! Glance, after Droppy's: while a browser download, a zip of breve's or a kit's
 //! countdown runs, or for a moment when Bluetooth audio connects or leaves, the notch stays down a
 //! little wider and shows it. The rules are in `model::glance`; this hears the watchers, follows
-//! what the kits say runs, and keeps the notch down while any last. With them off, a failed
-//! zip still says so, in a HUD.
+//! what the kits say runs, and keeps the notch down while any show: one that runs on tucks away
+//! after a moment and comes back near its end. With them off, a failed zip still says so, in a HUD.
 
 mod card;
 mod downloads;
@@ -139,7 +139,7 @@ impl State {
             }
             Event::Remove(key) => {
                 log(&format!("glance {key:?} gone"));
-                self.list.remove(&key);
+                self.list.remove(&key, now);
             }
             Event::Battery {
                 key,
@@ -176,8 +176,9 @@ impl State {
     fn show_download(&mut self, key: &Key, path: PathBuf) -> Effect {
         log(&format!("glance {key:?} shown in folder"));
         crate::island::chip::show_in_folder(path);
-        self.list.remove(key);
-        Effect::Changed(Instant::now())
+        let now = Instant::now();
+        self.list.remove(key, now);
+        Effect::Changed(now)
     }
 
     /// Expire what has passed and book the next expiry. `hidden_at_rest` is the island resting
@@ -198,7 +199,7 @@ impl State {
             self.art.release(cx);
         }
         self.generation += 1;
-        if let Some(at) = self.list.next_expiry() {
+        if let Some(at) = self.list.next_expiry(now) {
             let generation = self.generation;
             cx.spawn(async move |this, cx| {
                 cx.background_executor()
@@ -213,13 +214,13 @@ impl State {
             })
             .detach();
         }
-        if hidden_at_rest && !self.list.is_empty() {
+        if hidden_at_rest && self.list.showing() {
             self.held_back = fullscreen();
         }
     }
 
-    /// A glance lasts and no fullscreen app held them back: they keep the notch down.
+    /// A glance shows and no fullscreen app held them back: they keep the notch down.
     pub(crate) fn hold_peek(&self) -> bool {
-        !self.list.is_empty() && !self.held_back
+        self.list.showing() && !self.held_back
     }
 }
