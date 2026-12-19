@@ -14,3 +14,6 @@ once an upstream release makes its change unnecessary.
   the size out with the first buffer drawn at it (`resize_drawable`), and holds back an input region's commit
   until then (`awaiting_buffer`). breve's `os::move_window` then calls `Window::bounds_changed`, which the resize
   callback can't do from inside a window update.
+  The same crate also takes `hide_pointer`, which Magnify uses to hide the pointer over its veil: GPUI's
+  `CursorStyle` has no hidden style, so with the flag set a pointer entering a window gets no cursor image and the
+  window's style is ignored, on Wayland and X11.
