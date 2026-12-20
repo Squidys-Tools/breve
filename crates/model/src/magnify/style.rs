@@ -19,9 +19,9 @@ pub enum Style {
     Seamless,
     /// The Lens with a highlight at the top left and a brighter rim.
     Lit,
-    /// After Droppy's: a nearly even zoom, then a band at the rim that squeezes the rest of the way
-    /// to the screen's own size, hardest at the very edge, so text streaks round it and meets the
-    /// screen; a faint outline and no shadow.
+    /// After Droppy's: a nearly even zoom, then a band near the rim that squeezes the rest of the
+    /// way into streaks, leaving the screen's own size just inside the rim; a faint soft line on
+    /// the edge with a thin light one just inside it, no tint and no shadow.
     Ring,
 }
 
@@ -39,10 +39,9 @@ const STYLES: [Style; 6] = [
 enum Edge {
     /// Even zoom out to `flat`, then easing `bend` of the way back to the screen's own size.
     Eased { flat: f32, bend: f32 },
-    /// A zoom that falls off a little from the middle (`barrel` of the way by the rim), and from
-    /// `from` a squeeze to the screen's own size at the rim, hardest at the very edge (`steep`,
-    /// its power).
-    Ring { barrel: f32, from: f32, steep: f32 },
+    /// A zoom that falls off a little from the middle (`barrel` of the way by the rim), and a band
+    /// from `from` to `to` that squeezes the rest of the way, so the rim meets the screen.
+    Ring { barrel: f32, from: f32, to: f32 },
 }
 
 /// The shadow under the glass, its lengths shares of the radius.
@@ -69,6 +68,8 @@ struct Glass {
     rim: f32,
     /// How bright the highlight at the top left is.
     glint: f32,
+    /// How dark the soft line on the edge is; a thin light line runs just inside it.
+    outline: f32,
     shadow: Shadow,
 }
 
@@ -122,21 +123,39 @@ impl Style {
         STYLES[to % count]
     }
 
-    /// How many pixels the shadow reaches past a glass `side` pixels across, on every side.
+    /// How many pixels the shadow or the outline reach past a glass `side` pixels across, on
+    /// every side.
     pub fn margin(self, side: u32) -> u32 {
-        let shadow = self.glass().shadow;
-        if shadow.darkness == 0.0 {
-            return 0;
-        }
-        ((shadow.drop + shadow.blur) * side as f32 / 2.0).ceil() as u32
+        let glass = self.glass();
+        let radius = side as f32 / 2.0;
+        let shadow = match glass.shadow.darkness > 0.0 {
+            true => (glass.shadow.drop + glass.shadow.blur) * radius,
+            false => 0.0,
+        };
+        let outline = match glass.outline > 0.0 {
+            true => 5.0 * line_width(radius),
+            false => 0.0,
+        };
+        shadow.max(outline).ceil() as u32
     }
 
-    /// How dark the shadow is at (`dx`, `dy`) from the middle of a glass of `radius`.
-    pub(super) fn shade(self, dx: f32, dy: f32, radius: f32) -> f32 {
-        let shadow = self.glass().shadow;
-        let dy = dy - shadow.drop * radius;
-        let beyond = ((dx * dx + dy * dy).sqrt() - radius) / (shadow.blur * radius).max(1.0);
-        shadow.darkness * (1.0 - smoother(beyond, 0.0, 1.0))
+    /// What lies around the glass at (`dx`, `dy`) from its middle, for a glass of `radius`: its
+    /// shadow and the outside half of its outline, as a grey level and how much it covers.
+    pub(super) fn around(self, dx: f32, dy: f32, radius: f32) -> (f32, f32) {
+        let glass = self.glass();
+        let shadow = &glass.shadow;
+        let mut alpha = 0.0;
+        if shadow.darkness > 0.0 {
+            let dy = dy - shadow.drop * radius;
+            let beyond = ((dx * dx + dy * dy).sqrt() - radius) / (shadow.blur * radius).max(1.0);
+            alpha = shadow.darkness * (1.0 - smoother(beyond, 0.0, 1.0));
+        }
+        if glass.outline == 0.0 {
+            return (0.0, alpha);
+        }
+        let beyond = ((dx * dx + dy * dy).sqrt() - radius) / line_width(radius);
+        let dark = glass.outline * (-beyond * beyond).exp();
+        (0.0, alpha + dark * (1.0 - alpha))
     }
 
     fn glass(self) -> Glass {
@@ -152,6 +171,7 @@ impl Style {
                 depth_width: 0.06,
                 rim: 0.55,
                 glint: 0.0,
+                outline: 0.0,
                 shadow: Shadow {
                     darkness: 0.22,
                     drop: 0.07,
@@ -169,6 +189,7 @@ impl Style {
                 depth_width: 0.06,
                 rim: 0.45,
                 glint: 0.0,
+                outline: 0.0,
                 shadow: Shadow {
                     darkness: 0.15,
                     drop: 0.07,
@@ -186,6 +207,7 @@ impl Style {
                 depth_width: 0.06,
                 rim: 0.6,
                 glint: 0.0,
+                outline: 0.0,
                 shadow: Shadow {
                     darkness: 0.3,
                     drop: 0.07,
@@ -203,6 +225,7 @@ impl Style {
                 depth_width: 0.06,
                 rim: 0.3,
                 glint: 0.0,
+                outline: 0.0,
                 shadow: Shadow {
                     darkness: 0.0,
                     drop: 0.07,
@@ -220,6 +243,7 @@ impl Style {
                 depth_width: 0.06,
                 rim: 0.75,
                 glint: 0.22,
+                outline: 0.0,
                 shadow: Shadow {
                     darkness: 0.22,
                     drop: 0.07,
@@ -230,14 +254,15 @@ impl Style {
                 edge: Edge::Ring {
                     barrel: 0.06,
                     from: 0.8,
-                    steep: 2.5,
+                    to: 0.94,
                 },
                 fringe: 0.0,
                 blend: 4,
-                depth: 0.12,
-                depth_width: 0.02,
+                depth: 0.0,
+                depth_width: 0.06,
                 rim: 0.0,
                 glint: 0.0,
+                outline: 0.07,
                 shadow: Shadow {
                     darkness: 0.0,
                     drop: 0.0,
@@ -255,13 +280,9 @@ impl Style {
                 Edge::Eased { flat, bend } => {
                     (radius - radius / zoom) * bend * eased(out, flat).powi(2)
                 }
-                Edge::Ring {
-                    barrel,
-                    from,
-                    steep,
-                } => {
-                    let squeeze = eased(out, from).powf(steep);
-                    (radius - radius / zoom) * (barrel * out.powi(3) + (1.0 - barrel) * squeeze)
+                Edge::Ring { barrel, from, to } => {
+                    (radius - radius / zoom)
+                        * (barrel * out.powi(3) + (1.0 - barrel) * smoother(out, from, to))
                 }
             }
     }
@@ -290,7 +311,18 @@ impl Style {
         let glint = (-(x * x + y * y) / (2.0 * 0.22 * 0.22)).exp() * glass.glint;
         let rim = (1.0 - (spot.inside / 1.5).clamp(0.0, 1.0)) * glass.rim;
         toward(color, 255.0, glint + rim);
+        // The inside half of the outline, and the thin light line just inside it.
+        let width = line_width(spot.radius);
+        let over = spot.inside / width;
+        toward(color, 0.0, glass.outline * (-over * over).exp());
+        let gleam = (spot.inside / width - 1.3) / 0.6;
+        toward(color, 255.0, glass.outline * 0.8 * (-gleam * gleam).exp());
     }
+}
+
+/// How wide the outline's soft line is, for a glass of `radius`.
+fn line_width(radius: f32) -> f32 {
+    (radius * 0.03).max(1.0)
 }
 
 /// How far `out` is into the edge that starts at `flat`, from 0 there to 1 at the rim.
@@ -351,20 +383,17 @@ mod tests {
     }
 
     #[test]
-    fn the_ring_is_nearly_even_then_squeezes_hardest_at_the_edge_to_meet_the_screen() {
+    fn the_ring_is_nearly_even_then_squeezes_in_a_band_short_of_the_rim() {
         let (radius, zoom) = (100.0, 2.0);
         let slope = |at: f32| {
             Style::Ring.reach(at + 0.5, radius, zoom) - Style::Ring.reach(at - 0.5, radius, zoom)
         };
         assert!((slope(1.0) - 1.0 / zoom).abs() < 0.01, "even in the middle");
         assert!(slope(50.0) < 0.6, "and still nearly even half way out");
-        assert!(
-            slope(97.0) > slope(88.0),
-            "squeezing harder towards the edge"
-        );
-        assert!(slope(97.0) > 3.0, "the very edge squeezes");
+        assert!(slope(87.0) > 3.0, "the band squeezes");
+        assert!(slope(98.0) < 1.0, "and lets go just inside the rim");
         let rim = Style::Ring.reach(radius, radius, zoom);
-        assert!((rim - radius).abs() < 1e-3, "and meets the screen, {rim}");
+        assert!((rim - radius).abs() < 1e-3, "which meets the screen, {rim}");
     }
 
     #[test]

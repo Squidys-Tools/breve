@@ -121,14 +121,14 @@ pub fn render(screen: &Screen, center: (f32, f32), zoom: f32, style: Style, size
             let distance = (dx * dx + dy * dy).sqrt();
             let inside = radius - distance;
             let coverage = (inside + 0.5).clamp(0.0, 1.0);
-            let shade = if margin > 0 {
-                style.shade(dx, dy, radius)
-            } else {
-                0.0
+            let (under, around) = match margin > 0 {
+                true => style.around(dx, dy, radius),
+                false => (0.0, 0.0),
             };
-            let alpha = coverage + shade * (1.0 - coverage);
+            let alpha = coverage + around * (1.0 - coverage);
             let at = (row as usize * full as usize + column as usize) * 4;
             if coverage == 0.0 {
+                out[at..at + 3].fill(under.round() as u8);
                 out[at + 3] = (alpha * 255.0).round() as u8;
                 continue;
             }
@@ -160,9 +160,12 @@ pub fn render(screen: &Screen, center: (f32, f32), zoom: f32, style: Style, size
                 radius,
             };
             style.light(&mut color, &spot);
-            // Over the black of the shadow, kept as straight alpha.
+            // Over what lies around the glass, kept as straight alpha.
+            let beneath = under * around * (1.0 - coverage);
             for (byte, channel) in out[at..at + 3].iter_mut().zip(color) {
-                *byte = (channel * coverage / alpha).round().clamp(0.0, 255.0) as u8;
+                *byte = ((channel * coverage + beneath) / alpha)
+                    .round()
+                    .clamp(0.0, 255.0) as u8;
             }
             out[at + 3] = (alpha * 255.0).round() as u8;
         }
@@ -313,7 +316,18 @@ mod tests {
             assert!(below[3] > 0 && below[0] == 0, "{style:?} shadow {below:?}");
         }
         assert_eq!(Style::Seamless.margin(size), 0);
-        assert_eq!(Style::Ring.margin(size), 0);
+        let ring = draw(&screen, (100.0, 100.0), 2.0, Style::Ring, size);
+        assert!(
+            ring.margin > 0 && ring.margin < size / 10,
+            "Ring has only an outline"
+        );
+        assert_eq!(
+            pixel(&ring, 50, 50),
+            [255, 255, 255, 255],
+            "which leaves the middle alone"
+        );
+        let line = pixel(&ring, 50, size);
+        assert!(line[3] > 0, "and lies on the edge, {line:?}");
     }
 
     #[test]
