@@ -103,8 +103,8 @@ impl Screen<'_> {
 /// The lens as BGRA pixels with straight alpha, as GPUI draws them: the part of `screen` around
 /// `center` (its pixels) at `zoom` times, in a circle `size` pixels across, bent and lit as `style`
 /// has it, over its shadow, and clear beyond. The picture is `style.margin(size)` wider than the
-/// circle on every side, for the shadow; the shadow is drawn here, not by GPUI, so the glass over
-/// it is never darkened by it.
+/// circle on every side, for the shadow or the glass that spills past it; the shadow is drawn
+/// here, not by GPUI, so the glass over it is never darkened by it.
 pub fn render(screen: &Screen, center: (f32, f32), zoom: f32, style: Style, size: u32) -> Vec<u8> {
     let size = size.max(1);
     let margin = style.margin(size);
@@ -120,7 +120,7 @@ pub fn render(screen: &Screen, center: (f32, f32), zoom: f32, style: Style, size
             let (dx, dy) = (column as f32 + 0.5 - middle, row as f32 + 0.5 - middle);
             let distance = (dx * dx + dy * dy).sqrt();
             let inside = radius - distance;
-            let coverage = (inside + 0.5).clamp(0.0, 1.0);
+            let coverage = (inside + radius * style.spill() + 0.5).clamp(0.0, 1.0);
             let (under, around) = match margin > 0 {
                 true => style.around(dx, dy, radius),
                 false => (0.0, 0.0),
