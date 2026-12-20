@@ -48,16 +48,17 @@ impl Thumbs {
         Some((size.cx, size.cy))
     }
 
-    /// Draw window `id` at `at`, in the window's client area (physical pixels).
-    pub fn show(&mut self, id: usize, at: Rect) {
-        self.set(id, Some(at));
+    /// Draw window `id` at `at`, in the window's client area (physical pixels), `opacity`
+    /// opaque.
+    pub fn show(&mut self, id: usize, at: Rect, opacity: u8) {
+        self.set(id, Some(at), opacity);
     }
 
     pub fn hide(&mut self, id: usize) {
-        self.set(id, None);
+        self.set(id, None, 0);
     }
 
-    fn set(&mut self, id: usize, at: Option<Rect>) {
+    fn set(&mut self, id: usize, at: Option<Rect>, opacity: u8) {
         let Some(handle) = self.handle(id) else {
             return;
         };
@@ -79,7 +80,7 @@ impl Thumbs {
                 | DWM_TNP_OPACITY
                 | DWM_TNP_SOURCECLIENTAREAONLY,
             rcDestination: rect,
-            opacity: 255,
+            opacity,
             fVisible: BOOL::from(visible),
             fSourceClientAreaOnly: BOOL(0),
             ..Default::default()

@@ -62,7 +62,7 @@ pub struct Config {
     pub player: Option<Size>,
     /// `BREVE_DEMO`: open and fold on a timer, to watch the motion without a mouse.
     pub demo: bool,
-    /// `BREVE_SLOW_MOTION`: the island's springs run this many times slower, to record or judge
+    /// `BREVE_SLOW_MOTION`: the island's and the window switcher's springs run this many times slower, to record or judge
     /// the motion frame by frame. 1 is real time.
     pub slow_motion: f32,
     /// `BREVE_SEED=path;path`: files put on the ledge at startup.

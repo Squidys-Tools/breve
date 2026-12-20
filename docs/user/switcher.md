@@ -3,10 +3,12 @@
 The window switcher takes over **Alt+Tab** on Windows. Hold **Alt** and press **Tab**: a glass panel opens in the
 middle of the screen you are pointing at, with a live picture of every open window, most recently used first.
 The window you were last in is already chosen, so a quick Alt+Tab goes straight back to it, as Windows' own does.
+The panel opens and folds away as the notch does: it springs open with a little bounce, the windows fading in
+as it lands, and tucks away quickly without one.
 
 - **Tab** moves to the next window and **Shift+Tab** to the one before; the **arrow keys** move across the grid.
 - **Let go of Alt**, press **Enter** or click a window to switch to it. **Esc** closes the panel without switching.
-- The **×** beside the chosen window's name, or a middle click on any window, closes that window.
+- A middle click on a window closes it.
 
 Up to four windows share a row and up to three rows are shown. With more than twelve windows, keep pressing Tab
 past the last row, or scroll, and the panel scrolls to show the rest. A minimized window shows how it looked
