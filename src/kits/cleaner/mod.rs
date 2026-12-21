@@ -7,12 +7,9 @@ mod scan;
 
 use std::thread;
 
-use gpui::{
-    AnyElement, ClickEvent, Context, Div, FontWeight, MouseButton, Stateful, div, prelude::*, px,
-    rgb, rgba,
-};
+use gpui::{AnyElement, Context, Div, FontWeight, Stateful, div, prelude::*, px, rgb, rgba};
 
-use super::{Card, Kit, keep_press};
+use super::{Card, Kit, pressable};
 use crate::icons::{self, Icon};
 use crate::log::LogErr;
 use crate::{Island, log};
@@ -310,7 +307,7 @@ fn row(category: Category, report: &Report, cx: &mut Context<Island>) -> Statefu
                 .whitespace_nowrap()
                 .child(size(report.bytes(category))),
         );
-    pressable(line, Press::Toggle(category), cx)
+    pressable(line, Press::Toggle(category), cx, State::press)
 }
 
 fn done(outcome: &Outcome, cx: &mut Context<Island>) -> Div {
@@ -347,24 +344,8 @@ fn pill(
         .whitespace_nowrap()
         .child(label);
     if enabled {
-        pressable(base, press, cx)
+        pressable(base, press, cx, State::press)
     } else {
         base.opacity(0.3)
     }
-}
-
-/// Make `element` a button for `press`. The press stays inside the card: the island under it
-/// neither starts a drag nor opens.
-fn pressable(element: Stateful<Div>, press: Press, cx: &mut Context<Island>) -> Stateful<Div> {
-    element
-        .cursor_pointer()
-        .hover(|style| style.opacity(0.8))
-        .on_mouse_down(MouseButton::Left, cx.listener(keep_press))
-        .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-            cx.stop_propagation();
-            this.update_kit(cx, |cleaner: &mut State, _, cx| {
-                cleaner.press(press, cx);
-                None
-            });
-        }))
 }

@@ -5,14 +5,11 @@
 
 mod veil;
 
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
-use gpui::{
-    AnyElement, ClickEvent, Context, Div, FontWeight, MouseButton, Rgba, Stateful, div, prelude::*,
-    px, rgb, rgba,
-};
+use gpui::{AnyElement, Context, Div, FontWeight, Rgba, Stateful, div, prelude::*, px, rgb, rgba};
 
-use super::{Card, Effect, Kit, MenuItem, keep_press};
+use super::{Card, Effect, Kit, MenuItem, pressable, redraw_after};
 use crate::booking::Booking;
 use crate::icons::{self, Icon};
 use crate::{Island, log, os};
@@ -203,7 +200,7 @@ impl Card for State {
     fn render(&self, _visible: bool, cx: &mut Context<Island>) -> AnyElement {
         let now = Instant::now();
         if let Some(after) = self.spotless.until_next_second(now) {
-            self.tick(after, cx);
+            redraw_after(&self.ticking, after, cx);
         }
         let title = div()
             .flex()
@@ -278,22 +275,10 @@ impl State {
             .bg(rgba(FAINT))
             .child(icons::icon(glyph, 12.0, rgb(0xffffff)));
         if self.spotless.can_adjust(steps) {
-            pressable(base, Press::Adjust(steps), cx)
+            pressable(base, Press::Adjust(steps), cx, State::press)
         } else {
             base.opacity(0.3)
         }
-    }
-
-    /// Redraw when the countdown next reads a new second, while the card is drawn.
-    fn tick(&self, after: Duration, cx: &mut Context<Island>) {
-        self.ticking.book(after, cx, |island, cx| {
-            island.update_kits(cx, |_, visible, cx| {
-                if visible {
-                    cx.notify();
-                }
-                None
-            });
-        });
     }
 }
 
@@ -327,24 +312,8 @@ fn button(
         .whitespace_nowrap()
         .child(label);
     if enabled {
-        pressable(base, Press::Start, cx)
+        pressable(base, Press::Start, cx, State::press)
     } else {
         base.opacity(0.3)
     }
-}
-
-/// Make `element` a button for `press`. The press stays inside the card: the island under it
-/// neither starts a drag nor opens.
-fn pressable(element: Stateful<Div>, press: Press, cx: &mut Context<Island>) -> Stateful<Div> {
-    element
-        .cursor_pointer()
-        .hover(|style| style.opacity(0.8))
-        .on_mouse_down(MouseButton::Left, cx.listener(keep_press))
-        .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-            cx.stop_propagation();
-            this.update_kit(cx, |wipe: &mut State, _, cx| {
-                wipe.press(press, cx);
-                None
-            });
-        }))
 }

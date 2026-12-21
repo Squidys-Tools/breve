@@ -31,6 +31,7 @@ pub struct Tokens {
 }
 
 impl Tokens {
+    #[cfg(test)]
     pub fn total(self) -> u64 {
         self.claude + self.codex
     }
@@ -138,6 +139,7 @@ impl Summary {
         }
     }
 
+    #[cfg(test)]
     pub fn tokens(&self) -> Tokens {
         Tokens {
             claude: self.claude.usage.total(),

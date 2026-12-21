@@ -15,21 +15,12 @@ use windows::Win32::Networking::WinHttp::{
 use windows::core::{HSTRING, PCWSTR, w};
 
 use crate::log::LogErr;
+pub use model::http::{Head, Response, Streamed};
 
 /// Each step (resolve, connect, send, receive) gives up after this many milliseconds.
 const TIMEOUT_MS: i32 = 5_000;
 /// The same for a large download, which may wait longer on a slow line between pieces.
 const STREAM_TIMEOUT_MS: i32 = 30_000;
-
-pub enum Response {
-    Body(Vec<u8>),
-    /// A 3xx, with its `Location`; redirects aren't followed here, so the caller can vet them.
-    Redirect(String),
-    /// The site answered, with nothing for us.
-    Missing,
-    /// It couldn't be reached, or was busy.
-    Failed,
-}
 
 struct Handle(*mut c_void);
 
@@ -152,20 +143,6 @@ unsafe fn request(host: &str, path: &str, limit: usize) -> Option<Response> {
             }
         }
     }
-}
-
-/// The answer to a streamed GET, before its body.
-pub struct Head {
-    pub status: u32,
-    /// `Content-Range`, on a 206.
-    pub range: Option<String>,
-}
-
-pub enum Streamed {
-    /// A 3xx, with its `Location`, unfollowed.
-    Redirect(String),
-    /// Anything else: `head` saw it and `body` had all of the body it accepted.
-    Done,
 }
 
 /// GET `https://{host}{path}` from byte `from` on (a `Range` request when it isn't 0), for files

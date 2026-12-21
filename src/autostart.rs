@@ -1,6 +1,8 @@
 //! Start with Windows: one value under `HKCU\...\Run`, which needs no admin rights.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
+
+pub use model::command_line::{command_for, exe_in};
 
 use windows::Win32::Foundation::ERROR_FILE_NOT_FOUND;
 use windows::Win32::System::Registry::{
@@ -86,20 +88,6 @@ impl RegString<'_> {
             ERROR_FILE_NOT_FOUND => Ok(()),
             status => check(status),
         }
-    }
-}
-
-/// The command line stored in the Run key: the exe, quoted so a path with spaces works.
-pub fn command_for(exe: &Path) -> String {
-    format!("\"{}\"", exe.display())
-}
-
-/// The exe path inside a stored command line (quoted, or the whole string if it isn't).
-pub fn exe_in(command: &str) -> PathBuf {
-    let command = command.trim();
-    match command.strip_prefix('"') {
-        Some(rest) => PathBuf::from(rest.split('"').next().unwrap_or(rest)),
-        None => PathBuf::from(command),
     }
 }
 
@@ -212,15 +200,5 @@ mod tests {
             entry.value().as_deref(),
             Some("\"C:\\Users\\Zoë\\日本語\\breve.exe\"")
         );
-    }
-
-    #[test]
-    fn command_is_quoted_and_parses_back() {
-        let exe = Path::new(r"C:\Program Files\breve\breve.exe");
-        let command = command_for(exe);
-        assert_eq!(command, r#""C:\Program Files\breve\breve.exe""#);
-        assert_eq!(exe_in(&command), exe);
-        // An unquoted value (written by hand) is taken whole.
-        assert_eq!(exe_in(r"C:\breve.exe"), Path::new(r"C:\breve.exe"));
     }
 }
