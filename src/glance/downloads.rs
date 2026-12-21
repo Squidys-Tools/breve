@@ -93,7 +93,6 @@ fn event(downloads: &mut Downloads, dir: &Path, update: Update) -> Option<Event>
 mod probe {
     use std::io::{Read, Write};
     use std::net::TcpListener;
-    use std::os::windows::fs::OpenOptionsExt;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
@@ -101,7 +100,7 @@ mod probe {
     use super::*;
 
     const CHUNK: usize = 64 * 1024;
-    const CHUNKS: usize = 150;
+    const CHUNKS: usize = 120;
     static SENT: AtomicUsize = AtomicUsize::new(0);
 
     fn serve() -> u16 {
@@ -118,8 +117,7 @@ mod probe {
                     {
                         request.push(byte[0]);
                     }
-                    let head = String::from_utf8_lossy(&request);
-                    if !head.starts_with("GET /big.iso") {
+                    if !String::from_utf8_lossy(&request).starts_with("GET /big.iso") {
                         stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").ok();
                         return;
                     }
@@ -143,144 +141,112 @@ mod probe {
         port
     }
 
-    fn run(tag: &str, exe: &str, port: u16) -> String {
-        if !std::path::Path::new(exe).exists() {
-            return format!("[{tag}] no {exe}");
-        }
-        let root = std::env::temp_dir().join(format!("breve-probe-{tag}-{}", std::process::id()));
+    /// Breve's sizing alone, the old way (`new` false: only when the folder reports a change)
+    /// or the new; nothing else opens the file.
+    fn run(tag: &str, exe: Option<&str>, port: u16, new: bool) -> String {
+        let way = if new { "new" } else { "old" };
+        let root =
+            std::env::temp_dir().join(format!("breve-probe-{tag}-{way}-{}", std::process::id()));
         let dir = root.join("dl");
         let profile = root.join("profile");
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::create_dir_all(profile.join("Default")).unwrap();
         let prefs = format!(
-            r#"{{"download":{{"default_directory":{:?},"prompt_for_download":false,"directory_upgrade":true}},"safebrowsing":{{"enabled":false}}}}"#,
+            r#"{{"download":{{"default_directory":{:?},"prompt_for_download":false,"directory_upgrade":true}}}}"#,
             dir.display().to_string()
         );
         std::fs::write(profile.join("Default").join("Preferences"), prefs).unwrap();
+        let shown = Arc::new(Mutex::new(Vec::<String>::new()));
+        let raw = Arc::new(Mutex::new(0u32));
         let (events, heard) = async_channel::unbounded();
-        watch_in(dir.clone(), events);
-        let old = Arc::new(Mutex::new((Vec::new(), Vec::new())));
-        let seen = old.clone();
-        let at = dir.clone();
-        let mut downloads = Downloads::default();
+        if new {
+            watch_in(dir.clone(), events);
+        } else {
+            let at = dir.clone();
+            let seen = shown.clone();
+            let mut downloads = Downloads::default();
+            folder::watch(dir.clone(), move |change| {
+                if let Some(Update::Running { partial, .. }) =
+                    downloads.change(change, Instant::now())
+                {
+                    let bytes = std::fs::metadata(at.join(partial)).map_or(0, |m| m.len());
+                    seen.lock().unwrap().push(format!(
+                        "{}@{}",
+                        bytes,
+                        SENT.load(Ordering::Relaxed)
+                    ));
+                }
+            });
+        }
+        let count = raw.clone();
         folder::watch(dir.clone(), move |change| {
-            let mut seen = seen.lock().unwrap();
-            let size = |name: &str| std::fs::metadata(at.join(name)).map_or(0, |m| m.len());
-            let line = match &change {
-                model::browser_download::Change::Added(n) => format!("+{n}@{}", size(n)),
-                model::browser_download::Change::Removed(n) => format!("-{n}"),
-                model::browser_download::Change::Modified(n) => format!("~{n}@{}", size(n)),
-                model::browser_download::Change::Renamed { from, to } => format!("{from}>{to}"),
-            };
-            seen.0.push(line);
-            if let Some(Update::Running { partial, .. }) = downloads.change(change, Instant::now())
-            {
-                let bytes = size(&partial);
-                seen.1.push(bytes);
+            if let model::browser_download::Change::Modified(_) = change {
+                *count.lock().unwrap() += 1;
             }
         });
         std::thread::sleep(Duration::from_millis(300));
-        let child = std::process::Command::new(exe)
-            .arg(format!("--user-data-dir={}", profile.display()))
-            .args([
-                "--no-first-run",
-                "--no-default-browser-check",
-                "--disable-features=DownloadBubble,DownloadBubbleV2",
-            ])
-            .arg(format!("http://127.0.0.1:{port}/big.iso"))
-            .spawn();
-        let Ok(mut child) = child else {
-            return format!("[{tag}] could not start");
-        };
-        let mut samples = Vec::new();
-        for _ in 0..36 {
-            std::thread::sleep(Duration::from_millis(500));
-            let Some(file) = std::fs::read_dir(&dir).ok().and_then(|d| {
-                d.flatten()
-                    .map(|e| e.file_name().to_string_lossy().into_owned())
-                    .find(|n| n.ends_with(".crdownload") || n.ends_with(".part"))
-            }) else {
-                continue;
-            };
-            let path = dir.join(&file);
-            let stat = std::fs::metadata(&path).map_or_else(
-                |e| format!("E{:?}", e.raw_os_error()),
-                |m| m.len().to_string(),
-            );
-            let attrs = std::fs::OpenOptions::new()
-                .access_mode(0x80)
-                .share_mode(7)
-                .custom_flags(0x0200_0000)
-                .open(&path)
-                .and_then(|f| f.metadata())
-                .map_or_else(
-                    |e| format!("E{:?}", e.raw_os_error()),
-                    |m| m.len().to_string(),
-                );
-            let listing = std::fs::read_dir(&dir)
-                .ok()
-                .and_then(|d| {
-                    d.flatten()
-                        .find(|e| e.file_name().to_string_lossy() == file)
-                })
-                .and_then(|e| e.metadata().ok())
-                .map_or(0, |m| m.len());
-            samples.push(format!(
-                "sent {} stat {stat} attrs {attrs} dir {listing}",
-                SENT.load(Ordering::Relaxed)
-            ));
+        let mut child = None;
+        if let Some(exe) = exe {
+            child = std::process::Command::new(exe)
+                .arg(format!("--user-data-dir={}", profile.display()))
+                .args(["--no-first-run", "--no-default-browser-check"])
+                .arg(format!("http://127.0.0.1:{port}/big.iso"))
+                .spawn()
+                .ok();
+        } else {
+            let mut file = std::fs::File::create(dir.join("big.iso.crdownload")).unwrap();
+            file.write_all(&[1; 2048]).unwrap();
+            SENT.store(2048, Ordering::Relaxed);
+            for _ in 0..CHUNKS {
+                std::thread::sleep(Duration::from_millis(100));
+                file.write_all(&[1; CHUNK]).unwrap();
+                SENT.fetch_add(CHUNK, Ordering::Relaxed);
+            }
+            std::thread::sleep(Duration::from_millis(1500));
         }
-        std::thread::sleep(Duration::from_secs(4));
-        child.kill().ok();
-        let mut reports = Vec::new();
+        let mut total = SENT.load(Ordering::Relaxed);
+        if child.is_some() {
+            std::thread::sleep(Duration::from_secs(18));
+            total = SENT.load(Ordering::Relaxed);
+        }
+        if let Some(mut child) = child {
+            child.kill().ok();
+        }
         while let Ok(event) = heard.try_recv() {
             match event {
-                Event::Set(_, Glance::Downloading { bytes, .. }) => reports.push(bytes.to_string()),
-                Event::Set(_, Glance::Downloaded { name, .. }) => {
-                    reports.push(format!("done {name}"))
+                Event::Set(_, Glance::Downloading { bytes, .. }) => {
+                    shown.lock().unwrap().push(format!(
+                        "{}@{}",
+                        bytes,
+                        SENT.load(Ordering::Relaxed)
+                    ));
+                }
+                Event::Set(_, Glance::Downloaded { .. }) => {
+                    shown.lock().unwrap().push("done".into())
                 }
                 Event::Set(..) | Event::Remove(_) | Event::Battery { .. } => {}
             }
         }
-        let (raw, old) = old.lock().unwrap().clone();
-        let files: Vec<String> = std::fs::read_dir(&dir)
-            .map(|d| {
-                d.flatten()
-                    .map(|e| {
-                        format!(
-                            "{}={}",
-                            e.file_name().to_string_lossy(),
-                            e.metadata().map_or(0, |m| m.len())
-                        )
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
-        let raw: Vec<String> = raw.into_iter().take(12).collect();
-        let samples: Vec<String> = samples.into_iter().step_by(3).collect();
+        let shown = shown.lock().unwrap().clone();
+        let raw = *raw.lock().unwrap();
         format!(
-            "[{tag}] files {files:?}; samples {samples:?}; old way {old:?}; new way {reports:?}; raw {raw:?}"
+            "[{tag} {way}] {total} B written; {raw} size changes from the folder; shown {shown:?}"
         )
     }
 
     #[test]
     fn probe_browser_download() {
         let port = serve();
-        let chrome = run(
-            "chrome",
-            r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-            port,
-        );
-        let edge = run(
-            "edge",
-            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-            port,
-        );
-        let firefox = run(
-            "firefox",
-            r"C:\Program Files\Mozilla Firefox\firefox.exe",
-            port,
-        );
-        panic!("PROBE windows: {chrome} || {edge} || {firefox}");
+        let chrome = r"C:\Program Files\Google\Chrome\Application\chrome.exe";
+        let edge = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe";
+        let lines = [
+            run("file", None, port, false),
+            run("file", None, port, true),
+            run("chrome", Some(chrome), port, false),
+            run("chrome", Some(chrome), port, true),
+            run("edge", Some(edge), port, false),
+            run("edge", Some(edge), port, true),
+        ];
+        panic!("PROBE windows: {}", lines.join(" || "));
     }
 }
