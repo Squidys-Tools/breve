@@ -88,7 +88,8 @@ fn event(downloads: &mut Downloads, dir: &Path, update: Update) -> Option<Event>
     })
 }
 
-#[cfg(all(test, windows))]
+#[cfg(test)]
+#[cfg(windows)]
 mod probe {
     use std::io::{Read, Write};
     use std::net::TcpListener;
