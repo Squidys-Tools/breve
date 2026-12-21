@@ -38,11 +38,11 @@ impl View {
             .into_any_element()
     }
 
-    /// A minimized window's picture, which DWM has none of: the one kept of it, else its
-    /// program's icon in the middle of the box.
+    /// The picture of a window that has no live one: the one kept of it, else its program's icon
+    /// in the middle of the box.
     pub(super) fn stand_in(&self, at: usize, cell: Rect) -> Option<AnyElement> {
         let shown = &self.windows[at];
-        if !shown.minimized {
+        if shown.live {
             return None;
         }
         if let Some((image, size)) = self.snaps.get(&shown.id) {

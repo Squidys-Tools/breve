@@ -1,7 +1,8 @@
 //! The window switcher, Alt+Tab rebuilt: a glass panel of every window's live thumbnail, most
 //! recently used first, four to a row and three rows in view; Tab moves on, Shift+Tab back,
 //! the arrows across the grid, and letting go of Alt switches. It never takes the focus: the keys
-//! are read on their way to the app in front (`os::switcher`), and the thumbnails are DWM's.
+//! are read on their way to the app in front (`os::switcher`), and the thumbnails are DWM's. On
+//! Linux a surface of its own hears the keys, and each card shows its app's icon.
 //! The rules are `model::switcher`; the kit that turns it on is `kits::switcher`.
 
 mod shape;
@@ -98,7 +99,7 @@ fn open(back: bool, cx: &mut App) {
     let programs = programs(&windows, (48.0 * scale).round() as u32, cx);
     keys::refresh(windows.iter().map(|shown| shown.id).collect());
     let snaps: HashMap<usize, (Arc<RenderImage>, (i32, i32))> = (windows.iter())
-        .filter(|shown| shown.minimized)
+        .filter(|shown| !shown.live)
         .filter_map(|shown| {
             let snap = keys::snap(shown.id)?;
             Some((shown.id, picture(&snap)?))

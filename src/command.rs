@@ -36,6 +36,8 @@ pub(crate) enum Command {
     CalculatorHistory,
     /// Open the clipboard palette.
     Clipboard,
+    /// Open the window switcher, or step it if it is open; `back` as Shift+Tab does.
+    Switcher { back: bool },
     /// Put Magnify's glass up, or away if it is up.
     Magnify,
     /// Lock the keyboard with Spotless, for the minutes it is set to.
@@ -59,6 +61,7 @@ impl Command {
             | Command::Fold
             | Command::Set(_, _)
             | Command::Tray(_)
+            | Command::Switcher { .. }
             | Command::Spotless
             | Command::Camera
             | Command::Cutout => false,
@@ -85,6 +88,8 @@ impl Command {
             ["emoji"] => Command::Emoji,
             ["calculator-history"] => Command::CalculatorHistory,
             ["clipboard"] => Command::Clipboard,
+            ["switcher"] => Command::Switcher { back: false },
+            ["switcher", "back"] => Command::Switcher { back: true },
             ["magnify"] => Command::Magnify,
             ["spotless"] => Command::Spotless,
             ["camera"] => Command::Camera,
@@ -141,6 +146,10 @@ impl Command {
                 island.on_tray(TrayEvent::Clipboard(previous), cx);
             }
             Command::Clipboard => log("clipboard command ignored: clipboard history is off"),
+            Command::Switcher { back } if island.kits.is_on("switcher") => {
+                os::switcher::asked(back);
+            }
+            Command::Switcher { .. } => log("switcher command ignored: its kit is off"),
             Command::Magnify if island.kits.is_on("magnify") => {
                 island.update_kit(cx, |magnify: &mut magnify::State, _, cx| {
                     magnify.toggle(cx);
@@ -215,6 +224,11 @@ mod tests {
             Some(Command::CalculatorHistory)
         );
         assert_eq!(parse("clipboard"), Some(Command::Clipboard));
+        assert_eq!(parse("switcher"), Some(Command::Switcher { back: false }));
+        assert_eq!(
+            parse("switcher back"),
+            Some(Command::Switcher { back: true })
+        );
         assert_eq!(parse("magnify"), Some(Command::Magnify));
         assert_eq!(parse("spotless"), Some(Command::Spotless));
         assert_eq!(parse("camera"), Some(Command::Camera));

@@ -41,6 +41,16 @@ Decisions behind the [window switcher](../user/switcher.md).
   a window "hidden" in ways that rule still counts as visible, so a window that isn't minimized must also be
   seeable: not layered at alpha 0, of some size, and on a monitor. That is a property of the window, so no app is
   named.
-- **On Linux it is a stub.** Listing other apps' windows needs a compositor protocol
-  (`wlr-foreign-toplevel-management`) and hearing Alt+Tab a compositor binding or the GlobalShortcuts portal;
-  the Linux port has neither for the switcher yet.
+- **On Linux a surface of its own holds the keyboard, not the panel.** Wayland gives keys only to the focused
+  surface, and GPUI can't let go of a layer surface's keyboard while its window is up, so a panel that took it
+  would swallow what is typed as it folds away. An unseen one-pixel surface (`src/linux/switcher/keys.rs`) takes
+  the keyboard exclusively instead, and is dropped before the switch: a compositor focuses no window while a
+  surface holds the keyboard. The compositor sends the held modifiers as that surface gets the keyboard, so a tap
+  let go before then still switches.
+- **On Linux the compositor's binding is a step, not only an opening.** Its bindings run even while a surface holds
+  the keyboard, so every Tab after the first arrives as another `breve --do switcher` (`Keys::asked`). The
+  GlobalShortcuts portal isn't asked: of the desktops that list windows only Hyprland has it, and there the user
+  writes the binding either way.
+- **On Linux the order is breve's own memory.** `wlr-foreign-toplevel-management` lists windows in no useful order
+  and tells only which is activated, so `model::switcher::Recent` keeps the order from what it says as breve runs;
+  windows from before breve started come in the compositor's order until they have been in front.

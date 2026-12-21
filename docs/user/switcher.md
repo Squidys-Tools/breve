@@ -20,4 +20,15 @@ back to Windows. If you already used Breve before the switcher came, it is off u
 
 ## On Linux
 
-Not yet: Wayland lets no app list other apps' windows or hear Alt+Tab, so the kit does nothing there for now.
+The switcher works on Sway, Hyprland, niri, river and labwc. The desktop owns the keys there, so give Breve Alt+Tab
+yourself. On Sway:
+
+```
+bindsym Alt+Tab exec breve --do switcher
+bindsym Alt+Shift+Tab exec breve --do switcher back
+```
+
+On Hyprland, `bind = ALT, Tab, exec, breve --do switcher`. Any key held with another works, such as Super+Tab. From
+there it is the same: Tab steps, the arrows move, letting go switches. Each window shows its app's icon rather than
+a live picture. GNOME and KDE don't let an app see other windows, so the kit does nothing there; nor does it in an X11
+session.

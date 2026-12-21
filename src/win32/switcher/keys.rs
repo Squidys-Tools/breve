@@ -57,6 +57,13 @@ pub fn listen(on: bool) {
     }
 }
 
+/// Open the switcher, or step it if it is open, as Alt+Tab does. Without Alt held it stays up
+/// until Enter, Escape or a click.
+pub fn asked(back: bool) {
+    let heard = KEYS.lock().unwrap_or_else(|e| e.into_inner()).asked(back);
+    channel().0.try_send(heard).log_err();
+}
+
 /// The switcher closed without a key (a click on a card): letting go of Alt switches to nothing.
 pub fn closed() {
     KEYS.lock().unwrap_or_else(|e| e.into_inner()).closed();

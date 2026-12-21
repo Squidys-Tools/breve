@@ -86,7 +86,11 @@ pub(crate) fn open_window<V: 'static + Render>(
         }),
         focus: activate,
         show: true,
-        kind: os::window_kind(shape == Shape::Hanging, at, activate),
+        kind: match shape {
+            Shape::Panel => os::panel_kind(at),
+            Shape::Hanging => os::window_kind(true, at, activate),
+            Shape::Floating | Shape::Disc => os::window_kind(false, at, activate),
+        },
         is_movable: false,
         is_resizable: false,
         is_minimizable: false,

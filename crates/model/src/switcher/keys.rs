@@ -87,6 +87,15 @@ impl Keys {
         self.open = false;
     }
 
+    /// Asked for by a command rather than its keys: opens it, or steps once it is open.
+    pub fn asked(&mut self, back: bool) -> Heard {
+        if self.open {
+            return Heard::Go(if back { Move::Back } else { Move::Next });
+        }
+        self.open = true;
+        Heard::Open { back }
+    }
+
     pub fn key(&mut self, key: Key, down: bool) -> Verdict {
         match key {
             Key::Alt => {
@@ -178,6 +187,20 @@ mod tests {
         assert_eq!(let_go.heard, Some(Heard::Commit));
         assert!(!let_go.take);
         assert!(!keys.is_open());
+    }
+
+    #[test]
+    fn a_command_opens_then_steps_and_no_key_held_switches() {
+        let mut keys = Keys::new();
+        assert_eq!(keys.asked(false), Heard::Open { back: false });
+        press(&mut keys, Key::Alt);
+        assert_eq!(keys.asked(false), Heard::Go(Move::Next));
+        assert_eq!(keys.asked(true), Heard::Go(Move::Back));
+        assert_eq!(release(&mut keys, Key::Alt).heard, Some(Heard::Commit));
+        // Alt already up by the time the keys can be read.
+        assert_eq!(keys.asked(true), Heard::Open { back: true });
+        assert_eq!(release(&mut keys, Key::Alt).heard, Some(Heard::Commit));
+        assert_eq!(release(&mut keys, Key::Alt).heard, None);
     }
 
     #[test]
