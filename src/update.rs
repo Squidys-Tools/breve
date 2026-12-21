@@ -6,6 +6,8 @@
 
 use std::fs;
 use std::io;
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -21,7 +23,7 @@ use crate::os::http::{self, Response};
 use crate::transform::fetch::{self, Pinned};
 use crate::{Island, config, hud, log};
 use model::download::split_url;
-use model::update::{self, Check, Nightly, PORTABLE};
+use model::update::{self, Check, Nightly};
 
 /// What the settings page shows: the release version a nightly is stamped with
 /// (`.github/workflows/nightly.yml`), else the crate's.
@@ -30,6 +32,12 @@ pub const VERSION: &str = match STAMP {
     None => env!("CARGO_PKG_VERSION"),
 };
 pub(crate) const STAMP: Option<&str> = option_env!("BREVE_RELEASE_VERSION");
+
+/// The release's file for this platform.
+#[cfg(windows)]
+const EXE: &str = update::PORTABLE;
+#[cfg(target_os = "linux")]
+const EXE: &str = update::LINUX;
 
 const API: &str = "api.github.com";
 const RELEASES: &str = "/repos/Squidys-Tools/breve/releases?per_page=20";
@@ -111,7 +119,7 @@ pub fn start(cx: &mut App, island: &Entity<Island>) {
     let Some(current) = running() else {
         return;
     };
-    if let Ok(exe) = std::env::current_exe() {
+    if let Ok(exe) = exe() {
         fs::remove_file(old(&exe)).missing_ok().log_err();
     }
     let (found, heard) = async_channel::bounded(1);
@@ -211,7 +219,7 @@ pub fn restart(cx: &mut App) {
 fn check(current: Nightly) -> io::Result<Option<Nightly>> {
     let list = get(API, RELEASES, LIST_LIMIT)
         .ok_or_else(|| io::Error::other("couldn't list the releases"))?;
-    let Some(offer) = update::newest(&list, current) else {
+    let Some(offer) = update::newest(&list, current, EXE) else {
         return Ok(None);
     };
     let name = offer.version.file_name();
@@ -229,7 +237,7 @@ fn check(current: Nightly) -> io::Result<Option<Nightly>> {
         .ok_or_else(|| io::Error::other("an odd checksum address"))?;
     let sums = get(sums_host, sums_path, 64 << 10)
         .ok_or_else(|| io::Error::other("couldn't get the checksums"))?;
-    let sha256 = update::sha256_of(&String::from_utf8_lossy(&sums), PORTABLE)
+    let sha256 = update::sha256_of(&String::from_utf8_lossy(&sums), EXE)
         .ok_or_else(|| io::Error::other("no checksum for the exe"))?;
     let (host, path) = split_url(&offer.exe.url, API)
         .ok_or_else(|| io::Error::other("an odd download address"))?;
@@ -239,7 +247,7 @@ fn check(current: Nightly) -> io::Result<Option<Nightly>> {
         path: path.to_string(),
         size: offer.exe.size,
         sha256,
-        file: format!(r"update\{name}"),
+        file: Path::new("update").join(name).display().to_string(),
     }
     .download(&|_| {}, &AtomicBool::new(false))?;
     Ok(Some(offer.version))
@@ -265,14 +273,24 @@ fn old(exe: &Path) -> PathBuf {
     exe.with_extension("exe.old")
 }
 
+/// Where breve runs from, as first asked: on Linux `current_exe` follows the file once
+/// [`install`] renames it, and would start the old one again.
+fn exe() -> io::Result<PathBuf> {
+    static EXE: OnceLock<PathBuf> = OnceLock::new();
+    match EXE.get() {
+        Some(exe) => Ok(exe.clone()),
+        None => std::env::current_exe().map(|exe| EXE.get_or_init(|| exe).clone()),
+    }
+}
+
 /// Put `new` where the running exe is. Windows lets a running exe be renamed, not replaced, so
 /// it steps aside first (and is deleted at the next start); on failure it is put back.
 fn install(new: &Path) -> io::Result<()> {
-    let exe = std::env::current_exe()?;
+    let exe = exe()?;
     let old = old(&exe);
     fs::remove_file(&old).missing_ok()?;
     fs::rename(&exe, &old)?;
-    if let Err(err) = fs::copy(new, &exe) {
+    if let Err(err) = fs::copy(new, &exe).and_then(|_| runnable(&exe)) {
         // A failed copy can leave part of the new exe behind, which the rename back can't replace.
         fs::remove_file(&exe).missing_ok().log_err();
         fs::rename(&old, &exe).log_err();
@@ -282,9 +300,19 @@ fn install(new: &Path) -> io::Result<()> {
     Ok(())
 }
 
+#[cfg(unix)]
+fn runnable(exe: &Path) -> io::Result<()> {
+    fs::set_permissions(exe, fs::Permissions::from_mode(0o755))
+}
+
+#[cfg(windows)]
+fn runnable(_exe: &Path) -> io::Result<()> {
+    Ok(())
+}
+
 /// Start the exe now in place, with this one's arguments, to take over once this one exits.
 fn relaunch() -> io::Result<()> {
-    Command::new(std::env::current_exe()?)
+    Command::new(exe()?)
         .args(std::env::args_os().skip(1))
         .env(config::REPLACES, std::process::id().to_string())
         .spawn()

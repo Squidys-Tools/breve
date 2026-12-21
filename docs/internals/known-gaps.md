@@ -4,13 +4,14 @@ Keep this honest: remove a gap you close, add one you find and leave.
 
 - **Linux.** On X11 (GNOME through XWayland, X sessions) the island hangs from the very top of the first
   display, where GNOME's top bar also is (GPUI's X11 displays have no work area), and has no glass and no
-  clipboard history; it is tested under Xvfb with Openbox only, not GNOME. Everywhere there is no jiggle, since Wayland shows no app a drag outside its own windows. The notch also reveals over a fullscreen
-  app. The notch's right-click menu opens under the notch rather than at the pointer. The tray icon's native
+  clipboard history; it is tested under Xvfb with Openbox only, not GNOME. Everywhere there is no jiggle, since Wayland shows no app a drag outside its own windows. The notch
+  still reveals over a fullscreen app on KDE, and on GNOME unless the app is an X11 one; elsewhere a focused
+  fullscreen app keeps it away on every display, not only its own. The notch's right-click menu opens under the notch rather than at the pointer. The tray icon's native
   menu leaves out the kits' lines. A file dragged off the ledge stays on it, since Wayland never says whether
   the target took it. Floating windows (the stash, the player) open where they are made and can't be moved yet.
   The settings page offers only what works there (`Setting::is_available`); each port turns its own setting back
-  on. Now Playing has no level bars. Not there yet: the share sheet, Escape folding the open notch, Quick convert
-  and Send to (no file manager offers a selection or menu every desktop shares), and checking for updates. The
+  on. Not there yet: the share sheet, Escape folding the open notch, Quick convert
+  and Send to (no file manager offers a selection or menu every desktop shares), and a package (a nightly is a bare binary that updates itself). The
   Notifications kit lists only what arrived while it was on, and hears ids only from the notification server that
   was running when it started (a server started later is heard as nothing); there is no Do not disturb, so a
   notification passes through the notch while the server keeps quiet. Stay Awake keeps the screen on only where
@@ -30,8 +31,9 @@ Keep this honest: remove a gap you close, add one you find and leave.
   after a restart (and app icons already cached keep their old look). The emoji picker copies rather than types, and shows emoji in
   colour only where Noto Color Emoji is installed.
   The volume HUD needs `pactl`
-  (PulseAudio's or PipeWire's) and also shows changes made by other apps; there is no lock-key or
-  brightness HUD. Battery, power-saver and Bluetooth glances are tested against stand-in UPower,
+  (PulseAudio's or PipeWire's) and also shows changes made by other apps; there is no lock-key
+  HUD. The brightness HUD follows the kernel's backlight, so not an external monitor's, and hasn't been run on a
+  machine with one. Battery, power-saver and Bluetooth glances are tested against stand-in UPower,
   power-profiles-daemon and BlueZ services, not real hardware.
 - **Lock screen** (Linux, `breve --lock`). Compositors with `ext-session-lock-v1` only (Sway, Hyprland, niri,
   river, labwc, COSMIC); not GNOME or KDE. Tested live on a headless Sway with one and two outputs, one of them

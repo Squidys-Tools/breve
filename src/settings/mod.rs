@@ -91,13 +91,12 @@ impl Setting {
             | Setting::Autostart
             | Setting::Clipboard
             | Setting::VolumeHud
-            | Setting::Glance => true,
+            | Setting::Glance
+            | Setting::Updates => true,
             Setting::LockScreen => cfg!(target_os = "linux"),
-            Setting::LiveGlass
-            | Setting::SendTo
-            | Setting::LockHud
-            | Setting::Updates
-            | Setting::QuickConvert => cfg!(windows),
+            Setting::LiveGlass | Setting::SendTo | Setting::LockHud | Setting::QuickConvert => {
+                cfg!(windows)
+            }
         }
     }
 

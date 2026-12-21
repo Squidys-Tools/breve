@@ -107,12 +107,20 @@ jobs:
   # The Linux port's gate: the workspace builds and its tests pass on Linux. fmt and
   # check-structure run on Windows alone. Uploads the binary as the Windows job does its exe.
   linux:
-    runs-on: ubuntu-latest
+    # Not latest: the nightly links this runner's glibc, and runs on nothing older.
+    runs-on: ubuntu-24.04
     env:
       # rust-toolchain.toml names the Windows GNU channel, which rustup refuses on Linux.
       RUSTUP_TOOLCHAIN: stable
+      # As the Windows job: the lean profile for a nightly only.
+      PROFILE: ${{ inputs.version != '' && 'dist' || 'release' }}
     steps:
       - uses: actions/checkout@v4
+      - name: Stamp the release version
+        if: inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+        run: echo "BREVE_RELEASE_VERSION=$VERSION" >> "$GITHUB_ENV"
       # What GPUI's Wayland and X11 backends and its font loading link against, and for the glass
       # crate's tests a GPU (llvmpipe, software Vulkan) and an X server (Xvfb) to read.
       - run: sudo apt-get update && sudo apt-get install -y libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev libfontconfig-dev libfreetype-dev libpam0g-dev mesa-vulkan-drivers xvfb
@@ -122,12 +130,12 @@ jobs:
       - run: xvfb-run -a cargo test --workspace --locked
         env:
           BREVE_LIVE_TESTS: 1
-      - run: cargo build --release --locked
+      - run: cargo build --profile ${{ env.PROFILE }} --locked
         if: github.event_name != 'pull_request'
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'pull_request'
         with:
           name: breve-linux-x86_64
-          path: target/release/breve
+          path: target/${{ env.PROFILE }}/breve
           if-no-files-found: error
           retention-days: 30
