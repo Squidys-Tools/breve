@@ -100,8 +100,8 @@ mod probe {
 
     use super::*;
 
-    const CHUNK: usize = 16 * 1024;
-    const CHUNKS: usize = 40;
+    const CHUNK: usize = 64 * 1024;
+    const CHUNKS: usize = 150;
     static SENT: AtomicUsize = AtomicUsize::new(0);
 
     fn serve() -> u16 {
@@ -135,7 +135,7 @@ mod probe {
                         }
                         stream.flush().ok();
                         SENT.fetch_add(CHUNK, Ordering::Relaxed);
-                        std::thread::sleep(Duration::from_millis(250));
+                        std::thread::sleep(Duration::from_millis(100));
                     }
                 });
             }
@@ -193,12 +193,12 @@ mod probe {
             return format!("[{tag}] could not start");
         };
         let mut samples = Vec::new();
-        for _ in 0..30 {
+        for _ in 0..36 {
             std::thread::sleep(Duration::from_millis(500));
             let Some(file) = std::fs::read_dir(&dir).ok().and_then(|d| {
                 d.flatten()
                     .map(|e| e.file_name().to_string_lossy().into_owned())
-                    .find(|n| n.ends_with(".crdownload"))
+                    .find(|n| n.ends_with(".crdownload") || n.ends_with(".part"))
             }) else {
                 continue;
             };
@@ -256,7 +256,8 @@ mod probe {
                     .collect()
             })
             .unwrap_or_default();
-        let raw: Vec<String> = raw.into_iter().take(60).collect();
+        let raw: Vec<String> = raw.into_iter().take(12).collect();
+        let samples: Vec<String> = samples.into_iter().step_by(3).collect();
         format!(
             "[{tag}] files {files:?}; samples {samples:?}; old way {old:?}; new way {reports:?}; raw {raw:?}"
         )
