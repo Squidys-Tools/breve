@@ -95,33 +95,35 @@ mod probe {
     use std::time::Duration;
 
     use super::*;
-    use model::browser_download::Change;
 
-    /// Temporary: a browser-like download that keeps its file open and grows for 5 s.
-    #[test]
-    fn probe_growing_download() {
-        let dir = std::env::temp_dir().join(format!("breve-probe-{}", std::process::id()));
+    /// Temporary: a browser-like download that keeps its file open and grows, sized the old way
+    /// (only on folder changes) and the new way.
+    fn run(tag: &str, chunk: usize, every: Duration, count: usize) -> String {
+        let dir = std::env::temp_dir().join(format!("breve-probe-{tag}-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let (events, heard) = async_channel::unbounded();
         watch_in(dir.clone(), events);
-        let raw = Arc::new(Mutex::new((0u32, 0u64)));
-        let seen = raw.clone();
+        let old = Arc::new(Mutex::new((0u32, Vec::new())));
+        let seen = old.clone();
         let at = dir.clone();
+        let mut downloads = Downloads::default();
         folder::watch(dir.clone(), move |change| {
-            if let Change::Modified(name) = change {
-                let len = std::fs::metadata(at.join(name)).map_or(0, |m| m.len());
-                let mut seen = seen.lock().unwrap();
-                seen.0 += 1;
-                seen.1 = seen.1.max(len);
+            let modified = matches!(change, model::browser_download::Change::Modified(_));
+            let mut seen = seen.lock().unwrap();
+            seen.0 += u32::from(modified);
+            if let Some(Update::Running { partial, .. }) = downloads.change(change, Instant::now())
+            {
+                seen.1
+                    .push(std::fs::metadata(at.join(partial)).map_or(0, |m| m.len()));
             }
         });
         std::thread::sleep(Duration::from_millis(300));
         let path = dir.join("big.iso.crdownload");
         let mut file = std::fs::File::create(&path).unwrap();
         file.write_all(&[1; 2048]).unwrap();
-        for _ in 0..25 {
-            std::thread::sleep(Duration::from_millis(200));
-            file.write_all(&[1; 64 * 1024]).unwrap();
+        for _ in 0..count {
+            std::thread::sleep(every);
+            file.write_all(&vec![1; chunk]).unwrap();
         }
         std::thread::sleep(Duration::from_millis(2500));
         let total = file.metadata().unwrap().len();
@@ -131,15 +133,19 @@ mod probe {
                 reports.push(bytes);
             }
         }
-        let (modified, last_on_change) = *raw.lock().unwrap();
-        let info = format!(
-            "PROBE {}: file {total} B; folder reported {modified} size changes, the last at \
-             {last_on_change} B; glance reported {reports:?}",
-            std::env::consts::OS
-        );
+        let (modified, old) = old.lock().unwrap().clone();
         drop(file);
         std::fs::remove_dir_all(&dir).ok();
-        assert_eq!(reports.last(), Some(&total), "{info}");
-        panic!("{info}");
+        format!(
+            "[{tag}] file {total} B; {modified} size changes from the folder; old way showed \
+             {old:?}; new way showed {reports:?}"
+        )
+    }
+
+    #[test]
+    fn probe_growing_download() {
+        let fast = run("fast", 64 * 1024, Duration::from_millis(200), 25);
+        let slow = run("slow", 8 * 1024, Duration::from_millis(250), 32);
+        panic!("PROBE {}: {fast} || {slow}", std::env::consts::OS);
     }
 }
