@@ -310,7 +310,7 @@ mod tests {
         }
         assert_eq!(Style::Seamless.margin(size), 0);
         let ring = draw(&screen, (100.0, 100.0), 2.0, Style::Ring, size);
-        let spill = pixel(&ring, 50, size + 4);
+        let spill = pixel(&ring, 50, size + 1);
         assert!(
             spill[3] == 255 && spill[0] < 255 && spill[0] > 220,
             "Ring's glass spills past its line under a faint haze, {spill:?}"

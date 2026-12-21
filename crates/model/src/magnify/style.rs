@@ -265,10 +265,10 @@ impl Style {
             },
             Style::Ring => Glass {
                 edge: Edge::Ring {
-                    from: 0.86,
-                    to: 1.02,
-                    lift: 0.055,
-                    spill: 0.18,
+                    from: 0.88,
+                    to: 1.0,
+                    lift: 0.03,
+                    spill: 0.15,
                 },
                 fringe: 0.0,
                 blend: 2,
@@ -277,7 +277,7 @@ impl Style {
                 rim: 0.0,
                 glint: 0.0,
                 gleam: 0.06,
-                haze: 0.07,
+                haze: 0.09,
                 shadow: Shadow {
                     darkness: 0.0,
                     drop: 0.0,
@@ -332,7 +332,7 @@ impl Style {
         let rim = (1.0 - (spot.inside / 1.5).clamp(0.0, 1.0)) * glass.rim;
         toward(color, 255.0, glint + rim);
         // A soft haze over the glass past its line, as if it shaded what it doesn't bend.
-        let past = (-spot.inside / (self.spill() * spot.radius).max(1.0) - 0.35) / 0.4;
+        let past = (-spot.inside / (self.spill() * spot.radius).max(1.0) - 0.2) / 0.17;
         toward(color, 0.0, glass.haze * (-past * past).exp());
         // A thin light line just inside the edge.
         let gleam = (spot.inside / line_width(spot.radius) - 1.3) / 0.6;
@@ -418,7 +418,7 @@ mod tests {
             "to meet the screen at the line"
         );
         assert!(
-            reach(105.0) > 108.0,
+            reach(105.0) > 107.0,
             "past it the glass shows a little further out"
         );
         let edge = radius * (1.0 + Style::Ring.spill());
