@@ -1,6 +1,6 @@
 # Breve
 
-A free, open-source take on [Droppy](https://getdroppy.app) for Windows: a glass notch at the top of the screen
+A free, open-source take on [Droppy](https://getdroppy.app) for Windows, and now Linux: a glass notch at the top of the screen
 that holds your files, shows what is playing and keeps your clipboard. Native Rust on
 [GPUI](https://crates.io/crates/gpui), with real acrylic glass, no webview and no background polling. It was
 first called topsy: an install of that moves itself, its settings and its state over on the first launch of
@@ -52,6 +52,21 @@ newer nightly is downloaded, the notch says so and *Restart to update* installs 
 ([Updates](./docs/user/settings.md#updates)). The settings window shows which build you run.
 [CI, the artifact and nightlies](./docs/operations/ci.md) explains how to build one for any branch.
 
+### Linux
+
+The Linux build is new: it has only been tested on simulated desktops, so expect rough edges and please report
+them. It works best on compositors with `wlr-layer-shell`, such as Sway and Hyprland; KDE has fewer of the
+glass effects, and GNOME runs it through XWayland.
+
+1. Download `breve-linux-x86_64` from the newest **Nightly** on the
+   [releases page](https://github.com/Squidys-Tools/breve/releases) into a folder of your own, such as
+   `~/.local/bin`, so it can update itself.
+2. Run `chmod +x breve-linux-x86_64`, then start it. It needs a Vulkan driver, and `curl` for updates.
+3. Turn on *Start at login* in its settings to keep it running.
+
+It is built on Ubuntu 24.04, so an older distribution may refuse to run it.
+[Known gaps](./docs/internals/known-gaps.md) lists what the Windows version has that Linux doesn't yet.
+
 ## Build from source
 
 Breve builds with the GNU Rust toolchain (pinned in `rust-toolchain.toml`), a MinGW-w64 `gcc` on `PATH`, and
@@ -61,7 +76,8 @@ Breve builds with the GNU Rust toolchain (pinned in `rust-toolchain.toml`), a Mi
 cargo run --release
 ```
 
-[Building](./docs/operations/building.md) has the details.
+On Linux, it's the stable toolchain and a few system libraries. [Building](./docs/operations/building.md) has the
+details for both.
 
 ## Documentation
 

@@ -41,6 +41,9 @@ session it shows an idle card of the same size, so the open notch doesn't jump w
   pointer's offset from where the window was when it started, so the window must already be in place: it is not
   sprung in, and the post is queued after the move its render asked for. The loop pumps messages, so it is
   posted, never sent from a handler.
+- **On Linux** the level is a `parec` recording of the default output's monitor (`src/linux/meter.rs`). The meter is
+  reopened every second, so the meters share one recording, which ends with the last of them; a change of output
+  is the sound server's to follow.
 - **Cost on screen.** It may stay up all day, so it redraws less than the notch: the level bars move only while
   the pointer is over it (and its hover is checked against the real pointer each frame, so a lost "leave" can't
   keep the meter open); Mini has no clock and books nothing while a song plays; Player and Expanded redraw once

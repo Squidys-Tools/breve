@@ -2,7 +2,7 @@ name: nightly
 
 # Publishes main as an unsigned nightly prerelease, v<next patch>-nightly.<UTC date>.<run>, with
 # breve-setup.exe (what people download), breve-portable.exe (the bare app, which a nightly updates
-# itself to) and their SHA256SUMS. Scheduled runs publish only when main has moved since the last
+# itself to), breve-linux-x86_64 (both of those on Linux) and their SHA256SUMS. Scheduled runs publish only when main has moved since the last
 # nightly. Run by hand (`gh workflow run nightly.yml`) to publish main now. Set the repository
 # variable PAUSE_NIGHTLY to true to stop scheduled runs.
 
@@ -83,6 +83,11 @@ jobs:
           name: breve-windows-gnu
           path: dist
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: breve-linux-x86_64
+          path: dist
+
       - shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -92,16 +97,20 @@ jobs:
           set -euo pipefail
           cd dist
           mv breve.exe breve-portable.exe
-          sha256sum breve-setup.exe breve-portable.exe > SHA256SUMS
+          mv breve breve-linux-x86_64
+          sha256sum breve-setup.exe breve-portable.exe breve-linux-x86_64 > SHA256SUMS
           notes="Nightly build of \`main\` at ${GITHUB_SHA::12}. It may be broken.
 
           To install, download \`breve-setup.exe\` and run it: it installs Breve for you and starts
           it, with nothing to answer and no admin rights. Breve is not code-signed, so Windows
           SmartScreen warns the first time: choose **More info**, then **Run anyway**. A nightly
-          updates itself; one from before the updater is updated by quitting it and running this setup."
+          updates itself; one from before the updater is updated by quitting it and running this setup.
+
+          On Linux, download \`breve-linux-x86_64\`, make it executable with \`chmod +x\` and run it. It is
+          new, and has only been tested on simulated desktops."
           start_tag=()
           if [[ -n $PREVIOUS_TAG ]]; then start_tag=(--notes-start-tag "$PREVIOUS_TAG"); fi
-          gh release create "v$VERSION" breve-setup.exe breve-portable.exe SHA256SUMS \
+          gh release create "v$VERSION" breve-setup.exe breve-portable.exe breve-linux-x86_64 SHA256SUMS \
             -R "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "Breve Nightly $VERSION (${GITHUB_SHA::12})" \

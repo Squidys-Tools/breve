@@ -29,6 +29,7 @@ the pointer is over it, so a player left on screen costs next to nothing.
 
 ## Good to know
 
+- On Linux the level bars need `parec` (it comes with `pactl`), which shows up as an app recording while they move.
 - The level bars follow the default output device, so they move with everything playing, not only the session
   shown. A player routed to another output (per-app output in Sound settings) shows resting bars.
 - The player shows the app Windows picks, as the volume flyout does. When another app is playing or paused
