@@ -94,9 +94,11 @@ Some kits reach beyond the Kits page while they are on:
 
 ## Good to know
 
-- **Cleaner** only looks inside known cache folders and never uninstalls apps or touches documents. Folders in
-  use are skipped file by file; those it could not move are counted, not retried. On Linux it follows the
-  FreeDesktop Trash, so a file cleaned from `~/.cache` can be restored from your file manager.
+- **Cleaner** only looks inside known cache folders and never uninstalls apps or touches documents. A big
+  cache can take a while to scan: the card counts what it has looked at, and **Stop** ends the scan. If a
+  folder is too big for the Recycle Bin, Windows asks before deleting it for good. Folders in use are skipped
+  file by file; those it could not move are counted, not retried. On Linux it follows the FreeDesktop Trash, so a
+  file cleaned from `~/.cache` can be restored from your file manager.
 - **Spotless** stops keys, not the mouse. On Windows it holds the keyboard for at most the chosen time plus a
   couple of seconds, even if Breve stops responding; Ctrl+Alt+Delete still works. On Linux (Wayland) the black
   screen takes the keyboard from every app, but a compositor's own shortcuts, such as switching to another

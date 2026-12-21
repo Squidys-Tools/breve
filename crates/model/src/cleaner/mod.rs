@@ -139,6 +139,29 @@ impl Report {
     }
 }
 
+/// A running scan's line: how many files and folders it has looked at, and what they hold.
+pub fn progress(entries: u64, bytes: u64) -> String {
+    let size = crate::transform::size(bytes);
+    match entries {
+        0 => "Nothing is moved yet".to_owned(),
+        1 => format!("1 item, {size} so far"),
+        entries => format!("{} items, {size} so far", grouped(entries)),
+    }
+}
+
+/// `number` with a comma between each group of three digits.
+fn grouped(number: u64) -> String {
+    let digits = number.to_string();
+    let mut grouped = String::new();
+    for (at, digit) in digits.chars().enumerate() {
+        if at > 0 && (digits.len() - at).is_multiple_of(3) {
+            grouped.push(',');
+        }
+        grouped.push(digit);
+    }
+    grouped
+}
+
 /// How a clean-up went: what left, and how many places refused (a file in use, a trash that
 /// can't be reached).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -192,6 +215,17 @@ mod tests {
         assert!(report.is_chosen(Category::Caches));
         assert!(!report.is_chosen(Category::Browsers));
         assert_eq!(report.chosen_bytes(), 1_000);
+    }
+
+    #[test]
+    fn a_running_scan_counts_what_it_has_looked_at() {
+        assert_eq!(progress(0, 0), "Nothing is moved yet");
+        assert_eq!(progress(1, 300), "1 item, 300 bytes so far");
+        assert_eq!(progress(999, 4_000), "999 items, 4 KB so far");
+        assert_eq!(
+            progress(1_234_567, 2_500_000_000),
+            "1,234,567 items, 2.5 GB so far"
+        );
     }
 
     #[test]

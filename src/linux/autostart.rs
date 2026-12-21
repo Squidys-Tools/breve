@@ -9,6 +9,8 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+
+pub use model::command_line::{command_for, exe_in};
 use std::sync::Mutex;
 
 /// One read-modify-write of a key's file at a time.
@@ -125,20 +127,6 @@ fn started_exe() -> Option<PathBuf> {
     Some(exe_in(exec))
 }
 
-/// The `Exec` line's command: the exe, quoted so a path with spaces works.
-pub fn command_for(exe: &Path) -> String {
-    format!("\"{}\"", exe.display())
-}
-
-/// The exe path inside a command line (quoted, or the whole string if it isn't).
-pub fn exe_in(command: &str) -> PathBuf {
-    let command = command.trim();
-    match command.strip_prefix('"') {
-        Some(rest) => PathBuf::from(rest.split('"').next().unwrap_or(rest)),
-        None => PathBuf::from(command),
-    }
-}
-
 pub fn is_enabled() -> bool {
     started_exe().is_some()
 }
@@ -231,14 +219,5 @@ mod tests {
     fn a_key_is_a_file_in_the_config_folder() {
         let file = file_of(r"Software\breve\Droplets").unwrap();
         assert!(file.ends_with("breve/Droplets/settings.json"));
-    }
-
-    #[test]
-    fn command_is_quoted_and_parses_back() {
-        let exe = Path::new("/opt/my apps/breve");
-        let command = command_for(exe);
-        assert_eq!(command, "\"/opt/my apps/breve\"");
-        assert_eq!(exe_in(&command), exe);
-        assert_eq!(exe_in("/usr/bin/breve"), Path::new("/usr/bin/breve"));
     }
 }

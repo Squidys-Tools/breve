@@ -87,6 +87,7 @@ pub struct Calculator {
 }
 
 impl Calculator {
+    #[cfg(test)]
     pub fn new(options: Options) -> Calculator {
         Calculator::with_rates(options, None)
     }

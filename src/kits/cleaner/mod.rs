@@ -5,28 +5,30 @@
 
 mod scan;
 
+use std::sync::Arc;
 use std::thread;
+use std::time::Duration;
 
-use gpui::{
-    AnyElement, ClickEvent, Context, Div, FontWeight, MouseButton, Stateful, div, prelude::*, px,
-    rgb, rgba,
-};
+use gpui::{AnyElement, Context, Div, FontWeight, Stateful, div, prelude::*, px, rgb, rgba};
 
-use super::{Card, Kit, keep_press};
+use super::{Card, Kit, pressable};
 use crate::icons::{self, Icon};
 use crate::log::LogErr;
 use crate::{Island, log};
-use model::cleaner::{Category, Outcome, Report};
+use model::cleaner::{Category, Outcome, Report, progress};
 use model::transform::size;
+use scan::Tally;
 
 const WIDTH: f32 = 300.0;
 const ACCENT: u32 = 0x64d2ff;
 const DIM: u32 = 0xffffff80;
 const FAINT: u32 = 0xffffff14;
+/// How often a running scan's count is redrawn.
+const TICK: Duration = Duration::from_millis(250);
 
 enum Stage {
     Idle,
-    Scanning,
+    Scanning(Arc<Tally>),
     Ready(Report),
     Cleaning,
     Done(Outcome),
@@ -50,13 +52,18 @@ impl Default for State {
 #[derive(Clone, Copy)]
 enum Press {
     Scan,
+    Stop,
     Toggle(Category),
     Clean,
 }
 
 impl Kit for State {
-    /// Whatever it was doing is dropped; a thread still moving files finishes them unseen.
+    /// Whatever it was doing is dropped: a scan stops, a thread still moving files finishes them
+    /// unseen.
     fn switched_off(&mut self, _cx: &mut Context<Island>) {
+        if let Stage::Scanning(tally) = &self.stage {
+            tally.stop();
+        }
         self.generation += 1;
         self.stage = Stage::Idle;
     }
@@ -70,6 +77,11 @@ impl State {
     fn press(&mut self, press: Press, cx: &mut Context<Island>) {
         match (press, &mut self.stage) {
             (Press::Scan, Stage::Idle | Stage::Ready(_) | Stage::Done(_)) => self.scan(cx),
+            (Press::Stop, Stage::Scanning(tally)) => {
+                tally.stop();
+                self.generation += 1;
+                self.stage = Stage::Idle;
+            }
             (Press::Toggle(category), Stage::Ready(report)) => report.toggle(category),
             (Press::Clean, Stage::Ready(report)) => {
                 let places = report.chosen_places();
@@ -77,20 +89,25 @@ impl State {
                     self.clean(places, cx);
                 }
             }
-            (Press::Scan | Press::Toggle(_) | Press::Clean, _) => {}
+            (Press::Scan | Press::Stop | Press::Toggle(_) | Press::Clean, _) => {}
         }
         cx.notify();
     }
 
     fn scan(&mut self, cx: &mut Context<Island>) {
+        let tally = Arc::new(Tally::default());
+        let counted = tally.clone();
         self.work(
-            Stage::Scanning,
+            Stage::Scanning(tally),
             "breve-cleaner-scan",
             cx,
-            scan::scan,
-            |report| {
-                log(&format!("cleaner found {} bytes", report.chosen_bytes()));
-                Stage::Ready(report)
+            move || scan::scan(&counted),
+            |report| match report {
+                Some(report) => {
+                    log(&format!("cleaner found {} bytes", report.chosen_bytes()));
+                    Stage::Ready(report)
+                }
+                None => Stage::Idle,
             },
         );
     }
@@ -111,7 +128,8 @@ impl State {
         );
     }
 
-    /// Show `stage` while `job` runs on a thread, then `finish` what it made.
+    /// Show `stage` while `job` runs on a thread, then `finish` what it made. A scan's count is
+    /// redrawn as it grows; a thread that dies without an answer leaves the card where it started.
     fn work<T: Send + 'static>(
         &mut self,
         stage: Stage,
@@ -132,13 +150,36 @@ impl State {
         }
         self.stage = stage;
         cx.spawn(async move |this, cx| {
-            let Ok(made) = receiver.recv().await else {
-                return;
-            };
+            let mut shown = None;
+            while receiver.is_empty() && !receiver.is_closed() {
+                cx.background_executor().timer(TICK).await;
+                let mut current = false;
+                let updated = this.update(cx, |island, cx| {
+                    island.update_kit(cx, |cleaner: &mut State, visible, cx| {
+                        current = cleaner.generation == generation;
+                        if current
+                            && let Stage::Scanning(tally) = &cleaner.stage
+                            && visible
+                            && shown != Some(tally.so_far())
+                        {
+                            shown = Some(tally.so_far());
+                            cx.notify();
+                        }
+                        None
+                    });
+                });
+                if updated.is_err() || !current {
+                    return;
+                }
+            }
+            let made = receiver.try_recv().ok();
             this.update(cx, |island, cx| {
                 island.update_kit(cx, |cleaner: &mut State, visible, cx| {
                     if cleaner.generation == generation {
-                        cleaner.stage = finish(made);
+                        cleaner.stage = match made {
+                            Some(made) => finish(made),
+                            None => Stage::Idle,
+                        };
                         if visible {
                             cx.notify();
                         }
@@ -165,7 +206,15 @@ impl Card for State {
                 Some(("Scan", Press::Scan)),
                 cx,
             ),
-            Stage::Scanning => intro("Looking…", "Nothing is moved yet", None, cx),
+            Stage::Scanning(tally) => {
+                let (entries, bytes) = tally.so_far();
+                intro(
+                    "Looking…",
+                    &progress(entries, bytes),
+                    Some(("Stop", Press::Stop)),
+                    cx,
+                )
+            }
             Stage::Ready(report) if report.is_empty() => intro(
                 "Nothing to clean",
                 "No caches or temporary files worth moving",
@@ -310,7 +359,7 @@ fn row(category: Category, report: &Report, cx: &mut Context<Island>) -> Statefu
                 .whitespace_nowrap()
                 .child(size(report.bytes(category))),
         );
-    pressable(line, Press::Toggle(category), cx)
+    pressable(line, Press::Toggle(category), cx, State::press)
 }
 
 fn done(outcome: &Outcome, cx: &mut Context<Island>) -> Div {
@@ -347,24 +396,8 @@ fn pill(
         .whitespace_nowrap()
         .child(label);
     if enabled {
-        pressable(base, press, cx)
+        pressable(base, press, cx, State::press)
     } else {
         base.opacity(0.3)
     }
-}
-
-/// Make `element` a button for `press`. The press stays inside the card: the island under it
-/// neither starts a drag nor opens.
-fn pressable(element: Stateful<Div>, press: Press, cx: &mut Context<Island>) -> Stateful<Div> {
-    element
-        .cursor_pointer()
-        .hover(|style| style.opacity(0.8))
-        .on_mouse_down(MouseButton::Left, cx.listener(keep_press))
-        .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-            cx.stop_propagation();
-            this.update_kit(cx, |cleaner: &mut State, _, cx| {
-                cleaner.press(press, cx);
-                None
-            });
-        }))
 }

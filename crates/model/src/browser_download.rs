@@ -7,7 +7,8 @@
 //! download only if its final name is there with something in it, which the caller looks up.
 //!
 //! The folder's changes don't say when a partial grows: Windows reports a file's new size only
-//! when the browser flushes or closes it, so the caller sizes the running ones [`Downloads::due`].
+//! when a handle on it closes, and the browser keeps its own open, so the caller sizes the running
+//! ones [`Downloads::due`].
 //! One that stopped growing for a [`STALL`] (paused or failed) is left until the folder next
 //! reports a change to it, so a partial the browser left behind costs nothing.
 
@@ -18,7 +19,7 @@ use crate::glance::STALL;
 
 const PARTIAL: [&str; 4] = [".crdownload", ".part", ".partial", ".opdownload"];
 /// How often a growing download is sized and reported.
-pub const PROGRESS: Duration = Duration::from_secs(1);
+pub const PROGRESS: Duration = Duration::from_millis(250);
 
 /// A change in the folder, by file name.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -248,7 +249,7 @@ mod tests {
     }
 
     #[test]
-    fn growth_is_reported_once_a_second_and_a_running_one_is_picked_up() {
+    fn growth_is_reported_once_a_progress_and_a_running_one_is_picked_up() {
         let t = Instant::now();
         let mut d = Downloads::default();
         let grew = || Change::Modified(s("big.iso.part"));
@@ -264,7 +265,7 @@ mod tests {
     }
 
     #[test]
-    fn a_running_one_is_sized_each_second_without_changes_and_reported_only_when_it_grew() {
+    fn a_running_one_is_sized_each_progress_without_changes_and_reported_only_when_it_grew() {
         let t = Instant::now();
         let mut d = Downloads::default();
         assert!(d.is_idle(t));

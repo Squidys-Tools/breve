@@ -6,22 +6,13 @@ use std::io::{self, BufRead, BufReader, Read};
 use std::process::{Child, Command, Stdio};
 
 use crate::log::LogErr;
+pub use model::http::{Head, Response, Streamed};
 
 /// Seconds to connect, and for a whole small request.
 const CONNECT_SECONDS: &str = "5";
 const GET_SECONDS: &str = "15";
 /// A large download gives up after this many seconds without a byte.
 const STALL_SECONDS: &str = "30";
-
-pub enum Response {
-    Body(Vec<u8>),
-    /// A 3xx, with its `Location`.
-    Redirect(String),
-    /// The site answered, with nothing for us.
-    Missing,
-    /// It couldn't be reached, or was busy.
-    Failed,
-}
 
 /// GET `https://{host}{path}`, keeping at most the first `limit` bytes of the body.
 pub fn get(host: &str, path: &str, limit: usize) -> Response {
@@ -52,20 +43,6 @@ pub fn get(host: &str, path: &str, limit: usize) -> Response {
         }
         Some(_) | None => Response::Failed,
     }
-}
-
-/// The answer to a streamed GET, before its body.
-pub struct Head {
-    pub status: u32,
-    /// `Content-Range`, on a 206.
-    pub range: Option<String>,
-}
-
-pub enum Streamed {
-    /// A 3xx, with its `Location`, unfollowed.
-    Redirect(String),
-    /// Anything else: `head` saw it and `body` had all of the body it accepted.
-    Done,
 }
 
 /// GET `https://{host}{path}` from byte `from` on (a `Range` request when it isn't 0), for files

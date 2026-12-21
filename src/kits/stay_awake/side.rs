@@ -8,9 +8,10 @@ use gpui::{
     AnyElement, Context, Div, FontWeight, ScrollEvent, Stateful, div, prelude::*, px, rgb, rgba,
 };
 
-use super::{GREEN, ORANGE, Press, State, WHITE, frames, pressable};
+use super::{GREEN, ORANGE, Press, State, WHITE, frames};
 use crate::Island;
 use crate::icons::{self, Icon};
+use crate::kits::pressable;
 use crate::kits::{CARD, Effect};
 use model::stay_awake::{Awake, Length, TURN, Turning};
 
@@ -67,7 +68,7 @@ pub(super) fn wheel(
             .child(length.label());
         Some(match by {
             0 => row,
-            by => pressable(row, Press::Step(by), cx),
+            by => pressable(row, Press::Step(by), cx, State::press),
         })
     });
     div()
@@ -183,5 +184,5 @@ fn capsule(
         .items_center()
         .justify_center()
         .child(icons::icon(icon, 10.0, rgb(colour)));
-    pressable(button, press, cx)
+    pressable(button, press, cx, State::press)
 }

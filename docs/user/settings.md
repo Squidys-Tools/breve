@@ -59,6 +59,9 @@ the settings page's About, then *Restart to update*. The tray icon's menu has *R
 its own `breve.exe` and starts again; *Start with Windows* keeps working. An update you don't restart into is
 installed the next time Breve starts.
 
+On Linux it is the same, with the download in `~/.local/share/breve/update`; the folder Breve is in has to be
+yours to write to.
+
 Only nightlies update. A build from source or from CI never does.
 
 ## Start and uninstalling

@@ -1,40 +1,29 @@
-//! The launcher's actions panel (Ctrl+K, the footer's Actions, a right-click): what can be
-//! done with the selected entry, drawn in the launcher itself rather than as a Win32 menu, so
-//! it never takes the focus away. It has a search of its own; arrows choose, Enter runs, Esc
-//! or a click outside closes it.
-
-use std::time::Duration;
+//! What the launcher's rows do, and its actions panel (`crate::action_panel`).
 
 use gpui::{
-    Animation, AnimationExt, AnyElement, ClipboardItem, Context, FontWeight, KeyDownEvent,
-    MouseButton, MouseDownEvent, SharedString, Window, div, prelude::*, px, rgba,
+    AnyElement, ClipboardItem, Context, KeyDownEvent, MouseButton, MouseDownEvent, SharedString,
+    Window, prelude::*,
 };
 
 use super::palette::{Palette, now};
 use super::view::{FOOTER, KEYCAP, MUTED, SOFT, keycap};
 use super::{commands, emoji, history, store};
-use crate::clipboard::motion::ease_out;
-use crate::clipboard::view::{DIM, FAINT, TEXT};
+use crate::action_panel::{self, Key, Look};
 use crate::os;
 use model::launcher::actions::{Action, calculator, matching};
 use model::launcher::{Kind, Launch};
-use model::menu::step;
 
-const WIDTH: f32 = 320.0;
-const ROW: f32 = 34.0;
-const PAD: f32 = 6.0;
-/// Darker than the launcher's glass, so the panel lifts off what it covers.
-const FILL: u32 = 0x161618f7;
-/// The panel rises out of the footer's Actions as it opens.
-const OPEN: Duration = Duration::from_millis(160);
-const RISE: f32 = 8.0;
+const LOOK: Look = Look {
+    width: 320.0,
+    footer: FOOTER,
+    radius: 18.0,
+    pills: false,
+    lit: SOFT,
+    title: MUTED,
+    field: KEYCAP,
+};
 
-/// The open panel: whose actions, what its search says, and which row is highlighted.
-pub(super) struct Panel {
-    pub(super) id: String,
-    query: String,
-    highlight: Option<usize>,
-}
+pub(super) type Panel = action_panel::Panel<String>;
 
 impl Palette {
     /// Open the selected row: an app through the shell, a command after the window is gone, a
@@ -165,11 +154,7 @@ impl Palette {
             return;
         };
         self.select(at, cx);
-        self.panel = Some(Panel {
-            id,
-            query: String::new(),
-            highlight: Some(0),
-        });
+        self.panel = Some(Panel::new(id));
         cx.notify();
     }
 
@@ -210,7 +195,7 @@ impl Palette {
     fn panel_actions(&self) -> Option<(usize, Vec<Action>)> {
         let panel = self.panel.as_ref()?;
         let at = self.position(&panel.id)?;
-        Some((at, self.actions_at(at, &panel.query)?))
+        Some((at, self.actions_at(at, panel.query())?))
     }
 
     fn run(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {
@@ -275,8 +260,6 @@ impl Palette {
         let key = &event.keystroke;
         let ctrl = key.modifiers.control;
         let shift = key.modifiers.shift;
-        let command = ctrl || key.modifiers.alt || key.modifiers.platform;
-        let altgr = ctrl && key.modifiers.alt && !key.modifiers.platform;
         let Some((at, listed)) = self.panel_actions() else {
             return self.close_panel(cx);
         };
@@ -292,69 +275,15 @@ impl Palette {
         let Some(panel) = self.panel.as_mut() else {
             return;
         };
-        match key.key.as_str() {
-            "escape" => return self.close_panel(cx),
-            "k" if ctrl => return self.close_panel(cx),
-            "enter" => {
-                if let Some(action) = panel.highlight.and_then(|at| listed.get(at)) {
-                    return self.run(*action, window, cx);
-                }
-                return;
+        match panel.key(key, listed.len()) {
+            Key::Close => self.close_panel(cx),
+            Key::Run(row) => self.run(listed[row], window, cx),
+            Key::Handled => {
+                cx.stop_propagation();
+                cx.notify();
             }
-            "up" | "down" => {
-                let choosable = vec![true; listed.len()];
-                panel.highlight = step(&choosable, panel.highlight, key.key == "down");
-            }
-            "backspace" => {
-                panel.query.pop();
-                panel.highlight = Some(0);
-            }
-            "space" if !command => {
-                panel.query.push(' ');
-                panel.highlight = Some(0);
-            }
-            _ => match key.key_char.as_deref() {
-                Some(typed) if (!command || altgr) && !typed.chars().any(char::is_control) => {
-                    panel.query.push_str(typed);
-                    panel.highlight = Some(0);
-                }
-                _ => return,
-            },
+            Key::Ignored => {}
         }
-        cx.stop_propagation();
-        cx.notify();
-    }
-
-    fn panel_row(
-        &self,
-        at: usize,
-        action: Action,
-        label: SharedString,
-        lit: bool,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let keys = action.keys().iter().map(|label| keycap(label));
-        div()
-            .id(("action", at))
-            .h(px(ROW))
-            .flex_none()
-            .flex()
-            .items_center()
-            .gap(px(8.0))
-            .pl(px(12.0))
-            .pr(px(7.0))
-            .rounded(px(10.0))
-            .when(lit, |row| row.bg(rgba(SOFT)))
-            .child(div().flex_1().line_clamp(1).text_ellipsis().child(label))
-            .child(div().flex().gap(px(3.0)).children(keys))
-            .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
-                if *hovered && let Some(panel) = this.panel.as_mut() {
-                    panel.highlight = Some(at);
-                    cx.notify();
-                }
-            }))
-            .on_click(cx.listener(move |this, _, window, cx| this.run(action, window, cx)))
-            .into_any_element()
     }
 
     /// The panel over the bottom right of the launcher, and a layer behind it that closes it on
@@ -370,87 +299,26 @@ impl Palette {
             }
         };
         let mut rows = Vec::new();
-        for (row, action) in listed.iter().enumerate() {
+        for (row, action) in listed.iter().copied().enumerate() {
             let label = SharedString::from(action.label(quick).to_owned());
-            rows.push(self.panel_row(row, *action, label, panel.highlight == Some(row), cx));
+            let keys = action.keys().iter().map(|label| keycap(label));
+            let element = action_panel::row(row, label, keys, panel.lit(row), &LOOK)
+                .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
+                    if *hovered && let Some(panel) = this.panel.as_mut() {
+                        panel.hover(row);
+                        cx.notify();
+                    }
+                }))
+                .on_click(cx.listener(move |this, _, window, cx| this.run(action, window, cx)));
+            rows.push(element.into_any_element());
         }
-        let empty = listed.is_empty().then(|| {
-            div()
-                .h(px(ROW))
-                .flex()
-                .items_center()
-                .px(px(10.0))
-                .text_color(rgba(DIM))
-                .child("No matching actions")
-        });
-        let search = if panel.query.is_empty() {
-            div().text_color(rgba(FAINT)).child("Search for actions")
-        } else {
-            div().child(format!("{}\u{258f}", panel.query))
-        };
-        let card = div()
-            .id("panel")
-            .absolute()
-            .right(px(12.0))
-            .bottom(px(FOOTER))
-            .w(px(WIDTH))
-            .flex()
-            .flex_col()
-            .p(px(PAD))
-            .rounded(px(18.0))
-            .bg(rgba(FILL))
-            .border_1()
-            .border_color(rgba(0xffffff1f))
-            .shadow_lg()
-            .occlude()
-            .text_size(px(13.0))
-            .text_color(rgba(TEXT))
-            .child(
-                div()
-                    .px(px(12.0))
-                    .py(px(6.0))
-                    .w(px(WIDTH - 2.0 * PAD))
-                    .text_size(px(11.0))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(rgba(MUTED))
-                    .line_clamp(1)
-                    .text_ellipsis()
-                    .child(SharedString::from(title)),
-            )
-            .child(div().flex().flex_col().children(rows).children(empty))
-            .child(
-                div()
-                    .mt(px(6.0))
-                    .h(px(34.0))
-                    .flex()
-                    .items_center()
-                    .px(px(14.0))
-                    .rounded(px(10.0))
-                    .bg(rgba(KEYCAP))
-                    .child(search),
-            );
         let close =
             |this: &mut Palette, _: &MouseDownEvent, _: &mut Window, cx: &mut Context<Palette>| {
                 this.close_panel(cx);
             };
-        Some(
-            div()
-                .id("panel-layer")
-                .absolute()
-                .top_0()
-                .left_0()
-                .size_full()
-                .block_mouse_except_scroll()
-                .on_mouse_down(MouseButton::Left, cx.listener(close))
-                .on_mouse_down(MouseButton::Right, cx.listener(close))
-                .child(
-                    card.with_animation("open", Animation::new(OPEN), |card, t| {
-                        let shown = ease_out(t);
-                        card.bottom(px(FOOTER - RISE * (1.0 - shown)))
-                            .opacity(shown)
-                    }),
-                )
-                .into_any_element(),
-        )
+        let layer = action_panel::layer(&LOOK, title.into(), panel.query(), rows)
+            .on_mouse_down(MouseButton::Left, cx.listener(close))
+            .on_mouse_down(MouseButton::Right, cx.listener(close));
+        Some(layer.into_any_element())
     }
 }

@@ -57,6 +57,7 @@ impl Grid {
         grid
     }
 
+    #[cfg(test)]
     pub fn count(&self) -> usize {
         self.count
     }
