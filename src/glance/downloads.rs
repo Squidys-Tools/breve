@@ -276,6 +276,11 @@ mod probe {
             r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
             port,
         );
-        panic!("PROBE windows: {chrome} || {edge}");
+        let firefox = run(
+            "firefox",
+            r"C:\Program Files\Mozilla Firefox\firefox.exe",
+            port,
+        );
+        panic!("PROBE windows: {chrome} || {edge} || {firefox}");
     }
 }
