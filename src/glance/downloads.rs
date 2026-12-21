@@ -227,6 +227,7 @@ mod probe {
             drain(&heard, &mut stamps, &mut last);
         }
         child.kill().ok();
+        child.wait().ok();
         format!("[{tag}] {}; last {last} B", rate(&stamps))
     }
 
