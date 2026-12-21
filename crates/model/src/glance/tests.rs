@@ -8,19 +8,29 @@ fn downloading(name: &str, bytes: u64) -> Glance {
 }
 
 fn names(a: &Glances) -> Vec<String> {
-    a.shown()
-        .map(|(_, a)| match a {
-            Glance::Downloading { name, .. }
-            | Glance::Downloaded { name, .. }
-            | Glance::Connected { name, .. }
-            | Glance::Disconnected { name, .. }
-            | Glance::Archiving { name, .. }
-            | Glance::ArchiveFailed { name, .. } => name.clone(),
-            Glance::PhaseOver { ended } => format!("{ended:?}"),
-            Glance::Notified { title, .. } => title.clone(),
-            Glance::Countdown { what, .. } => format!("{what:?}"),
-        })
-        .collect()
+    a.shown().map(|(_, a)| name(a)).collect()
+}
+
+fn name(a: &Glance) -> String {
+    match a {
+        Glance::Downloading { name, .. }
+        | Glance::Downloaded { name, .. }
+        | Glance::Connected { name, .. }
+        | Glance::Disconnected { name, .. }
+        | Glance::Archiving { name, .. }
+        | Glance::ArchiveFailed { name, .. } => name.clone(),
+        Glance::PhaseOver { ended } => format!("{ended:?}"),
+        Glance::Notified { title, .. } => title.clone(),
+        Glance::Countdown { what, .. } => format!("{what:?}"),
+        Glance::Ended(was) => format!("{} ended", name(was)),
+    }
+}
+
+fn awake(ends: Option<Instant>) -> Glance {
+    Glance::Countdown {
+        what: Countdown::Awake,
+        ends,
+    }
 }
 
 #[test]
@@ -48,18 +58,79 @@ fn countdowns_follow_what_the_kits_say_runs() {
     );
     assert!(a.sync_countdowns(vec![(timer, focus(ends)), (stay.clone(), awake.clone())], t));
     assert_eq!(names(&a), ["Awake", "Break"]);
-    assert!(a.expire(t + HELD - Duration::from_secs(1)));
+    assert!(a.expire(t + LINGER));
+    assert_eq!(names(&a), ["Awake", "Focus"]);
+
+    let later = t + HELD - Duration::from_secs(1);
+    assert!(!a.expire(later));
     assert_eq!(
         names(&a),
-        ["Awake", "Focus"],
+        ["Focus"],
         "the phase's end passed; only stopping ends a countdown, long after its end"
     );
+    assert!(a.sync_countdowns(vec![(stay, awake)], later));
+    assert!(!a.showing(), "the stay with no end is still tucked away");
+}
 
-    let paused = t + Duration::from_secs(60);
-    assert!(a.sync_countdowns(vec![(stay, awake)], paused));
+#[test]
+fn a_countdown_tucks_away_and_comes_back_for_its_last_moments() {
+    let t = Instant::now();
+    let mut a = Glances::default();
+    let key = Key::Countdown("awake");
+    let ends = t + Duration::from_secs(60);
+    assert!(a.sync_countdowns(vec![(key.clone(), awake(Some(ends)))], t));
     assert_eq!(names(&a), ["Awake"]);
-    assert!(a.sync_countdowns(Vec::new(), paused));
-    assert!(a.is_empty());
+    assert_eq!(a.next_expiry(t), Some(t + GLIMPSE));
+
+    assert!(!a.expire(t + GLIMPSE));
+    assert!(!a.showing());
+    assert_eq!(a.next_expiry(t + GLIMPSE), Some(ends - FINALE));
+    a.expire(ends - FINALE);
+    assert_eq!(names(&a), ["Awake"], "back for its end");
+
+    assert!(a.sync_countdowns(Vec::new(), ends));
+    assert!(!a.showing(), "its end was shown: nothing more");
+    assert_eq!(a.next_expiry(ends), None);
+
+    let short = t + GLIMPSE + FINALE / 2;
+    a.sync_countdowns(vec![(key, awake(Some(short)))], t);
+    a.expire(t + GLIMPSE);
+    assert_eq!(names(&a), ["Awake"], "too short to tuck away");
+}
+
+#[test]
+fn a_countdown_with_no_end_shows_once_it_ends() {
+    let t = Instant::now();
+    let mut a = Glances::default();
+    let key = Key::Countdown("awake");
+    a.sync_countdowns(vec![(key.clone(), awake(None))], t);
+    a.expire(t + GLIMPSE);
+    assert!(!a.showing());
+    assert_eq!(a.next_expiry(t + GLIMPSE), Some(t + HELD));
+
+    let off = t + Duration::from_secs(600);
+    assert!(a.sync_countdowns(Vec::new(), off));
+    assert_eq!(names(&a), ["Awake ended"]);
+    assert_eq!(a.next_expiry(off), Some(off + FINALE));
+    assert!(a.expire(off + FINALE));
+    assert!(!a.showing());
+
+    a.sync_countdowns(vec![(key.clone(), awake(None))], off);
+    a.sync_countdowns(Vec::new(), off + GLIMPSE / 2);
+    assert!(
+        !a.showing(),
+        "stopped while it still showed: nothing more to say"
+    );
+
+    a.sync_countdowns(vec![(key.clone(), awake(None))], off);
+    a.expire(off + GLIMPSE);
+    let timed = awake(Some(off + Duration::from_secs(3600)));
+    a.sync_countdowns(vec![(key, timed)], off + GLIMPSE);
+    assert_eq!(
+        names(&a),
+        ["Awake"],
+        "given an end, it shows again as a new stay"
+    );
 }
 
 #[test]
@@ -81,14 +152,34 @@ fn a_download_stays_while_it_grows_then_lingers() {
         },
         done,
     );
-    assert_eq!(a.next_expiry(), Some(done + LINGER));
-    assert!(!a.expire(done + LINGER - Duration::from_millis(1)));
-    assert!(a.expire(done + LINGER));
-    assert!(a.is_empty());
+    assert_eq!(
+        a.next_expiry(done),
+        Some(done + FINALE),
+        "it had tucked away: its end shows longer"
+    );
+    assert!(!a.expire(done + FINALE - Duration::from_millis(1)));
+    assert!(a.expire(done + FINALE));
+    assert!(!a.showing());
 
+    let quick = done + Duration::from_secs(5);
     a.set(Key::Download(2), downloading("b.zip", 0), done);
+    let finished = Glance::Downloaded {
+        name: "b.zip".into(),
+        path: "b.zip".into(),
+    };
+    a.set(Key::Download(2), finished, quick);
+    assert_eq!(a.next_expiry(quick), Some(quick + LINGER));
+    a.expire(quick + LINGER);
+
+    a.set(Key::Download(3), downloading("c.zip", 0), done);
     assert!(!a.expire(done + STALL - Duration::from_millis(1)));
+    assert!(!a.showing());
     assert!(a.expire(done + STALL));
+    assert_eq!(
+        names(&a),
+        ["c.zip ended"],
+        "it stopped growing while tucked away"
+    );
 }
 
 #[test]
@@ -113,7 +204,7 @@ fn newest_first_two_at_a_time_and_growth_keeps_its_place() {
     );
     assert_eq!(names(&a), ["one", "three"]);
 
-    a.remove(&Key::Download(3));
+    a.remove(&Key::Download(3), t);
     assert_eq!(names(&a), ["one", "two"]);
 }
 
@@ -136,7 +227,7 @@ fn a_device_counts_once_opens_with_its_card_and_a_repeat_keeps_it() {
     let key = Key::Device("{c0}".into());
     a.set(key.clone(), connected(None), t);
     assert!(a.card().is_some());
-    assert_eq!(a.next_expiry(), Some(t + CARD));
+    assert_eq!(a.next_expiry(t), Some(t + CARD));
     let later = t + Duration::from_secs(2);
     a.set(key.clone(), connected(None), later);
     assert_eq!(names(&a), ["Buds"]);
@@ -149,7 +240,7 @@ fn a_device_counts_once_opens_with_its_card_and_a_repeat_keeps_it() {
     assert!(!a.expire(t + CARD));
     assert_eq!(a.card(), None, "the card closes into the row");
     assert_eq!(names(&a), ["Buds"]);
-    assert_eq!(a.next_expiry(), Some(t + CARD + LINGER));
+    assert_eq!(a.next_expiry(t + CARD), Some(t + CARD + LINGER));
     assert!(a.expire(t + CARD + LINGER));
 }
 
@@ -218,22 +309,35 @@ fn an_archive_job_keeps_its_place_as_it_runs_and_a_failure_comes_to_the_front() 
     };
     a.set(Key::Archive(1), running(1), t);
     a.set(Key::Download(1), downloading("a.zip", 0), t);
-    let later = t + STALL * 2;
-    a.set(Key::Archive(1), running(40), later);
+    let soon = t + GLIMPSE / 2;
+    a.set(Key::Archive(1), running(40), soon);
     assert_eq!(names(&a), ["a.zip", "photos"], "progress keeps its place");
-    assert!(a.expire(later), "the stalled download went");
-    assert!(!a.expire(later + JOB - Duration::from_millis(1)));
 
-    a.set(Key::Archive(2), running(3), later);
+    a.set(Key::Archive(2), running(3), soon);
     let failed = Glance::ArchiveFailed {
         verb: Verb::Extract,
         name: "photos".into(),
     };
-    a.set(Key::Archive(1), failed, later);
+    a.set(Key::Archive(1), failed, soon);
     assert_eq!(names(&a), ["photos", "photos"]);
     assert_eq!(a.shown().next().map(|(k, _)| k), Some(&Key::Archive(1)));
-    a.remove(&Key::Archive(2));
-    assert_eq!(a.next_expiry(), Some(later + FAILED));
-    assert!(a.expire(later + FAILED));
-    assert!(a.is_empty());
+    a.remove(&Key::Archive(2), soon);
+    assert_eq!(a.next_expiry(soon), Some(t + GLIMPSE));
+    assert!(a.expire(soon + FAILED));
+    assert!(!a.showing(), "the download had tucked away by then");
+
+    let tucked = t + GLIMPSE;
+    a.set(Key::Archive(3), running(5), soon);
+    a.expire(tucked + GLIMPSE);
+    assert!(!a.showing());
+    a.remove(&Key::Archive(3), tucked + GLIMPSE);
+    assert_eq!(
+        names(&a),
+        ["photos ended"],
+        "a job made while tucked away says so"
+    );
+    assert!(a.expire(tucked + GLIMPSE + FINALE));
+    assert!(!a.showing());
+    assert!(a.expire(t + STALL));
+    assert_eq!(names(&a), ["a.zip ended"]);
 }

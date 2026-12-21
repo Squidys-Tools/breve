@@ -7,9 +7,9 @@ use std::time::{Duration, Instant};
 
 use gpui::Context;
 
-use crate::island::PEEK_LINGER;
+use crate::island::{PEEK_LINGER, REVEAL_AFTER};
 use crate::kits::{self, Effect, Kit};
-use crate::{Island, Mode, frame, glance, hud, now_playing, os, settings, update};
+use crate::{Island, Mode, frame, glance, hud, now_playing, os, reveal, settings, update};
 use model::media;
 use model::open_cause::OpenCause;
 use model::pager::Page;
@@ -231,6 +231,26 @@ impl Island {
                 self.set_mode(resting, cx);
             }
         }
+    }
+
+    /// Bring the notch down if the cursor is still resting on the edge after a moment, so
+    /// sweeping across the top of the screen doesn't flash it: open, or with *Open on hover*
+    /// off, just the peek, to click.
+    pub(crate) fn schedule_reveal(&mut self, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(REVEAL_AFTER).await;
+            this.update(cx, |this, cx| {
+                if !this.at_edge || this.mode != Mode::Hidden || frame::fullscreen(this.hwnd) {
+                } else if reveal::opens_on_hover() {
+                    this.open_tray(OpenCause::Hovered, cx);
+                } else {
+                    this.set_mode(Mode::Peek, cx);
+                    this.schedule_collapse(PEEK_LINGER, cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// Folded away, or held down in the peek by a glance: either way a drag up here opens it.

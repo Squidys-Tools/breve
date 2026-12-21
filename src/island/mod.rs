@@ -29,7 +29,7 @@ use model::open_cause::{HeldDrag, OpenCause};
 use model::spring::{Spring, SpringConfig, stretched};
 
 /// How long the cursor rests on the top edge before the notch comes down.
-const REVEAL_AFTER: Duration = Duration::from_millis(150);
+pub(crate) const REVEAL_AFTER: Duration = Duration::from_millis(150);
 /// How long a notch that peeked down stays once the cursor has left it.
 pub(crate) const PEEK_LINGER: Duration = Duration::from_millis(400);
 pub(crate) const COLLAPSE_AFTER_RELEASE: Duration = Duration::from_millis(1200);
@@ -181,22 +181,6 @@ impl Island {
                 }
             }
         }
-    }
-
-    /// Bring the notch down if the cursor is still resting on the edge after a moment, so
-    /// sweeping across the top of the screen doesn't flash it.
-    pub(crate) fn schedule_reveal(&mut self, cx: &mut Context<Self>) {
-        cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(REVEAL_AFTER).await;
-            this.update(cx, |this, cx| {
-                if this.at_edge && this.mode == Mode::Hidden && !frame::fullscreen(this.hwnd) {
-                    this.set_mode(Mode::Peek, cx);
-                    this.schedule_collapse(PEEK_LINGER, cx);
-                }
-            })
-            .ok();
-        })
-        .detach();
     }
 
     /// The drop target refused a drag crossing the island. If the open notch only opened

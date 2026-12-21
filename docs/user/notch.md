@@ -6,10 +6,11 @@ from the app you are working in.
 
 ## Bringing it down
 
-- **Rest the cursor on the top edge** of the screen, above where the notch lives, for a moment. It comes down
-  as a small **peek** showing what is on the ledge (or what is playing). A quick sweep across the top doesn't
-  bring it down.
-- **Click the peek** to **open** it. It has four pages: **Home**, the [Now Playing](now-playing.md)
+- **Rest the cursor on the top edge** of the screen, above where the notch lives, for a moment, and it
+  **opens**. A quick sweep across the top doesn't bring it down. With **Open on hover** off (see
+  [Settings](settings.md#settings)), it comes down only as a small **peek** showing what is on the ledge (or what
+  is playing); **click the peek** to open it.
+- The open notch has four pages: **Home**, the [Now Playing](now-playing.md)
   player, the [ledge](ledge.md), the [kits](kits.md), and the [settings](settings.md#settings-page). It
   opens on Home. The small capsule under the notch is always there: it shows
   which page is up and how many files the ledge holds; click its icons, or swipe sideways on a touchpad
@@ -20,7 +21,7 @@ from the app you are working in.
   [Tray icon and settings](settings.md)).
 
 The notch folds away shortly after the cursor leaves it. **Escape** folds the notch you opened with a click, or with *Settings…*,
-at once.
+at once; one the cursor opened from the top edge leaves Escape to the app you are in.
 
 Volume, brightness and battery changes also drop the notch down for a moment; see [HUDs](huds.md). The
 first time Breve starts, the notch drops down once by itself to show where it lives; click it to open the notch.

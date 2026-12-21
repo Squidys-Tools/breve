@@ -15,11 +15,13 @@ pub(crate) use lock::pick_file;
 pub(crate) use page::{Effect, Section, State, WIDTH};
 
 use crate::os::sendto;
-use crate::{autostart, clipboard, glance, hud, look, quick_convert, update};
+use crate::{autostart, clipboard, glance, hud, look, quick_convert, reveal, update};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Setting {
     Black,
+    /// The cursor resting on the top edge opens the notch, not just the peek (`reveal`).
+    OpenOnHover,
     Autostart,
     /// "Send to > Breve" in Explorer's right-click menu.
     SendTo,
@@ -45,10 +47,11 @@ pub enum Setting {
 
 impl Setting {
     /// In the order the page shows them.
-    pub const ALL: [Setting; 12] = [
+    pub const ALL: [Setting; 13] = [
         Setting::Black,
         Setting::Frosted,
         Setting::LiveGlass,
+        Setting::OpenOnHover,
         Setting::Autostart,
         Setting::SendTo,
         Setting::Clipboard,
@@ -65,6 +68,7 @@ impl Setting {
             Setting::Black => "Black notch",
             Setting::LiveGlass => "Live glass",
             Setting::Frosted => "Glass",
+            Setting::OpenOnHover => "Open on hover",
             Setting::Autostart if cfg!(windows) => "Start with Windows",
             Setting::Autostart => "Start at login",
             Setting::SendTo => "Show in Send to",
@@ -83,6 +87,7 @@ impl Setting {
         match self {
             Setting::Black
             | Setting::Frosted
+            | Setting::OpenOnHover
             | Setting::Autostart
             | Setting::Clipboard
             | Setting::VolumeHud
@@ -102,6 +107,7 @@ impl Setting {
             Setting::Black => "black",
             Setting::LiveGlass => "live-glass",
             Setting::Frosted => "frosted",
+            Setting::OpenOnHover => "open-on-hover",
             Setting::Autostart => "autostart",
             Setting::SendTo => "send-to",
             Setting::Clipboard => "clipboard",
@@ -120,6 +126,7 @@ impl Setting {
             Setting::Black => look::is_black(),
             Setting::LiveGlass => look::is_live_lens(),
             Setting::Frosted => look::is_frosted(),
+            Setting::OpenOnHover => reveal::opens_on_hover(),
             Setting::Autostart => autostart::is_enabled(),
             Setting::SendTo => sendto::is_enabled(),
             Setting::Clipboard => clipboard::is_enabled(),
@@ -140,6 +147,7 @@ impl Setting {
             Setting::Black => look::set_black(on),
             Setting::LiveGlass => look::set_live_lens(on),
             Setting::Frosted => look::set_frosted(on),
+            Setting::OpenOnHover => reveal::set_opens_on_hover(on),
             Setting::Autostart if on => autostart::enable(&std::env::current_exe()?),
             Setting::Autostart => autostart::disable(),
             Setting::SendTo if on => sendto::enable(&std::env::current_exe()?),

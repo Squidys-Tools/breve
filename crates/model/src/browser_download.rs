@@ -5,12 +5,20 @@
 //! Firefox renames over an empty placeholder of the final name, and some browsers delete the
 //! partial rather than rename it, so a partial that just goes ([`Update::Gone`]) is a finished
 //! download only if its final name is there with something in it, which the caller looks up.
+//!
+//! The folder's changes don't say when a partial grows: Windows reports a file's new size only
+//! when a handle on it closes, and the browser keeps its own open, so the caller sizes the running
+//! ones [`Downloads::due`].
+//! One that stopped growing for a [`STALL`] (paused or failed) is left until the folder next
+//! reports a change to it, so a partial the browser left behind costs nothing.
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
+use crate::glance::STALL;
+
 const PARTIAL: [&str; 4] = [".crdownload", ".part", ".partial", ".opdownload"];
-/// How often a growing download is reported.
+/// How often a growing download is sized and reported.
 pub const PROGRESS: Duration = Duration::from_secs(1);
 
 /// A change in the folder, by file name.
@@ -45,6 +53,25 @@ pub enum Update {
 struct Running {
     id: u64,
     reported: Instant,
+    /// The size last reported, once there is one.
+    bytes: Option<u64>,
+    /// When it last grew or the folder last changed it.
+    grew: Instant,
+}
+
+impl Running {
+    fn new(id: u64, now: Instant) -> Self {
+        Running {
+            id,
+            reported: now,
+            bytes: None,
+            grew: now,
+        }
+    }
+
+    fn stalled(&self, now: Instant) -> bool {
+        now.duration_since(self.grew) >= STALL
+    }
 }
 
 #[derive(Default, Debug)]
@@ -83,6 +110,7 @@ impl Downloads {
                 let Some(running) = self.running.get_mut(&file) else {
                     return Some(self.start(file, now));
                 };
+                running.grew = now;
                 if now.duration_since(running.reported) < PROGRESS {
                     return None;
                 }
@@ -97,8 +125,7 @@ impl Downloads {
                 let known = self.running.remove(&from);
                 if final_name(&to).is_some() {
                     let id = known.map_or_else(|| self.id(), |r| r.id);
-                    self.running
-                        .insert(to.clone(), Running { id, reported: now });
+                    self.running.insert(to.clone(), Running::new(id, now));
                     return Some(Update::Running {
                         id,
                         name: shown_name(&to),
@@ -119,10 +146,43 @@ impl Downloads {
         }
     }
 
+    /// The running ones not reported for a [`PROGRESS`] at `now`, to size again.
+    pub fn due(&mut self, now: Instant) -> Vec<Update> {
+        let mut due = Vec::new();
+        for (file, running) in &mut self.running {
+            if now.duration_since(running.reported) >= PROGRESS && !running.stalled(now) {
+                running.reported = now;
+                due.push(Update::Running {
+                    id: running.id,
+                    name: shown_name(file),
+                    partial: file.clone(),
+                });
+            }
+        }
+        due
+    }
+
+    /// Whether `partial` measuring `bytes` at `now` is news, noting it if so.
+    pub fn sized(&mut self, partial: &str, bytes: u64, now: Instant) -> bool {
+        let Some(running) = self.running.get_mut(partial) else {
+            return false;
+        };
+        if running.bytes == Some(bytes) {
+            return false;
+        }
+        running.bytes = Some(bytes);
+        running.grew = now;
+        true
+    }
+
+    /// Nothing to size at `now` until the folder changes: none runs, or all have stalled.
+    pub fn is_idle(&self, now: Instant) -> bool {
+        self.running.values().all(|running| running.stalled(now))
+    }
+
     fn start(&mut self, file: String, now: Instant) -> Update {
         let id = self.id();
-        self.running
-            .insert(file.clone(), Running { id, reported: now });
+        self.running.insert(file.clone(), Running::new(id, now));
         Update::Running {
             id,
             name: shown_name(&file),
@@ -202,6 +262,52 @@ mod tests {
             d.change(grew(), t + PROGRESS),
             Some(Update::Running { id: 1, .. })
         ));
+    }
+
+    #[test]
+    fn a_running_one_is_sized_each_second_without_changes_and_reported_only_when_it_grew() {
+        let t = Instant::now();
+        let mut d = Downloads::default();
+        assert!(d.is_idle(t));
+        d.change(Change::Added(s("big.iso.crdownload")), t);
+        assert!(!d.is_idle(t));
+        assert!(d.sized("big.iso.crdownload", 4096, t));
+        assert_eq!(d.due(t + PROGRESS / 2), vec![]);
+        let due = d.due(t + PROGRESS);
+        assert_eq!(
+            due,
+            vec![Update::Running {
+                id: 1,
+                name: s("big.iso"),
+                partial: s("big.iso.crdownload")
+            }]
+        );
+        assert_eq!(d.due(t + PROGRESS), vec![]);
+        assert!(d.sized("big.iso.crdownload", 65536, t + PROGRESS));
+        assert!(!d.due(t + PROGRESS * 2).is_empty());
+        assert!(!d.sized("big.iso.crdownload", 65536, t + PROGRESS * 2));
+        assert!(!d.sized("other.part", 1, t));
+        let done = Change::Renamed {
+            from: s("big.iso.crdownload"),
+            to: s("big.iso"),
+        };
+        d.change(done, t + PROGRESS * 3);
+        assert!(d.is_idle(t + PROGRESS * 3));
+        assert_eq!(d.due(t + PROGRESS * 9), vec![]);
+    }
+
+    #[test]
+    fn a_stalled_one_is_left_alone_until_the_folder_changes_it() {
+        let t = Instant::now();
+        let mut d = Downloads::default();
+        d.change(Change::Added(s("a.zip.part")), t);
+        assert!(d.sized("a.zip.part", 10, t));
+        let later = t + STALL;
+        assert!(d.is_idle(later));
+        assert_eq!(d.due(later), vec![]);
+        assert!(d.change(Change::Modified(s("a.zip.part")), later).is_some());
+        assert!(!d.is_idle(later));
+        assert!(!d.due(later + PROGRESS).is_empty());
     }
 
     #[test]

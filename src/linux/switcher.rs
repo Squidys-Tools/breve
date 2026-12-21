@@ -55,7 +55,7 @@ impl Thumbs {
         None
     }
 
-    pub fn show(&mut self, _id: usize, _at: Rect) {}
+    pub fn show(&mut self, _id: usize, _at: Rect, _opacity: u8) {}
 
     pub fn hide(&mut self, _id: usize) {}
 

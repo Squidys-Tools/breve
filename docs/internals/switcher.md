@@ -22,6 +22,13 @@ Decisions behind the [window switcher](../user/switcher.md).
   corners and the lens where the live glass is up. The lens is the floating player's kind (a child window under
   GPUI's drawing), but follows the screen only with *Live glass* on: the panel never moves, so a reading taken as
   it opens stays true.
+- **It moves as the notch does** (`model::switcher::Motion`): the notch's opening and folding springs, its
+  page fade (`model::notch::page_shown`) and settle, from a bar half the panel's width. The grid stays put in the
+  middle of the window as the window springs around it, so the DWM thumbnails move only by the window's own
+  growth, and fade with the cards through the thumbnail's opacity. The pointer chooses a card only once the panel
+  has landed, since a window growing under a still pointer moves the pointer within it. A fold aims past no
+  height, so it ends at speed rather than creeping to a hairline. The window goes once folded; the switch itself
+  happens at once, before the fold.
 - **Minimized windows show a kept picture.** DWM's thumbnail of a minimized window is its folded caption, and
   only the shell sees the last frame DWM keeps. So the hook thread also hears windows coming to the front, leaving
   it and starting to minimize (`SetWinEventHook`), and a reader thread of its own takes a `PrintWindow`
