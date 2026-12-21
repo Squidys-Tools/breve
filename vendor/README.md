@@ -14,3 +14,6 @@ once an upstream release makes its change unnecessary.
   the size out with the first buffer drawn at it (`resize_drawable`), and holds back an input region's commit
   until then (`awaiting_buffer`). breve's `os::move_window` then calls `Window::bounds_changed`, which the resize
   callback can't do from inside a window update.
+  When a display goes away the compositor closes the layer surfaces on it, and the release closes their windows
+  too, so unplugging the notch's display ended breve. The patch gives the surface a new layer role instead
+  (`show_layer_again`), on whichever output the compositor picks, or once there is one again (`outputs_changed`).

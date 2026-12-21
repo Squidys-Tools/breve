@@ -22,8 +22,9 @@ thread_local! {
     static GPU: OnceCell<Option<Gpu>> = const { OnceCell::new() };
 }
 
+/// Empty once [`Lens::close`]d.
 #[derive(Clone)]
-pub(super) struct Lens(Rc<RefCell<State>>);
+pub(super) struct Lens(Rc<RefCell<Option<State>>>);
 
 struct State {
     gpu: Gpu,
@@ -56,20 +57,23 @@ impl Lens {
             .target()
             .ok_or_else(|| unsupported("no subsurface handle".into()))?;
         let painter = Painter::new(&gpu, target).map_err(|why| unsupported(why.to_string()))?;
-        Ok(Self(Rc::new(RefCell::new(State {
+        Ok(Self(Rc::new(RefCell::new(Some(State {
             gpu,
             painter,
             subsurface,
             backend,
             source: None,
             drawn: None,
-        }))))
+        })))))
     }
 
     /// Draw for a window of `size` on a monitor of `scale`, shaped to `outline`. False where it
     /// can't, where the notch keeps its tint.
     pub(super) fn show(&self, size: (i32, i32), scale: f32, outline: Outline) -> bool {
         let Ok(mut state) = self.0.try_borrow_mut() else {
+            return false;
+        };
+        let Some(state) = state.as_mut() else {
             return false;
         };
         match state.show(size, scale, outline) {
@@ -83,9 +87,17 @@ impl Lens {
     }
 
     pub(super) fn hide(&self) {
-        if let Ok(mut state) = self.0.try_borrow_mut() {
+        if let Ok(mut state) = self.0.try_borrow_mut()
+            && let Some(state) = state.as_mut()
+        {
             state.hide();
         }
+    }
+
+    /// Let go of the subsurface and its swapchain. They use GPUI's Wayland connection, which
+    /// closes as the app quits, before the island and its lens are dropped.
+    pub(super) fn close(&self) {
+        self.0.borrow_mut().take();
     }
 }
 
