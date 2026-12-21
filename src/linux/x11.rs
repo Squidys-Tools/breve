@@ -7,13 +7,14 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use gpui::{Application, GraphicalEnvironment, WindowingRequest};
+use model::float::Rect;
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::wl_registry::{self, WlRegistry};
 use wayland_client::{Connection as WaylandConnection, Dispatch, QueueHandle};
 use x11rb::connection::Connection;
 use x11rb::protocol::shape::{self, SK, SO};
 use x11rb::protocol::xproto::{
-    ClipOrdering, ConfigureWindowAux, ConnectionExt, InputFocus, Rectangle, StackMode,
+    AtomEnum, ClipOrdering, ConfigureWindowAux, ConnectionExt, InputFocus, Rectangle, StackMode,
 };
 use x11rb::rust_connection::RustConnection;
 
@@ -144,6 +145,53 @@ pub(super) fn focus(window: u32) {
         .map(|_| ())
         .and_then(|()| connection.flush())
         .log_err();
+}
+
+/// Whether the active window (`_NET_ACTIVE_WINDOW`) is fullscreen with its centre in `area`
+/// (physical).
+pub(super) fn fullscreen_over(area: Rect) -> bool {
+    connection()
+        .and_then(|connection| active_fullscreen(connection).log_err().flatten())
+        .is_some_and(|(x, y)| x >= area.left && x < area.right && y >= area.top && y < area.bottom)
+}
+
+/// The centre of the active window, if it is fullscreen.
+fn active_fullscreen(
+    connection: &RustConnection,
+) -> Result<Option<(i32, i32)>, Box<dyn std::error::Error>> {
+    let atom = |name: &str| -> Result<u32, Box<dyn std::error::Error>> {
+        Ok(connection
+            .intern_atom(false, name.as_bytes())?
+            .reply()?
+            .atom)
+    };
+    let root = match connection.setup().roots.first() {
+        Some(screen) => screen.root,
+        None => return Ok(None),
+    };
+    let property =
+        |window, name: u32, kind: AtomEnum| -> Result<Vec<u32>, Box<dyn std::error::Error>> {
+            let reply = connection
+                .get_property(false, window, name, kind, 0, 64)?
+                .reply()?;
+            Ok(reply.value32().map(Iterator::collect).unwrap_or_default())
+        };
+    let active = property(root, atom("_NET_ACTIVE_WINDOW")?, AtomEnum::WINDOW)?;
+    let Some(&window) = active.first().filter(|&&window| window != 0) else {
+        return Ok(None);
+    };
+    let states = property(window, atom("_NET_WM_STATE")?, AtomEnum::ATOM)?;
+    if !states.contains(&atom("_NET_WM_STATE_FULLSCREEN")?) {
+        return Ok(None);
+    }
+    let geometry = connection.get_geometry(window)?.reply()?;
+    let corner = connection
+        .translate_coordinates(window, root, 0, 0)?
+        .reply()?;
+    Ok(Some((
+        i32::from(corner.dst_x) + i32::from(geometry.width) / 2,
+        i32::from(corner.dst_y) + i32::from(geometry.height) / 2,
+    )))
 }
 
 /// The window with the keyboard now, 0 when none can be read.

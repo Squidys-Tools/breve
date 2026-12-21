@@ -6,7 +6,7 @@ row here.
 | Switch | What it does |
 |---|---|
 | `BREVE_DEMO=1` | Expand and collapse the island by itself. |
-| `BREVE_SLOW_MOTION=<n>` | Run the island's springs `n` times slower, to record or judge its motion frame by frame. |
+| `BREVE_SLOW_MOTION=<n>` | Run the island's and the window switcher's springs `n` times slower, to record or judge its motion frame by frame. |
 | `BREVE_LOG=1` | Event trace on stderr. |
 | `BREVE_EXIT_AFTER_MS=<n>` | Quit after `n` ms. |
 | `BREVE_NO_HOOK=1` | Don't install the mouse hook. The notch then rests peeking, as nothing could reveal it. |
@@ -52,6 +52,7 @@ that exe, 2 no such command. A script or an agent drives the island with it, and
 | `clipboard`, `launcher` | *Clipboard history* and *App launcher* in the tray icon's menu, with the window in front as the one to hand back to. |
 | `calculator-history` | *Calculator History* in the launcher: the launcher on the calculator's history page. |
 | `emoji` | Alt+Shift+E: the launcher on its emoji page, when the Emoji picker kit is on (otherwise logged and ignored). |
+| `switcher [back]` | Alt+Tab, or Alt+Shift+Tab with `back`: opens the window switcher, or steps it if it is open, when its kit is on. On Linux the keys held as it opens choose on release; on Windows it then waits for Enter, Escape or a click. |
 | `magnify`, `spotless`, `camera`, `cutout` | *Magnify the screen*, *Wipe the keyboard*, *Camera* and *Remove background…* in the tray icon's menu, when their kits are on (otherwise logged and ignored). Magnify and Camera toggle; Spotless starts a lock for the chosen minutes; Remove background asks for pictures. |
 | `set <setting> on\|off` | The switch on the settings page. Settings: `black`, `frosted`, `live-glass`, `open-on-hover`, `autostart`, `send-to`, `clipboard`, `quick-convert`, `volume-hud`, `lock-hud`, `glance`, `updates`, `lock-screen` (Linux). |
 

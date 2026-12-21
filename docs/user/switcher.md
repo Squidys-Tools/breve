@@ -3,10 +3,12 @@
 The window switcher takes over **Alt+Tab** on Windows. Hold **Alt** and press **Tab**: a glass panel opens in the
 middle of the screen you are pointing at, with a live picture of every open window, most recently used first.
 The window you were last in is already chosen, so a quick Alt+Tab goes straight back to it, as Windows' own does.
+The panel opens and folds away as the notch does: it springs open with a little bounce, the windows fading in
+as it lands, and tucks away quickly without one.
 
 - **Tab** moves to the next window and **Shift+Tab** to the one before; the **arrow keys** move across the grid.
 - **Let go of Alt**, press **Enter** or click a window to switch to it. **Esc** closes the panel without switching.
-- The **×** beside the chosen window's name, or a middle click on any window, closes that window.
+- A middle click on a window closes it.
 
 Up to four windows share a row and up to three rows are shown. With more than twelve windows, keep pressing Tab
 past the last row, or scroll, and the panel scrolls to show the rest. A minimized window shows how it looked
@@ -18,4 +20,15 @@ back to Windows. If you already used Breve before the switcher came, it is off u
 
 ## On Linux
 
-Not yet: Wayland lets no app list other apps' windows or hear Alt+Tab, so the kit does nothing there for now.
+The switcher works on Sway, Hyprland, niri, river and labwc. The desktop owns the keys there, so give Breve Alt+Tab
+yourself. On Sway:
+
+```
+bindsym Alt+Tab exec breve --do switcher
+bindsym Alt+Shift+Tab exec breve --do switcher back
+```
+
+On Hyprland, `bind = ALT, Tab, exec, breve --do switcher`. Any key held with another works, such as Super+Tab. From
+there it is the same: Tab steps, the arrows move, letting go switches. Each window shows its app's icon rather than
+a live picture. GNOME and KDE don't let an app see other windows, so the kit does nothing there; nor does it in an X11
+session.

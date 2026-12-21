@@ -1,4 +1,4 @@
-//! Windows that cover a whole monitor (Spotless's, Magnify's).
+//! Windows that cover a whole monitor (Spotless's, Magnify's), or sit in its middle.
 
 use windows::Win32::Foundation::HWND;
 
@@ -7,6 +7,11 @@ use model::float::Rect;
 
 /// A window that covers a whole monitor is a popup, placed by [`place_veil`] once it is open.
 pub fn veil_kind(_keyboard: bool) -> gpui::WindowKind {
+    gpui::WindowKind::PopUp
+}
+
+/// A panel in the middle of the screen (the window switcher) is a popup, placed where it opens.
+pub fn panel_kind(_at: gpui::Point<gpui::Pixels>) -> gpui::WindowKind {
     gpui::WindowKind::PopUp
 }
 

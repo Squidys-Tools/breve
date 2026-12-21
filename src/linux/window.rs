@@ -46,6 +46,9 @@ pub fn attach(cx: &App) {
         app.get_or_init(|| cx.to_async());
     });
     remember_display(cx);
+    if !x11::on() {
+        super::toplevels::watch();
+    }
 }
 
 /// Wayland names no primary display; the first output stands in. Read again as windows change,
@@ -249,11 +252,30 @@ pub fn veil_kind(keyboard: bool) -> WindowKind {
     })
 }
 
+/// A panel in the middle of the screen (the window switcher), which never takes the keyboard. With
+/// no anchor the compositor centres it, and keeps it centred as it grows.
+pub fn panel_kind(at: Point<Pixels>) -> WindowKind {
+    if x11::on() {
+        return window_kind(false, at, false);
+    }
+    WindowKind::LayerShell(LayerShellOptions {
+        namespace: "breve".into(),
+        layer: Layer::Overlay,
+        anchor: Anchor::empty(),
+        keyboard_interactivity: KeyboardInteractivity::None,
+        ..Default::default()
+    })
+}
+
 /// The compositor sizes a veil to its output: nothing to place.
 pub fn place_veil(_hwnd: HWND, _area: Rect, _focus: bool) {}
 
+/// Whether the app in front is fullscreen: on the island's display on X11, on any on Wayland.
 pub fn fullscreen_over(_island: HWND) -> bool {
-    false
+    if x11::on() {
+        return monitor_at((0, 0)).is_some_and(|(work, _)| x11::fullscreen_over(work));
+    }
+    super::toplevels::fullscreen()
 }
 
 pub fn apply_overlay_styles(_hwnd: HWND) {}

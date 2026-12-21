@@ -4,7 +4,10 @@
 //! first show as a card for [`CARD`], then shrink to the row. A zip or an extraction shows while it
 //! runs, and a failed one for [`FAILED`]. A kit's countdown (a Focus mode phase, a stay awake)
 //! lasts while the kit says it runs ([`Glances::sync_countdowns`]).
-//! The notch shows the [`SHOWN`] at the front, newest first.
+//! One that runs on (a download, a zip, a countdown) shows for [`GLIMPSE`], then tucks away. A
+//! countdown comes back for its last [`FINALE`]; one with no known end comes back for [`FINALE`]
+//! as it ends, as [`Glance::Ended`], or as the glance that follows it.
+//! The notch shows the [`SHOWN`] at the front of those not tucked away, newest first.
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -31,6 +34,10 @@ pub const FAILED: Duration = Duration::from_secs(6);
 pub const NOTICE: Duration = Duration::from_secs(5);
 /// A countdown goes when its kit stops it; this only drops one that was never stopped.
 pub const HELD: Duration = Duration::from_secs(24 * 3600);
+/// How long one that runs on shows before it tucks away.
+pub const GLIMPSE: Duration = Duration::from_secs(10);
+/// How long a tucked one shows again before its known end, or once it has ended.
+pub const FINALE: Duration = Duration::from_secs(20);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Key {
@@ -96,6 +103,18 @@ pub enum Glance {
         what: Countdown,
         ends: Option<Instant>,
     },
+    /// One that ran on with no known end, ended while it was tucked away.
+    Ended(Box<Glance>),
+}
+
+/// Whether a glance runs on, and until when.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Runs {
+    /// It passes by itself.
+    Passing,
+    Until(Instant),
+    /// Until it ends, whenever that is.
+    Open,
 }
 
 impl Glance {
@@ -107,6 +126,7 @@ impl Glance {
             Glance::ArchiveFailed { .. } => FAILED,
             Glance::Notified { .. } => NOTICE,
             Glance::Countdown { .. } => HELD,
+            Glance::Ended(_) => FINALE,
             Glance::Downloaded { .. }
             | Glance::Connected { .. }
             | Glance::Disconnected { .. }
@@ -125,14 +145,16 @@ impl Glance {
             | Glance::Archiving { .. }
             | Glance::ArchiveFailed { .. }
             | Glance::Notified { .. }
-            | Glance::Countdown { .. } => false,
+            | Glance::Countdown { .. }
+            | Glance::Ended(_) => false,
         }
     }
 
     /// Each one is new rather than an update of the last: it comes to the front, not in place.
+    /// A countdown changes only when it is started, resumed or moves to its next phase.
     fn is_news(&self) -> bool {
         match self {
-            Glance::Notified { .. } => true,
+            Glance::Notified { .. } | Glance::Countdown { .. } => true,
             Glance::Downloading { .. }
             | Glance::Downloaded { .. }
             | Glance::Connected { .. }
@@ -140,7 +162,21 @@ impl Glance {
             | Glance::PhaseOver { .. }
             | Glance::Archiving { .. }
             | Glance::ArchiveFailed { .. }
-            | Glance::Countdown { .. } => false,
+            | Glance::Ended(_) => false,
+        }
+    }
+
+    fn runs(&self) -> Runs {
+        match self {
+            Glance::Downloading { .. } | Glance::Archiving { .. } => Runs::Open,
+            Glance::Countdown { ends, .. } => ends.map_or(Runs::Open, Runs::Until),
+            Glance::Downloaded { .. }
+            | Glance::Connected { .. }
+            | Glance::Disconnected { .. }
+            | Glance::PhaseOver { .. }
+            | Glance::ArchiveFailed { .. }
+            | Glance::Notified { .. }
+            | Glance::Ended(_) => Runs::Passing,
         }
     }
 }
@@ -152,11 +188,56 @@ struct Entry {
     /// While its card shows; it lingers from there.
     card_until: Option<Instant>,
     until: Instant,
+    /// When it came to the front as what it is.
+    since: Instant,
+    /// Out of sight as of the last [`Glances::expire`].
+    tucked: bool,
 }
 
 impl Entry {
+    fn new(key: Key, glance: Glance, card_until: Option<Instant>, now: Instant) -> Self {
+        let until = card_until.unwrap_or(now) + glance.lasts();
+        Entry {
+            key,
+            glance,
+            card_until,
+            until,
+            since: now,
+            tucked: false,
+        }
+    }
+
     fn linger_from(&self, now: Instant) -> Instant {
         self.card_until.map_or(now, |card| card.max(now))
+    }
+
+    /// Out of sight at `now`: it ran on past its glimpse, and its end isn't near.
+    fn tucks(&self, now: Instant) -> bool {
+        let glimpsed = now >= self.since + GLIMPSE;
+        match self.glance.runs() {
+            Runs::Passing => false,
+            Runs::Open => glimpsed,
+            Runs::Until(ends) => glimpsed && now + FINALE < ends,
+        }
+    }
+
+    /// When it next tucks away or comes back, after `now`.
+    fn next_turn(&self, now: Instant) -> Option<Instant> {
+        let back = match self.glance.runs() {
+            Runs::Passing => return None,
+            Runs::Open => None,
+            Runs::Until(ends) => ends.checked_sub(FINALE),
+        };
+        [Some(self.since + GLIMPSE), back]
+            .into_iter()
+            .flatten()
+            .filter(|at| *at > now)
+            .min()
+    }
+
+    /// Going at `now` with no known end while tucked away: its end has yet to be seen.
+    fn ends_unseen(&self, now: Instant) -> bool {
+        self.glance.runs() == Runs::Open && self.tucks(now)
     }
 }
 
@@ -186,18 +267,26 @@ impl Glances {
                 entry.glance = glance;
                 return;
             }
-            self.entries.remove(at);
+            let was = self.entries.remove(at);
+            let mut entry = Entry::new(key, glance, card, now);
+            if was.ends_unseen(now) && entry.glance.runs() == Runs::Passing {
+                // What it turned into is its end.
+                entry.until = entry.until.max(now + FINALE);
+            }
+            self.entries.insert(0, entry);
+            return;
         }
-        let until = card.unwrap_or(now) + glance.lasts();
-        self.entries.insert(
-            0,
-            Entry {
-                key,
-                glance,
-                card_until: card,
-                until,
-            },
-        );
+        self.entries.insert(0, Entry::new(key, glance, card, now));
+    }
+
+    /// Take the one at `at` away; tucked away with no known end, it comes back as ended.
+    fn take(&mut self, at: usize, now: Instant) {
+        let entry = self.entries.remove(at);
+        if entry.ends_unseen(now) {
+            let ended = Glance::Ended(Box::new(entry.glance));
+            self.entries
+                .insert(0, Entry::new(entry.key, ended, None, now));
+        }
     }
 
     /// A connected device's battery moved from `was` to `power`: a showing glance updates in
@@ -233,9 +322,9 @@ impl Glances {
     /// updates in place, a new one comes to the front, and one no longer live goes. True if any
     /// did.
     pub fn sync_countdowns(&mut self, live: Vec<(Key, Glance)>, now: Instant) -> bool {
-        let before = self.entries.len();
-        self.entries.retain(|entry| match entry.glance {
-            Glance::Countdown { .. } => live.iter().any(|(key, _)| *key == entry.key),
+        let mut changed = false;
+        while let Some(at) = self.entries.iter().position(|entry| match entry.glance {
+            Glance::Countdown { .. } => !live.iter().any(|(key, _)| *key == entry.key),
             Glance::Downloading { .. }
             | Glance::Downloaded { .. }
             | Glance::Connected { .. }
@@ -243,9 +332,12 @@ impl Glances {
             | Glance::PhaseOver { .. }
             | Glance::Archiving { .. }
             | Glance::ArchiveFailed { .. }
-            | Glance::Notified { .. } => true,
-        });
-        let mut changed = self.entries.len() != before;
+            | Glance::Notified { .. }
+            | Glance::Ended(_) => false,
+        }) {
+            self.take(at, now);
+            changed = true;
+        }
         for (key, glance) in live {
             let same = (self.entries.iter()).any(|e| e.key == key && e.glance == glance);
             if !same {
@@ -256,26 +348,34 @@ impl Glances {
         changed
     }
 
-    /// Take one away at once (a cancelled download).
-    pub fn remove(&mut self, key: &Key) {
-        self.entries.retain(|e| &e.key != key);
+    /// Take one away at once (a cancelled download, a finished zip).
+    pub fn remove(&mut self, key: &Key, now: Instant) {
+        if let Some(at) = self.entries.iter().position(|e| &e.key == key) {
+            self.take(at, now);
+        }
     }
 
-    /// Drop the ones whose time is up and close the cards whose time is up; true if any went.
+    /// Drop the ones whose time is up, close the cards whose time is up, and tuck away or bring
+    /// back the ones that run on; true if any went.
     pub fn expire(&mut self, now: Instant) -> bool {
-        let before = self.entries.len();
-        self.entries.retain(|e| e.until > now);
+        let mut went = false;
+        while let Some(at) = self.entries.iter().position(|e| e.until <= now) {
+            self.take(at, now);
+            went = true;
+        }
         for entry in &mut self.entries {
             entry.card_until = entry.card_until.filter(|card| *card > now);
+            entry.tucked = entry.tucks(now);
         }
-        self.entries.len() != before
+        went
     }
 
-    /// When the next one is due to go, or its card to close.
-    pub fn next_expiry(&self) -> Option<Instant> {
+    /// When, after `now`, the next one is due to go, its card to close, or one to tuck away or
+    /// come back.
+    pub fn next_expiry(&self, now: Instant) -> Option<Instant> {
         self.entries
             .iter()
-            .flat_map(|e| [Some(e.until), e.card_until])
+            .flat_map(|e| [Some(e.until), e.card_until, e.next_turn(now)])
             .flatten()
             .min()
     }
@@ -289,11 +389,15 @@ impl Glances {
     }
 
     pub fn shown(&self) -> impl Iterator<Item = (&Key, &Glance)> {
-        self.entries.iter().take(SHOWN).map(|e| (&e.key, &e.glance))
+        (self.entries.iter())
+            .filter(|e| !e.tucked)
+            .take(SHOWN)
+            .map(|e| (&e.key, &e.glance))
     }
 
-    pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
+    /// Something shows: none, or only ones tucked away, leave the notch to fold.
+    pub fn showing(&self) -> bool {
+        self.shown().next().is_some()
     }
 }
 

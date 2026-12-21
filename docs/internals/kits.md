@@ -68,7 +68,11 @@ dies leaves no veil behind.
   is `Style::margin` wider than the glass on every side: GPUI's `BoxShadow` greyed the glass's own edge. Tab and
   1 to 6 switch the looks while the glass is up, and the choice lasts until breve quits, like the zoom and size.
 - **Cleaner never deletes.** It moves to the Recycle Bin or the FreeDesktop Trash. `model::cleaner::removable`
-  refuses short or relative paths, so a bad root can't send a whole drive there.
+  refuses short or relative paths, so a bad root can't send a whole drive there. `FOF_NOCONFIRMATION` alone
+  deletes for good what is too big for the Recycle Bin; `FOF_WANTNUKEWARNING` makes the shell ask first.
+- **Cleaner measures from the folder listing.** On Windows `DirEntry::metadata` comes with the listing, while
+  `fs::symlink_metadata` opens and closes every file, which is slow in caches of hundreds of thousands. Places
+  are measured in parallel with rayon, and the card reads a shared tally to show the count and to stop the walk.
 
 ## Kits that take the open notch
 

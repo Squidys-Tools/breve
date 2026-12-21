@@ -1,5 +1,6 @@
 //! The Window switcher kit: while it is on, Alt+Tab opens breve's switcher (`crate::switcher`)
-//! in place of Windows' own. On in a new lineup; it has no card.
+//! in place of Windows' own, and on Linux the desktop's binding of `breve --do switcher` does. On
+//! in a new lineup; it has no card.
 
 use gpui::{Context, Task};
 

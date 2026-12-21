@@ -77,6 +77,16 @@ Win32, and the decisions that follow from it.
   descriptor is the hold) and, for the screen, `org.freedesktop.ScreenSaver`, whose hold ends with its
   connection; Weather asks GeoClue with a ten-second deadline (`smol`'s timer, on zbus's own executor); the Audio
   kit and the volume HUD read the sound server through `pactl`.
+- **A window outlives its display.** A compositor closes every layer surface on a display that goes away. GPUI
+  would close the window with it, so breve's copy (`vendor/`) puts the same surface on another display, or waits
+  for one. The island, its lens and the stash keep their state.
+- **Fullscreen is the focused window's.** `wlr-foreign-toplevel-management` tells which window is focused and
+  fullscreen, on a connection and thread of breve's own (`src/linux/toplevels.rs`, which also keeps the
+  [window switcher's](switcher.md) list), and any display counts. Its
+  outputs can't narrow that down: Sway leaves them stale when a window moves, and gives every `wl_output` the
+  position (0, 0). On X11 it is `_NET_ACTIVE_WINDOW`'s state and place, asked at the gesture.
+- **An update restarts by a remembered path.** Linux's `current_exe` follows a renamed file, so once the old
+  binary steps aside it names the old one. `update::exe` keeps the path as it was before.
 - **https goes through `curl`.** WinHTTP is the system's own client on Windows; on Linux the system's `curl`
   plays that part, run without following redirects (`src/linux/http.rs`), so no TLS stack is compiled in.
   Transform's tools are Linux builds pinned beside the Windows ones: FFmpeg's only pinnable static build comes

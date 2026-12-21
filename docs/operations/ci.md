@@ -4,7 +4,7 @@ CI (`.github/workflows/build.yml`) runs on a GitHub Windows runner, which has th
 runs the same gates as `scripts/check.ps1` (`scripts/check-structure.ps1`, `cargo fmt --check`, clippy with
 `-D warnings` on all targets, the full `cargo test`, each across the workspace), in release, then builds the exe.
 A second job, `linux`, runs clippy and the tests across the workspace on Ubuntu, so the Linux port can't
-regress; there `breve` itself is still a stub that says it runs on Windows only. It installs software Vulkan
+regress. It installs software Vulkan
 (`mesa-vulkan-drivers`), Xvfb and libxcb (x11rb links it once GPUI turns on its XCB support) so the glass crate's tests draw and read a screen for real
 (`BREVE_LIVE_TESTS=1` makes a missing GPU or display a failure; `scripts/check-glass-linux.sh` does the same locally).
 When it fails, read its log (`gh run view <id> --log-failed`) and fix the cause. `main` is kept green, so a
@@ -40,7 +40,8 @@ stops the scheduled runs.
 It calls `build.yml`, so a nightly passes the same gates as every PR. The tag is
 `v<next patch>-nightly.<UTC date>.<run number>`, as T3 Code's nightlies are. The release carries
 `breve-setup.exe`, which people download; `breve-portable.exe`, the bare app, which a nightly downloads and puts in
-place of its own `breve.exe` (so *Start with Windows* keeps pointing at it); and their `SHA256SUMS`. A
+place of its own `breve.exe` (so *Start with Windows* keeps pointing at it); `breve-linux-x86_64`, which is both
+of those on Linux; and their `SHA256SUMS`. A
 nightly is never marked latest, so a stable release later takes `releases/latest` without a change here.
 
 A nightly's build uses the `dist` profile instead of release: whole-program LTO and no symbols make it about half

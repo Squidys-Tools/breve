@@ -7,9 +7,10 @@ use gpui::{
     Bounds, Context, Div, Pixels, Stateful, Window, canvas, div, point, prelude::*, px, rgba,
 };
 
-use super::{Look, ORANGE, Press, TICKS, WHITE, mix, pressable};
+use super::{Look, ORANGE, Press, State, TICKS, WHITE, mix};
 use crate::Island;
 use crate::icons::{self, Icon};
+use crate::kits::pressable;
 use model::stay_awake::Awake;
 
 const RING: f32 = 80.0;
@@ -62,7 +63,7 @@ pub(super) fn ring(look: Look, on: f32, cx: &mut Context<Island>) -> Stateful<Di
                 .child(icons::icon(Icon::Coffee, 24.0, rgba(colour))),
         );
     match awake {
-        Awake::Off => pressable(ring, Press::Start, cx),
+        Awake::Off => pressable(ring, Press::Start, cx, State::press),
         Awake::On { .. } | Awake::Paused { .. } => ring,
     }
 }

@@ -23,16 +23,21 @@ pub struct Backdrop {
 
 impl Backdrop {
     /// The island's lens, made now so a failure falls back to the tint at once.
-    pub fn new(hwnd: HWND, _kind: Kind, _cx: &mut gpui::App) -> io::Result<Self> {
+    pub fn new(hwnd: HWND, _kind: Kind, cx: &mut gpui::App) -> io::Result<Self> {
         if !os::is_island(hwnd) {
             return Err(io::Error::new(
                 io::ErrorKind::Unsupported,
                 "no compositor glass on Linux",
             ));
         }
-        Ok(Self {
-            lens: Lens::new(hwnd)?,
+        let lens = Lens::new(hwnd)?;
+        let closing = lens.clone();
+        cx.on_app_quit(move |_| {
+            closing.close();
+            async {}
         })
+        .detach();
+        Ok(Self { lens })
     }
 
     pub fn with_lens(self, _hwnd: HWND, _live: bool, _cx: &mut gpui::App) -> Self {

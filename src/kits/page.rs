@@ -9,8 +9,8 @@
 use std::ops::Range;
 
 use gpui::{
-    AnyElement, App, ClickEvent, Context, Div, FontWeight, MouseButton, Rgba, ScrollEvent,
-    Stateful, Window, div, prelude::*, px, rgb, rgba,
+    AnyElement, App, ClickEvent, Context, Div, ElementId, FontWeight, MouseButton, Rgba,
+    ScrollEvent, SharedString, Stateful, Window, div, prelude::*, px, rgb, rgba,
 };
 
 use super::{CARD, CATALOG, Card, Effect, FULL, State, keep_press};
@@ -320,36 +320,13 @@ impl State {
 /// it on at the end.
 fn waiting(index: usize, tile: &Tile, width: f32, cx: &mut Context<Island>) -> Div {
     let id = tile.id;
-    let button = div()
-        .id(("kit-on", index))
-        .size_full()
-        .rounded(px(RADIUS))
-        .border_1()
-        .border_dashed()
-        .border_color(rgba(0xffffff38))
-        .flex()
-        .flex_col()
-        .items_center()
-        .justify_center()
-        .gap(px(6.0))
-        .text_size(px(12.0))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(rgba(DIM))
-        .cursor_pointer()
-        .hover(|button| {
-            (button.bg(rgba(TILE)))
-                .border_color(rgba(0xffffff66))
-                .text_color(rgb(0xffffff))
-        })
-        .child(icon(Icon::Add, 18.0, rgba(DIM)))
-        .child(tile.name)
-        .on_click(cx.listener(move |island, _: &ClickEvent, _, cx| {
-            cx.stop_propagation();
-            island.update_kits(cx, |kits, _, cx| {
-                kits.change_lineup(|lineup| lineup.set(id, true), cx)
-            });
-        }));
-    div().w(px(width)).h(px(CARD)).flex_shrink_0().child(button)
+    let on = cx.listener(move |island, _: &ClickEvent, _, cx| {
+        cx.stop_propagation();
+        island.update_kits(cx, |kits, _, cx| {
+            kits.change_lineup(|lineup| lineup.set(id, true), cx)
+        });
+    });
+    dashed(("kit-on", index), Icon::Add, tile.name, width, on)
 }
 
 /// No kit is on: say so, and offer to pick some.
@@ -379,8 +356,23 @@ fn empty(cx: &mut Context<Island>) -> Div {
 /// The last tile while editing, dashed like those of the kits that are off: every kit, with what
 /// each does, on the settings page.
 fn store(width: f32, cx: &mut Context<Island>) -> Div {
+    let open = cx.listener(|island, _: &ClickEvent, _, cx| {
+        cx.stop_propagation();
+        island.update_kits(cx, |_, _, _| Some(Effect::OpenStore));
+    });
+    dashed("kits-store", Icon::Kits, "Kit Store", width, open)
+}
+
+/// A dashed tile as wide as a kit's, for what isn't on the page yet.
+fn dashed(
+    id: impl Into<ElementId>,
+    glyph: Icon,
+    label: impl Into<SharedString>,
+    width: f32,
+    click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Div {
     let button = div()
-        .id("kits-store")
+        .id(id)
         .size_full()
         .rounded(px(RADIUS))
         .border_1()
@@ -400,12 +392,9 @@ fn store(width: f32, cx: &mut Context<Island>) -> Div {
                 .border_color(rgba(0xffffff66))
                 .text_color(rgb(0xffffff))
         })
-        .child(icon(Icon::Kits, 18.0, rgba(DIM)))
-        .child("Kit Store")
-        .on_click(cx.listener(|island, _: &ClickEvent, _, cx| {
-            cx.stop_propagation();
-            island.update_kits(cx, |_, _, _| Some(Effect::OpenStore));
-        }));
+        .child(icon(glyph, 18.0, rgba(DIM)))
+        .child(label.into())
+        .on_click(click);
     div().w(px(width)).h(px(CARD)).flex_shrink_0().child(button)
 }
 

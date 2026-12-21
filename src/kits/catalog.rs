@@ -39,8 +39,16 @@ pub(crate) const CATALOG: [Entry; 17] = [
     Entry::new::<switcher::State>("switcher", "Window switcher", true).about(
         Category::System,
         Icon::Copy,
-        "Alt+Tab as a grid of live thumbnails of every window",
-        Some("Takes Alt+Tab from Windows"),
+        if cfg!(windows) {
+            "Alt+Tab as a grid of live thumbnails of every window"
+        } else {
+            "Alt+Tab as a grid of every window"
+        },
+        Some(if cfg!(windows) {
+            "Takes Alt+Tab from Windows"
+        } else {
+            "Needs a key binding of your desktop's"
+        }),
     ),
     Entry::new::<weather::State>("weather", "Weather", false)
         .about(

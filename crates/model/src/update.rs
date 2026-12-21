@@ -9,6 +9,8 @@ use serde::Deserialize;
 pub const EXE: &str = "breve.exe";
 /// The exe a nightly carries, and the checksums beside it (`.github/workflows/nightly.yml`).
 pub const PORTABLE: &str = "breve-portable.exe";
+/// The Linux binary a nightly carries beside it.
+pub const LINUX: &str = "breve-linux-x86_64";
 pub const SUMS: &str = "SHA256SUMS";
 
 /// Where a check for updates the user asked for stands, while it has no update to offer.
@@ -103,8 +105,8 @@ struct ReleaseAsset {
 }
 
 /// The newest published nightly in GitHub's release list newer than `current`, if one carries
-/// both files.
-pub fn newest(releases: &[u8], current: Nightly) -> Option<Offer> {
+/// both `exe` and the checksums.
+pub fn newest(releases: &[u8], current: Nightly, exe: &str) -> Option<Offer> {
     let releases: Vec<Release> = serde_json::from_slice(releases).ok()?;
     releases
         .into_iter()
@@ -120,7 +122,7 @@ pub fn newest(releases: &[u8], current: Nightly) -> Option<Offer> {
             };
             Some(Offer {
                 version,
-                exe: asset(PORTABLE)?,
+                exe: asset(exe)?,
                 sums: asset(SUMS)?,
             })
         })
@@ -204,7 +206,12 @@ mod tests {
             release("v1.0.0", false, &both),
             release("v0.1.1-nightly.20261120.9", false, &both),
         );
-        let offer = newest(list.as_bytes(), nightly("0.1.1-nightly.20261120.9")).expect("an offer");
+        let offer = newest(
+            list.as_bytes(),
+            nightly("0.1.1-nightly.20261120.9"),
+            PORTABLE,
+        )
+        .expect("an offer");
         assert_eq!(offer.version, nightly("0.1.1-nightly.20261121.12"));
         assert_eq!(
             offer.exe,
@@ -217,13 +224,23 @@ mod tests {
         );
         assert!(offer.sums.url.ends_with("/SHA256SUMS"));
         assert_eq!(
-            newest(list.as_bytes(), nightly("0.1.1-nightly.20261121.12")),
+            newest(
+                list.as_bytes(),
+                nightly("0.1.1-nightly.20261121.12"),
+                PORTABLE
+            ),
             None
+        );
+        assert_eq!(
+            newest(list.as_bytes(), nightly("0.1.1-nightly.20261120.9"), LINUX),
+            None,
+            "a nightly without this platform's binary is no update"
         );
         assert_eq!(
             newest(
                 b"{\"message\":\"rate limited\"}",
-                nightly("0.1.1-nightly.20261121.12")
+                nightly("0.1.1-nightly.20261121.12"),
+                PORTABLE
             ),
             None
         );

@@ -51,5 +51,6 @@ the ones already moved go back and the folder is removed.
 - A chip's picture is taken when the file is parked; a file edited while on the ledge keeps its old picture.
   A PDF shows its first page once the PDF viewer Transform uses has been downloaded.
 - A zip or an extraction that takes more than a moment shows its progress in the notch as a
-  [glance](glance.md); click it to cancel, which leaves nothing behind. A failed one says so in
+  [glance](glance.md); click it to cancel, which leaves nothing behind. It tucks away after 10 s like
+  any glance that runs on, and can't be clicked then. A failed one says so in
   the notch, even with Glance off. Quitting Breve cancels one that is running.

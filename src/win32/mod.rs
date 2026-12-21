@@ -56,7 +56,7 @@ pub use menu::{Entry as MenuEntry, popup as popup_menu};
 pub use picker::pick_files;
 pub use process::window_exe;
 pub use shell::{app_name, exe_description, move_new, open_path, show_in_folder};
-pub use veil::{place_veil, veil_kind};
+pub use veil::{panel_kind, place_veil, veil_kind};
 pub use window::{
     Capsule, Clip, apply_focus_styles, apply_overlay_styles, attach, cursor_monitor, cursor_over,
     foreground_window, fullscreen_over, monitor_at, monitor_top_center, move_window,

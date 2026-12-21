@@ -6,20 +6,24 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Instant;
 
 use gpui::{
-    AnyElement, Context, FontWeight, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point,
-    Render, RenderImage, ScrollEvent, Window, canvas, div, img, prelude::*, px, rgba,
+    AnyElement, Context, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, Render,
+    RenderImage, ScrollEvent, Window, canvas, div, point, prelude::*, px, rgba,
 };
 
 use super::Program;
 use super::shape::{Outline, Shape, THUMB_RADIUS};
+use crate::config;
 use crate::frame::Frame;
-use crate::icons::{Icon, icon};
+use crate::log::LogErr;
 use crate::os::HWND;
 use crate::os::switcher::{self as os_switcher, Thumbs, Window as Shown};
 use model::float::Rect;
-use model::switcher::{Grid, Heard, ROWS, Sizes, fit};
+use model::switcher::{Grid, Heard, Motion, Sizes, fit};
+
+mod cards;
 
 /// The cards over the glass, the chosen card, and the chosen card's ring.
 /// A minimized window's stand-in picture.
@@ -38,15 +42,22 @@ pub(crate) struct View {
     sizes: Sizes,
     scale: f32,
     thumbs: Thumbs,
-    /// Where each thumbnail was last put, so DWM is told only of changes.
-    placed: HashMap<usize, Rect>,
+    /// Where each thumbnail was last put and how opaque, so DWM is told only of changes.
+    placed: HashMap<usize, (Rect, u8)>,
     programs: HashMap<PathBuf, Program>,
     /// Pictures kept of the minimized windows, and their sizes.
     snaps: HashMap<usize, (Arc<RenderImage>, (i32, i32))>,
     /// Where the pointer was first seen: it chooses a card only once it moves, so a panel
     /// opening under a still pointer keeps the window Alt+Tab chose.
     pointer: Option<Point<Pixels>>,
+    /// The panel grows open and folds away as the notch does.
+    motion: Motion,
+    last_frame: Option<Instant>,
+    /// Where the cards' grid sits in the window this frame, logical pixels: the window springs
+    /// around it while the grid stays put.
+    inset: Point<Pixels>,
     closing: bool,
+    removing: bool,
 }
 
 impl View {
@@ -81,6 +92,8 @@ impl View {
             }
         })
         .detach();
+        let size = sizes.panel(grid.columns(), grid.rows_in_view());
+        let motion = Motion::opening((size.0 as f32 / scale, size.1 as f32 / scale));
         Self {
             frame,
             windows,
@@ -92,24 +105,29 @@ impl View {
             programs,
             snaps,
             pointer: None,
+            motion,
+            last_frame: None,
+            inset: point(px(0.0), px(0.0)),
             closing: false,
+            removing: false,
         }
     }
 
-    pub(super) fn heard(&mut self, heard: Heard, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn heard(&mut self, heard: Heard, cx: &mut Context<Self>) {
         match heard {
             Heard::Open { .. } => {}
             Heard::Go(step) => {
                 self.grid.go(step);
                 cx.notify();
             }
-            Heard::Commit => self.finish(true, window, cx),
-            Heard::Cancel => self.finish(false, window, cx),
+            Heard::Commit => self.finish(true, cx),
+            Heard::Cancel => self.finish(false, cx),
         }
     }
 
-    /// Put the panel away, switching to the chosen window if `switch`.
-    fn finish(&mut self, switch: bool, window: &mut Window, cx: &mut Context<Self>) {
+    /// Switch to the chosen window if `switch`, and fold the panel away; the window goes once
+    /// it has folded.
+    fn finish(&mut self, switch: bool, cx: &mut Context<Self>) {
         if self.closing {
             return;
         }
@@ -118,33 +136,73 @@ impl View {
             os_switcher::activate(self.windows[at].id);
         }
         super::closed(cx);
-        window.remove_window();
+        self.motion.fold();
+        cx.notify();
     }
 
-    /// Tell DWM where each thumbnail in view goes, and hide the ones scrolled out.
-    fn place_thumbnails(&mut self) {
-        for (at, shown) in self.windows.iter().enumerate() {
-            let slot = self.grid.slot(at).filter(|_| !shown.minimized);
+    /// The panel's own size, logical pixels.
+    fn size(&self) -> (f32, f32) {
+        let (width, height) = (self.sizes).panel(self.grid.columns(), self.grid.rows_in_view());
+        (width as f32 / self.scale, height as f32 / self.scale)
+    }
+
+    /// Step the motion, asking for another frame while it moves; once folded, the window goes,
+    /// from outside this draw.
+    fn step(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let now = Instant::now();
+        let dt = (self.last_frame).map_or(1.0 / 120.0, |then| {
+            now.duration_since(then).as_secs_f32() / config::get().slow_motion
+        });
+        let moving = self.motion.step(dt);
+        self.last_frame = moving.then_some(now);
+        if moving {
+            window.request_animation_frame();
+        } else if self.motion.folded() && !self.removing {
+            self.removing = true;
+            cx.spawn_in(window, async move |_, cx| {
+                cx.update(|window, _| window.remove_window()).log_err();
+            })
+            .detach();
+        }
+    }
+
+    /// Tell DWM where each thumbnail in view goes and how much of it shows, and hide the ones
+    /// scrolled out or not yet faded in.
+    fn place_thumbnails(&mut self, shown: f32) {
+        let opacity = (shown * 255.0).round() as u8;
+        let inset = (
+            (f32::from(self.inset.x) * self.scale).round() as i32,
+            (f32::from(self.inset.y) * self.scale).round() as i32,
+        );
+        for (at, listed) in self.windows.iter().enumerate() {
+            let slot = (self.grid.slot(at)).filter(|_| listed.live && opacity > 0);
             let Some((column, row)) = slot else {
-                if self.placed.remove(&shown.id).is_some() {
-                    self.thumbs.hide(shown.id);
+                if self.placed.remove(&listed.id).is_some() {
+                    self.thumbs.hide(listed.id);
                 }
                 continue;
             };
             let cell = self.sizes.cell(column, row);
-            let to = match self.thumbs.source_size(shown.id) {
+            let fitted = match self.thumbs.source_size(listed.id) {
                 Some(source) => fit(source, cell),
                 None => cell,
             };
-            if self.placed.get(&shown.id) != Some(&to) {
-                self.thumbs.show(shown.id, to);
-                self.placed.insert(shown.id, to);
+            let to = Rect {
+                left: fitted.left + inset.0,
+                top: fitted.top + inset.1,
+                right: fitted.right + inset.0,
+                bottom: fitted.bottom + inset.1,
+            };
+            if self.placed.get(&listed.id) != Some(&(to, opacity)) {
+                self.thumbs.show(listed.id, to, opacity);
+                self.placed.insert(listed.id, (to, opacity));
             }
         }
     }
 
     /// The card under `position`, if any.
     fn card_at(&self, position: Point<Pixels>) -> Option<usize> {
+        let position = position - self.inset;
         let (x, y) = (
             (f32::from(position.x) * self.scale) as i32,
             (f32::from(position.y) * self.scale) as i32,
@@ -158,6 +216,10 @@ impl View {
     }
 
     fn moved(&mut self, event: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
+        // The window grows under a still pointer, which moves it within the window.
+        if !self.motion.landed() {
+            return;
+        }
         let first = *self.pointer.get_or_insert(event.position);
         if first == event.position {
             return;
@@ -170,15 +232,19 @@ impl View {
         }
     }
 
-    fn clicked(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(at) = self.card_at(event.position) {
+    fn clicked(&mut self, event: &MouseDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if !self.closing
+            && let Some(at) = self.card_at(event.position)
+        {
             self.grid.choose(at);
-            self.finish(true, window, cx);
+            self.finish(true, cx);
         }
     }
 
     fn middle_clicked(&mut self, event: &MouseDownEvent, _: &mut Window, cx: &mut Context<Self>) {
-        if let Some(at) = self.card_at(event.position) {
+        if !self.closing
+            && let Some(at) = self.card_at(event.position)
+        {
             self.close_window(at, cx);
         }
     }
@@ -190,6 +256,7 @@ impl View {
         self.thumbs.forget(gone.id);
         self.placed.remove(&gone.id);
         self.grid.remove(at);
+        self.motion.resize(self.size());
         cx.notify();
     }
 
@@ -201,172 +268,27 @@ impl View {
             cx.notify();
         }
     }
-
-    fn logical(&self, v: i32) -> Pixels {
-        px(v as f32 / self.scale)
-    }
-
-    /// `rect` (physical pixels) in logical pixels.
-    fn logical_rect(&self, rect: Rect) -> Outline {
-        let at = |v: i32| v as f32 / self.scale;
-        Outline {
-            left: at(rect.left),
-            top: at(rect.top),
-            right: at(rect.right),
-            bottom: at(rect.bottom),
-        }
-    }
-
-    fn ring(&self, card: Rect) -> AnyElement {
-        let out = RING_WIDTH + RING_GAP;
-        div()
-            .absolute()
-            .left(self.logical(card.left) - px(out))
-            .top(self.logical(card.top) - px(out))
-            .w(self.logical(card.right - card.left) + px(2.0 * out))
-            .h(self.logical(card.bottom - card.top) + px(2.0 * out))
-            .border(px(RING_WIDTH))
-            .border_color(rgba(RING))
-            .rounded(px(CARD_RADIUS + out))
-            .into_any_element()
-    }
-
-    /// A minimized window's picture, which DWM has none of: the one kept of it, else its
-    /// program's icon in the middle of the box.
-    fn stand_in(&self, at: usize, cell: Rect) -> Option<AnyElement> {
-        let shown = &self.windows[at];
-        if !shown.minimized {
-            return None;
-        }
-        if let Some((image, size)) = self.snaps.get(&shown.id) {
-            let at = fit(*size, cell);
-            return Some(
-                img(image.clone())
-                    .absolute()
-                    .left(self.logical(at.left))
-                    .top(self.logical(at.top))
-                    .w(self.logical(at.right - at.left))
-                    .h(self.logical(at.bottom - at.top))
-                    .rounded(px(THUMB_RADIUS))
-                    .into_any_element(),
-            );
-        }
-        let image = (shown.exe.as_ref())
-            .and_then(|exe| self.programs.get(exe))
-            .and_then(|program| program.icon.clone());
-        Some(
-            div()
-                .absolute()
-                .left(self.logical(cell.left))
-                .top(self.logical(cell.top))
-                .w(self.logical(cell.right - cell.left))
-                .h(self.logical(cell.bottom - cell.top))
-                .flex()
-                .items_center()
-                .justify_center()
-                .children(image.map(|image| img(image).size(px(48.0))))
-                .into_any_element(),
-        )
-    }
-
-    /// The row under a card: its program's icon, its title, and on the chosen card a button that
-    /// closes the window.
-    fn label(&self, at: usize, cell: Rect, chosen: bool, cx: &mut Context<Self>) -> AnyElement {
-        let shown = &self.windows[at];
-        let program = shown.exe.as_ref().and_then(|exe| self.programs.get(exe));
-        let side = px(16.0);
-        let picture = match program.and_then(|program| program.icon.clone()) {
-            Some(image) => img(image).size(side).into_any_element(),
-            None => div()
-                .size(side)
-                .rounded(px(4.0))
-                .bg(rgba(STAND_IN))
-                .into_any_element(),
-        };
-        let close = chosen.then(|| {
-            div()
-                .id(("close", at))
-                .flex_none()
-                .size(px(22.0))
-                .rounded_full()
-                .flex()
-                .items_center()
-                .justify_center()
-                .bg(rgba(0xffffff1a))
-                .hover(|style| style.bg(rgba(0xff453ad0)))
-                .child(icon(Icon::Close, 11.0, rgba(TEXT)))
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |view, _: &MouseDownEvent, _, cx| {
-                        cx.stop_propagation();
-                        view.close_window(at, cx);
-                    }),
-                )
-        });
-        let text = div()
-            .flex_1()
-            .min_w_0()
-            .line_clamp(1)
-            .text_ellipsis()
-            .text_size(px(13.0))
-            .font_weight(FontWeight::MEDIUM)
-            .text_color(rgba(TEXT))
-            .child(shown.title.clone());
-        div()
-            .absolute()
-            .left(self.logical(cell.left))
-            .top(self.logical(cell.bottom))
-            .w(self.logical(cell.right - cell.left))
-            .h(self.logical(self.sizes.label))
-            .flex()
-            .items_center()
-            .gap(px(8.0))
-            .px(px(2.0))
-            .child(picture)
-            .child(text)
-            .children(close)
-            .into_any_element()
-    }
-
-    /// A thin bar at the right edge saying how far down the grid the view is.
-    fn scrollbar(&self, height: i32) -> Option<AnyElement> {
-        let rows = self.grid.rows();
-        if rows <= ROWS {
-            return None;
-        }
-        let track = height - 2 * self.sizes.pad;
-        let length = track * ROWS as i32 / rows as i32;
-        let top = self.sizes.pad + track * self.grid.top() as i32 / rows as i32;
-        Some(
-            div()
-                .absolute()
-                .right(px(7.0))
-                .top(self.logical(top))
-                .w(px(4.0))
-                .h(self.logical(length))
-                .rounded_full()
-                .bg(rgba(0xffffff59))
-                .into_any_element(),
-        )
-    }
 }
 
 impl Render for View {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if !self.closing {
-            self.place_thumbnails();
-        }
-        let size = self
-            .sizes
-            .panel(self.grid.columns(), self.grid.rows_in_view());
-        self.frame.sync(
-            size.0 as f32 / self.scale,
-            size.1 as f32 / self.scale,
-            0.0,
-            window.scale_factor(),
-            true,
-            cx,
+        self.step(window, cx);
+        let (width, height) = self.motion.drawn();
+        self.frame
+            .sync(width, height, 0.0, window.scale_factor(), true, cx);
+        // The window takes its new size a frame later (and opens at its whole size): draw the
+        // panel no bigger than either, in the window's middle, with the grid held in the middle
+        // too, dropping into place as it fades in.
+        let viewport = window.viewport_size();
+        let (window_width, window_height) = (f32::from(viewport.width), f32::from(viewport.height));
+        let (outer_width, outer_height) = (width.min(window_width), height.min(window_height));
+        let (inner_width, inner_height) = self.size();
+        self.inset = point(
+            px((window_width - inner_width) / 2.0),
+            px((window_height - inner_height) / 2.0 - self.motion.drop(height)),
         );
+        let shown = self.motion.shown(height);
+        self.place_thumbnails(shown);
         let chosen = self.grid.chosen();
         let cards: Vec<(usize, Rect, Rect)> = (self.grid.in_view())
             .filter_map(|at| {
@@ -378,35 +300,42 @@ impl Render for View {
                 ))
             })
             .collect();
-        let thumbnail = |at: usize| self.placed.get(&self.windows[at].id).copied();
-        let height = size.1 as f32 / self.scale;
+        let (left, top) = (f32::from(self.inset.x), f32::from(self.inset.y));
+        let moved = |outline: Outline| Outline {
+            left: outline.left + left,
+            top: outline.top + top,
+            right: outline.right + left,
+            bottom: outline.bottom + top,
+        };
         let holes: Vec<Outline> = (cards.iter())
-            .filter_map(|&(at, ..)| thumbnail(at))
-            .map(|hole| self.logical_rect(hole))
+            .filter_map(|&(at, ..)| self.placed.get(&self.windows[at].id))
+            .map(|&(hole, _)| self.logical_rect(hole))
             .collect();
         let panel = Outline {
-            left: 0.0,
-            top: 0.0,
-            right: size.0 as f32 / self.scale,
-            bottom: height,
+            left: (window_width - outer_width) / 2.0,
+            top: (window_height - outer_height) / 2.0,
+            right: (window_width + outer_width) / 2.0,
+            bottom: (window_height + outer_height) / 2.0,
         };
         let mut shapes = vec![Shape {
             outline: panel,
-            radius: self.frame.float_radius(height),
+            radius: self.frame.float_radius(outer_height),
             holes,
-            fill: self.frame.body_fill(height),
+            fill: self.frame.body_fill(outer_height),
         }];
+        let mut stand_in = rgba(STAND_IN);
+        stand_in.a *= shown;
         shapes.extend(
             (cards.iter())
                 .filter(|&&(at, ..)| {
-                    let shown = &self.windows[at];
-                    shown.minimized && !self.snaps.contains_key(&shown.id)
+                    let listed = &self.windows[at];
+                    !listed.live && !self.snaps.contains_key(&listed.id)
                 })
                 .map(|&(_, _, cell)| Shape {
-                    outline: self.logical_rect(cell),
+                    outline: moved(self.logical_rect(cell)),
                     radius: THUMB_RADIUS,
                     holes: Vec::new(),
-                    fill: rgba(STAND_IN).into(),
+                    fill: stand_in.into(),
                 }),
         );
         let surfaces = canvas(
@@ -428,23 +357,42 @@ impl Render for View {
             .filter_map(|&(at, _, cell)| self.stand_in(at, cell))
             .collect();
         let labels: Vec<AnyElement> = (cards.iter())
-            .map(|&(at, _, cell)| self.label(at, cell, Some(at) == chosen, cx))
+            .map(|&(at, _, cell)| self.label(at, cell))
             .collect();
-        let rim = self.frame.rim(height);
+        let grid_height = (self.sizes)
+            .panel(self.grid.columns(), self.grid.rows_in_view())
+            .1;
+        let grid = div()
+            .absolute()
+            .left(self.inset.x)
+            .top(self.inset.y)
+            .w(px(inner_width))
+            .h(px(inner_height))
+            .opacity(shown)
+            .children(ring)
+            .children(stand_ins)
+            .children(labels)
+            .children(self.scrollbar(grid_height));
+        let rim = self.frame.rim(outer_height).map(|rim| {
+            div()
+                .absolute()
+                .left(px(panel.left))
+                .top(px(panel.top))
+                .w(px(outer_width))
+                .h(px(outer_height))
+                .child(rim)
+        });
         div()
             .id("switcher")
             .relative()
-            .w(self.logical(size.0))
-            .h(self.logical(size.1))
+            .w(viewport.width)
+            .h(viewport.height)
             .on_mouse_move(cx.listener(Self::moved))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::clicked))
             .on_mouse_down(MouseButton::Middle, cx.listener(Self::middle_clicked))
             .on_scroll(cx.listener(Self::scrolled))
             .child(surfaces)
-            .children(ring)
-            .children(stand_ins)
-            .children(labels)
-            .children(self.scrollbar(size.1))
+            .child(grid)
             .children(rim)
     }
 }

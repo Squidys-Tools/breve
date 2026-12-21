@@ -97,13 +97,15 @@ Some kits reach beyond the Kits page while they are on:
 - **Checksum** has no card: it adds *Copy SHA-256* to the right-click menu of files on the ledge and in the
   stash. For several files it copies a line each, with the name after, as `sha256sum` writes them.
 - **Window switcher** has no card either: while it is on, Alt+Tab opens the [window switcher](switcher.md) in
-  place of Windows' own.
+  place of Windows' own. On Linux it needs [a key binding](switcher.md#on-linux) of your desktop's.
 
 ## Good to know
 
-- **Cleaner** only looks inside known cache folders and never uninstalls apps or touches documents. Folders in
-  use are skipped file by file; those it could not move are counted, not retried. On Linux it follows the
-  FreeDesktop Trash, so a file cleaned from `~/.cache` can be restored from your file manager.
+- **Cleaner** only looks inside known cache folders and never uninstalls apps or touches documents. A big
+  cache can take a while to scan: the card counts what it has looked at, and **Stop** ends the scan. If a
+  folder is too big for the Recycle Bin, Windows asks before deleting it for good. Folders in use are skipped
+  file by file; those it could not move are counted, not retried. On Linux it follows the FreeDesktop Trash, so a
+  file cleaned from `~/.cache` can be restored from your file manager.
 - **Spotless** stops keys, not the mouse. On Windows it holds the keyboard for at most the chosen time plus a
   couple of seconds, even if Breve stops responding; Ctrl+Alt+Delete still works. On Linux (Wayland) the black
   screen takes the keyboard from every app, but a compositor's own shortcuts, such as switching to another
