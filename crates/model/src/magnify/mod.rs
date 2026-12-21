@@ -310,10 +310,10 @@ mod tests {
         }
         assert_eq!(Style::Seamless.margin(size), 0);
         let ring = draw(&screen, (100.0, 100.0), 2.0, Style::Ring, size);
-        assert_eq!(
-            pixel(&ring, 50, size + 5),
-            [255, 255, 255, 255],
-            "Ring's glass spills past its line with no shadow"
+        let spill = pixel(&ring, 50, size + 4);
+        assert!(
+            spill[3] == 255 && spill[0] < 255 && spill[0] > 220,
+            "Ring's glass spills past its line under a faint haze, {spill:?}"
         );
         assert_eq!(ring.bgra[3], 0, "and ends before the corner");
     }

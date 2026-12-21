@@ -20,8 +20,8 @@ pub enum Style {
     /// The Lens with a highlight at the top left and a brighter rim.
     Lit,
     /// After Droppy's: an even zoom, then a band that squeezes the rest of the way into streaks up
-    /// to a faint light line; past the line the glass carries on a little, showing the screen
-    /// further out, and fades into it with no edge, tint or shadow.
+    /// to a faint light line; past the line the glass carries on a little under a soft haze,
+    /// showing the screen further out, and fades into it with no edge or tint.
     Ring,
 }
 
@@ -76,6 +76,8 @@ struct Glass {
     glint: f32,
     /// How bright the thin line just inside the edge is.
     gleam: f32,
+    /// How dark the soft haze over the glass that spills past its line is.
+    haze: f32,
     shadow: Shadow,
 }
 
@@ -178,6 +180,7 @@ impl Style {
                 rim: 0.55,
                 glint: 0.0,
                 gleam: 0.0,
+                haze: 0.0,
                 shadow: Shadow {
                     darkness: 0.22,
                     drop: 0.07,
@@ -196,6 +199,7 @@ impl Style {
                 rim: 0.45,
                 glint: 0.0,
                 gleam: 0.0,
+                haze: 0.0,
                 shadow: Shadow {
                     darkness: 0.15,
                     drop: 0.07,
@@ -214,6 +218,7 @@ impl Style {
                 rim: 0.6,
                 glint: 0.0,
                 gleam: 0.0,
+                haze: 0.0,
                 shadow: Shadow {
                     darkness: 0.3,
                     drop: 0.07,
@@ -232,6 +237,7 @@ impl Style {
                 rim: 0.3,
                 glint: 0.0,
                 gleam: 0.0,
+                haze: 0.0,
                 shadow: Shadow {
                     darkness: 0.0,
                     drop: 0.07,
@@ -250,6 +256,7 @@ impl Style {
                 rim: 0.75,
                 glint: 0.22,
                 gleam: 0.0,
+                haze: 0.0,
                 shadow: Shadow {
                     darkness: 0.22,
                     drop: 0.07,
@@ -258,10 +265,10 @@ impl Style {
             },
             Style::Ring => Glass {
                 edge: Edge::Ring {
-                    from: 0.88,
+                    from: 0.86,
                     to: 1.02,
-                    lift: 0.07,
-                    spill: 0.2,
+                    lift: 0.055,
+                    spill: 0.18,
                 },
                 fringe: 0.0,
                 blend: 2,
@@ -270,6 +277,7 @@ impl Style {
                 rim: 0.0,
                 glint: 0.0,
                 gleam: 0.06,
+                haze: 0.07,
                 shadow: Shadow {
                     darkness: 0.0,
                     drop: 0.0,
@@ -323,6 +331,9 @@ impl Style {
         let glint = (-(x * x + y * y) / (2.0 * 0.22 * 0.22)).exp() * glass.glint;
         let rim = (1.0 - (spot.inside / 1.5).clamp(0.0, 1.0)) * glass.rim;
         toward(color, 255.0, glint + rim);
+        // A soft haze over the glass past its line, as if it shaded what it doesn't bend.
+        let past = (-spot.inside / (self.spill() * spot.radius).max(1.0) - 0.35) / 0.4;
+        toward(color, 0.0, glass.haze * (-past * past).exp());
         // A thin light line just inside the edge.
         let gleam = (spot.inside / line_width(spot.radius) - 1.3) / 0.6;
         toward(color, 255.0, glass.gleam * (-gleam * gleam).exp());

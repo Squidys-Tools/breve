@@ -62,7 +62,7 @@ dies leaves no veil behind.
   `reach` from the pointer. The Lens looks zoom evenly out to a share of the radius and then ease back towards the
   screen's own size; Ring, after Droppy's, zooms evenly and then squeezes the rest of the way in a band that
   ends at its line; past the line its glass spills a little further (`Style::spill`), showing the screen a
-  little further out, and fades into it with no edge. Ring's shape started from how Droppy's lens bends a
+  little further out under a soft haze, and fades into it with no edge. Ring's shape started from how Droppy's lens bends a
   straight page edge, then was made to morph more strongly. Where the edge squeezes more than a screen pixel into one of the glass's, `render` averages
   across it (up to the look's `blend`). `render` also draws the shadow, or Ring's spill, into the picture, which
   is `Style::margin` wider than the glass on every side: GPUI's `BoxShadow` greyed the glass's own edge. Tab and
