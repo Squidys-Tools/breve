@@ -61,7 +61,7 @@ dies leaves no veil behind.
 - **Magnify's looks** (`model::magnify::Style`) are one round lens: each pixel of the glass shows the screen at
   `reach` from the pointer. The Lens looks zoom evenly out to a share of the radius and then ease back towards the
   screen's own size; Ring, after Droppy's, zooms evenly and then squeezes the rest of the way in a band that
-  ends at its outline; past the outline its glass spills a little further (`Style::spill`), showing the screen a
+  ends at its line; past the line its glass spills a little further (`Style::spill`), showing the screen a
   little further out, and fades into it with no edge. Ring's shape was fitted to how Droppy's lens bends a
   straight page edge. Where the edge squeezes more than a screen pixel into one of the glass's, `render` averages
   across it (up to the look's `blend`). `render` also draws the shadow, or Ring's spill, into the picture, which

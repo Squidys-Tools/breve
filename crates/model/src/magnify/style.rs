@@ -20,8 +20,8 @@ pub enum Style {
     /// The Lens with a highlight at the top left and a brighter rim.
     Lit,
     /// After Droppy's: an even zoom, then a band that squeezes the rest of the way into streaks up
-    /// to a faint soft line with a thin light one just inside it; past the line the glass carries
-    /// on a little, showing the screen a little further out, and fades into it. No tint or shadow.
+    /// to a faint light line; past the line the glass carries on a little, showing the screen
+    /// further out, and fades into it with no edge, tint or shadow.
     Ring,
 }
 
@@ -74,8 +74,8 @@ struct Glass {
     rim: f32,
     /// How bright the highlight at the top left is.
     glint: f32,
-    /// How dark the soft line on the edge is; a thin light line runs just inside it.
-    outline: f32,
+    /// How bright the thin line just inside the edge is.
+    gleam: f32,
     shadow: Shadow,
 }
 
@@ -129,8 +129,8 @@ impl Style {
         STYLES[to % count]
     }
 
-    /// How many pixels the shadow or the outline reach past a glass `side` pixels across, on
-    /// every side.
+    /// How many pixels the shadow, or the glass that spills past its line, reach past a glass
+    /// `side` pixels across, on every side.
     pub fn margin(self, side: u32) -> u32 {
         let glass = self.glass();
         let radius = side as f32 / 2.0;
@@ -138,15 +138,11 @@ impl Style {
             true => (glass.shadow.drop + glass.shadow.blur) * radius,
             false => 0.0,
         };
-        let outline = match glass.outline > 0.0 {
-            true => 5.0 * line_width(radius),
+        let spill = match self.spill() > 0.0 {
+            true => self.spill() * radius + 1.0,
             false => 0.0,
         };
-        let spill = self.spill() * radius;
-        match spill > 0.0 {
-            true => (spill + 1.0).ceil() as u32,
-            false => shadow.max(outline).ceil() as u32,
-        }
+        shadow.max(spill).ceil() as u32
     }
 
     /// How far past its line the glass reaches, as a share of the radius.
@@ -157,23 +153,15 @@ impl Style {
         }
     }
 
-    /// What lies around the glass at (`dx`, `dy`) from its middle, for a glass of `radius`: its
-    /// shadow and the outside half of its outline, as a grey level and how much it covers.
-    pub(super) fn around(self, dx: f32, dy: f32, radius: f32) -> (f32, f32) {
-        let glass = self.glass();
-        let shadow = &glass.shadow;
-        let mut alpha = 0.0;
-        if shadow.darkness > 0.0 {
-            let dy = dy - shadow.drop * radius;
-            let beyond = ((dx * dx + dy * dy).sqrt() - radius) / (shadow.blur * radius).max(1.0);
-            alpha = shadow.darkness * (1.0 - smoother(beyond, 0.0, 1.0));
+    /// How dark the shadow is at (`dx`, `dy`) from the middle of a glass of `radius`.
+    pub(super) fn shade(self, dx: f32, dy: f32, radius: f32) -> f32 {
+        let shadow = self.glass().shadow;
+        if shadow.darkness == 0.0 {
+            return 0.0;
         }
-        if glass.outline == 0.0 || self.spill() > 0.0 {
-            return (0.0, alpha);
-        }
-        let beyond = ((dx * dx + dy * dy).sqrt() - radius) / line_width(radius);
-        let dark = glass.outline * (-beyond * beyond).exp();
-        (0.0, alpha + dark * (1.0 - alpha))
+        let dy = dy - shadow.drop * radius;
+        let beyond = ((dx * dx + dy * dy).sqrt() - radius) / (shadow.blur * radius).max(1.0);
+        shadow.darkness * (1.0 - smoother(beyond, 0.0, 1.0))
     }
 
     fn glass(self) -> Glass {
@@ -189,7 +177,7 @@ impl Style {
                 depth_width: 0.06,
                 rim: 0.55,
                 glint: 0.0,
-                outline: 0.0,
+                gleam: 0.0,
                 shadow: Shadow {
                     darkness: 0.22,
                     drop: 0.07,
@@ -207,7 +195,7 @@ impl Style {
                 depth_width: 0.06,
                 rim: 0.45,
                 glint: 0.0,
-                outline: 0.0,
+                gleam: 0.0,
                 shadow: Shadow {
                     darkness: 0.15,
                     drop: 0.07,
@@ -225,7 +213,7 @@ impl Style {
                 depth_width: 0.06,
                 rim: 0.6,
                 glint: 0.0,
-                outline: 0.0,
+                gleam: 0.0,
                 shadow: Shadow {
                     darkness: 0.3,
                     drop: 0.07,
@@ -243,7 +231,7 @@ impl Style {
                 depth_width: 0.06,
                 rim: 0.3,
                 glint: 0.0,
-                outline: 0.0,
+                gleam: 0.0,
                 shadow: Shadow {
                     darkness: 0.0,
                     drop: 0.07,
@@ -261,7 +249,7 @@ impl Style {
                 depth_width: 0.06,
                 rim: 0.75,
                 glint: 0.22,
-                outline: 0.0,
+                gleam: 0.0,
                 shadow: Shadow {
                     darkness: 0.22,
                     drop: 0.07,
@@ -270,10 +258,10 @@ impl Style {
             },
             Style::Ring => Glass {
                 edge: Edge::Ring {
-                    from: 0.84,
+                    from: 0.88,
                     to: 1.02,
-                    lift: 0.045,
-                    spill: 0.16,
+                    lift: 0.07,
+                    spill: 0.2,
                 },
                 fringe: 0.0,
                 blend: 2,
@@ -281,7 +269,7 @@ impl Style {
                 depth_width: 0.06,
                 rim: 0.0,
                 glint: 0.0,
-                outline: 0.07,
+                gleam: 0.06,
                 shadow: Shadow {
                     darkness: 0.0,
                     drop: 0.0,
@@ -335,17 +323,13 @@ impl Style {
         let glint = (-(x * x + y * y) / (2.0 * 0.22 * 0.22)).exp() * glass.glint;
         let rim = (1.0 - (spot.inside / 1.5).clamp(0.0, 1.0)) * glass.rim;
         toward(color, 255.0, glint + rim);
-        // The outline (only its inside half, where the glass ends at it), and a thin light line
-        // just inside it.
-        let width = line_width(spot.radius);
-        let over = spot.inside / width;
-        toward(color, 0.0, glass.outline * (-over * over).exp());
-        let gleam = (spot.inside / width - 1.3) / 0.6;
-        toward(color, 255.0, glass.outline * 0.8 * (-gleam * gleam).exp());
+        // A thin light line just inside the edge.
+        let gleam = (spot.inside / line_width(spot.radius) - 1.3) / 0.6;
+        toward(color, 255.0, glass.gleam * (-gleam * gleam).exp());
     }
 }
 
-/// How wide the outline's soft line is, for a glass of `radius`.
+/// How wide the light line inside the edge is, for a glass of `radius`.
 fn line_width(radius: f32) -> f32 {
     (radius * 0.03).max(1.0)
 }
