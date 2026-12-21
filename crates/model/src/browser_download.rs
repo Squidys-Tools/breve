@@ -7,7 +7,8 @@
 //! download only if its final name is there with something in it, which the caller looks up.
 //!
 //! The folder's changes don't say when a partial grows: Windows reports a file's new size only
-//! when the browser flushes or closes it, so the caller sizes the running ones [`Downloads::due`].
+//! when a handle on it closes, and the browser keeps its own open, so the caller sizes the running
+//! ones [`Downloads::due`].
 //! One that stopped growing for a [`STALL`] (paused or failed) is left until the folder next
 //! reports a change to it, so a partial the browser left behind costs nothing.
 
