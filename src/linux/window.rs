@@ -252,6 +252,21 @@ pub fn veil_kind(keyboard: bool) -> WindowKind {
     })
 }
 
+/// A panel in the middle of the screen (the window switcher), which never takes the keyboard. With
+/// no anchor the compositor centres it, and keeps it centred as it grows.
+pub fn panel_kind(at: Point<Pixels>) -> WindowKind {
+    if x11::on() {
+        return window_kind(false, at, false);
+    }
+    WindowKind::LayerShell(LayerShellOptions {
+        namespace: "breve".into(),
+        layer: Layer::Overlay,
+        anchor: Anchor::empty(),
+        keyboard_interactivity: KeyboardInteractivity::None,
+        ..Default::default()
+    })
+}
+
 /// The compositor sizes a veil to its output: nothing to place.
 pub fn place_veil(_hwnd: HWND, _area: Rect, _focus: bool) {}
 

@@ -90,7 +90,7 @@ Some kits reach beyond the Kits page while they are on:
 - **Checksum** has no card: it adds *Copy SHA-256* to the right-click menu of files on the ledge and in the
   stash. For several files it copies a line each, with the name after, as `sha256sum` writes them.
 - **Window switcher** has no card either: while it is on, Alt+Tab opens the [window switcher](switcher.md) in
-  place of Windows' own.
+  place of Windows' own. On Linux it needs [a key binding](switcher.md#on-linux) of your desktop's.
 
 ## Good to know
 

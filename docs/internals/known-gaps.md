@@ -147,7 +147,10 @@ Keep this honest: remove a gap you close, add one you find and leave.
   since breve started shows its icon, and a kept picture is as old as the last time its window was in front. A
   window an app hides some other way (behind others, or shown but empty) is still offered. The hook can't read
   keys typed into an elevated window, so Windows' own Alt+Tab opens over one. No Win+Tab, no per-desktop or
-  per-monitor filtering, no grouping by app, and nothing on Linux. The taskbar hover previews and the notch's
+  per-monitor filtering, no grouping by app. On Linux it was checked
+  on a headless Sway with synthetic keys only: no live or kept pictures (they need a compositor's window capture),
+  nothing on GNOME, KDE or X11, Caps Lock remapped to Escape doesn't cancel it, and a display unplugged while it is open is
+  untested, since breve itself crashes when the display its notch is on goes away. The taskbar hover previews and the notch's
   window shelf, designed beside it, are not built.
 - **Kits.** Weather is untested with Windows' location on (only the *location is off* card was seen
   live) and shows no town name. The calendar has no events and its month and day names are English. The stats'

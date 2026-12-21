@@ -29,9 +29,9 @@ pub struct Window {
     pub title: String,
     /// The program that made it, for its icon and name.
     pub exe: Option<PathBuf>,
-    /// DWM has no picture of a minimized window: its card shows the one kept of it, or its
-    /// program's icon.
-    pub minimized: bool,
+    /// DWM draws it live. It has no picture of a minimized window: its card shows the one kept of
+    /// it, or its program's icon.
+    pub live: bool,
 }
 
 /// The windows Alt+Tab would offer, most recently used first; none of breve's own.
@@ -47,7 +47,7 @@ pub fn windows() -> Vec<Window> {
             title: title(hwnd),
             exe: crate::os::window_exe(hwnd),
             // SAFETY: a plain query on a window handle.
-            minimized: unsafe { IsIconic(hwnd) }.as_bool(),
+            live: !unsafe { IsIconic(hwnd) }.as_bool(),
         })
         .collect()
 }

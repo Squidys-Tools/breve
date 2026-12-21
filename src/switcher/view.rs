@@ -175,7 +175,7 @@ impl View {
             (f32::from(self.inset.y) * self.scale).round() as i32,
         );
         for (at, listed) in self.windows.iter().enumerate() {
-            let slot = (self.grid.slot(at)).filter(|_| !listed.minimized && opacity > 0);
+            let slot = (self.grid.slot(at)).filter(|_| listed.live && opacity > 0);
             let Some((column, row)) = slot else {
                 if self.placed.remove(&listed.id).is_some() {
                     self.thumbs.hide(listed.id);
@@ -329,7 +329,7 @@ impl Render for View {
             (cards.iter())
                 .filter(|&&(at, ..)| {
                     let listed = &self.windows[at];
-                    listed.minimized && !self.snaps.contains_key(&listed.id)
+                    !listed.live && !self.snaps.contains_key(&listed.id)
                 })
                 .map(|&(_, _, cell)| Shape {
                     outline: moved(self.logical_rect(cell)),

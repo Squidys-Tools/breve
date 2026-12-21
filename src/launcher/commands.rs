@@ -170,6 +170,7 @@ pub(crate) fn run(id: &str, previous: usize, cx: &mut App) {
         | Command::Launcher
         | Command::Emoji
         | Command::CalculatorHistory
+        | Command::Switcher { .. }
         | Command::Magnify
         | Command::Spotless
         | Command::Camera
