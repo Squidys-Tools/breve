@@ -87,3 +87,59 @@ fn event(downloads: &mut Downloads, dir: &Path, update: Update) -> Option<Event>
         Update::Gone { id, .. } => Event::Remove(Key::Download(id)),
     })
 }
+
+#[cfg(test)]
+mod probe {
+    use std::io::Write;
+    use std::sync::{Arc, Mutex};
+    use std::time::Duration;
+
+    use super::*;
+    use model::browser_download::Change;
+
+    /// Temporary: a browser-like download that keeps its file open and grows for 5 s.
+    #[test]
+    fn probe_growing_download() {
+        let dir = std::env::temp_dir().join(format!("breve-probe-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (events, heard) = async_channel::unbounded();
+        watch_in(dir.clone(), events);
+        let raw = Arc::new(Mutex::new((0u32, 0u64)));
+        let seen = raw.clone();
+        let at = dir.clone();
+        folder::watch(dir.clone(), move |change| {
+            if let Change::Modified(name) = change {
+                let len = std::fs::metadata(at.join(name)).map_or(0, |m| m.len());
+                let mut seen = seen.lock().unwrap();
+                seen.0 += 1;
+                seen.1 = seen.1.max(len);
+            }
+        });
+        std::thread::sleep(Duration::from_millis(300));
+        let path = dir.join("big.iso.crdownload");
+        let mut file = std::fs::File::create(&path).unwrap();
+        file.write_all(&[1; 2048]).unwrap();
+        for _ in 0..25 {
+            std::thread::sleep(Duration::from_millis(200));
+            file.write_all(&[1; 64 * 1024]).unwrap();
+        }
+        std::thread::sleep(Duration::from_millis(2500));
+        let total = file.metadata().unwrap().len();
+        let mut reports = Vec::new();
+        while let Ok(event) = heard.try_recv() {
+            if let Event::Set(_, Glance::Downloading { bytes, .. }) = event {
+                reports.push(bytes);
+            }
+        }
+        let (modified, last_on_change) = *raw.lock().unwrap();
+        let info = format!(
+            "PROBE {}: file {total} B; folder reported {modified} size changes, the last at \
+             {last_on_change} B; glance reported {reports:?}",
+            std::env::consts::OS
+        );
+        drop(file);
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(reports.last(), Some(&total), "{info}");
+        panic!("{info}");
+    }
+}
