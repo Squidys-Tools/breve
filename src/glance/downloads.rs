@@ -93,6 +93,8 @@ fn event(downloads: &mut Downloads, dir: &Path, update: Update) -> Option<Event>
 mod probe {
     use std::io::{Read, Write};
     use std::net::TcpListener;
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
 
@@ -100,6 +102,7 @@ mod probe {
 
     const CHUNK: usize = 16 * 1024;
     const CHUNKS: usize = 40;
+    static SENT: AtomicUsize = AtomicUsize::new(0);
 
     fn serve() -> u16 {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -124,12 +127,14 @@ mod probe {
                         "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Disposition: attachment; filename=\"big.iso\"\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
                         CHUNK * CHUNKS
                     );
+                    SENT.store(0, Ordering::Relaxed);
                     stream.write_all(header.as_bytes()).ok();
                     for _ in 0..CHUNKS {
                         if stream.write_all(&[7u8; CHUNK]).is_err() {
                             return;
                         }
                         stream.flush().ok();
+                        SENT.fetch_add(CHUNK, Ordering::Relaxed);
                         std::thread::sleep(Duration::from_millis(250));
                     }
                 });
@@ -187,7 +192,45 @@ mod probe {
         let Ok(mut child) = child else {
             return format!("[{tag}] could not start");
         };
-        std::thread::sleep(Duration::from_secs(20));
+        let mut samples = Vec::new();
+        for _ in 0..30 {
+            std::thread::sleep(Duration::from_millis(500));
+            let Some(file) = std::fs::read_dir(&dir).ok().and_then(|d| {
+                d.flatten()
+                    .map(|e| e.file_name().to_string_lossy().into_owned())
+                    .find(|n| n.ends_with(".crdownload"))
+            }) else {
+                continue;
+            };
+            let path = dir.join(&file);
+            let stat = std::fs::metadata(&path).map_or_else(
+                |e| format!("E{:?}", e.raw_os_error()),
+                |m| m.len().to_string(),
+            );
+            let attrs = std::fs::OpenOptions::new()
+                .access_mode(0x80)
+                .share_mode(7)
+                .custom_flags(0x0200_0000)
+                .open(&path)
+                .and_then(|f| f.metadata())
+                .map_or_else(
+                    |e| format!("E{:?}", e.raw_os_error()),
+                    |m| m.len().to_string(),
+                );
+            let listing = std::fs::read_dir(&dir)
+                .ok()
+                .and_then(|d| {
+                    d.flatten()
+                        .find(|e| e.file_name().to_string_lossy() == file)
+                })
+                .and_then(|e| e.metadata().ok())
+                .map_or(0, |m| m.len());
+            samples.push(format!(
+                "sent {} stat {stat} attrs {attrs} dir {listing}",
+                SENT.load(Ordering::Relaxed)
+            ));
+        }
+        std::thread::sleep(Duration::from_secs(4));
         child.kill().ok();
         let mut reports = Vec::new();
         while let Ok(event) = heard.try_recv() {
@@ -214,7 +257,9 @@ mod probe {
             })
             .unwrap_or_default();
         let raw: Vec<String> = raw.into_iter().take(60).collect();
-        format!("[{tag}] files {files:?}; raw {raw:?}; old way {old:?}; new way {reports:?}")
+        format!(
+            "[{tag}] files {files:?}; samples {samples:?}; old way {old:?}; new way {reports:?}; raw {raw:?}"
+        )
     }
 
     #[test]
