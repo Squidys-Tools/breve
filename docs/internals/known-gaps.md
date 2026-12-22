@@ -138,13 +138,14 @@ Keep this honest: remove a gap you close, add one you find and leave.
   and not over its buttons. Dragged to a monitor of another DPI, it relies on GPUI's DPI-change handling as the
   stash does; untested. The open notch's button shows whether it is out as of the open notch's last redraw. Dragging it
   back onto the notch doesn't put it away; its cross does.
-- **Snippets.** On Windows, expanding is checked on a GitHub runner in a plain text box only (`e2e-snippets.ps1`), not in
-  browsers, chat apps, terminals or Office, nor with a keyboard layout besides US. A long snippet borrows the clipboard,
+- **Snippets.** On Windows, expanding is checked on a GitHub runner (`e2e-snippets.ps1 -Apps`: Edge, a page with a
+  chat-like box, a console, Windows Terminal, Notepad), not in Office or a real chat app, nor with a keyboard layout
+  besides US. A long snippet borrows the clipboard,
   and an app that takes over half a second to paste gets what was there before. Windows hides keys typed into an app
   run as administrator, so nothing expands there, and password boxes aren't told apart. A keyword typed with an IME or a
   dead key isn't seen. On Linux only compositors with `input-method-v2` expand (not GNOME, KDE or X11), and only in apps
   that report the text around the caret (GTK does, terminals and Chromium don't; tested in GNOME Text Editor, foot and
-  Chromium 159 on a headless Sway). The import and export file dialogs were not run. Raycast's `{selection}`, `{calculator}`, `{browser-tab}` and a
+  Chromium 159 on a headless Sway). The import and export file dialogs were not run there. Raycast's `{selection}`, `{calculator}`, `{browser-tab}` and a
   date's `locale` aren't known, dates are in English, and its snippets' tags and pins have no place here.
 - **Clipboard history.** If another app holds Ctrl+Alt+V the palette can't open (logged), and the hotkey can't be
   changed. Paste sends Shift+Insert to PuTTY and KiTTY and Ctrl+V to everything else, so a terminal that
