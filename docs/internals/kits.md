@@ -58,15 +58,12 @@ dies leaves no veil behind.
   counts the UI thread's cursor display count below zero, and on Linux the vendored `gpui_platform_linux` takes
   a flag (`hide_pointer`) that sets no cursor image on Enter and ignores the window's style. The view holds it for
   as long as it lives, so every way the glass closes shows the pointer again.
-- **Magnify's looks** (`model::magnify::Style`) are one round lens: each pixel of the glass shows the screen at
-  `reach` from the pointer. The Lens looks zoom evenly out to a share of the radius and then ease back towards the
-  screen's own size; Ring, after Droppy's, zooms evenly and then squeezes the rest of the way in a band that
-  ends at its line; past the line its glass spills a little further (`Style::spill`), showing the screen a
-  little further out under a soft haze, and fades into it with no edge. Ring's shape started from how Droppy's lens bends a
-  straight page edge, then was made to morph more strongly. Where the edge squeezes more than a screen pixel into one of the glass's, `render` averages
-  across it (up to the look's `blend`). `render` also draws the shadow, or Ring's spill, into the picture, which
-  is `Style::margin` wider than the glass on every side: GPUI's `BoxShadow` greyed the glass's own edge. Tab and
-  1 to 6 switch the looks while the glass is up, and the choice lasts until breve quits, like the zoom and size.
+- **Magnify's glass** (`model::magnify`, its bending in `glass`) shows, at each pixel, the screen at `reach` from
+  the pointer: an even zoom, then a band that squeezes the rest of the way up to the glass's line, so text streaks
+  round it. Past the line the glass spills a little further, showing the screen a little further out under a soft
+  haze, and fades into it with no edge. The shape started from how Droppy's lens bends a straight page edge, then
+  was tuned by eye. Where the edge squeezes more than a screen pixel into one of the glass's, `render` averages
+  across it (`BLEND` samples at most). The picture is `margin` wider than the glass on every side, for the spill.
 - **Cleaner never deletes.** It moves to the Recycle Bin or the FreeDesktop Trash. `model::cleaner::removable`
   refuses short or relative paths, so a bad root can't send a whole drive there. `FOF_NOCONFIRMATION` alone
   deletes for good what is too big for the Recycle Bin; `FOF_WANTNUKEWARNING` makes the shell ask first.
