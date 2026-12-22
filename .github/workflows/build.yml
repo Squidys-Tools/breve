@@ -5,7 +5,8 @@ name: build
 # so they can be tried on a machine with no Rust, MinGW or Windows SDK, only for main and for
 # runs started by hand: `gh workflow run build.yml --ref <branch>` (or Run workflow on the
 # Actions tab). nightly.yml calls it with the version to stamp into the exe. The linux job
-# uploads its binary the same way, as breve-linux-x86_64.
+# uploads its binary the same way, as breve-linux-x86_64, and the packages made of it, as
+# breve-linux-packages.
 
 on:
   pull_request:
@@ -137,5 +138,26 @@ jobs:
         with:
           name: breve-linux-x86_64
           path: target/${{ env.PROFILE }}/breve
+          if-no-files-found: error
+          retention-days: 30
+      # The .deb, .rpm, Arch package and AppImage. Not only for a nightly, so one that can't be
+      # packaged shows on main first.
+      - name: Package
+        if: github.event_name != 'pull_request'
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          sudo apt-get install -y squashfs-tools patchelf desktop-file-utils
+          GOBIN="$RUNNER_TEMP/bin" go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2
+          current=$(awk -F'"' '/^version = /{print $2; exit}' Cargo.toml)
+          PATH="$RUNNER_TEMP/bin:$PATH" scripts/package-linux.sh \
+            "target/$PROFILE/breve" "${VERSION:-$current-ci.$GITHUB_RUN_NUMBER}" packages
+          sudo apt-get install -y ./packages/breve-linux-x86_64.deb
+          desktop-file-validate /usr/share/applications/breve.desktop
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: breve-linux-packages
+          path: packages
           if-no-files-found: error
           retention-days: 30

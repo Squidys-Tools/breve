@@ -21,7 +21,7 @@ use crate::autostart::RegString;
 use crate::log::{LogErr, MissingOk};
 use crate::os::http::{self, Response};
 use crate::transform::fetch::{self, Pinned};
-use crate::{Island, config, hud, log};
+use crate::{Island, config, exe, hud, log, os};
 use model::download::split_url;
 use model::update::{self, Check, Nightly};
 
@@ -33,11 +33,7 @@ pub const VERSION: &str = match STAMP {
 };
 pub(crate) const STAMP: Option<&str> = option_env!("BREVE_RELEASE_VERSION");
 
-/// The release's file for this platform.
-#[cfg(windows)]
-const EXE: &str = update::PORTABLE;
-#[cfg(target_os = "linux")]
-const EXE: &str = update::LINUX;
+const RELEASE_PAGE: &str = concat!(env!("CARGO_PKG_REPOSITORY"), "/releases/tag/v");
 
 const API: &str = "api.github.com";
 const RELEASES: &str = "/repos/Squidys-Tools/breve/releases?per_page=20";
@@ -53,6 +49,34 @@ static RESTARTING: AtomicBool = AtomicBool::new(false);
 static INSTALLING: AtomicBool = AtomicBool::new(false);
 /// Wakes the update thread to check now.
 static CHECK_NOW: OnceLock<mpsc::SyncSender<()>> = OnceLock::new();
+
+/// How this breve gets a newer one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Way {
+    /// By swapping its own file for this one of the release's.
+    Swap(&'static str),
+    /// A package manager put it there, and has to replace it: the release's page has the packages.
+    Package,
+}
+
+#[cfg(windows)]
+pub fn way() -> Way {
+    Way::Swap(update::PORTABLE)
+}
+
+#[cfg(target_os = "linux")]
+pub fn way() -> Way {
+    static WAY: OnceLock<Way> = OnceLock::new();
+    *WAY.get_or_init(|| {
+        if std::env::current_exe().is_ok_and(|exe| exe::appimage(&exe).is_some()) {
+            Way::Swap(update::APPIMAGE)
+        } else if exe::path().is_ok_and(|exe| exe.starts_with("/usr/bin")) {
+            Way::Package
+        } else {
+            Way::Swap(update::LINUX)
+        }
+    })
+}
 
 /// What a check tells the UI thread.
 enum Found {
@@ -81,8 +105,17 @@ pub fn ready() -> Option<Nightly> {
     READY.lock().ok().and_then(|ready| *ready)
 }
 
+/// The folder downloads wait in, under [`fetch::root`]. An AppImage and a bare binary can't take
+/// each other's place, so each has its own.
+fn folder() -> &'static str {
+    match way() {
+        Way::Swap(update::APPIMAGE) => "update-appimage",
+        Way::Swap(_) | Way::Package => "update",
+    }
+}
+
 fn dir() -> io::Result<PathBuf> {
-    Ok(fetch::root()?.join("update"))
+    Ok(fetch::root()?.join(folder()))
 }
 
 /// The newest downloaded nightly newer than `current`, with its file.
@@ -103,7 +136,7 @@ pub fn install_downloaded() -> bool {
     let Some(current) = running() else {
         return false;
     };
-    if !is_enabled() {
+    if !is_enabled() || way() == Way::Package {
         return false;
     }
     let Some((version, path)) = downloaded(current) else {
@@ -119,7 +152,7 @@ pub fn start(cx: &mut App, island: &Entity<Island>) {
     let Some(current) = running() else {
         return;
     };
-    if let Ok(exe) = exe() {
+    if let Ok(exe) = exe::path() {
         fs::remove_file(old(&exe)).missing_ok().log_err();
     }
     let (found, heard) = async_channel::bounded(1);
@@ -187,11 +220,22 @@ pub fn check_now() -> bool {
 }
 
 /// Install the downloaded nightly and restart into it, with the install off the UI thread.
-/// If it fails breve keeps running as it was.
+/// If it fails breve keeps running as it was. A packaged breve opens the release's page instead.
 pub fn restart(cx: &mut App) {
     let Some(version) = ready() else {
         return;
     };
+    if way() == Way::Package {
+        let page = format!("{RELEASE_PAGE}{version}");
+        cx.background_executor()
+            .spawn(async move {
+                if !os::open_path(Path::new(&page)) {
+                    log(&format!("open {page} failed"));
+                }
+            })
+            .detach();
+        return;
+    }
     if INSTALLING.swap(true, Ordering::Relaxed) {
         return;
     }
@@ -215,11 +259,19 @@ pub fn restart(cx: &mut App) {
     .detach();
 }
 
-/// The newest nightly newer than `current`, downloaded and checked, if there is one.
+/// The newest nightly newer than `current`, if there is one, downloaded and checked unless its
+/// package has to be installed by hand.
 fn check(current: Nightly) -> io::Result<Option<Nightly>> {
     let list = get(API, RELEASES, LIST_LIMIT)
         .ok_or_else(|| io::Error::other("couldn't list the releases"))?;
-    let Some(offer) = update::newest(&list, current, EXE) else {
+    let file = match way() {
+        Way::Swap(file) => file,
+        Way::Package => {
+            let newest = update::newest(&list, current, update::DEB);
+            return Ok(newest.map(|offer| offer.version));
+        }
+    };
+    let Some(offer) = update::newest(&list, current, file) else {
         return Ok(None);
     };
     let name = offer.version.file_name();
@@ -237,7 +289,7 @@ fn check(current: Nightly) -> io::Result<Option<Nightly>> {
         .ok_or_else(|| io::Error::other("an odd checksum address"))?;
     let sums = get(sums_host, sums_path, 64 << 10)
         .ok_or_else(|| io::Error::other("couldn't get the checksums"))?;
-    let sha256 = update::sha256_of(&String::from_utf8_lossy(&sums), EXE)
+    let sha256 = update::sha256_of(&String::from_utf8_lossy(&sums), file)
         .ok_or_else(|| io::Error::other("no checksum for the exe"))?;
     let (host, path) = split_url(&offer.exe.url, API)
         .ok_or_else(|| io::Error::other("an odd download address"))?;
@@ -247,7 +299,7 @@ fn check(current: Nightly) -> io::Result<Option<Nightly>> {
         path: path.to_string(),
         size: offer.exe.size,
         sha256,
-        file: Path::new("update").join(name).display().to_string(),
+        file: Path::new(folder()).join(name).display().to_string(),
     }
     .download(&|_| {}, &AtomicBool::new(false))?;
     Ok(Some(offer.version))
@@ -273,20 +325,10 @@ fn old(exe: &Path) -> PathBuf {
     exe.with_extension("exe.old")
 }
 
-/// Where breve runs from, as first asked: on Linux `current_exe` follows the file once
-/// [`install`] renames it, and would start the old one again.
-fn exe() -> io::Result<PathBuf> {
-    static EXE: OnceLock<PathBuf> = OnceLock::new();
-    match EXE.get() {
-        Some(exe) => Ok(exe.clone()),
-        None => std::env::current_exe().map(|exe| EXE.get_or_init(|| exe).clone()),
-    }
-}
-
 /// Put `new` where the running exe is. Windows lets a running exe be renamed, not replaced, so
 /// it steps aside first (and is deleted at the next start); on failure it is put back.
 fn install(new: &Path) -> io::Result<()> {
-    let exe = exe()?;
+    let exe = exe::path()?;
     let old = old(&exe);
     fs::remove_file(&old).missing_ok()?;
     fs::rename(&exe, &old)?;
@@ -312,7 +354,7 @@ fn runnable(_exe: &Path) -> io::Result<()> {
 
 /// Start the exe now in place, with this one's arguments, to take over once this one exits.
 fn relaunch() -> io::Result<()> {
-    Command::new(exe()?)
+    Command::new(exe::path()?)
         .args(std::env::args_os().skip(1))
         .env(config::REPLACES, std::process::id().to_string())
         .spawn()

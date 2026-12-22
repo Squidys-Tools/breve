@@ -116,7 +116,7 @@ fn resize(decoded: &RgbaImage, side: u32) -> RgbaImage {
 pub fn show() {
     let icon = resource();
     tray::set_icon(icon);
-    if let Ok(exe) = std::env::current_exe() {
+    if let Ok(exe) = crate::exe::path() {
         install::show_icon(&exe, icon);
         sendto::show_icon(&exe, icon);
     }

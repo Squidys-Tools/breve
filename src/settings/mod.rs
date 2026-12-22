@@ -15,7 +15,7 @@ pub(crate) use lock::pick_file;
 pub(crate) use page::{Effect, Section, State, WIDTH};
 
 use crate::os::sendto;
-use crate::{autostart, clipboard, glance, hud, look, quick_convert, reveal, update};
+use crate::{autostart, clipboard, exe, glance, hud, look, quick_convert, reveal, update};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Setting {
@@ -147,9 +147,9 @@ impl Setting {
             Setting::LiveGlass => look::set_live_lens(on),
             Setting::Frosted => look::set_frosted(on),
             Setting::OpenOnHover => reveal::set_opens_on_hover(on),
-            Setting::Autostart if on => autostart::enable(&std::env::current_exe()?),
+            Setting::Autostart if on => autostart::enable(&exe::path()?),
             Setting::Autostart => autostart::disable(),
-            Setting::SendTo if on => sendto::enable(&std::env::current_exe()?),
+            Setting::SendTo if on => sendto::enable(&exe::path()?),
             Setting::SendTo => sendto::disable(),
             Setting::Clipboard => clipboard::set_enabled(on),
             Setting::VolumeHud => hud::set_volume_keys(on),
