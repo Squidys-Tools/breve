@@ -12,7 +12,7 @@ use crate::frame::{Mode, PEEK};
 use crate::icons::{self, Icon};
 use crate::log::LogErr;
 use crate::os::{battery, brightness, keys, volume};
-use crate::update::{self, Way};
+use crate::update;
 use crate::{Island, config, log};
 use model::archive::Verb;
 use model::hud::{Battery, BatteryWatch, Hud, Lock, LockKey, Power, SEGMENTS, Saver, lit};
@@ -284,26 +284,28 @@ fn row(hud: Hud) -> Div {
                 }))
                 .children(percent.map(|percent| cell(percent, fill)))
         }
-        Hud::Update(version) => {
-            base.text_xs()
-                .child(icon(Icon::Download))
-                .child(div().flex_1().font_weight(FontWeight::SEMIBOLD).child(
-                    match update::way() {
-                        Way::Swap(_) => "Update ready",
-                        Way::Package => "Update available",
-                    },
-                ))
-                .child(
-                    div()
-                        .text_color(rgba(0xffffffb3))
-                        .child(format!("Breve {}", version.short())),
-                )
-        }
+        Hud::Update(version) => base
+            .text_xs()
+            .child(icon(Icon::Download))
+            .child(div().flex_1().font_weight(FontWeight::SEMIBOLD).child(
+                if update::way().installs() {
+                    "Update ready"
+                } else {
+                    "Update available"
+                },
+            ))
+            .child(
+                div()
+                    .text_color(rgba(0xffffffb3))
+                    .child(format!("Breve {}", version.short())),
+            ),
         Hud::UpdateCheck(check) => {
             let (label, color) = match check {
                 Check::Checking => ("Checking for updates", 0xffffff),
                 Check::UpToDate => ("Breve is up to date", GREEN),
                 Check::Failed => ("Couldn't check for updates", RED),
+                Check::Installing => ("Installing the update", 0xffffff),
+                Check::InstallFailed => ("Couldn't install the update", RED),
             };
             base.text_xs()
                 .child(icons::icon(Icon::Download, 16.0, rgb(color)))

@@ -49,6 +49,7 @@ pub mod sysinfo;
 pub mod thumbnail;
 mod toplevels;
 pub mod typing;
+pub mod update;
 mod veil;
 pub mod volume;
 mod window;

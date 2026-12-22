@@ -27,11 +27,12 @@ export BINARY GLIBC
 # A nightly comes before the release it previews: dpkg and rpm sort by a `~`, pacman by a letter
 # straight after the number.
 pack() {
-  VERSION=$2 nfpm package -f packaging/linux/nfpm.yaml -p "$1" -t "$out/$name.$3"
+  NAME=${4:-breve} VERSION=$2 nfpm package -f packaging/linux/nfpm.yaml -p "$1" -t "$out/$name.$3"
 }
 pack deb "${version/-/\~}" deb
 pack rpm "${version/-/\~}" rpm
-pack archlinux "${version/-/}" pkg.tar.zst
+# The AUR's name for a package of a ready-made program, so this one updates an install from there.
+pack archlinux "${version/-/}" pkg.tar.zst breve-bin
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
