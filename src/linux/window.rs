@@ -146,7 +146,7 @@ pub fn window_kind(hanging: bool, at: Point<Pixels>, activates: bool) -> WindowK
 }
 
 /// Runs `change` on `hwnd`'s window on a later turn, so it never re-enters GPUI mid-update.
-pub(super) fn later(hwnd: HWND, change: impl FnOnce(&mut Window, &mut App) + 'static) {
+pub(crate) fn later(hwnd: HWND, change: impl FnOnce(&mut Window, &mut App) + 'static) {
     let Some(handle) = WINDOWS.with_borrow(|windows| windows.get(&hwnd).copied()) else {
         return;
     };
@@ -291,6 +291,8 @@ pub fn panel_kind(at: Point<Pixels>) -> WindowKind {
         namespace: "breve".into(),
         layer: Layer::Overlay,
         anchor: Anchor::empty(),
+        // -1: centred on the whole output, whatever bars it has, which is where its lens reads.
+        exclusive_zone: Some(px(-1.0)),
         keyboard_interactivity: KeyboardInteractivity::None,
         ..Default::default()
     })

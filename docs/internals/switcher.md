@@ -54,3 +54,10 @@ Decisions behind the [window switcher](../user/switcher.md).
 - **On Linux the order is breve's own memory.** `wlr-foreign-toplevel-management` lists windows in no useful order
   and tells only which is activated, so `model::switcher::Recent` keeps the order from what it says as breve runs;
   windows from before breve started come in the compositor's order until they have been in front.
+- **On Linux breve draws the pictures itself**, since no compositor draws one app's window into another's surface. Each
+  window has an `ext-image-copy-capture` session (`glass::windows`) while the panel is open, and the compositor
+  answers it only once the window has changed, so a still window costs one copy. They are copied, shrunk to the card
+  and sent on at most 15 times a second from a thread of their own. The last ones are kept to open with.
+- **Two window lists on Linux.** A picture is asked for by a window's `ext-foreign-toplevel-list` handle; what is in
+  front, and switching to a window, only `wlr-foreign-toplevel-management` has. They share no id, so
+  `model::switcher::pair` matches app and title, and windows alike in both by the order they came.

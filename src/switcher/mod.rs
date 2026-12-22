@@ -2,7 +2,7 @@
 //! recently used first, four to a row and three rows in view; Tab moves on, Shift+Tab back,
 //! the arrows across the grid, and letting go of Alt switches. It never takes the focus: the keys
 //! are read on their way to the app in front (`os::switcher`), and the thumbnails are DWM's. On
-//! Linux a surface of its own hears the keys, and each card shows its app's icon.
+//! Linux a surface of its own hears the keys, and breve draws the thumbnails from copies.
 //! The rules are `model::switcher`; the kit that turns it on is `kits::switcher`.
 
 mod shape;
@@ -20,6 +20,9 @@ use crate::os::switcher::{self as keys, Snap, Window};
 use crate::{log, os};
 use model::switcher::{Grid, Heard, Sizes};
 use view::View;
+
+/// The windows' pictures that breve draws itself, and their sizes.
+type Pictures = HashMap<usize, (Arc<RenderImage>, (i32, i32))>;
 
 /// Where the switcher is: opening takes a turn of GPUI's loop, and keys that come meanwhile
 /// wait for the window.
@@ -97,8 +100,13 @@ fn open(back: bool, cx: &mut App) {
     let (width, height) = sizes.panel(grid.columns(), grid.rows_in_view());
     let center = ((work.left + work.right) / 2, (work.top + work.bottom) / 2);
     let programs = programs(&windows, (48.0 * scale).round() as u32, cx);
-    keys::refresh(windows.iter().map(|shown| shown.id).collect());
-    let snaps: HashMap<usize, (Arc<RenderImage>, (i32, i32))> = (windows.iter())
+    let cell = sizes.cell(0, 0);
+    let most = (cell.right - cell.left, cell.bottom - cell.top);
+    let pictured = keys::follow(
+        windows.iter().map(|shown| shown.id).collect(),
+        (most.0 as u32, most.1 as u32),
+    );
+    let snaps: Pictures = (windows.iter())
         .filter(|shown| !shown.live)
         .filter_map(|shown| {
             let snap = keys::snap(shown.id)?;
@@ -121,7 +129,15 @@ fn open(back: bool, cx: &mut App) {
                 os::bring_to_front(hwnd);
             }
             View::new(
-                hwnd, frame, windows, grid, sizes, scale, programs, snaps, cx,
+                hwnd,
+                frame,
+                windows,
+                grid,
+                sizes,
+                scale,
+                programs,
+                (snaps, pictured),
+                cx,
             )
         },
     );

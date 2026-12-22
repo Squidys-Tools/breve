@@ -55,6 +55,8 @@ wayland-client = "0.31"
 # GPUI's own Linux platform, patched (vendor/README.md): moving layer surfaces, and hiding the pointer.
 gpui_platform_linux = "0.3.0"
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+# The compositor's blur behind breve's windows, and the lens's viewport.
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
 # The lens's subsurface is made on GPUI's own Wayland connection, which only libwayland can share.
 wayland-backend = { version = "0.3", features = ["client_system"] }
 glass = { package = "breve-glass", path = "crates/glass" }

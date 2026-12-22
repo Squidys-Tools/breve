@@ -9,7 +9,7 @@ use crate::{look, os};
 
 use super::{
     BLACK_UNTIL, CAPSULE, CAPSULE_EDGE, CAPSULE_FILL, DWM_RADIUS, FLOATING_LENS_FLOOR, Frame,
-    Glass, LENS_FLOOR, PEEK, RIM,
+    Glass, LENS_FLOOR, PEEK, RIM, STASH_FLOOR,
 };
 
 impl Frame {
@@ -152,9 +152,7 @@ impl Frame {
 
         // The capsule slides out from under the notch, so it shows only below it.
         let capsule_fill = match look {
-            Glass::Blur | Glass::HostBlur | Glass::Tint => {
-                rgba(look::material().tint(CAPSULE_FILL))
-            }
+            Glass::Blur | Glass::HostBlur | Glass::Tint => rgba(self.tint(CAPSULE_FILL)),
             Glass::Solid => black,
             Glass::Acrylic | Glass::Clear => rgba(0x00000000),
         };
@@ -221,9 +219,19 @@ impl Frame {
         Some(edge.into_any_element())
     }
 
+    /// `fill` in the *Glass* setting's material, dark enough to read over with no glass behind it.
+    fn tint(&self, fill: u32) -> u32 {
+        let fill = look::material().tint(fill);
+        if self.bare {
+            fill.max(STASH_FLOOR)
+        } else {
+            fill
+        }
+    }
+
     /// The body's fill, in the *Glass* setting's material.
     fn shade(&self) -> Shade {
-        let tint = |floor: u32| look::material().tint(floor);
+        let tint = |floor: u32| self.tint(floor);
         match self.look() {
             Glass::Blur | Glass::HostBlur | Glass::Tint if self.even => {
                 Shade::Even(rgba(tint(self.floor)).into())

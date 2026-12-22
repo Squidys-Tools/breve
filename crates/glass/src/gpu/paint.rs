@@ -2,7 +2,7 @@
 
 use bytemuck::{Pod, Zeroable};
 
-use super::{BEVEL, DISPERSION, Gpu, STRENGTH, Source, failed};
+use super::{BEVEL, DISPERSION, FORMAT, Gpu, STRENGTH, Source, failed};
 use crate::Error;
 
 /// The notch's shape in window pixels: a rounded rectangle at `x`, `y`.
@@ -232,25 +232,36 @@ impl Painter {
         {
             return Err(failed("surface", "no premultiplied alpha"));
         }
+        // The window it is under sets the pace. Waiting for a frame of its own would hang: on a
+        // synchronised subsurface one shows only once the window's next does.
+        let present_mode = [wgpu::PresentMode::Mailbox, wgpu::PresentMode::Immediate]
+            .into_iter()
+            .find(|mode| capabilities.present_modes.contains(mode))
+            .unwrap_or(wgpu::PresentMode::Fifo);
         let config = wgpu::SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
             format,
             width: 1,
             height: 1,
-            present_mode: wgpu::PresentMode::AutoVsync,
+            present_mode,
             desired_maximum_frame_latency: 2,
             alpha_mode: wgpu::CompositeAlphaMode::PreMultiplied,
             color_space: wgpu::SurfaceColorSpace::default(),
             view_formats: vec![],
         };
         surface.configure(&gpu.device, &config);
-        let pipeline = pipeline(
-            &gpu.device,
-            &gpu.lens_shader,
-            Some(&gpu.lens_layout),
-            format,
-            "glass lens",
-        );
+        // Compiled already for the format nearly every surface has: a window opens without the wait.
+        let pipeline = if format == FORMAT {
+            gpu.image_pipeline.clone()
+        } else {
+            pipeline(
+                &gpu.device,
+                &gpu.lens_shader,
+                Some(&gpu.lens_layout),
+                format,
+                "glass lens",
+            )
+        };
         Ok(Self {
             gpu: gpu.clone(),
             surface,
@@ -261,28 +272,27 @@ impl Painter {
 
     /// Draw the lens for a window at `placed`. The surface only grows: the window clips what lies
     /// past its edge, and resizing buffers on every frame of the notch's spring would cost more
-    /// than drawing a few spare pixels.
-    pub fn draw(&mut self, source: &Source, placed: Placed) -> Result<(), Error> {
-        // Wayland refuses a buffer that isn't a whole number of points at its scale.
-        let point = (placed.scale as u32).max(1);
-        let grown = |now: u32, wanted: u32| now.max(wanted).max(1).next_multiple_of(point);
+    /// than drawing a few spare pixels. False if it can't be drawn on right now (hidden, or out of
+    /// time).
+    pub fn draw(&mut self, source: &Source, placed: Placed) -> Result<bool, Error> {
+        let grown = |now: u32, wanted: u32| now.max(wanted).max(1);
         let width = grown(self.config.width, placed.size.0);
         let height = grown(self.config.height, placed.size.1);
         if (width, height) != (self.config.width, self.config.height) {
             (self.config.width, self.config.height) = (width, height);
             self.surface.configure(&self.gpu.device, &self.config);
         }
-        let frame = match self.surface.get_current_texture() {
+        let mut next = self.surface.get_current_texture();
+        if let wgpu::CurrentSurfaceTexture::Outdated = next {
+            self.surface.configure(&self.gpu.device, &self.config);
+            next = self.surface.get_current_texture();
+        }
+        let frame = match next {
             wgpu::CurrentSurfaceTexture::Success(frame)
             | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,
-            // Not drawable right now (hidden, or out of time); the next frame comes soon.
-            wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => {
-                return Ok(());
-            }
-            wgpu::CurrentSurfaceTexture::Outdated => {
-                self.surface.configure(&self.gpu.device, &self.config);
-                return Ok(());
-            }
+            wgpu::CurrentSurfaceTexture::Timeout
+            | wgpu::CurrentSurfaceTexture::Occluded
+            | wgpu::CurrentSurfaceTexture::Outdated => return Ok(false),
             wgpu::CurrentSurfaceTexture::Lost => return Err(failed("surface", "lost")),
             wgpu::CurrentSurfaceTexture::Validation => return Err(failed("surface", "invalid")),
         };
@@ -294,6 +304,6 @@ impl Painter {
             .draw(&mut encoder, &self.pipeline, &view, source, placed)?;
         self.gpu.queue.submit([encoder.finish()]);
         self.gpu.queue.present(frame);
-        Ok(())
+        Ok(true)
     }
 }

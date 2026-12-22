@@ -50,7 +50,7 @@ pub struct Gpu {
     mips: wgpu::RenderPipeline,
     lens_layout: wgpu::BindGroupLayout,
     lens_shader: wgpu::ShaderModule,
-    /// For [`Gpu::render`], which draws into [`FORMAT`].
+    /// For a target of [`FORMAT`]: [`Gpu::render`]'s, and most surfaces.
     image_pipeline: wgpu::RenderPipeline,
 }
 

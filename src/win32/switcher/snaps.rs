@@ -48,8 +48,9 @@ pub fn snap(id: usize) -> Option<Arc<Snap>> {
     snaps.as_ref()?.get(&id).cloned()
 }
 
-/// Forget the pictures of windows not in `ids`, and read those in it that have none yet.
-pub fn refresh(ids: Vec<usize>) {
+/// Forget the pictures of windows not in `ids`, and read those in it that have none yet, for the
+/// next opening. Tells of none: what shows now is DWM's.
+pub fn follow(ids: Vec<usize>, _most: (u32, u32)) -> async_channel::Receiver<usize> {
     let unread: Vec<usize> = {
         let mut snaps = SNAPS.lock().unwrap_or_else(|e| e.into_inner());
         let snaps = snaps.get_or_insert_default();
@@ -61,6 +62,7 @@ pub fn refresh(ids: Vec<usize>) {
     for id in unread {
         ask(id);
     }
+    async_channel::bounded(1).1
 }
 
 fn ask(id: usize) {

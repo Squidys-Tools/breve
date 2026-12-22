@@ -24,6 +24,7 @@ use wayland_client::protocol::{
 use wayland_client::{
     Connection, Dispatch, QueueHandle, WEnum, delegate_noop, event_created_child,
 };
+use wayland_protocols::ext::foreign_toplevel_list::v1::client::ext_foreign_toplevel_list_v1::ExtForeignToplevelListV1;
 use wayland_protocols_wlr::foreign_toplevel::v1::client::{
     zwlr_foreign_toplevel_handle_v1::{self as handle, ZwlrForeignToplevelHandleV1},
     zwlr_foreign_toplevel_manager_v1::{self as manager, ZwlrForeignToplevelManagerV1},
@@ -34,6 +35,8 @@ use super::apps;
 use super::hold::Owner;
 use crate::log::{LogErr, log};
 use model::switcher::Recent;
+
+mod names;
 
 /// The size app icons are looked up for, physical pixels: the switcher's, on a 2x display.
 const ICON: u32 = 96;
@@ -125,6 +128,18 @@ pub(super) fn list<T>(each: impl Fn(&Toplevel) -> T) -> Vec<T> {
     known().iter().map(each).collect()
 }
 
+/// The identifier `ext-foreign-toplevel-list` gives each window in `ids`, for those it has: a
+/// window's picture is asked for by it, and `wlr-foreign-toplevel-management` has none.
+pub(super) fn identifiers(ids: &[usize]) -> Vec<(usize, String)> {
+    let mut ours: Vec<(usize, (String, String))> =
+        list(|window| (window.id, (window.app_id.clone(), window.title.clone())));
+    // As they came, which ids are given in.
+    ours.sort_unstable_by_key(|(id, _)| *id);
+    let mut found = names::identify(ours);
+    found.retain(|(id, _)| ids.contains(id));
+    found
+}
+
 /// Bring window `id` to the front, with the keyboard.
 pub(super) fn activate(id: usize) {
     ask(id, |window, session| {
@@ -172,12 +187,15 @@ fn run() {
             "the compositor doesn't list windows: no window switcher, and fullscreen apps aren't noticed",
         );
     }
+    // Kept alive by the connection.
+    let _names: Option<ExtForeignToplevelListV1> = globals.bind(&queue.handle(), 1..=1, ()).ok();
     if let Some(session) = Session::bind(&connection, &globals, &queue.handle()).log_err() {
         SESSION.get_or_init(|| session);
     }
     let mut state = State::default();
     while queue.blocking_dispatch(&mut state).log_err().is_some() {}
     known().clear();
+    names::clear();
 }
 
 /// The seat's keyboard, which hears only what a surface of this connection is given, and what the

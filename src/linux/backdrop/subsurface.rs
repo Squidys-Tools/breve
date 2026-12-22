@@ -1,91 +1,77 @@
-//! A Wayland subsurface under the island, for the lens to draw on. It must be made on GPUI's own
-//! connection, as a subsurface's parent has to be on the same one, so it shares GPUI's display
-//! through libwayland, on a queue of its own that is never read: it asks for no events.
+//! A Wayland subsurface under one of breve's windows, for the lens to draw on.
 
 use std::ffi::c_void;
 use std::ptr::NonNull;
+use std::rc::Rc;
 
 use raw_window_handle::{
     DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, RawDisplayHandle,
     RawWindowHandle, WaylandDisplayHandle, WaylandWindowHandle, WindowHandle,
 };
-use wayland_backend::client::{Backend, ObjectId};
-use wayland_client::globals::{GlobalListContents, registry_queue_init};
-use wayland_client::protocol::{
-    wl_compositor::WlCompositor, wl_region::WlRegion, wl_registry::WlRegistry,
-    wl_subcompositor::WlSubcompositor, wl_subsurface::WlSubsurface, wl_surface::WlSurface,
-};
-use wayland_client::{Connection, Dispatch, EventQueue, Proxy, QueueHandle, delegate_noop};
+use wayland_client::Proxy;
+use wayland_client::protocol::{wl_subsurface::WlSubsurface, wl_surface::WlSurface};
+use wayland_protocols::wp::viewporter::client::wp_viewport::WpViewport;
 
-use crate::log::LogErr;
+use super::link::Link;
+use crate::os::HWND;
 
 pub(super) struct Subsurface {
-    connection: Connection,
-    _queue: EventQueue<Quiet>,
+    link: Rc<Link>,
     surface: WlSurface,
     subsurface: WlSubsurface,
-    display: NonNull<c_void>,
-    scale: i32,
+    viewport: WpViewport,
 }
 
 impl Subsurface {
-    /// A surface under `parent`, on GPUI's `display`, that takes no input. Its content moves and
-    /// shows on its own commits, not the island's.
-    pub(super) fn new(display: NonNull<c_void>, parent: NonNull<c_void>) -> Option<Self> {
-        // SAFETY: GPUI's `wl_display`, which outlives every window of the app.
-        let backend = unsafe { Backend::from_foreign_display(display.as_ptr().cast()) };
-        let connection = Connection::from_backend(backend);
-        let (globals, queue) = registry_queue_init::<Quiet>(&connection).log_err()?;
-        let handle = queue.handle();
-        let compositor: WlCompositor = globals.bind(&handle, 1..=4, ()).log_err()?;
-        let subcompositor: WlSubcompositor = globals.bind(&handle, 1..=1, ()).log_err()?;
-        // SAFETY: the island's live `wl_surface`, from GPUI's window handle.
-        let id = unsafe { ObjectId::from_ptr(WlSurface::interface(), parent.as_ptr().cast()) }
-            .log_err()?;
-        let parent = WlSurface::from_id(&connection, id).log_err()?;
-        let surface = compositor.create_surface(&handle, ());
-        let subsurface = subcompositor.get_subsurface(&surface, &parent, &handle, ());
+    /// A surface under `hwnd`'s that takes no input.
+    pub(super) fn new(link: Rc<Link>, hwnd: HWND) -> Option<Self> {
+        let parent = link.surface(hwnd)?;
+        let handle = &link.handle;
+        let subcompositor = link.subcompositor.as_ref()?;
+        let viewporter = link.viewporter.as_ref()?;
+        let surface = link.compositor.create_surface(handle, ());
+        let subsurface = subcompositor.get_subsurface(&surface, &parent, handle, ());
         subsurface.place_below(&parent);
-        // Synchronised: a lens drawn for a new size shows with the island's buffer of that size.
+        // Synchronised: a lens drawn for a new size shows with the window's buffer of that size.
         subsurface.set_sync();
-        let region = compositor.create_region(&handle, ());
+        let viewport = viewporter.get_viewport(&surface, handle, ());
+        let region = link.compositor.create_region(handle, ());
         surface.set_input_region(Some(&region));
         region.destroy();
         surface.commit();
-        connection.flush().log_err()?;
+        link.flush();
         Some(Self {
-            connection,
-            _queue: queue,
+            link,
             surface,
             subsurface,
-            display,
-            scale: 1,
+            viewport,
         })
     }
 
     /// The raw handles the lens's painter draws through.
     pub(super) fn target(&self) -> Option<Target> {
         Some(Target {
-            display: self.display,
+            display: self.link.display,
             surface: NonNull::new(self.surface.id().as_ptr().cast())?,
         })
     }
 
-    /// Draw at `scale` buffer pixels a point; applied with the painter's next frame.
-    pub(super) fn set_scale(&mut self, scale: i32) {
-        if self.scale != scale {
-            self.scale = scale;
-            self.surface.set_buffer_scale(scale);
-            self.connection.flush().log_err();
-        }
+    /// Show the top left `size` pixels of the painter's buffer, which only grows, at `scale`
+    /// pixels to a point, whole or not. Applied with the painter's next frame.
+    pub(super) fn show(&self, size: (u32, u32), scale: f32) {
+        let points = |v: u32| ((v as f32 / scale).round() as i32).max(1);
+        (self.viewport).set_source(0.0, 0.0, f64::from(size.0), f64::from(size.1));
+        (self.viewport).set_destination(points(size.0), points(size.1));
+        self.link.flush();
     }
 }
 
 impl Drop for Subsurface {
     fn drop(&mut self) {
+        self.viewport.destroy();
         self.subsurface.destroy();
         self.surface.destroy();
-        self.connection.flush().log_err();
+        self.link.flush();
     }
 }
 
@@ -113,26 +99,5 @@ impl HasDisplayHandle for Target {
         let raw = RawDisplayHandle::Wayland(WaylandDisplayHandle::new(self.display));
         // SAFETY: GPUI's display lives as long as the app.
         Ok(unsafe { DisplayHandle::borrow_raw(raw) })
-    }
-}
-
-/// The subsurface's queue: nothing on it is read.
-pub(super) struct Quiet;
-
-delegate_noop!(Quiet: WlCompositor);
-delegate_noop!(Quiet: WlSubcompositor);
-delegate_noop!(Quiet: WlSubsurface);
-delegate_noop!(Quiet: WlRegion);
-delegate_noop!(Quiet: ignore WlSurface);
-
-impl Dispatch<WlRegistry, GlobalListContents> for Quiet {
-    fn event(
-        _: &mut Self,
-        _: &WlRegistry,
-        _: <WlRegistry as Proxy>::Event,
-        _: &GlobalListContents,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-    ) {
     }
 }
