@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use crate::builder;
 use crate::crawl::{Pace, crawl};
 use crate::index::Index;
 use crate::layout::Bytes;
@@ -70,6 +71,8 @@ pub struct Library {
     scope: Scope,
     note: Note,
     index: Option<Arc<Index>>,
+    /// There are more files than an index can number, so the drives are not read again.
+    is_too_much: bool,
 }
 
 fn now() -> u32 {
@@ -89,6 +92,7 @@ impl Library {
             folder,
             scope,
             index: None,
+            is_too_much: false,
         };
         let Some(newest) = library.kept().pop() else {
             return library;
@@ -107,6 +111,11 @@ impl Library {
         &self.scope
     }
 
+    /// Whether there are more files than it can index. With fewer places it can again.
+    pub fn is_too_much(&self) -> bool {
+        self.is_too_much
+    }
+
     /// The index as it is; None until [`Self::refresh`] first read the drives.
     pub fn index(&self) -> Option<Arc<Index>> {
         self.index.clone()
@@ -116,6 +125,9 @@ impl Library {
     /// changed. Nothing changes once `stop` is set.
     pub fn refresh(&mut self, pace: Pace, stop: &AtomicBool) -> io::Result<bool> {
         let rules = Rules::new(&self.scope);
+        if self.is_too_much {
+            return Ok(false);
+        }
         let Some(index) = &self.index else {
             return self.build(&rules, pace, stop);
         };
@@ -126,7 +138,8 @@ impl Library {
             return Ok(false);
         }
         let mut next = Index::clone(index);
-        let any = reread(&mut next, &dirty, &rules, pace, now());
+        let any = reread(&mut next, &dirty, &rules, pace, now())
+            .inspect_err(|_| self.is_too_much = true)?;
         self.index = Some(Arc::new(next));
         Ok(any)
     }
@@ -135,11 +148,9 @@ impl Library {
     /// than a refresh, and nobody needs to wait for it. Whether it did.
     pub fn tidy(&mut self) -> io::Result<bool> {
         match &self.index {
-            Some(index) if index.is_worn() => {
+            Some(index) if index.is_worn() && !self.is_too_much => {
                 let tree = index.tree();
-                self.replace(&tree)?;
-                drop(tree);
-                crate::os::free_unused();
+                self.replace(tree)?;
                 Ok(true)
             }
             Some(_) | None => Ok(false),
@@ -149,22 +160,32 @@ impl Library {
     fn build(&mut self, rules: &Rules, pace: Pace, stop: &AtomicBool) -> io::Result<bool> {
         // Read before the drives, so what changes meanwhile is looked at next time.
         self.note.places = places(&self.scope);
-        let tree = crawl(&self.scope.outermost(), rules, pace, stop);
+        let tree = crawl(
+            &self.scope.outermost(),
+            rules,
+            pace,
+            stop,
+            u32::MAX as usize,
+        )
+        .inspect_err(|_| self.is_too_much = true)?;
         if stop.load(std::sync::atomic::Ordering::Relaxed) {
             return Ok(false);
         }
-        self.replace(&tree)?;
-        drop(tree);
-        crate::os::free_unused();
+        self.replace(tree)?;
         Ok(true)
     }
 
-    fn replace(&mut self, tree: &Tree) -> io::Result<()> {
-        let built = Index::build(tree, now(), &self.note.to_bytes())?;
-        self.index = Some(Arc::new(match &self.folder {
-            Some(folder) => save(folder, &built)?,
-            None => built,
-        }));
+    fn replace(&mut self, tree: Tree) -> io::Result<()> {
+        let note = self.note.to_bytes();
+        let built = match &self.folder {
+            Some(folder) => save(folder, tree, &note),
+            None => Index::build(tree, now(), &note),
+        };
+        crate::os::free_unused();
+        let built = built.inspect_err(|err| {
+            self.is_too_much = err.kind() == io::ErrorKind::FileTooLarge;
+        })?;
+        self.index = Some(Arc::new(built));
         let mut old = self.kept();
         old.pop();
         for file in old {
@@ -227,14 +248,16 @@ fn map(file: &Path) -> io::Result<Index> {
 }
 
 /// Write the index and open it from there, so its memory is the system's to take back.
-fn save(folder: &Path, index: &Index) -> io::Result<Index> {
+fn save(folder: &Path, tree: Tree, note: &[u8]) -> io::Result<Index> {
     fs::create_dir_all(folder)?;
     let built = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |now| now.as_millis());
     let file = folder.join(format!("{NAME}{built}.idx"));
     let unfinished = file.with_extension("tmp");
-    fs::write(&unfinished, index.file().as_bytes())?;
+    builder::write(tree, now(), note, fs::File::create(&unfinished)?).inspect_err(|_| {
+        fs::remove_file(&unfinished).ok();
+    })?;
     fs::rename(&unfinished, &file)?;
     map(&file)
 }

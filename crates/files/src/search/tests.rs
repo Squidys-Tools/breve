@@ -24,7 +24,7 @@ fn index(files: &[(&str, &[&str])]) -> Index {
             tree.file(folder, name.as_bytes(), NOW - 400 * DAY);
         }
     }
-    Index::build(&tree, NOW, b"").unwrap()
+    Index::build(tree, NOW, b"").unwrap()
 }
 
 fn found(index: &Index, query: &str) -> Vec<String> {
@@ -98,10 +98,7 @@ fn what_is_added_and_removed_since_is_searched_too() {
     assert!(found(&index, "invoice").is_empty());
     let globex = index.add_folder(work, b"Globex", 1, 0);
     index.add_file(globex, b"invoice 9.pdf", NOW, NOW);
-    for index in [
-        index.clone(),
-        Index::build(&index.tree(), NOW, b"").unwrap(),
-    ] {
+    for index in [index.clone(), Index::build(index.tree(), NOW, b"").unwrap()] {
         assert_eq!(found(&index, "invoice"), ["Work/Globex/invoice 9.pdf"]);
         assert_eq!(
             found(&index, "invoice globex"),
@@ -275,7 +272,7 @@ fn the_index_finds_what_reading_every_name_would() {
         let name = name(&mut dice);
         tree.file(folder, name.as_bytes(), NOW - dice.roll(3_000) as u32 * DAY);
     }
-    let mut index = Index::build(&tree, NOW, b"").unwrap();
+    let mut index = Index::build(tree, NOW, b"").unwrap();
     let mut check = |index: &Index| {
         for _ in 0..250 {
             let mut typed = String::new();

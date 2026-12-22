@@ -754,6 +754,7 @@ name = "breve-files"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
+ "hashbrown 0.17.1",
  "libc",
  "memchr",
  "memmap2",

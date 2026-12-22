@@ -21,6 +21,7 @@ static STATE: Mutex<State> = Mutex::new(State {
     index: None,
     is_reading: false,
     is_of_others: false,
+    is_too_much: false,
     again: false,
     waiting: Vec::new(),
     stop: None,
@@ -34,6 +35,8 @@ struct State {
     is_reading: bool,
     /// The index is still of places chosen before.
     is_of_others: bool,
+    /// The chosen places have more files than an index can hold.
+    is_too_much: bool,
     /// Asked for while it was reading: what changed since may be behind it.
     again: bool,
     waiting: Vec<async_channel::Sender<()>>,
@@ -50,6 +53,8 @@ pub(crate) enum Status {
     Reading,
     /// With so many files and folders.
     Ready(usize),
+    /// The chosen places have more files than an index can hold.
+    TooMany,
 }
 
 /// A file or folder found.
@@ -88,6 +93,7 @@ pub(crate) fn change_places(change: impl FnOnce(&mut Places)) {
     drop(places);
     let mut state = lock(&STATE);
     state.is_of_others = true;
+    state.is_too_much = false;
     if let Some(stop) = &state.stop {
         stop.store(true, Ordering::Relaxed);
     }
@@ -111,6 +117,7 @@ fn scope() -> Scope {
 pub(crate) fn status() -> Status {
     let state = lock(&STATE);
     match &state.index {
+        _ if state.is_too_much => Status::TooMany,
         Some(_) if state.is_reading && state.is_of_others => Status::Reading,
         Some(index) => Status::Ready(index.len()),
         None if state.is_reading => Status::Reading,
@@ -188,7 +195,9 @@ fn catch_up(library: &mut Option<Library>, pace: Pace, stop: &AtomicBool) {
         publish(Some(index));
     }
     let started = std::time::Instant::now();
-    match library.refresh(pace, stop) {
+    let read = library.refresh(pace, stop);
+    lock(&STATE).is_too_much = library.is_too_much();
+    match read {
         Ok(changed) if !stop.load(Ordering::Relaxed) => {
             lock(&STATE).is_of_others = false;
             publish(library.index());

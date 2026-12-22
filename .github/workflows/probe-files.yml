@@ -59,9 +59,15 @@ jobs:
           name: probe-shots
           path: shots
           retention-days: 3
-  everything:
+  indexing:
     runs-on: windows-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        threads: [4, 16, 32]
+    env:
+      THREADS: ${{ matrix.threads }}
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain
@@ -73,6 +79,9 @@ jobs:
             $dir = 'C:\mingw64\bin', 'C:\msys64\mingw64\bin', 'C:\msys64\ucrt64\bin' | Where-Object { Test-Path "$_\gcc.exe" } | Select-Object -First 1
             Add-Content $env:GITHUB_PATH $dir
           }
-      - run: cargo build --release --locked -p breve-files --example bench
       - shell: pwsh
-        run: ./.github/probe/everything.ps1
+        run: |
+          (Get-Content crates/files/src/crawl.rs -Raw).Replace('cores.min(8)', $env:THREADS) | Set-Content crates/files/src/crawl.rs
+          cargo build --release --locked -p breve-files --example bench
+      - shell: pwsh
+        run: ./.github/probe/indexing.ps1

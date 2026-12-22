@@ -121,6 +121,13 @@ pub struct Collected {
     pub postings: Vec<u8>,
 }
 
+impl Collected {
+    /// Whether every run's place could be told, which takes less than 2 GB of them.
+    pub fn is_whole(&self) -> bool {
+        self.postings.len() < DENSE as usize
+    }
+}
+
 impl Collector {
     pub fn add(&mut self, name: &Folded) {
         contained(name, &mut self.runs);

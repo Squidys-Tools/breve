@@ -2,7 +2,7 @@
 //! the mapped file. Nothing is parsed when it opens, and a column no search touches is never read
 //! from the disk. A damaged file can give wrong names but not a crash: every read is bounds checked.
 
-use std::io;
+use std::io::{self, Seek, Write};
 use std::ops::Range;
 
 /// Changes when a column does: a file of another version is thrown away and built again.
@@ -61,6 +61,12 @@ pub enum Bytes {
 }
 
 impl Bytes {
+    pub fn owned(bytes: &[u8]) -> Bytes {
+        let mut words = vec![0u64; bytes.len().div_ceil(8)];
+        bytemuck::cast_slice_mut(&mut words)[..bytes.len()].copy_from_slice(bytes);
+        Bytes::Owned(words)
+    }
+
     pub fn as_slice(&self) -> &[u8] {
         match self {
             Bytes::Mapped(map) => map,
@@ -140,54 +146,55 @@ fn range(slice: &[u8], at: usize) -> Option<Range<usize>> {
 }
 
 /// Writes the columns, in order.
-pub struct Writer {
-    bytes: Vec<u64>,
-    /// Bytes used of the last word.
+pub struct Writer<W> {
+    out: W,
+    header: [u64; HEADER / 8],
+    /// Bytes written.
     length: usize,
     written: usize,
 }
 
-impl Writer {
-    pub fn new(capacity: usize) -> Writer {
-        let mut writer = Writer {
-            bytes: Vec::with_capacity(capacity.div_ceil(8) + HEADER),
+impl<W: Write + Seek> Writer<W> {
+    pub fn new(mut out: W) -> io::Result<Writer<W>> {
+        let mut header = [0; HEADER / 8];
+        header[0] = u64::from_le_bytes(MAGIC).to_le();
+        header[1] = u64::from(VERSION).to_le();
+        // Without a header until the end, so one cut short is no index.
+        out.write_all(&[0; HEADER])?;
+        Ok(Writer {
+            out,
+            header,
             length: HEADER,
             written: 0,
-        };
-        writer.bytes.resize(HEADER.div_ceil(8), 0);
-        writer.header(0, u64::from_le_bytes(MAGIC));
-        writer.header(8, u64::from(VERSION));
-        writer
+        })
     }
 
-    fn header(&mut self, at: usize, value: u64) {
-        self.bytes[at / 8] = value.to_le();
-    }
-
-    fn append(&mut self, data: &[u8]) -> usize {
+    fn append(&mut self, data: &[u8]) -> io::Result<usize> {
         let start = self.length.next_multiple_of(8);
+        self.out.write_all(&[0; 8][..start - self.length])?;
+        self.out.write_all(data)?;
         self.length = start + data.len();
-        self.bytes.resize(self.length.div_ceil(8), 0);
-        bytemuck::cast_slice_mut(&mut self.bytes)[start..start + data.len()].copy_from_slice(data);
-        start
+        Ok(start)
     }
 
-    pub fn column<T: bytemuck::NoUninit>(&mut self, column: Column, data: &[T]) {
+    pub fn column<T: bytemuck::NoUninit>(&mut self, column: Column, data: &[T]) -> io::Result<()> {
         assert_eq!(
             column as usize, self.written,
             "columns are written in order"
         );
-        self.written += 1;
         let data: &[u8] = bytemuck::cast_slice(data);
-        let start = self.append(data);
-        self.header(16 + column as usize * 16, start as u64);
-        self.header(24 + column as usize * 16, data.len() as u64);
+        let start = self.append(data)?;
+        self.header[2 + self.written * 2] = (start as u64).to_le();
+        self.header[3 + self.written * 2] = (data.len() as u64).to_le();
+        self.written += 1;
+        Ok(())
     }
 
-    pub fn finish(mut self, note: &[u8]) -> Bytes {
+    pub fn finish(mut self, note: &[u8]) -> io::Result<()> {
         assert_eq!(self.written, COLUMNS, "every column is written");
-        self.append(&(note.len() as u64).to_le_bytes());
-        self.append(note);
-        Bytes::Owned(self.bytes)
+        self.append(&(note.len() as u64).to_le_bytes())?;
+        self.append(note)?;
+        self.out.rewind()?;
+        self.out.write_all(bytemuck::cast_slice(&self.header))
     }
 }

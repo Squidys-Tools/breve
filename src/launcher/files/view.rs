@@ -159,7 +159,7 @@ impl Palette {
         let said = match status {
             Status::Ready(count) => format!("{} files and folders", grouped(count as u64)),
             Status::Reading => "Reading your files\u{2026}".to_owned(),
-            Status::Off => String::new(),
+            Status::Off | Status::TooMany => String::new(),
         };
         let body = div()
             .flex_1()
@@ -397,6 +397,10 @@ fn empty(status: Status, is_blank: bool) -> Div {
         Status::Off => (
             "No folders to search",
             "Choose them in Breve's settings, under Files",
+        ),
+        Status::TooMany => (
+            "Too many files to search",
+            "Choose fewer folders in Breve's settings, under Files",
         ),
         Status::Ready(_) if is_blank => (
             "Search your files",

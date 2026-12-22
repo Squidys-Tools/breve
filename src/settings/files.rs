@@ -66,6 +66,7 @@ impl State {
             Status::Ready(count) => format!("{} files and folders", grouped(count as u64)),
             Status::Reading => "Reading your files\u{2026}".to_owned(),
             Status::Off => "Nothing is searched".to_owned(),
+            Status::TooMany => "Too many files: choose fewer folders".to_owned(),
         };
         let add = pressable(button("files-add", "Add folder\u{2026}", false), cx, |_| {
             Some(Effect::PickFolder)

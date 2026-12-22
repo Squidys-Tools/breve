@@ -61,17 +61,19 @@ pub fn folder(name: &[u8]) -> u32 {
     DEPTH + if noisy { NOISE } else { 0 }
 }
 
-/// The rank of an entry named `name` (folded), whose folders add up to `place`, `age` seconds after
-/// it was last changed.
-pub fn entry(name: &[u8], place: u32, age: u32) -> u16 {
-    let days = age / DAY;
+/// What a name (folded) adds to the rank of the entries that have it.
+pub fn name(name: &[u8]) -> u16 {
     let machine = MACHINE_READ.contains(&&name[fold::extension_at(name)..]);
     let hidden = name.first() == Some(&b'.');
-    let rank = place.min(400)
-        + (u32::BITS - days.leading_zeros()) * AGE
-        + (name.len() as u32).min(80) / 2
-        + if machine || hidden { NOISE } else { 0 };
-    rank as u16
+    let length = name.len().min(80) as u16 / 2;
+    length + if machine || hidden { NOISE as u16 } else { 0 }
+}
+
+/// The rank of an entry whose name adds `name`, whose folders add up to `place`, `age` seconds
+/// after it was last changed.
+pub fn entry(name: u16, place: u32, age: u32) -> u16 {
+    let days = age / DAY;
+    name + (place.min(400) + (u32::BITS - days.leading_zeros()) * AGE) as u16
 }
 
 #[cfg(test)]
@@ -82,12 +84,26 @@ mod tests {
     fn a_recent_shallow_short_name_comes_first() {
         let place = |folders: &[&str]| folders.iter().map(|name| folder(name.as_bytes())).sum();
         let year = 365 * DAY;
-        let fresh = entry(b"report.pdf", place(&["documents"]), DAY);
-        assert!(fresh < entry(b"report.pdf", place(&["documents"]), year));
-        assert!(fresh < entry(b"report-final-version.pdf", place(&["documents"]), DAY));
-        assert!(fresh < entry(b"report.pdf", place(&["documents", "work", "old"]), DAY));
-        assert!(fresh < entry(b"report.o", place(&["documents"]), DAY));
-        let cached = entry(b"report.pdf", place(&[".cache"]), 0);
-        assert!(entry(b"report.pdf", place(&["documents"]), year) < cached);
+        let fresh = entry(name(b"report.pdf"), place(&["documents"]), DAY);
+        assert!(fresh < entry(name(b"report.pdf"), place(&["documents"]), year));
+        assert!(
+            fresh
+                < entry(
+                    name(b"report-final-version.pdf"),
+                    place(&["documents"]),
+                    DAY
+                )
+        );
+        assert!(
+            fresh
+                < entry(
+                    name(b"report.pdf"),
+                    place(&["documents", "work", "old"]),
+                    DAY
+                )
+        );
+        assert!(fresh < entry(name(b"report.o"), place(&["documents"]), DAY));
+        let cached = entry(name(b"report.pdf"), place(&[".cache"]), 0);
+        assert!(entry(name(b"report.pdf"), place(&["documents"]), year) < cached);
     }
 }

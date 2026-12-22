@@ -1,9 +1,11 @@
 //! Reading everything under some folders, on several threads.
 
+use std::io;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Condvar, Mutex};
 
+use crate::builder;
 use crate::os::{self, Listing};
 use crate::scope::Rules;
 use crate::tree::{NO_PARENT, Part, Tree};
@@ -50,11 +52,19 @@ struct Queue {
     count: u32,
     /// Threads reading a folder, which may lead to more.
     busy: usize,
+    /// Bytes of names read so far.
+    text: usize,
 }
 
 /// Everything under `roots`, each with its whole path as its name. Stops early, with what it has
-/// so far, once `stop` is set.
-pub(crate) fn crawl(roots: &[PathBuf], rules: &Rules, pace: Pace, stop: &AtomicBool) -> Tree {
+/// so far, once `stop` is set, and with an error past `most` bytes of names.
+pub(crate) fn crawl(
+    roots: &[PathBuf],
+    rules: &Rules,
+    pace: Pace,
+    stop: &AtomicBool,
+    most: usize,
+) -> io::Result<Tree> {
     let mut queue = Queue::default();
     for root in roots {
         queue.jobs.push(Job {
@@ -72,7 +82,7 @@ pub(crate) fn crawl(roots: &[PathBuf], rules: &Rules, pace: Pace, stop: &AtomicB
             .map(|_| {
                 scope.spawn(|| {
                     pace.start_thread();
-                    work(&queue, &more, rules, stop)
+                    work(&queue, &more, rules, stop, most)
                 })
             })
             .collect();
@@ -80,10 +90,19 @@ pub(crate) fn crawl(roots: &[PathBuf], rules: &Rules, pace: Pace, stop: &AtomicB
             .filter_map(|thread| thread.join().ok())
             .collect()
     });
-    Tree::merge(parts)
+    if queue.into_inner().is_ok_and(|queue| queue.text > most) {
+        return Err(builder::too_many());
+    }
+    Ok(Tree::merge(parts))
 }
 
-fn work(queue: &Mutex<Queue>, more: &Condvar, rules: &Rules, stop: &AtomicBool) -> Part {
+fn work(
+    queue: &Mutex<Queue>,
+    more: &Condvar,
+    rules: &Rules,
+    stop: &AtomicBool,
+    most: usize,
+) -> Part {
     let mut part = Part::default();
     let mut listing = Listing::default();
     let mut found: Vec<Job> = Vec::new();
@@ -101,11 +120,17 @@ fn work(queue: &Mutex<Queue>, more: &Condvar, rules: &Rules, stop: &AtomicBool) 
                 queue = more.wait(queue).unwrap_or_else(|err| err.into_inner());
             }
         };
+        let before = part.text();
         if !stop.load(Ordering::Relaxed) {
             read(&job, rules, &mut listing, &mut part, &mut found);
         }
         let mut queue = queue.lock().unwrap_or_else(|err| err.into_inner());
         queue.busy -= 1;
+        queue.text += part.text() - before;
+        if queue.text > most {
+            queue.jobs.clear();
+            found.clear();
+        }
         for mut job in found.drain(..) {
             job.number = queue.count;
             queue.count += 1;
@@ -154,4 +179,24 @@ fn read(job: &Job, rules: &Rules, listing: &mut Listing, part: &mut Part, found:
 /// Whether what is in the folder is a cache's, and left out.
 pub(crate) fn is_cache(rules: &Rules, listing: &Listing) -> bool {
     (listing.items.iter()).any(|item| !item.folder && rules.is_cache_tag(listing.name(item)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::scope::Scope;
+
+    #[test]
+    fn more_names_than_an_index_holds_are_an_error() {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let rules = Rules::new(&Scope::default());
+        let crawl = |most| {
+            let stop = AtomicBool::new(false);
+            crawl(std::slice::from_ref(&root), &rules, Pace::Now, &stop, most)
+        };
+        let whole = crawl(u32::MAX as usize).unwrap();
+        assert_eq!(crawl(whole.text.len()).unwrap().len(), whole.len());
+        let err = crawl(whole.text.len() - 1).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::FileTooLarge);
+    }
 }

@@ -27,14 +27,20 @@ places.
   while the old one answers. On NTFS the change journal says which folders changed. It is read with
   `FSCTL_READ_UNPRIVILEGED_USN_JOURNAL`, which any user may, so breve never asks for administrator rights as tools that
   read the MFT do; the price is a first reading folder by folder. Elsewhere each folder's stamp is compared with the one
-  it was read with. FAT and exFAT on Windows have neither a journal nor
-  stamps that move when a file is added, so there every folder is read again. A stamp younger than the clock's grain can't be trusted and is looked at again (`settled`).
+  it was read with. FAT and exFAT on Windows have neither a journal nor stamps that move when a file is added, so there
+  every folder is read again. A stamp younger than the clock's grain can't be trusted and is looked at again
+  (`settled`).
 - **A file written in place keeps its old date in the index** until its folder is read again, since neither a folder's
   stamp nor the journal reasons asked for tell of it. The date only orders results; the preview reads the real one.
 - **Other drives are never walked into.** A mount under a chosen folder is skipped unless chosen itself, so searching
   `/` doesn't read a network share or `/proc`. Finding which drives there are asks a server nothing: one that is
   away would hang the settings page.
 - **A link is a file**, and isn't followed: no loops, and nothing listed twice.
+- **A build lets go of what it has used.** The list of files becomes the list of entries in the same memory, names are
+  folded a batch at a time rather than all kept, and the columns go straight to the file (`builder::write`). Keeping a
+  second copy of anything there costs a hundred megabytes at a few million files.
+- **An index holds 4 GB of names**, some 200 million files, since places in the text are 32-bit. Past that breve stops
+  reading and says so (`Status::TooMany`), and searches the index it had, if any.
 - **Building frees its memory by hand on Linux** (`free_unused`). glibc keeps what a finished thread allocated, which
   after reading three million files is about 250 MB.
 - **Speed is measured with `cargo run --release -p breve-files --example bench`**; the numbers are in

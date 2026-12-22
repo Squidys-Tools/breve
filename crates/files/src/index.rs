@@ -2,6 +2,7 @@
 //! changes are kept apart, a few thousand at most; past that the whole index is built again.
 
 use std::collections::HashMap;
+use std::io::Cursor;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -77,9 +78,11 @@ impl Index {
         }
     }
 
-    /// The index of `tree`; see [`builder::build`].
-    pub fn build(tree: &Tree, now: u32, note: &[u8]) -> std::io::Result<Index> {
-        Ok(Index::new(File::open(builder::build(tree, now, note))?))
+    /// The index of `tree`, in memory; see [`builder::write`].
+    pub fn build(tree: Tree, now: u32, note: &[u8]) -> std::io::Result<Index> {
+        let mut bytes = Cursor::new(Vec::new());
+        builder::write(tree, now, note, &mut bytes)?;
+        Index::open(Bytes::owned(bytes.get_ref()))
     }
 
     pub fn open(bytes: Bytes) -> std::io::Result<Index> {
@@ -346,7 +349,7 @@ impl Index {
         }
         self.added.push(Added {
             name: name.into(),
-            rank: rank::entry(&folded.text, above, age),
+            rank: rank::entry(rank::name(&folded.text), above, age),
             folded,
             place,
             modified,

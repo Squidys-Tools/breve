@@ -65,4 +65,27 @@ same files. Medians for one search; the machine is shared, so they vary by a thi
 With several words breve also looks for them in the folders above, which SearchForm doesn't. The
 index is 70 bytes a file (218 MB there), opens in 0.13 ms and catches up with 370,000 unchanged folders in 0.4 s. The first
 reading takes 15 to 19 s. After reading 3.3 million files breve's private memory under Sway was 49 MB, and
-47 MB at the next launch. Idle CPU with the index open: 10 ms in 20 s. Everything itself wasn't timed, nor breve's search on Windows.
+47 MB at the next launch. Idle CPU with the index open: 10 ms in 20 s. 
+
+On Windows, over the 1.46 million files and folders of a GitHub runner's two NTFS drives (4 cores), against
+[Everything](https://www.voidtools.com) asked through its SDK for the first 100 results. Medians of 25, with another
+search before each so nothing is answered from the last one:
+
+| Search | breve | Everything 1.5.0.1424b | Everything 1.4.1.1032 |
+|---|---|---|---|
+| `report` | 0.03 ms | 24.7 ms | 39.6 ms |
+| `readme` | 0.02–0.03 ms | 24.8 ms | 39.0 ms |
+| `a` | 0.15 ms | 19.2 ms | 23.6 ms |
+| `ext:pdf` | 0.05 ms | 6.2 ms | 6.6 ms |
+| `ext:dll` | 0.04 ms | 6.8 ms | 7.6 ms |
+| `config.json` | 0.05 ms | 20.8 ms | 33.1 ms |
+| nothing by that name | 0.2 ms | 22.9 ms | 36.0 ms |
+| `src main` | 0.5 ms | 28.6 ms | 44.1 ms |
+| `invoice 2024` | 0.5 ms | 24.7 ms | 38.5 ms |
+| `python test` | 0.7 ms | 25.2 ms | 39.4 ms |
+| `windows system32 driver` | 1.7 ms | 24.7 ms | 38.9 ms |
+| `wedding photo` | 2.3 ms | 23.2 ms | 37.3 ms |
+| `chrome browser main` | 4.8 ms | 25.5 ms | 40.2 ms |
+
+Everything counts every match and passes its answer between processes, which breve has no need to; its empty search,
+3 to 7 ms, is about what that costs.

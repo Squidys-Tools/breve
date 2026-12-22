@@ -15,6 +15,8 @@ name = "files"
 [dependencies]
 # The index's columns, read in place from the mapped file.
 bytemuck = { version = "1", features = ["extern_crate_alloc"] }
+# Its table numbers the names without a second copy of each.
+hashbrown = { version = "0.17", default-features = false }
 memchr = "2"
 memmap2 = "0.9"
 rayon = "1"

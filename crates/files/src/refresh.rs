@@ -3,6 +3,7 @@
 //! (NTFS) the journal says which those are without looking at any.
 
 use std::collections::HashMap;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -96,7 +97,7 @@ pub(crate) fn reread(
     rules: &Rules,
     pace: Pace,
     now: u32,
-) -> bool {
+) -> io::Result<bool> {
     let mut listing = Listing::default();
     let mut any = false;
     for &folder in folders {
@@ -105,9 +106,9 @@ pub(crate) fn reread(
             continue;
         }
         index.set_stamp(folder, listing.stamp);
-        any |= update(index, folder, &path, &listing, rules, pace, now);
+        any |= update(index, folder, &path, &listing, rules, pace, now)?;
     }
-    any
+    Ok(any)
 }
 
 fn update(
@@ -118,7 +119,7 @@ fn update(
     rules: &Rules,
     pace: Pace,
     now: u32,
-) -> bool {
+) -> io::Result<bool> {
     let children = index.children(folder);
     let mut known: HashMap<Vec<u8>, u32> = (children.into_iter())
         .map(|entry| (index.name(entry).to_vec(), entry))
@@ -153,13 +154,14 @@ fn update(
                 rules,
                 pace,
                 &AtomicBool::new(false),
-            );
+                u32::MAX as usize,
+            )?;
             graft(index, folder, name, &tree, now);
         } else {
             index.add_file(folder, name, item.modified, now);
         }
     }
-    any
+    Ok(any)
 }
 
 /// Add a folder that wasn't there, with everything read under it.

@@ -10,6 +10,13 @@ pub struct Name {
     length: u32,
 }
 
+impl Name {
+    pub fn of(self, text: &[u8]) -> &[u8] {
+        let start = self.start as usize;
+        &text[start..start + self.length as usize]
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct TreeFolder {
     /// Always an earlier folder of the tree, or [`NO_PARENT`].
@@ -41,8 +48,7 @@ pub struct Tree {
 
 impl Tree {
     pub fn text(&self, name: Name) -> &[u8] {
-        let start = name.start as usize;
-        &self.text[start..start + name.length as usize]
+        name.of(&self.text)
     }
 
     pub fn intern(&mut self, name: &[u8]) -> Name {
@@ -91,6 +97,11 @@ pub(crate) struct Part {
 }
 
 impl Part {
+    /// How many bytes of names it has.
+    pub fn text(&self) -> usize {
+        self.tree.text.len()
+    }
+
     pub fn folder(&mut self, id: u32, parent: u32, name: &[u8], stamp: i64, number: u64) {
         self.tree.folder(parent, name, stamp, number);
         self.numbers.push(id);
@@ -105,6 +116,7 @@ impl Tree {
     /// The whole tree from the parts read of it, which have every number from 0 once between them.
     pub(crate) fn merge(parts: Vec<Part>) -> Tree {
         let count = parts.iter().map(|part| part.numbers.len()).sum();
+        let files: usize = parts.iter().map(|part| part.tree.files.len()).sum();
         let nowhere = TreeFolder {
             parent: NO_PARENT,
             name: Name::default(),
@@ -114,7 +126,8 @@ impl Tree {
         let mut whole = Tree {
             text: Vec::with_capacity(parts.iter().map(|part| part.tree.text.len()).sum()),
             folders: vec![nowhere; count],
-            files: Vec::with_capacity(parts.iter().map(|part| part.tree.files.len()).sum()),
+            // With room for the folders too, for the index's entries to take its place.
+            files: Vec::with_capacity(files + count),
         };
         for part in parts {
             let shift = whole.text.len() as u32;
