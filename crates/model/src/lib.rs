@@ -5,6 +5,7 @@
 pub mod ai_stats;
 pub mod app_icon;
 pub mod archive;
+pub mod arrange;
 pub mod browser_download;
 pub mod calc;
 pub mod calendar;

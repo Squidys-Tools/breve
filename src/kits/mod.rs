@@ -7,6 +7,7 @@
 //! it is drawn.
 
 mod ai_stats;
+mod arrange;
 mod audio;
 mod calendar;
 pub(crate) mod camera;

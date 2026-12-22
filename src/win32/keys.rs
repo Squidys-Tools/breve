@@ -18,7 +18,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use crate::log::LogErr;
-use crate::os::volume;
+use crate::os::{arrange, volume};
 use model::hud::{Lock, LockKey, LockWatch};
 
 static VOLUME: AtomicBool = AtomicBool::new(false);
@@ -104,7 +104,7 @@ unsafe extern "system" fn key_proc(code: i32, wparam: WPARAM, lparam: LPARAM) ->
         if VOLUME.load(Ordering::Relaxed) && volume::heard(vk, down) {
             return LRESULT(1);
         }
-        if LOCKS.load(Ordering::Relaxed) {
+        if LOCKS.load(Ordering::Relaxed) && !arrange::keeps(info) {
             lock_key(vk, down);
         }
     }

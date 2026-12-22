@@ -237,6 +237,10 @@ impl Island {
     /// sweeping across the top of the screen doesn't flash it: open, or with *Open on hover*
     /// off, just the peek, to click.
     pub(crate) fn schedule_reveal(&mut self, cx: &mut Context<Self>) {
+        // The pointer was flicked up here to arrange a window.
+        if crate::arrange::is_up(cx) {
+            return;
+        }
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(REVEAL_AFTER).await;
             this.update(cx, |this, cx| {

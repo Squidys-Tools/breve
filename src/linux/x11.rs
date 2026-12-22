@@ -79,7 +79,7 @@ fn has_layer_shell() -> bool {
     })
 }
 
-fn connection() -> Option<&'static RustConnection> {
+pub(super) fn connection() -> Option<&'static RustConnection> {
     CONNECTION
         .get_or_init(|| RustConnection::connect(None).log_err().map(|(c, _)| c))
         .as_ref()

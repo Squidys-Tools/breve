@@ -101,6 +101,8 @@ Some kits reach beyond the Kits page while they are on:
   stash. For several files it copies a line each, with the name after, as `sha256sum` writes them.
 - **Window switcher** has no card either: while it is on, Alt+Tab opens the [window switcher](switcher.md) in
   place of Windows' own. On Linux it needs [a key binding](switcher.md#on-linux) of your desktop's.
+- **Arrange windows** has no card: while it is on, hold Caps Lock and flick the pointer, or press an arrow, to put the
+  window in front in a half, a third or a corner of the screen. See [Arrange windows](arrange.md).
 
 ## Good to know
 

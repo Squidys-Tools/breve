@@ -30,6 +30,7 @@ macro_rules! icons {
 icons! {
     Add => "add",
     Archive => "archive",
+    Arrange => "arrange",
     Stash => "stash",
     Bell => "bell",
     Brightness => "brightness",

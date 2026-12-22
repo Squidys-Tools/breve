@@ -75,7 +75,7 @@ fn title(hwnd: HWND) -> String {
 /// Windows' own test, after Raymond Chen's account of it: a visible, uncloaked window with a
 /// title, that its owner chain would activate, and not a tool window unless it asks to be on the
 /// taskbar; and one that can really be seen.
-fn offered(hwnd: HWND) -> bool {
+pub(in crate::os) fn offered(hwnd: HWND) -> bool {
     // SAFETY: plain queries on a window handle, which may have gone; each then answers no.
     unsafe {
         if !IsWindowVisible(hwnd).as_bool() || GetWindowTextLengthW(hwnd) == 0 {
