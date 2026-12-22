@@ -26,23 +26,23 @@ function Record { param($name, $seconds, [scriptblock]$act)
   $w = 880; $x = [int](($b.Width - $w) / 2)
   $r = Start-Process ffmpeg -PassThru -WindowStyle Hidden -RedirectStandardError "out/$name.log" -ArgumentList "-y -f gdigrab -framerate 30 -draw_mouse 0 -offset_x $x -offset_y 0 -video_size ${w}x420 -t $seconds -i desktop -c:v libx264 -qp 0 -preset ultrafast out/$name.mkv"
   Start-Sleep 1.2; & $act; $r.WaitForExit(30000) | Out-Null }
-Do-Breve 'motion slower 10'
+Add-Type @'
+using System; using System.Runtime.InteropServices; using System.Text;
+public static class W { public struct R { public int L, T, Rt, B; }
+ delegate bool E(IntPtr h, IntPtr l);
+ [DllImport("user32.dll")] static extern bool EnumWindows(E e, IntPtr l);
+ [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
+ [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out R r);
+ [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+ public static string Rects(uint pid) { var s = new StringBuilder();
+  EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); R r; if (p == pid && IsWindowVisible(h) && GetWindowRect(h, out r) && r.T == 0 && r.Rt - r.L > 100) s.Append((r.Rt - r.L) + "x" + (r.B - r.T) + " "); return true; }, IntPtr.Zero); return s.ToString(); } }
+'@
+function Watch-Notch { param($name, $ms) $t = [Diagnostics.Stopwatch]::StartNew(); $was = ''
+  while ($t.ElapsedMilliseconds -lt $ms) { $now = [W]::Rects([uint32]$breve.Id); if ($now -ne $was) { "$name $($t.ElapsedMilliseconds) ms: $now" | Add-Content out/info.txt; $was = $now }; Start-Sleep -Milliseconds 15 } }
 foreach ($style in 'slide', 'shrink') {
-  Do-Breve "motion $style"
-  foreach ($page in 'home', 'ledge', 'kits') {
-    Do-Breve "open $page"; Start-Sleep 1.5
-    Record "$page-$style" 5.5 { Do-Breve 'fold' }
-  }
-  Do-Breve 'store'; Start-Sleep 1.5
-  Record "store-$style" 5.5 { Do-Breve 'fold' }
+  Do-Breve "motion $style"; Do-Breve 'motion slower 10'
+  Record "volume-$style" 6 { Do-Breve 'motion play volume'; Watch-Notch "volume $style" 4000 }
+  Start-Sleep 7; Do-Breve 'fold'; Start-Sleep 5
 }
-Do-Breve 'motion slide'
-Record 'volume-slide' 6 { Do-Breve 'motion play volume' }
-Start-Sleep 8; Do-Breve 'fold'; Start-Sleep 4
-Do-Breve 'motion slower 1'
-Do-Breve 'open'; Start-Sleep 2
-Record 'home-full-speed' 3 { Do-Breve 'fold' }
-Do-Breve 'motion play home'; Start-Sleep 5
-./scripts/shot.ps1 "$pwd\out\motion.png" -Rect ([int](($b.Width - 880) / 2)),0,880,330
 if (-not $breve.HasExited) { Stop-Process -Id $breve.Id }
 Stop-Process -Id $show.Id
