@@ -28,6 +28,7 @@ const UPLOAD: Wait = Wait {
     answer: Some(Duration::from_secs(60)),
 };
 const PIECE: usize = 256 * 1024;
+const BROKE_OFF: &str = "It was cancelled there, or the connection was lost";
 
 pub enum Event {
     /// They took the files, and this much of them is through.
@@ -205,6 +206,10 @@ fn upload(
             Ok(reply) if (200..300).contains(&reply.status) => {}
             Ok(reply) => {
                 log(&format!("localsend upload answered {}", reply.status));
+                // Its session is over.
+                if reply.status == 403 {
+                    return Err(io::Error::other(BROKE_OFF));
+                }
                 return Err(io::Error::other(format!("It couldn't take {name}")));
             }
             Err(err) => {
