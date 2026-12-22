@@ -265,7 +265,9 @@ impl Listener {
         let extended = u32::from(raw.Flags) & RI_KEY_E0 != 0;
         // SAFETY: reads which window is in front.
         let front = unsafe { GetForegroundWindow() };
-        let moved = self.follow(front);
+        if self.follow(front) {
+            self.typed.key(Key::Other, &Watched::default());
+        }
         match VIRTUAL_KEY(raw.VKey) {
             // Both Shifts are one key here; only the scan code tells them apart.
             VK_SHIFT => self.shift.set(raw.MakeCode == 0x36, down),
@@ -278,9 +280,7 @@ impl Listener {
             VIRTUAL_KEY(0xff) => {}
             _ if !down => {}
             key => {
-                // Taken even when the window changed: a click left for the next key would drop this one.
-                let clicked = CLICKED.swap(false, Ordering::Relaxed);
-                if moved || clicked {
+                if CLICKED.swap(false, Ordering::Relaxed) {
                     self.typed.key(Key::Other, &Watched::default());
                 }
                 return Some(match self.ours {
