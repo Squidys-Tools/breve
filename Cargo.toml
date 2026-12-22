@@ -84,7 +84,7 @@ x11rb = { version = "0.13", default-features = false, features = ["randr", "shap
 model = { package = "breve-model", path = "crates/model", features = ["test-support"] }
 
 [workspace]
-members = ["crates/model", "crates/devices", "crates/icon-gen", "crates/setup", "crates/glass"]
+members = ["crates/model", "crates/files", "crates/devices", "crates/icon-gen", "crates/setup", "crates/glass"]
 exclude = ["vendor"]
 
 # CI and scripts/check.ps1 deny warnings, so these fail the build there.

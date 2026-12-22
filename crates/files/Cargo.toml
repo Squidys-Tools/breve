@@ -1,0 +1,28 @@
+[package]
+name = "breve-files"
+version = "0.1.0"
+edition = "2024"
+description = "breve's file search: an index of file names built for the launcher, and keeping it up to date"
+license = "MIT"
+publish = false
+
+[lints]
+workspace = true
+
+[lib]
+name = "files"
+
+[dependencies]
+# The index's columns, read in place from the mapped file.
+bytemuck = { version = "1", features = ["extern_crate_alloc"] }
+memchr = "2"
+memmap2 = "0.9"
+rayon = "1"
+# "uber" finds "Über": names are matched without their accents.
+unicode-normalization = "0.1"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_Threading"] }
