@@ -7,7 +7,8 @@ mod system;
 #[cfg(windows)]
 pub(crate) mod journal;
 
-pub(crate) use system::{SEPARATOR, join, list, lower_priority, other_drives, path_of, stamp};
+pub use system::{SEPARATOR, drives};
+pub(crate) use system::{free_unused, join, list, lower_priority, other_drives, path_of, stamp};
 
 /// A file or folder in a [`Listing`].
 #[derive(Clone, Debug, Default)]

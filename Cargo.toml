@@ -12,6 +12,8 @@ workspace = true
 [dependencies]
 # The rules: pure, so they build and test without GPUI or Win32.
 model = { package = "breve-model", path = "crates/model" }
+# The launcher's file search.
+files = { package = "breve-files", path = "crates/files" }
 async-channel = "2"
 gpui = "0.3.0"
 # The launcher calculator's "now", in the system's own time zone.

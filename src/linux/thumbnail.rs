@@ -1,5 +1,5 @@
-//! A file's picture for its chip, and an app's icon for the launcher. No thumbnailer is asked
-//! yet: pictures `image` can read are decoded and shrunk here, and everything else has none.
+//! A file's picture for its chip, and an app's icon for the launcher. Pictures `image` can read are
+//! decoded and shrunk here; of the rest, those the desktop has a thumbnailer for are drawn by it.
 
 use std::path::Path;
 
@@ -7,19 +7,40 @@ use image::RgbaImage;
 use resvg::tiny_skia::{Pixmap, Transform};
 use resvg::usvg::{Options, Tree};
 
+use super::filetype;
+
 /// `path`'s picture about `size` physical pixels square, as BGRA with straight alpha.
 pub fn file(path: &Path, size: i32) -> Option<RgbaImage> {
     let side = u32::try_from(size).ok()?;
     if path.extension().is_some_and(|extension| extension == "svg") {
         return svg(path, side);
     }
-    let decoded = (image::ImageReader::open(path)
-        .ok()?
+    let decoded = (image::ImageReader::open(path).ok()?)
         .with_guessed_format()
-        .ok()?)
-    .decode()
-    .ok()?;
+        .ok()?
+        .decode()
+        .ok();
+    let decoded = match decoded {
+        Some(decoded) => decoded,
+        None => image::load_from_memory(&filetype::thumbnail(path, side)?).ok()?,
+    };
     Some(bgra(decoded.thumbnail(side, side).into_rgba8()))
+}
+
+/// The file's own picture, or None where it would be the icon of its kind.
+pub fn picture(path: &Path, size: i32) -> Option<RgbaImage> {
+    file(path, size)
+}
+
+/// The same for files whose [`icon`]s are.
+pub fn icon_key(path: &Path, is_folder: bool) -> String {
+    filetype::icon_key(path, is_folder)
+}
+
+/// The icon of a file of this kind, whatever is in it.
+pub fn icon(path: &Path, is_folder: bool, size: i32) -> Option<RgbaImage> {
+    let side = u32::try_from(size).ok()?;
+    file(&filetype::icon(path, is_folder, side)?, size)
 }
 
 /// The icon of the app with this desktop file id (the launcher's entry id).

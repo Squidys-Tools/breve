@@ -6,7 +6,7 @@
 mod ask;
 mod edit;
 mod field;
-mod view;
+pub(super) mod view;
 
 use gpui::{ClipboardItem, Context, KeyDownEvent, ScrollHandle, Window};
 
@@ -77,14 +77,14 @@ impl Palette {
     fn drawer(&self) -> Option<&Drawer> {
         match &self.page {
             Page::Snippets(drawer) => Some(drawer),
-            Page::List | Page::Emoji(_) | Page::History(_) => None,
+            Page::List | Page::Emoji(_) | Page::History(_) | Page::Files(_) => None,
         }
     }
 
     fn drawer_mut(&mut self) -> Option<&mut Drawer> {
         match &mut self.page {
             Page::Snippets(drawer) => Some(drawer),
-            Page::List | Page::Emoji(_) | Page::History(_) => None,
+            Page::List | Page::Emoji(_) | Page::History(_) | Page::Files(_) => None,
         }
     }
 

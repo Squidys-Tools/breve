@@ -7,7 +7,7 @@ use gpui::{
 
 use super::palette::{Palette, now};
 use super::view::{FOOTER, KEYCAP, MUTED, SOFT, keycap};
-use super::{commands, emoji, history, shortcuts, snippets, store};
+use super::{commands, emoji, files, history, shortcuts, snippets, store};
 use crate::action_panel::{self, Key, Look};
 use crate::os;
 use model::launcher::actions::{Action, Facts, Shortcut, calculator, matching};
@@ -47,6 +47,8 @@ impl Palette {
                 self.open_app(at, Launch::Elevated, cx);
             }
             Kind::App => self.open_app(at, Launch::Normal, cx),
+            Kind::File if as_admin => self.open_location(at, cx),
+            Kind::File => self.open_file(at, cx),
             Kind::Command if !as_admin => self.run_command(at, window, cx),
             Kind::Page if !as_admin => self.open_page(at, cx),
             Kind::Command | Kind::Page => {}
@@ -64,6 +66,7 @@ impl Palette {
             history::ID => self.show_history(cx),
             snippets::ID => self.show_snippets(None, cx),
             snippets::NEW => self.new_snippet(cx),
+            files::ID => self.show_files(String::new(), None, cx),
             _ => eprintln!("breve: the launcher has no page {id}"),
         }
     }
@@ -182,6 +185,7 @@ impl Palette {
         let position = favorites.ids().iter().position(|favorite| favorite == id);
         let last = favorites.ids().len().saturating_sub(1);
         Facts {
+            is_previewed: self.finder().is_some(),
             favorite: position.is_some(),
             first_favorite: position == Some(0),
             last_favorite: position == Some(last),
@@ -237,6 +241,10 @@ impl Palette {
             Action::OpenPage => self.open_page(at, cx),
             Action::RunAsAdministrator => self.open_app(at, Launch::Elevated, cx),
             Action::OpenFileLocation => self.open_location(at, cx),
+            Action::OpenFile => self.open_file(at, cx),
+            Action::PreviewFile => self.preview_file(at, cx),
+            Action::LeaveFolderOut => self.leave_folder_out(at, cx),
+            Action::CopyFile => self.copy_file(at, cx),
             Action::AddFavorite | Action::RemoveFavorite => self.toggle_favorite(at, cx),
             Action::MoveUpFavorite => self.move_favorite(at, -1, cx),
             Action::MoveDownFavorite => self.move_favorite(at, 1, cx),
@@ -280,6 +288,12 @@ impl Palette {
             Some(Action::SetAlias)
         } else if key == "k" && shift {
             Some(Action::SetShortcut)
+        } else if key == "o" {
+            Some(Action::OpenFileLocation)
+        } else if key == "c" && shift {
+            Some(Action::CopyPath)
+        } else if key == "c" {
+            Some(Action::CopyFile)
         } else {
             None
         }?;

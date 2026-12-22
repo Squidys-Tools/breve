@@ -131,12 +131,72 @@ pub fn stamp(folder: &Path) -> io::Result<i64> {
 /// Other file systems mounted somewhere in this one: `/proc`, a USB stick, a network share. Each is
 /// indexed only when chosen itself.
 pub fn other_drives() -> Vec<PathBuf> {
-    let mounts = std::fs::read("/proc/self/mountinfo").unwrap_or_default();
-    (mounts.split(|&byte| byte == b'\n'))
-        .filter_map(|line| line.split(|&byte| byte == b' ').nth(4))
-        .map(|path| path_of(unescape(path)))
+    (mounts().into_iter())
+        .map(|(path, _)| path)
         .filter(|path| path != Path::new("/"))
         .collect()
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Source {
+    Disk,
+    Server,
+    /// The kernel's own, or an app's image.
+    System,
+}
+
+fn mounts() -> Vec<(PathBuf, Source)> {
+    let mounts = std::fs::read("/proc/self/mountinfo").unwrap_or_default();
+    (mounts.split(|&byte| byte == b'\n'))
+        .filter_map(mount)
+        .collect()
+}
+
+fn mount(line: &[u8]) -> Option<(PathBuf, Source)> {
+    const SERVERS: [&[u8]; 6] = [
+        b"nfs",
+        b"nfs4",
+        b"cifs",
+        b"smb3",
+        b"fuse.sshfs",
+        b"fuse.rclone",
+    ];
+    let mut fields = line.split(|&byte| byte == b' ');
+    let path = path_of(unescape(fields.nth(4)?));
+    let mut fields = fields.skip_while(|field| *field != b"-").skip(1);
+    let (kind, device) = (fields.next()?, fields.next()?);
+    // Snap mounts each app from an image of its own.
+    let is_disk = (device.starts_with(b"/dev/") || kind == b"zfs") && kind != b"squashfs";
+    let source = match SERVERS.contains(&kind) {
+        true => Source::Server,
+        false if is_disk => Source::Disk,
+        false => Source::System,
+    };
+    Some((path, source))
+}
+
+/// The drives someone may have files on: the system's own first, then those mounted in it, less
+/// the ones it keeps for itself.
+pub fn drives() -> Vec<PathBuf> {
+    const SYSTEM: [&str; 7] = ["/boot", "/efi", "/etc", "/nix", "/snap", "/usr", "/var"];
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let mut drives: Vec<PathBuf> = (mounts().into_iter())
+        .filter(|(path, source)| match source {
+            // Single files can be mounted as well.
+            Source::Disk => path.is_dir(),
+            // One that is away would hang whoever asks it anything.
+            Source::Server => true,
+            Source::System => false,
+        })
+        .map(|(path, _)| path)
+        .filter(|path| !SYSTEM.iter().any(|own| path.starts_with(own)))
+        // The home folder is offered by itself, with whatever it is on.
+        .filter(|path| home.as_ref().is_none_or(|home| !home.starts_with(path)))
+        .collect();
+    drives.push(PathBuf::from("/"));
+    drives.sort();
+    drives.dedup();
+    drives
 }
 
 /// The kernel writes a space in a path as `\040`, and a few more like it.
@@ -173,9 +233,37 @@ pub fn lower_priority() {
     }
 }
 
+/// Hand back the memory a build took: glibc keeps what its threads freed for good, which here is
+/// some hundred megabytes.
+pub fn free_unused() {
+    #[cfg(target_env = "gnu")]
+    // SAFETY: only frees what nothing uses.
+    unsafe {
+        libc::malloc_trim(0);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_disk_is_told_from_the_systems_own_mounts() {
+        let read = |line: &str| mount(line.as_bytes()).unwrap();
+        let disk = "36 35 98:0 / /mnt/data rw,noatime master:1 - ext4 /dev/sdb1 rw";
+        assert_eq!(read(disk), (PathBuf::from("/mnt/data"), Source::Disk));
+        let share = "40 35 0:50 / /mnt/nas rw - cifs //nas/share rw";
+        assert_eq!(read(share), (PathBuf::from("/mnt/nas"), Source::Server));
+        assert_eq!(
+            read("22 35 0:20 / /proc rw shared:5 - proc proc rw").1,
+            Source::System
+        );
+        assert_eq!(
+            read("50 35 7:0 / /snap/core/1 ro shared:9 - squashfs /dev/loop0 ro").1,
+            Source::System
+        );
+        assert_eq!(mount(b""), None);
+    }
 
     #[test]
     fn a_mount_point_with_a_space_is_read_back() {

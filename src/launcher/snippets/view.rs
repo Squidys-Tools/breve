@@ -241,7 +241,9 @@ fn none_yet(cx: &mut Context<Palette>) -> Div {
         )
 }
 
-pub(super) fn back(leave: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Stateful<Div> {
+pub(in crate::launcher) fn back(
+    leave: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Stateful<Div> {
     div()
         .id("snippets-back")
         .size(px(26.0))
@@ -282,7 +284,7 @@ pub(super) fn heading(
         )
 }
 
-pub(super) fn pill() -> Div {
+pub(in crate::launcher) fn pill() -> Div {
     div()
         .h(px(32.0))
         .flex_none()
@@ -293,11 +295,11 @@ pub(super) fn pill() -> Div {
         .text_size(px(13.0))
 }
 
-pub(super) fn divider() -> Div {
+pub(in crate::launcher) fn divider() -> Div {
     div().w(px(1.0)).h(px(18.0)).bg(rgba(KEYCAP))
 }
 
-pub(super) fn action(
+pub(in crate::launcher) fn action(
     id: &'static str,
     label: &'static str,
     keys: &[&'static str],
@@ -319,7 +321,7 @@ pub(super) fn action(
 }
 
 /// The band along the bottom: what there is to say, and what can be done.
-pub(super) fn footer(said: Option<String>, actions: Div) -> Div {
+pub(in crate::launcher) fn footer(said: Option<String>, actions: Div) -> Div {
     div()
         .absolute()
         .bottom_0()

@@ -16,7 +16,8 @@ visible.
 The settings live in the notch, on the open notch's last page: click the gear in the capsule under the open notch, or
 choose *Settings…* in the menu. Its sections run down the left: **Notch** and **General** hold the switches below,
 **Store** the [Kit Store](kits.md#the-kit-store), **Clipboard** how long
-[clipboard history](clipboard-history.md) is kept, and **About** the version, an update waiting (a dot marks the
+[clipboard history](clipboard-history.md) is kept, **Files** what the launcher's
+[file search](launcher.md#files) reads, and **About** the version, an update waiting (a dot marks the
 section) and links to the source and this help. *Quit Breve* is under General.
 
 ## Settings
@@ -38,6 +39,9 @@ section) and links to the source and this help. *Quit Breve* is under General.
   `%APPDATA%\Microsoft\Windows\SendTo`). Sending files to Breve parks them on the [ledge](ledge.md) and opens
   the notch, whether Breve is running or not. Off until you turn it on.
 - **Clipboard history** and how long it is kept; see [Clipboard history](clipboard-history.md).
+- **Files** has a switch for your home folder and for each drive, *Add folder…* for any other folder, a network share
+  included, and *Hidden files*. Folders you left out from the launcher are listed there too, to be searched again. Names
+  are read once and then kept up to date each time the launcher opens; *Read again* does it now.
 - **Quick convert** opens a ring of conversions for the files selected in Explorer when you press its shortcut,
   Alt+F unless you change it beside the switch; see [Quick convert](quick-convert.md). Off until you turn it on.
 - **Expand snippets** swaps a snippet's keyword for its text as you type it, *At once* or *After space*; see

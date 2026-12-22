@@ -150,7 +150,7 @@ pub fn progress(entries: u64, bytes: u64) -> String {
 }
 
 /// `number` with a comma between each group of three digits.
-fn grouped(number: u64) -> String {
+pub fn grouped(number: u64) -> String {
     let digits = number.to_string();
     let mut grouped = String::new();
     for (at, digit) in digits.chars().enumerate() {

@@ -1,5 +1,5 @@
 //! The launcher's keys: typing searches, the arrows and page keys choose a row, Enter opens it,
-//! Ctrl+K opens its actions. The actions panel, the alias and shortcut card and the pages have keys
+//! Ctrl+K opens its actions, Tab turns to the files. The actions panel, the alias and shortcut card and the pages have keys
 //! of their own.
 
 use gpui::{Context, KeyDownEvent, Window};
@@ -21,6 +21,7 @@ impl Palette {
             Page::Emoji(_) => return self.on_emoji_key(event, window, cx),
             Page::History(_) => return self.on_history_key(event, window, cx),
             Page::Snippets(_) => return self.on_snippets_key(event, window, cx),
+            Page::Files(_) => return self.on_files_key(event, window, cx),
         }
         if self.assign.is_some() {
             return self.on_assign_key(event, cx);
@@ -49,6 +50,10 @@ impl Palette {
                     None => self.open_panel(self.selected, cx),
                 };
             }
+            "tab" if self.can_show_files() => return self.preview_file(self.selected, cx),
+            "o" if ctrl && !altgr => return self.open_location(self.selected, cx),
+            "c" if ctrl && shift => return self.copy_path(self.selected, cx),
+            "c" if ctrl && !altgr => return self.copy_file(self.selected, cx),
             "f" if ctrl && shift => return self.toggle_favorite(self.selected, cx),
             "up" if ctrl && shift => return self.move_favorite(self.selected, -1, cx),
             "down" if ctrl && shift => return self.move_favorite(self.selected, 1, cx),

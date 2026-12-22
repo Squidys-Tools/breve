@@ -21,6 +21,7 @@ mod clipboard;
 mod command;
 mod config;
 mod exe;
+mod file_search;
 mod forward;
 mod frame;
 mod glance;

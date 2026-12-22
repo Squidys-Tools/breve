@@ -49,14 +49,21 @@ pub(crate) fn open_location(entry: &Entry) {
     });
 }
 
+/// Open a file or folder as a double-click in Explorer does, and let its app take the foreground.
+pub(crate) fn open_file(path: PathBuf) {
+    allow_foreground();
+    spawn("open a file".to_owned(), move || {
+        if !os::open_path(&path) {
+            eprintln!("breve: could not open {}", path.display());
+        }
+    });
+}
+
 fn app(entry: &Entry) -> bool {
     match entry.kind {
         Kind::App => true,
-        Kind::Command | Kind::Page => {
-            eprintln!(
-                "breve: the launcher's view opens its own commands: {}",
-                entry.id
-            );
+        Kind::Command | Kind::Page | Kind::File => {
+            eprintln!("breve: not an app: {}", entry.id);
             false
         }
     }

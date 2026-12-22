@@ -18,11 +18,8 @@ pub const CAN_ELEVATE: bool = false;
 pub(crate) fn open(entry: &Entry, how: Launch) {
     match entry.kind {
         Kind::App => in_background(entry, move |file| run_app(file, how)),
-        Kind::Command | Kind::Page => {
-            eprintln!(
-                "breve: the launcher's view opens its own commands: {}",
-                entry.id
-            );
+        Kind::Command | Kind::Page | Kind::File => {
+            eprintln!("breve: not an app: {}", entry.id);
         }
     }
 }
@@ -31,10 +28,18 @@ pub(crate) fn open_location(entry: &Entry) {
     in_background(entry, os::show_in_folder);
 }
 
+/// Open a file or folder with the app the desktop has for it.
+pub(crate) fn open_file(path: PathBuf) {
+    spawn(path, os::open_path);
+}
+
 fn in_background(entry: &Entry, opener: impl FnOnce(&Path) -> bool + Send + 'static) {
-    let Some(path) = entry.path.clone() else {
-        return;
-    };
+    if let Some(path) = entry.path.clone() {
+        spawn(path, opener);
+    }
+}
+
+fn spawn(path: PathBuf, opener: impl FnOnce(&Path) -> bool + Send + 'static) {
     let spawned = std::thread::Builder::new()
         .name("breve-launch".into())
         .spawn(move || {

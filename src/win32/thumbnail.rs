@@ -13,7 +13,7 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::UI::Shell::{
     IShellItemImageFactory, SHCreateItemFromParsingName, SIIGBF, SIIGBF_BIGGERSIZEOK,
-    SIIGBF_ICONONLY,
+    SIIGBF_ICONONLY, SIIGBF_THUMBNAILONLY,
 };
 use windows::core::HSTRING;
 
@@ -22,6 +22,27 @@ use crate::log::LogErr;
 /// `path`'s picture about `size` physical pixels square, as BGRA with straight alpha.
 pub fn file(path: &Path, size: i32) -> Option<RgbaImage> {
     shell_pixels(&HSTRING::from(path.as_os_str()), size, SIIGBF_BIGGERSIZEOK)
+}
+
+/// The file's own picture, or None where it would be the icon of its kind.
+pub fn picture(path: &Path, size: i32) -> Option<RgbaImage> {
+    let flags = SIIGBF_THUMBNAILONLY | SIIGBF_BIGGERSIZEOK;
+    shell_pixels(&HSTRING::from(path.as_os_str()), size, flags)
+}
+
+/// The same for files whose [`icon`]s are: a program, a shortcut or a folder may have one of its
+/// own, so each file has its.
+pub fn icon_key(path: &Path, _is_folder: bool) -> String {
+    path.to_string_lossy().into_owned()
+}
+
+/// The file's icon, as Explorer's lists show it.
+pub fn icon(path: &Path, _is_folder: bool, size: i32) -> Option<RgbaImage> {
+    shell_pixels(
+        &HSTRING::from(path.as_os_str()),
+        size,
+        SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK,
+    )
 }
 
 /// The icon for a parsing name (an AppsFolder id among them), as [`file`] gives it.

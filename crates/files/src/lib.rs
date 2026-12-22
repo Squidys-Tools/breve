@@ -23,5 +23,6 @@ pub use crawl::Pace;
 pub use index::{EntryId, Index};
 pub use layout::{Bytes, File};
 pub use library::Library;
+pub use os::{SEPARATOR, drives};
 pub use query::Query;
 pub use scope::Scope;

@@ -85,7 +85,7 @@ fn pixels(path: &Path, size: i32) -> Option<RgbaImage> {
     crate::os::thumbnail::file(path, size)
 }
 
-fn render(pixels: RgbaImage) -> Arc<RenderImage> {
+pub(crate) fn render(pixels: RgbaImage) -> Arc<RenderImage> {
     Arc::new(RenderImage::new(vec![Frame::new(pixels)]))
 }
 

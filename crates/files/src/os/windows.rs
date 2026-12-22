@@ -8,14 +8,15 @@ use windows::Win32::Storage::FileSystem::{
     BY_HANDLE_FILE_INFORMATION, CreateFileW, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_HIDDEN,
     FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS, FILE_ID_BOTH_DIR_INFO,
     FILE_LIST_DIRECTORY, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
-    FileIdBothDirectoryInfo, FileIdBothDirectoryRestartInfo, GetFileAttributesExW,
-    GetFileExInfoStandard, GetFileInformationByHandle, GetFileInformationByHandleEx, OPEN_EXISTING,
-    WIN32_FILE_ATTRIBUTE_DATA,
+    FileIdBothDirectoryInfo, FileIdBothDirectoryRestartInfo, GetDriveTypeW, GetFileAttributesExW,
+    GetFileExInfoStandard, GetFileInformationByHandle, GetFileInformationByHandleEx,
+    GetLogicalDrives, OPEN_EXISTING, WIN32_FILE_ATTRIBUTE_DATA,
 };
 use windows::Win32::System::Threading::{
     GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_LOWEST,
 };
-use windows::core::PCWSTR;
+use windows::Win32::System::WindowsProgramming::{DRIVE_FIXED, DRIVE_REMOTE, DRIVE_REMOVABLE};
+use windows::core::{HSTRING, PCWSTR};
 
 use super::{Item, Listing, settled};
 
@@ -48,6 +49,23 @@ pub fn path_of(bytes: Vec<u8>) -> PathBuf {
 
 pub fn join(folder: &Path, name: &[u8]) -> PathBuf {
     folder.join(String::from_utf8_lossy(name).as_ref())
+}
+
+/// The drives someone may have files on, each by its root.
+pub fn drives() -> Vec<PathBuf> {
+    // SAFETY: takes nothing, and gives a bit for each letter.
+    let letters = unsafe { GetLogicalDrives() };
+    (0..26u8)
+        .filter(|at| letters >> at & 1 == 1)
+        .map(|at| format!("{}:\\", char::from(b'A' + at)))
+        .filter(|root| {
+            let wide = HSTRING::from(root.as_str());
+            // SAFETY: a string ending in a zero.
+            let kind = unsafe { GetDriveTypeW(&wide) };
+            [DRIVE_FIXED, DRIVE_REMOVABLE, DRIVE_REMOTE].contains(&kind)
+        })
+        .map(PathBuf::from)
+        .collect()
 }
 
 /// The path as Windows' calls take it, told that it may be longer than 260 letters.
@@ -177,6 +195,9 @@ pub fn stamp(folder: &Path) -> io::Result<i64> {
 pub fn other_drives() -> Vec<PathBuf> {
     Vec::new()
 }
+
+/// The heap gives back large blocks by itself.
+pub fn free_unused() {}
 
 /// Let everything else on the machine go first, for the rest of this thread.
 pub fn lower_priority() {

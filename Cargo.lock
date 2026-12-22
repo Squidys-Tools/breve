@@ -643,6 +643,7 @@ name = "breve"
 version = "0.1.0"
 dependencies = [
  "async-channel",
+ "breve-files",
  "breve-glass",
  "breve-model",
  "cosmic-text",

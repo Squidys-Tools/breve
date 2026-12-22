@@ -1,0 +1,35 @@
+# File search
+
+Decisions behind the launcher's [file search](../user/launcher.md#files). The engine is `crates/files`, which knows
+nothing of breve; `src/file_search.rs` keeps one index for the app, and `model::launcher::files` holds the choice of
+places.
+
+- **An index of our own.** The launcher needs the few best names at each keystroke, not every match. Existing engines
+  scan all names and then sort what fits, or keep a general database. This one stores names already in the order they
+  are likeliest to be wanted (`rank.rs`: lately changed, near the top, a short name), so a search reads from the front
+  and stops as soon as nothing further on could beat what it has. A common word takes microseconds for that reason, and
+  only a search that finds little goes through everything.
+- **Blocks of names, and which bytes are in them.** Every run of one to three bytes leads to the blocks of names
+  that contain it (`grams.rs`). A folder matching a word marks a run of bits (`cover.rs`), since folders are numbered so
+  that everything under one follows it: words in the path cost no walk up the tree.
+- **The file is the index.** It is mapped, never parsed, so opening it takes no time and no memory of the process's own:
+  the pages are the system's cache, and are given back when something else needs them. A damaged file must give wrong
+  names, not a crash, so every read of it is bounds checked and its note says which scope it was built for.
+- **Changes sit beside it.** Folders read again go in a small overlay searched with the rest, and the file is written
+  anew once that has grown (`Index::is_worn`).
+- **Nothing watches the disk.** inotify needs a watch per folder and Windows drops notifications under load, and both
+  wake breve while nobody searches. Instead the index catches up when breve starts and each time the launcher opens,
+  while the old one answers. On NTFS the change journal says which folders changed. It is read with
+  `FSCTL_READ_UNPRIVILEGED_USN_JOURNAL`, which any user may, so breve never asks for administrator rights as tools that
+  read the MFT do; the price is a first reading folder by folder. Elsewhere each folder's stamp is compared with the one
+  it was read with. A stamp younger than the clock's grain can't be trusted and is looked at again (`settled`).
+- **A file written in place keeps its old date in the index** until its folder is read again, since neither a folder's
+  stamp nor the journal reasons asked for tell of it. The date only orders results; the preview reads the real one.
+- **Other drives are never walked into.** A mount under a chosen folder is skipped unless chosen itself, so searching
+  `/` doesn't read a network share or `/proc`. Finding which drives there are asks a server nothing: one that is
+  away would hang the settings page.
+- **A link is a file**, and isn't followed: no loops, and nothing listed twice.
+- **Building frees its memory by hand on Linux** (`free_unused`). glibc keeps what a finished thread allocated, which
+  after reading three million files is about 250 MB.
+- **Speed is measured with `cargo run --release -p breve-files --example bench`**; the numbers are in
+  [Measurements](../operations/measurements.md).

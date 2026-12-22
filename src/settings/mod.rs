@@ -4,12 +4,14 @@
 
 mod about;
 mod controls;
+mod files;
 mod lock;
 mod page;
 mod pane;
 mod shortcuts;
 mod store;
 
+pub(crate) use files::{pick_folder, read_files};
 #[cfg(target_os = "linux")]
 pub(crate) use lock::pick_file;
 pub(crate) use page::{Effect, Section, State, WIDTH};

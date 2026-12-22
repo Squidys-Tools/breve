@@ -19,6 +19,8 @@ struct Store {
     emoji: Frecency,
     emoji_pins: Favorites,
     calculations: History,
+    /// By the ids of files opened from the launcher.
+    files: Frecency,
 }
 
 static STORE: OnceLock<Mutex<Store>> = OnceLock::new();
@@ -105,6 +107,17 @@ pub(crate) fn forget_calculation(question: &str) {
     save("calculator-history.json", &store.calculations.to_json());
 }
 
+/// How often each file was opened from the launcher.
+pub(crate) fn opened_files() -> Frecency {
+    lock().files.clone()
+}
+
+pub(crate) fn record_file(id: &str, now: u64) {
+    let mut store = lock();
+    store.files.record(id, now);
+    save("files.json", &store.files.to_json());
+}
+
 /// Toggle `id` as a favorite; whether it is one now.
 pub(crate) fn toggle_favorite(id: &str) -> bool {
     let mut store = lock();
@@ -135,6 +148,7 @@ fn load() -> Store {
         emoji: read(&folder.join("emoji.json"), Frecency::from_json),
         emoji_pins: read(&folder.join("emoji-pins.json"), Favorites::from_json),
         calculations: read(&folder.join("calculator-history.json"), History::from_json),
+        files: read(&folder.join("files.json"), Frecency::from_json),
     }
 }
 
@@ -149,7 +163,7 @@ fn read<T: Default>(file: &Path, parse: impl FnOnce(&str) -> T) -> T {
     }
 }
 
-fn save(name: &str, json: &str) {
+pub(crate) fn save(name: &str, json: &str) {
     let Some(file) = super::cache::folder().map(|folder| folder.join(name)) else {
         return;
     };

@@ -117,7 +117,7 @@ impl Library {
     pub fn refresh(&mut self, pace: Pace, stop: &AtomicBool) -> io::Result<bool> {
         let rules = Rules::new(&self.scope);
         let Some(index) = &self.index else {
-            return self.build(&rules, stop);
+            return self.build(&rules, pace, stop);
         };
         let folders: Vec<(u32, i64)> = index.folders().collect();
         let (dirty, places) = self.dirty(index, &folders, pace);
@@ -138,20 +138,24 @@ impl Library {
             Some(index) if index.is_worn() => {
                 let tree = index.tree();
                 self.replace(&tree)?;
+                drop(tree);
+                crate::os::free_unused();
                 Ok(true)
             }
             Some(_) | None => Ok(false),
         }
     }
 
-    fn build(&mut self, rules: &Rules, stop: &AtomicBool) -> io::Result<bool> {
+    fn build(&mut self, rules: &Rules, pace: Pace, stop: &AtomicBool) -> io::Result<bool> {
         // Read before the drives, so what changes meanwhile is looked at next time.
         self.note.places = places(&self.scope);
-        let tree = crawl(&self.scope.outermost(), rules, Pace::Background, stop);
+        let tree = crawl(&self.scope.outermost(), rules, pace, stop);
         if stop.load(std::sync::atomic::Ordering::Relaxed) {
             return Ok(false);
         }
         self.replace(&tree)?;
+        drop(tree);
+        crate::os::free_unused();
         Ok(true)
     }
 
