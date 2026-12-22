@@ -5,7 +5,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
 - **Linux.** On X11 (GNOME through XWayland, X sessions) the island hangs from the very top of the first
   display, where GNOME's top bar also is (GPUI's X11 displays have no work area), and has no glass and no
   clipboard history; it is tested under Xvfb with Openbox only, not GNOME. Everywhere there is no jiggle, since Wayland shows no app a drag outside its own windows. The notch
-  still reveals over a fullscreen app on KDE, and on GNOME unless the app is an X11 one; elsewhere a focused
+  still reveals over a fullscreen app on GNOME unless the app is an X11 one, and on KDE before Plasma 6.8 unless breve was
+  installed from a package; elsewhere a focused
   fullscreen app keeps it away on every display, not only its own. The notch's right-click menu opens under the notch rather than at the pointer. The tray icon's native
   menu leaves out the kits' lines. A file dragged off the ledge stays on it, since Wayland never says whether
   the target took it. On Wayland the stash and the floating player can't be dragged to another display.
@@ -25,15 +26,18 @@ Keep this honest: remove a gap you close, add one you find and leave.
   refuses an app no agent vouches for, so on Sway and other desktops without one it reads *Location is off*, and
   clicking it opens nothing. The Audio kit lists every app's stream, not only those on the default output. These
   four, the downloads glance and the Focus chime were tested against stand-in logind, ScreenSaver, GeoClue and
-  notification services and a headless PulseAudio, not a real desktop. Clipboard history needs `wlr-data-control` (wlroots compositors,
-  KDE; not GNOME), gets its Ctrl+Alt+V only through the desktop's GlobalShortcuts portal (tested against a
+  notification services and a headless PulseAudio, not a real desktop. Clipboard history needs `wlr-data-control` (wlroots compositors and KDE 6.3;
+  not GNOME, nor newer KDE, which has only `ext-data-control`), gets its Ctrl+Alt+V only through the desktop's GlobalShortcuts portal (tested against a
   stand-in portal, not KDE, GNOME or Hyprland) or a compositor binding of `breve --do clipboard`, and puts an
   entry back without pasting it. It never knows which app copied. Glass depends on the desktop
-  ([Glass](glass.md)): none under XWayland (GNOME) or X11, a blur without the bend on KDE, and on Sway and labwc none
+  ([Glass](glass.md)): none under XWayland (GNOME) or X11, and on Sway and labwc none
   behind the stash, the floating player, the page capsule or a closing notch. The lens takes the notch to be at
   the very top of its output, so under a bar it shows what is a bar's height higher. Tested on headless Sway 1.12 and
   niri 26.04; KDE's, Hyprland's and COSMIC's blur, and rotated outputs, are not. The switcher's cards have pictures
-  only where the compositor copies single windows (not niri), tested on Sway and labwc.
+  only where the compositor copies single windows (not niri), tested on Sway and labwc. On KDE the switching, and
+  the packages' permission, were tested on KWin 6.6 and 6.8 without a graphics card; KWin takes pictures only with one, so
+  the cards' and the lens's were tested against a stand-in for its screenshots. The Alt+Tab binding in KDE's own
+  settings wasn't.
   A launcher shortcut changed in breve's settings never reaches the portal, which keeps the keys it first
   offered, and the launcher reads the desktop's icon theme once, so a theme changed while breve runs shows
   after a restart (and app icons already cached keep their old look). The emoji picker copies rather than types, and shows emoji in

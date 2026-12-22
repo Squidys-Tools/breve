@@ -1,24 +1,27 @@
+# KWin finds breve's permissions by its executable's path, so Exec is a whole one.
 [Desktop Entry]
 Type=Application
 Name=Breve
 GenericName=Notch
 Comment=A glass island at the top of the screen
-Exec=breve
+Exec=/usr/bin/breve
 Icon=breve
 Terminal=false
 Categories=Utility;
 Keywords=notch;island;clipboard;launcher;files;
 StartupNotify=false
+X-KDE-Wayland-Interfaces=org_kde_plasma_window_management
+X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2
 Actions=launcher;clipboard;settings;
 
 [Desktop Action launcher]
 Name=App launcher
-Exec=breve --do launcher
+Exec=/usr/bin/breve --do launcher
 
 [Desktop Action clipboard]
 Name=Clipboard history
-Exec=breve --do clipboard
+Exec=/usr/bin/breve --do clipboard
 
 [Desktop Action settings]
 Name=Settings
-Exec=breve --do open settings
+Exec=/usr/bin/breve --do open settings

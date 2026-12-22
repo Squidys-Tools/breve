@@ -55,8 +55,9 @@ newer nightly is downloaded, the notch says so and *Restart to update* installs 
 ### Linux
 
 The Linux build is new: it has only been tested on simulated desktops, so expect rough edges and please report
-them. It works best on compositors with `wlr-layer-shell`, such as Sway and Hyprland; on KDE the
-glass blurs but doesn't bend, and GNOME runs it through XWayland, without glass.
+them. It works best on compositors with `wlr-layer-shell`, such as Sway, Hyprland and KDE (before Plasma 6.8, install
+a package there: KDE keeps other windows and the screen from anything else); GNOME runs it through XWayland, without
+glass.
 
 1. Download the file for your system from the newest **Nightly** on the
    [releases page](https://github.com/Squidys-Tools/breve/releases), and install it from the folder it is in:

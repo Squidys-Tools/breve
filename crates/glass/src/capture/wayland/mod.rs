@@ -1,13 +1,14 @@
 //! Reading the screen on Wayland, once: a connection of its own per read, nothing kept.
 //!
 //! Compositors that hand a client the screen do it with `ext-image-copy-capture-v1` (wlroots 0.19,
-//! COSMIC, recent KWin) or the older `wlr-screencopy-unstable-v1` (every wlroots compositor).
-//! GNOME's Mutter offers neither without a portal prompt, so there [`supported`] says no and the
+//! COSMIC) or the older `wlr-screencopy-unstable-v1` (every wlroots compositor), and KWin over
+//! D-Bus. GNOME's Mutter offers none without a portal prompt, so there [`supported`] says no and the
 //! notch keeps a tinted fill. The desktop rectangle asked for is read from every output it
-//! overlaps, each whole and without its cursor, and laid together (see [`outputs`] for how
+//! overlaps, each without its cursor and whole but on KWin, and laid together (see [`outputs`] for how
 //! outputs of different scales map onto physical desktop pixels).
 
 mod ext;
+mod kwin;
 mod outputs;
 mod pixels;
 mod shm;
@@ -43,6 +44,7 @@ use self::pixels::Canvas;
 pub(crate) use self::shm::Buffer;
 use super::Image;
 use crate::Error;
+use crate::kwin::KWin;
 
 /// How long one read may take in all. It takes a few milliseconds; this is for a compositor that
 /// stops answering.
@@ -72,10 +74,11 @@ struct Connected {
     deadline: Instant,
 }
 
-/// The screen-copy protocol the compositor has.
+/// The compositor's way to copy the screen.
 enum Protocol {
     Ext,
     Wlr,
+    KWin(KWin),
 }
 
 /// Which protocol to read with, given whether the compositor advertises an interface.
@@ -98,6 +101,15 @@ fn protocol(advertises: impl Fn(&str) -> bool) -> Result<Protocol, Error> {
                 .into(),
         ))
     }
+}
+
+/// Which protocol `connected`'s compositor has, or KWin's own way.
+fn way(connected: &Connected) -> Result<Protocol, Error> {
+    protocol(advertised(&connected.globals)).or_else(|why| match (why, KWin::connect()) {
+        (_, Ok(kwin)) => Ok(Protocol::KWin(kwin)),
+        (Error::Unsupported(why), Err(kwin)) => Err(Error::Unsupported(format!("{why}; {kwin}"))),
+        (why, Err(_)) => Err(why),
+    })
 }
 
 fn connect() -> Result<Connected, Error> {
@@ -124,8 +136,7 @@ fn advertised(globals: &GlobalList) -> impl Fn(&str) -> bool {
 
 /// Whether this session can be read, and if not, why.
 pub(super) fn supported() -> Result<(), Error> {
-    let connected = connect()?;
-    protocol(advertised(&connected.globals)).map(|_| ())
+    way(&connect()?).map(|_| ())
 }
 
 /// Read `rect`, in physical desktop pixels, from the outputs it overlaps. Where it overlaps
@@ -133,7 +144,7 @@ pub(super) fn supported() -> Result<(), Error> {
 /// is black.
 pub(super) fn read(rect: Rect) -> Result<Image, Error> {
     let mut connected = connect()?;
-    let protocol = protocol(advertised(&connected.globals))?;
+    let protocol = way(&connected)?;
     let qh = connected.queue.handle();
     connected.shm = Some(
         connected
@@ -178,6 +189,16 @@ pub(super) fn read(rect: Rect) -> Result<Image, Error> {
             for (index, at) in reached {
                 let shot = wlr::read(&mut connected, &manager, index)?;
                 canvas.lay(&shot, (at.left, at.top));
+                read_any = true;
+            }
+        }
+        Protocol::KWin(kwin) => {
+            for (index, _) in reached {
+                let Some(output) = connected.state.outputs[index].rects() else {
+                    continue;
+                };
+                let (shot, at) = kwin::read(&kwin, output, rect)?;
+                canvas.lay(&shot, at);
                 read_any = true;
             }
         }

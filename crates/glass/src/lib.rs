@@ -11,6 +11,7 @@
 
 pub mod capture;
 mod gpu;
+mod kwin;
 pub mod windows;
 
 pub use self::capture::{Backend, Image};
