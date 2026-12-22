@@ -12,7 +12,7 @@ stash, a floating file tray after Droppy's, flies in under the pointer to catch 
   them on the [ledge](ledge.md). Files that land somewhere leave the stash, and it closes when the last one has
   gone.
 - **Click the pill** to open the list, a tile per file: drag one out, click it to open it, right-click it for
-  *Transform…*, *Share…*, *Rename*, *Show in folder*, *Copy as path*, *Compress to ZIP file* and *Remove from
+  *Transform…*, *Share…*, *Send with LocalSend…*, *Rename*, *Show in folder*, *Copy as path*, *Compress to ZIP file* and *Remove from
   stash*. Right-click the stack for the same on every file at once (*Transform…*, *Share all…*, *Copy as
   paths*, *Clear stash*).
 - **Move it** by its handle, the strip along the top between the buttons.
@@ -25,7 +25,7 @@ dragged isn't files (text, say).
 ## Share
 
 *Share…* is Droppy's AirDrop: Windows' share sheet, with Nearby Sharing, Phone Link, Mail and the other share
-targets. The stash comes to the front while the sheet is up, and keeps the foreground after it closes until
+targets. (Linux has no share sheet; [LocalSend](localsend.md) is on both.) The stash comes to the front while the sheet is up, and keeps the foreground after it closes until
 you click elsewhere.
 
 ## Rename

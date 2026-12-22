@@ -90,7 +90,8 @@ pub(crate) fn open_window<V: 'static + Render>(
         kind: match shape {
             Shape::Panel => os::panel_kind(at),
             Shape::Hanging => os::window_kind(true, at, activate),
-            Shape::Floating | Shape::Disc => os::window_kind(false, at, activate),
+            Shape::Disc => os::free_kind(at),
+            Shape::Floating => os::window_kind(false, at, activate),
         },
         is_movable: false,
         is_resizable: false,

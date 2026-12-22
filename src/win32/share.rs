@@ -18,6 +18,9 @@ use super::with_com;
 
 use crate::log::LogErr;
 
+/// Whether there is a share sheet, for the menus.
+pub const SHEET: bool = true;
+
 /// What the next share hands over: its title and files. The sheet asks for it once it is up.
 static PENDING: Mutex<Option<(String, Vec<PathBuf>)>> = Mutex::new(None);
 /// The windows (as addresses) whose `DataRequested` handler is registered.

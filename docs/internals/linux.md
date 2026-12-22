@@ -19,10 +19,12 @@ Win32, and the decisions that follow from it.
   only a frame of ours moves it back. The patch paces such a window by a timer (`may_be_out_of_sight`).
 - **A window learns its scale after it opens.** Every window starts at 1. `os::monitor_at` and `cursor_monitor`
   ask the island's surface for its scale and output, since GPUI's displays know only whole scales.
-- **A menu is a popup of the island.** A window that takes the keyboard (the notch's menu, a palette that
-  doesn't hang from the edge) is an `xdg_popup` of the island with a grab. A layer surface keeps keyboard
-  focus to itself until it is clicked, so it could never lose focus and close the way a menu does. The
-  popup is placed relative to the island, which is why the island's width is tracked.
+- **A menu is a popup of the window it was opened from.** A window that takes the keyboard (the notch's menu, a palette that
+  doesn't hang from the edge) is an `xdg_popup` with a grab, of the breve window under the
+  pointer or else of the island. A layer surface keeps keyboard
+  focus to itself until it is clicked, so it could never lose focus and close the way a menu does. A popup
+  is placed relative to its parent, which is why the island's width is tracked. A right click on a chip or the stash and Transform's
+  choices open breve's own menu (`src/linux/menu.rs`): there is no system one to call.
 - **The tray icon's menu is the panel's own.** StatusNotifierItem hosts draw the menu natively from
   DBusMenu, and ksni has no way to ask for the app's own menu instead. The tray icon's menu is built from the
   same `lines` as the notch's, read again each time it opens.
@@ -43,6 +45,14 @@ Win32, and the decisions that follow from it.
 - **No primary display.** GPUI's Wayland backend has none, so the island's output stands in, or the first one
   before the island is up. The pointer's position is known only over one of breve's own surfaces; elsewhere
   `cursor_monitor` answers with the top centre, which is where the notch is.
+- **The pointer is asked for by covering the screen.** Quick convert's ring opens at the pointer, from a key or
+  another app's menu. `src/linux/pointer.rs` puts unseen surfaces over the whole display until the compositor says
+  the pointer entered one, a few milliseconds, off the UI thread. A window with no click of breve's behind it can't
+  be a grabbing popup either, so the ring and the Transform panel are layer surfaces (`free_kind`).
+- **Quick convert and Send to are offered by the file managers.** None tells another program what is selected in it,
+  so `src/linux/file_menus.rs` writes each one's own kind of menu entry into the user's folders, which runs `breve
+  --do quick-convert`, or for Send to plain `breve`, with the files. Not an *Open with* entry: a desktop with no
+  default app for a type would pick breve to open it.
 - **Now Playing follows MPRIS on its own thread.** `src/linux/now_playing/session.rs` matches the
   shared media session of Windows with the MPRIS players on the session bus. MPRIS names no current
   player, so the same rules that pick among Windows sessions pick one playing, then paused. Players
@@ -118,7 +128,7 @@ Win32, and the decisions that follow from it.
   AUR gives a ready-made program: one installed from the AUR takes the release's package as an upgrade, and an AUR
   helper then sees it as up to date.
 - **https goes through `curl`.** WinHTTP is the system's own client on Windows; on Linux the system's `curl`
-  plays that part, run without following redirects (`src/linux/http.rs`), so no TLS stack is compiled in.
+  plays that part, run without following redirects (`src/linux/http.rs`), so it needs no TLS stack of ours ([LocalSend](localsend.md) does).
   Transform's tools are Linux builds pinned beside the Windows ones: FFmpeg's only pinnable static build comes
   gzipped alone with ffprobe as a second download, and ImageMagick's AppImage unpacks itself with
   `--appimage-extract` into `squashfs-root`, whose `AppRun` sets its library paths before running `magick`.

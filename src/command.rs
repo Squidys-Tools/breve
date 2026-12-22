@@ -3,14 +3,16 @@
 //! running breve through its inbox (`os::inbox`), which does what the same click does.
 
 use std::ffi::OsString;
+use std::path::PathBuf;
 
 use gpui::Context;
 
 use crate::kits::{camera, copy_text, cutout, magnify, spotless};
 use crate::launcher::palette::{Turn, turn_to};
+use crate::log::LogErr;
 use crate::settings::Setting;
 use crate::tray::{self, TrayEvent};
-use crate::{Island, Mode, log, os, snippets};
+use crate::{Island, Mode, localsend, log, os, quick_convert, snippets};
 use model::open_cause::OpenCause;
 use model::pager::Page;
 
@@ -19,7 +21,10 @@ const DONE: i32 = 0;
 const NOT_RUNNING: i32 = 1;
 const UNKNOWN: i32 = 2;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+const QUICK_CONVERT: &str = "quick-convert";
+const LOCALSEND: &str = "localsend";
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Command {
     /// Open the notch, as a click on it does, and turn to `page` if there is one.
     Open(Option<Page>),
@@ -57,11 +62,15 @@ pub(crate) enum Command {
     Camera,
     /// Ask for pictures to remove the background of.
     Cutout,
+    /// Open Quick convert's ring for these files, or for what its shortcut takes if there are none.
+    QuickConvert(Vec<PathBuf>),
+    /// Open the LocalSend panel to send these files.
+    LocalSend(Vec<PathBuf>),
 }
 
 impl Command {
     /// Whether applying it opens a window meant to take the foreground itself.
-    pub(crate) fn opens_focused_window(self) -> bool {
+    pub(crate) fn opens_focused_window(&self) -> bool {
         match self {
             Command::Launcher
             | Command::Emoji
@@ -69,7 +78,9 @@ impl Command {
             | Command::Snippets
             | Command::NewSnippet
             | Command::Clipboard
-            | Command::Magnify => true,
+            | Command::Magnify
+            | Command::QuickConvert(_)
+            | Command::LocalSend(_) => true,
             Command::Open(_)
             | Command::Fold
             | Command::Set(_, _)
@@ -117,6 +128,12 @@ impl Command {
             ["spotless"] => Command::Spotless,
             ["camera"] => Command::Camera,
             ["cutout"] => Command::Cutout,
+            [QUICK_CONVERT, files @ ..] => {
+                Command::QuickConvert(files.iter().map(PathBuf::from).collect())
+            }
+            [LOCALSEND, files @ ..] if !files.is_empty() => {
+                Command::LocalSend(files.iter().map(PathBuf::from).collect())
+            }
             ["set", setting, value] => {
                 let setting = Setting::ALL.into_iter().find(|s| s.id() == *setting)?;
                 let on = match *value {
@@ -214,6 +231,11 @@ impl Command {
             Command::Camera => log("camera command ignored: its kit is off"),
             Command::Cutout if island.kits.is_on("cutout") => cutout::State::pick(cx),
             Command::Cutout => log("cutout command ignored: its kit is off"),
+            Command::QuickConvert(files) if quick_convert::is_enabled() => {
+                quick_convert::ask(files);
+            }
+            Command::QuickConvert(_) => log("quick-convert command ignored: it is off"),
+            Command::LocalSend(files) => cx.defer(move |cx| localsend::open(cx, files)),
         }
     }
 }
@@ -234,7 +256,17 @@ fn page_name(page: Page) -> &'static str {
 /// `breve --do <command>`: hand the command in `args` to the breve running this exe. The exit
 /// code says whether it was taken.
 pub(crate) fn run(args: impl Iterator<Item = OsString>) -> i32 {
-    let words: Vec<String> = args.map(|arg| arg.to_string_lossy().into_owned()).collect();
+    let mut words: Vec<String> = args.map(|arg| arg.to_string_lossy().into_owned()).collect();
+    if let [name, files @ ..] = words.as_mut_slice()
+        && [QUICK_CONVERT, LOCALSEND].contains(&name.as_str())
+    {
+        // The running breve is in another folder.
+        for file in files {
+            if let Some(path) = std::path::absolute(&*file).log_err() {
+                *file = path.to_string_lossy().into_owned();
+            }
+        }
+    }
     if Command::parse(&words).is_none() {
         eprintln!("breve: no such command: {}", words.join(" "));
         return UNKNOWN;
@@ -281,6 +313,21 @@ mod tests {
         assert_eq!(parse("camera"), Some(Command::Camera));
         assert_eq!(parse("cutout"), Some(Command::Cutout));
         assert_eq!(
+            parse("quick-convert"),
+            Some(Command::QuickConvert(Vec::new()))
+        );
+        assert_eq!(
+            parse("quick-convert /a.png /b.png"),
+            Some(Command::QuickConvert(vec![
+                "/a.png".into(),
+                "/b.png".into()
+            ]))
+        );
+        assert_eq!(
+            parse("localsend /a.png"),
+            Some(Command::LocalSend(vec!["/a.png".into()]))
+        );
+        assert_eq!(
             parse("clear-ledge"),
             Some(Command::Tray(TrayEvent::ClearLedge))
         );
@@ -303,6 +350,7 @@ mod tests {
             "set black",
             "set black maybe",
             "fold now",
+            "localsend",
         ] {
             assert_eq!(parse(bad), None, "{bad:?}");
         }

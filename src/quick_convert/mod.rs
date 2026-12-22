@@ -34,6 +34,12 @@ struct Pressed {
     /// The window in front, which gets the foreground back when the ring closes.
     front: usize,
     selected: Result<Selected, Unread>,
+    /// The files last copied, for a desktop that doesn't tell what is selected.
+    #[cfg(target_os = "linux")]
+    copied: Vec<PathBuf>,
+    /// Where the pointer is, which Wayland tells only when asked for it.
+    #[cfg(target_os = "linux")]
+    pointer: Option<gpui::Point<gpui::Pixels>>,
 }
 
 static PRESSES: OnceLock<async_channel::Sender<Pressed>> = OnceLock::new();
@@ -48,6 +54,12 @@ pub fn set_enabled(on: bool) -> crate::os::Result<()> {
         ENABLED.set("on")?;
     } else {
         ENABLED.remove()?;
+    }
+    #[cfg(target_os = "linux")]
+    if on {
+        os::file_menus::Entry::QuickConvert.add(&crate::exe::path()?);
+    } else {
+        os::file_menus::Entry::QuickConvert.remove();
     }
     arm();
     Ok(())
@@ -89,10 +101,39 @@ fn arm() {
 
 /// On the shortcut's thread: what is selected now, before anything takes the foreground.
 fn pressed() {
+    send(None);
+}
+
+/// Open the ring for `files`, or as the shortcut does if there are none.
+pub fn ask(files: Vec<PathBuf>) {
+    let spawned = std::thread::Builder::new()
+        .name("breve-quick-convert".into())
+        .spawn(move || send((!files.is_empty()).then_some(files)));
+    spawned.log_err();
+}
+
+/// Waits for other programs: not for the UI thread.
+fn send(files: Option<Vec<PathBuf>>) {
     let front = os::foreground_window().0 as usize;
-    let selected = explorer::selection(&mut |_| {});
+    #[cfg(target_os = "linux")]
+    let copied = match files {
+        Some(_) => Vec::new(),
+        None => explorer::copied(),
+    };
+    let selected = match files {
+        Some(files) => Ok(Selected::Files(files)),
+        None => explorer::selection(&mut |_| {}),
+    };
+    let pressed = Pressed {
+        front,
+        selected,
+        #[cfg(target_os = "linux")]
+        copied,
+        #[cfg(target_os = "linux")]
+        pointer: os::pointer::locate(),
+    };
     if let Some(presses) = PRESSES.get() {
-        presses.try_send(Pressed { front, selected }).log_err();
+        presses.try_send(pressed).log_err();
     }
 }
 
@@ -104,6 +145,13 @@ pub fn start(cx: &mut App, island: &Entity<Island>) {
         return;
     }
     arm();
+    #[cfg(target_os = "linux")]
+    if crate::update::STAMP.is_some()
+        && is_enabled()
+        && let Some(exe) = crate::exe::path().log_err()
+    {
+        os::file_menus::Entry::QuickConvert.refresh(&exe);
+    }
     let island = island.downgrade();
     cx.spawn(async move |cx| {
         while let Ok(pressed) = rx.recv().await {
@@ -122,10 +170,16 @@ fn on_press(cx: &mut App, island: &WeakEntity<Island>, pressed: Pressed) {
         // Nothing of Explorer's in front: the chips picked on the ledge, if any.
         Err(Unread::NotExplorer) => {
             let ledge = &island.read(cx).ledge;
-            (ledge.items().iter().enumerate())
+            let picked: Vec<PathBuf> = (ledge.items().iter().enumerate())
                 .filter(|(at, _)| ledge.is_selected(*at))
                 .map(|(_, item)| item.path.clone())
-                .collect()
+                .collect();
+            #[cfg(target_os = "linux")]
+            let picked = match picked.is_empty() {
+                true => pressed.copied,
+                false => picked,
+            };
+            picked
         }
         Ok(Selected::Nothing | Selected::Virtual) => Vec::new(),
         Err(Unread::Failed(err)) => {
@@ -136,7 +190,13 @@ fn on_press(cx: &mut App, island: &WeakEntity<Island>, pressed: Pressed) {
     let files: Vec<PathBuf> = files.into_iter().filter(|file| file.is_file()).collect();
     log(&format!("quick convert {} files", files.len()));
     if !files.is_empty() {
-        ring::open(cx, island.downgrade(), files, pressed.front);
+        #[cfg(target_os = "linux")]
+        let place = os::monitor_under(pressed.pointer);
+        #[cfg(windows)]
+        let place = os::cursor_monitor();
+        if let Some(place) = place {
+            ring::open(cx, island.downgrade(), files, pressed.front, place);
+        }
     }
 }
 

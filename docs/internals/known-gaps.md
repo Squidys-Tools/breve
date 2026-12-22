@@ -13,10 +13,15 @@ Keep this honest: remove a gap you close, add one you find and leave.
   Escape folding the open notch, and typing in breve's menu and palettes, are tested on Sway, labwc and Xvfb with
   Openbox, not on KDE, Hyprland or GNOME (where XWayland hears Escape only while an X11 app is in front). On Wayland
   Escape folds nothing once another key has given the keyboard back. A palette opened over the open notch shows
-  under it, and closes when Sway's focus follows the mouse to another window.
+  under it, and closes when Sway's focus follows the mouse to another window; on Sway a click elsewhere closes neither
+  a palette nor Quick convert's ring, only Escape does.
   The settings page offers only what works there (`Setting::is_available`); each port turns its own setting back
-  on. Not there yet: the share sheet, Quick convert
-  and Send to (no file manager offers a selection or menu every desktop shares). The packages are for x86_64 and
+  on. There is no share sheet to call; LocalSend stands in. Quick convert's shortcut can't read a file manager's selection, so it takes the
+  copied files, which GNOME hides too; its ring opens at the top of the screen when the pointer is on another
+  display than the one the compositor opens windows on, and on GNOME where XWayland last saw the pointer. Its menu
+  entries were tested in Dolphin, GNOME Files, Nemo, Thunar and PCManFM-Qt on a headless Sway, its shortcut only as
+  `breve --do quick-convert`.
+  The packages are for x86_64 and
   glibc 2.39 or newer, and unsigned: breve's own pacman repository asks pacman to trust it as it is. apt, dnf and zypper have no
   repository to find a newer one in; only breve's own check does. They were
   installed and updated for real on Ubuntu only: on Fedora, openSUSE and Arch the update's command was tried on a
@@ -51,6 +56,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   HUD. The brightness HUD follows the kernel's backlight, so not an external monitor's, and hasn't been run on a
   machine with one. Battery, power-saver and Bluetooth glances are tested against stand-in UPower,
   power-profiles-daemon and BlueZ services, not real hardware.
+- **LocalSend.** Only sends. Tried on Linux against a stand-in receiver written from the protocol, not LocalSend itself, a
+  phone or a sender on Windows. Devices with encryption off, on another port or outside our /24 aren't found.
 - **Lock screen** (Linux, `breve --lock`). Compositors with `ext-session-lock-v1` only (Sway, Hyprland, niri,
   river, labwc, COSMIC); not GNOME or KDE. Tested live on a headless Sway with one and two outputs, one of them
   scaled, and a fake MPRIS player; not on real hardware, other compositors, a laptop lid, fingerprint or other

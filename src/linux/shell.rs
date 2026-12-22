@@ -116,27 +116,18 @@ pub fn bring_to_front(hwnd: HWND) {
     }
 }
 
+/// Raise a window that may stay open beside the others. On Wayland it is on top already, and takes
+/// the keyboard as it appears or, on Sway, at the first click: [`bring_to_front`] would keep the
+/// keys from every other window there.
+pub fn raise(hwnd: HWND) {
+    if super::x11::on() {
+        super::window::apply_focus_styles(hwnd);
+    }
+}
+
 /// No file dialog on Linux yet: nothing is picked.
 pub fn pick_files() -> Vec<PathBuf> {
     Vec::new()
-}
-
-#[derive(Clone, Copy)]
-#[expect(dead_code, reason = "no native menu reads them on Linux yet")]
-pub enum MenuEntry {
-    Item(usize, &'static str),
-    Choice {
-        id: usize,
-        label: &'static str,
-        checked: bool,
-        enabled: bool,
-    },
-    Separator,
-}
-
-/// No native popup menu on Linux yet: nothing is chosen.
-pub fn popup_menu(_entries: &[MenuEntry]) -> Option<usize> {
-    None
 }
 
 #[cfg(test)]

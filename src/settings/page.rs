@@ -449,6 +449,7 @@ impl Setting {
             Setting::Frosted => "Frosted is easier to read",
             Setting::OpenOnHover => "Rest at the top to open it",
             Setting::Autostart => "Start Breve when you sign in",
+            Setting::SendTo if cfg!(not(windows)) => "In the file manager's right-click menu",
             Setting::SendTo => "In Explorer's right-click menu",
             Setting::Clipboard => "Keep what you copy, to paste it again later",
             Setting::VolumeHud => "The volume keys' level, in the notch",

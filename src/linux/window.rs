@@ -31,7 +31,7 @@ thread_local! {
     // last drew at.
     static WORK: RefCell<Vec<Bounds<Pixels>>> = const { RefCell::new(Vec::new()) };
     static SCALE: Cell<f32> = const { Cell::new(1.0) };
-    // The island, which a menu is a popup of, and its width, logical. It is the one hanging
+    // The island and its width, logical. It is the one hanging
     // window that never takes the keyboard, and opens alone before any other.
     static ISLAND_NEXT: Cell<bool> = const { Cell::new(false) };
     static ISLAND: Cell<Option<(HWND, AnyWindowHandle)>> = const { Cell::new(None) };
@@ -52,6 +52,7 @@ pub fn attach(cx: &App) {
         app.get_or_init(|| cx.to_async());
     });
     remember_display(cx);
+    super::menu::listen(cx);
     if !x11::on() {
         super::toplevels::watch();
     }
@@ -67,7 +68,7 @@ fn remember_display(cx: &App) {
 }
 
 /// That of [`work_area`]: a layer surface is placed from its output's top left.
-fn work_origin() -> Point<Pixels> {
+pub(super) fn work_origin() -> Point<Pixels> {
     work_area().map(|work| work.origin).unwrap_or_default()
 }
 
@@ -92,9 +93,24 @@ pub fn hwnd_of(window: &Window) -> Option<HWND> {
     Some(hwnd)
 }
 
+/// The window a menu is a popup of, and its top left: the one of breve's under the pointer, where
+/// a right click was, or else the island.
+fn popup_parent() -> Option<(AnyWindowHandle, Point<Pixels>)> {
+    let clicked = layer_move::under_pointer().and_then(|surface| {
+        let handle = WINDOWS.with_borrow(|windows| windows.get(&HWND(surface)).copied())?;
+        Some((handle, layer_move::bounds(surface)?.origin + work_origin()))
+    });
+    clicked.or_else(|| {
+        let (_, island) = ISLAND.get()?;
+        let work = work_area()?;
+        let left = (work.size.width - px(ISLAND_WIDTH.get())) / 2.0;
+        Some((island, work.origin + point(left, px(0.0))))
+    })
+}
+
 /// How a window of breve's is made: on Wayland a layer surface over everything that never takes
 /// the keyboard. `hanging` ones are centred on the top edge by the compositor; the rest sit `at`
-/// from the top left. A window that `activates` (a menu, a palette) is a popup of the island
+/// from the top left. A window that `activates` (a menu, a palette) is a popup of [`popup_parent`]
 /// instead, with a grab, so a click outside dismisses it as a menu's would. Elsewhere, a plain
 /// popup.
 pub fn window_kind(hanging: bool, at: Point<Pixels>, activates: bool) -> WindowKind {
@@ -109,20 +125,18 @@ pub fn window_kind(hanging: bool, at: Point<Pixels>, activates: bool) -> WindowK
     }
     if activates
         && !hanging
-        && let Some((_, island)) = ISLAND.get()
-        && let Some(work) = work_area()
+        && let Some((parent, corner)) = popup_parent()
     {
-        let width = ISLAND_WIDTH.get();
-        let left = work.origin.x + (work.size.width - px(width)) / 2.0;
-        let corner = point(at.x - left, at.y - work.origin.y);
         return WindowKind::AnchoredPopup(PopupOptions {
-            parent: island,
-            anchor_rect: Bounds::new(corner, size(px(1.0), px(1.0))),
+            parent,
+            // GPUI keeps the anchor inside the parent, which folded is a pixel high; the offset
+            // reaches past it.
+            anchor_rect: Bounds::new(Point::default(), size(px(1.0), px(1.0))),
             anchor: PopupAnchor::TopLeft,
             gravity: PopupGravity::BottomRight,
             constraint_adjustment: PopupConstraintAdjustment::SLIDE_X
                 | PopupConstraintAdjustment::SLIDE_Y,
-            offset: point(px(0.0), px(0.0)),
+            offset: at - corner,
             grab: true,
         });
     }
@@ -172,10 +186,15 @@ pub(crate) fn later(hwnd: HWND, change: impl FnOnce(&mut Window, &mut App) + 'st
 /// app where the pointer is outside its own windows, so there it stands at the notch: the top
 /// centre of the primary display.
 pub fn cursor_monitor() -> Option<((i32, i32), Rect, f32)> {
+    monitor_under(None)
+}
+
+/// As [`cursor_monitor`], for a pointer [`pointer::locate`](super::pointer::locate) found.
+pub fn monitor_under(found: Option<Point<Pixels>>) -> Option<((i32, i32), Rect, f32)> {
     let at = if x11::on() {
         x11::pointer()
     } else {
-        layer_move::pointer().map(|at| {
+        found.or_else(layer_move::pointer).map(|at| {
             let at = at + work_origin();
             (physical(at.x), physical(at.y))
         })
@@ -241,67 +260,6 @@ pub(super) fn physical_rect(bounds: Bounds<Pixels>) -> Rect {
         top: physical(bounds.origin.y),
         right: physical(bounds.origin.x + bounds.size.width),
         bottom: physical(bounds.origin.y + bounds.size.height),
-    }
-}
-
-/// How a window that covers a whole output is made: a layer surface over everything, panels
-/// included, that takes the keyboard from every other app for as long as it is up if `keyboard`.
-/// Without a layer shell, a plain popup.
-pub fn veil_kind(keyboard: bool) -> WindowKind {
-    if x11::on() {
-        return WindowKind::PopUp;
-    }
-    if keyboard {
-        super::escape::step_aside();
-    }
-    WindowKind::LayerShell(LayerShellOptions {
-        namespace: "breve-veil".into(),
-        layer: Layer::Overlay,
-        anchor: Anchor::TOP | Anchor::BOTTOM | Anchor::LEFT | Anchor::RIGHT,
-        // -1: reach the edges whatever other surfaces have claimed.
-        exclusive_zone: Some(px(-1.0)),
-        keyboard_interactivity: if keyboard {
-            KeyboardInteractivity::Exclusive
-        } else {
-            KeyboardInteractivity::None
-        },
-        ..Default::default()
-    })
-}
-
-/// A panel in the middle of the screen (the window switcher), which never takes the keyboard. With
-/// no anchor the compositor centres it, and keeps it centred as it grows.
-pub fn panel_kind(at: Point<Pixels>) -> WindowKind {
-    if x11::on() {
-        return window_kind(false, at, false);
-    }
-    WindowKind::LayerShell(LayerShellOptions {
-        namespace: "breve".into(),
-        layer: Layer::Overlay,
-        anchor: Anchor::empty(),
-        // -1: centred on the whole output, whatever bars it has, which is where its lens reads.
-        exclusive_zone: Some(px(-1.0)),
-        keyboard_interactivity: KeyboardInteractivity::None,
-        ..Default::default()
-    })
-}
-
-/// Give a veil its place and the keyboard on X11, where no window manager does; on Wayland the
-/// compositor sizes it to its output.
-pub fn place_veil(hwnd: HWND, area: Rect, focus: bool) {
-    if !x11::on() {
-        return;
-    }
-    move_window(
-        hwnd,
-        area.left,
-        area.top,
-        area.right - area.left,
-        area.bottom - area.top,
-        true,
-    );
-    if focus {
-        apply_focus_styles(hwnd);
     }
 }
 

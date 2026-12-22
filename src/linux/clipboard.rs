@@ -162,13 +162,24 @@ fn connect() -> Option<(Wayland, EventQueue<State>)> {
     Some((wayland, queue))
 }
 
-/// The text on the clipboard now, private or not: for a snippet that asks for it. Asked on a
-/// connection of its own, since the watcher's may be off, or be what must answer.
-pub fn current_text() -> Option<String> {
+/// What is on the clipboard now. Asked on a connection of its own, since the watcher's may be off,
+/// or be what must answer.
+fn current() -> Option<(Wayland, Offer)> {
     let (wayland, mut queue) = connect()?;
     let mut state = State::default();
     queue.roundtrip(&mut state).log_err()?;
-    let offer = state.fresh.take()?;
+    Some((wayland, state.fresh.take()?))
+}
+
+/// The files on the clipboard now, if that is what is on it: for Quick convert.
+pub(super) fn current_files() -> Option<Vec<PathBuf>> {
+    let (wayland, offer) = current()?;
+    read_files(&wayland.connection, &offer)
+}
+
+/// The text on the clipboard now, private or not: for a snippet that asks for it.
+pub fn current_text() -> Option<String> {
+    let (wayland, offer) = current()?;
     let mimes = offer.mimes();
     let mime = TEXT
         .into_iter()
@@ -205,11 +216,7 @@ fn read(connection: &Connection, offer: &Offer) -> Option<Copy> {
     if has(OURS) || (has(PASSWORD) && receive(connection, offer, PASSWORD)? == b"secret") {
         return None;
     }
-    let files = has("text/uri-list")
-        .then(|| receive(connection, offer, "text/uri-list"))
-        .flatten()
-        .and_then(|list| files(&list));
-    if let Some(files) = files {
+    if let Some(files) = read_files(connection, offer) {
         return copy(Content::Files(files), None);
     }
     if let Some(mime) = TEXT.into_iter().find(|mime| has(mime)) {
@@ -236,6 +243,14 @@ fn read(connection: &Connection, offer: &Offer) -> Option<Copy> {
         pixels,
     };
     copy(content, Some(rgba))
+}
+
+fn read_files(connection: &Connection, offer: &Offer) -> Option<Vec<PathBuf>> {
+    const LIST: &str = "text/uri-list";
+    if !offer.mimes().iter().any(|mime| mime == LIST) {
+        return None;
+    }
+    files(&receive(connection, offer, LIST)?)
 }
 
 fn copy(content: Content, pixels: Option<dib::Rgba>) -> Option<Copy> {

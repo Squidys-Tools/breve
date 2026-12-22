@@ -16,6 +16,8 @@ this one.
   later, as you would from Explorer.
 - **[A stash that comes to you.](./docs/user/stash.md)** Jiggle a drag anywhere on screen and a floating file
   tray flies in under the pointer to catch it. Rename, share or hand over everything at once.
+- **[LocalSend.](./docs/user/localsend.md)** Send files from the ledge or the stash straight to a phone or another
+  computer nearby that has [LocalSend](https://localsend.org).
 - **[Now Playing.](./docs/user/now-playing.md)** The art, title, progress and controls of whatever Windows is
   playing, with level bars that move with the music. Pull it out of the notch into a floating player that stays
   on screen, in liquid glass.
@@ -32,12 +34,12 @@ this one.
   in the peek, the tray icon's menu and a file's right-click menu.
 - **[Transform.](./docs/user/transform.md)** Compress, convert, resize, trim, turn into a GIF or a PDF, strip
   metadata or cut out the background, all on your PC.
-- **[Quick convert.](./docs/user/quick-convert.md)** Select files in Explorer, press Alt+F, and pick what they
-  become from a ring at the pointer.
+- **[Quick convert.](./docs/user/quick-convert.md)** Select files in Explorer, press Alt+F (on Linux,
+  right-click them), and pick what they become from a ring at the pointer.
 - **[Arrange windows.](./docs/user/arrange.md)** Hold Caps Lock and flick the window in front into a half, a third
   or a corner of the screen.
-- **[Tray icon and settings.](./docs/user/settings.md)** Start with Windows, a *Send to* entry in Explorer, and
-  a black notch if you prefer it to glass.
+- **[Tray icon and settings.](./docs/user/settings.md)** Start with Windows, a *Send to* entry in Explorer
+  or your Linux file manager, and a black notch if you prefer it to glass.
 
 ## Install
 
