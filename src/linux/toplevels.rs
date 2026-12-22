@@ -217,7 +217,7 @@ fn in_front(states: &[u8]) -> bool {
 
 /// The icon of the app with this id, by its desktop file, else by its name, else the theme's for
 /// any program.
-fn icon(app_id: &str) -> Option<PathBuf> {
+pub(super) fn icon(app_id: &str) -> Option<PathBuf> {
     let lower = app_id.to_lowercase();
     let names = [app_id, lower.as_str()];
     (names.iter())

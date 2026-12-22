@@ -3,6 +3,7 @@
 
 pub mod adverts;
 pub mod apps;
+pub mod arrange;
 pub mod battery;
 pub mod bluetooth;
 pub mod brightness;

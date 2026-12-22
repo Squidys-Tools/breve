@@ -3,6 +3,7 @@
 //! would: no reading, no event, `false`.
 
 pub mod apps;
+pub mod arrange;
 pub mod battery;
 pub mod brightness;
 pub mod camera;

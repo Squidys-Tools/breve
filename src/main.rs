@@ -5,6 +5,7 @@ mod action_panel;
 mod app;
 mod app_icon;
 mod archive;
+mod arrange;
 #[cfg(windows)]
 mod autostart;
 #[cfg(target_os = "linux")]
