@@ -54,8 +54,6 @@ impl Backdrop {
         self
     }
 
-    pub fn set_lens_active(&self, _active: bool) {}
-
     pub fn has_lens(&self) -> bool {
         true
     }

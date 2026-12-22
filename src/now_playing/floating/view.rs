@@ -89,7 +89,6 @@ impl Render for Player {
             .children(self.frame.draw(viewport, self.height.target, content, None))
             .on_hover(cx.listener(|this, hovered: &bool, _window, cx| {
                 this.hovered = *hovered;
-                this.frame.set_lens_active(*hovered);
                 if this.size != Size::Mini && this.now.hint().is_some() {
                     cx.notify();
                 }
