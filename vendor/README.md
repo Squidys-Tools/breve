@@ -8,6 +8,9 @@ once an upstream release makes its change unnecessary.
   DirectComposition target; 0.2 used the topmost one. A window carries at most one of each, and breve's glass
   (`src/backdrop/`) needs the non-topmost one so it draws under GPUI's content. Without the patch every
   compositor glass fails to start and breve falls back to window-wide acrylic with DWM's square-ish corners.
+  Its texture atlases are also 512 pixels square rather than 1024: each window has its own, and breve's are small.
+- **gpui_renderer_wgpu 0.3.0** (Apache-2.0). Linux's renderer, with the same 512-pixel atlases, and 128 KB
+  rather than 2 MB of instance data for each window to start with. Its benchmark is left out.
 - **gpui_platform_linux 0.3.0** (Apache-2.0). Resizing a layer surface commits its new size at once, with the
   old buffer still attached; a compositor places the surface by the size it asked for, so for a frame the old
   buffer shows at the left of the new, wider box, and the centred notch jumps left as it grows. The patch sends

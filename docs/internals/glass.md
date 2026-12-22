@@ -83,6 +83,8 @@ floating player has a lens of its own (below).
 - **Its cost is paid at startup.** Creating the device and compiling the shader takes about 100 ms (70 of it the
   compile), done when the notch is made so the first open doesn't stall. The device and the shader are shared
   by both lenses. The device stays: about 24 MB more private memory and two more threads at idle, and no idle CPU.
+- **A hidden lens keeps only its device and swapchain.** The reading is several megabytes and stale by the next
+  opening, so hiding drops it and has the driver free what it holds for the next draw (`Gpu::rest`).
 
 The window-wide alternative, `SetWindowCompositionAttribute` with `ACCENT_ENABLE_ACRYLICBLURBEHIND` (what
 GPUI's own `WindowBackgroundAppearance::Blurred` does), blurs the **whole window rectangle** and ignores

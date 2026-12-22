@@ -315,6 +315,9 @@ impl State {
         }
         self.stop_live();
         window::hide(self.window);
+        // Megabytes of screen, stale by the next opening.
+        self.source = None;
+        self.painter.gpu.rest();
     }
 
     /// The part of the screen the lens reads for a window at `placed`.
@@ -344,13 +347,8 @@ impl State {
     fn read_screen(&mut self, placed: Placed) -> windows::core::Result<()> {
         let rect = self.reading(placed)?;
         let pixels = snapshot(rect)?;
-        let size = |r: Rect| (r.right - r.left, r.bottom - r.top);
-        let reusable = self.source.take().filter(|s| size(s.rect) == size(rect));
         let gpu = &self.painter.gpu;
-        let source = match reusable {
-            Some(source) => Source { rect, ..source },
-            None => gpu.source(rect)?,
-        };
+        let source = gpu.source(rect)?;
         gpu.upload(&source, &pixels);
         self.source = Some(source);
         Ok(())
