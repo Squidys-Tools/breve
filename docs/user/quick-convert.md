@@ -2,6 +2,7 @@
 
 Quick convert turns the files you have selected into another format without opening anything first. Select
 files in Explorer or on the desktop, press **Alt+F**, and a ring of what they can become opens at the pointer.
+On Linux, right-click them and choose *Quick convert*; see [On Linux](#on-linux).
 
 ## Turning it on
 
@@ -26,6 +27,17 @@ closes.
 The work runs as a Transform job: its cards show in the bottom-right corner, the results are saved beside the
 originals and parked on the [ledge](ledge.md). With no Explorer window in front, the shortcut uses the chips you
 have selected on the ledge.
+
+## On Linux
+
+While Quick convert is on, it is in the right-click menu of Dolphin, Nemo and PCManFM, under *Send To* in Thunar,
+and under *Scripts* in GNOME Files and Caja. Breve has to be running. A file manager you install later gets it the
+next time Breve starts. Turning Quick convert off takes it out again.
+
+A file manager doesn't tell Breve what you have selected, so there the shortcut takes the files you last copied:
+select them, press Ctrl+C, then the shortcut. Chips you have selected on the ledge come first. The shortcut comes
+from your desktop, which may ask you about it once and is where you change it. On one that gives none, such as
+Sway, bind a key to `breve --do quick-convert`. GNOME doesn't let Breve see copied files, so use the menu there.
 
 ## Changing the shortcut
 

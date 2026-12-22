@@ -145,7 +145,7 @@ impl Panel {
                 cx.spawn(async move |_, _: &mut AsyncApp| {
                     os::set_visible(HWND(hwnd as *mut _), true);
                     if stopped {
-                        os::bring_to_front(HWND(hwnd as *mut _));
+                        os::raise(HWND(hwnd as *mut _));
                     }
                 })
                 .detach();

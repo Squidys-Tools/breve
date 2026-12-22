@@ -210,7 +210,8 @@ pub(crate) fn run(id: &str, previous: usize, cx: &mut App) {
         | Command::CopyText
         | Command::Spotless
         | Command::Camera
-        | Command::Cutout => {
+        | Command::Cutout
+        | Command::QuickConvert(_) => {
             let Some(island) = cx
                 .try_global::<IslandHandle>()
                 .and_then(|handle| handle.0.upgrade())

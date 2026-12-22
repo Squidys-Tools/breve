@@ -30,7 +30,7 @@ use crate::os::HWND;
 use gpui::{
     App, AsyncApp, Bounds, Context, Entity, FocusHandle, Global, KeyDownEvent, RenderImage,
     TitlebarOptions, WeakEntity, Window, WindowBackgroundAppearance, WindowBounds, WindowHandle,
-    WindowKind, WindowOptions, point, prelude::*, px, size,
+    WindowOptions, point, prelude::*, px, size,
 };
 
 use crate::log::LogErr;
@@ -121,7 +121,7 @@ pub fn open(cx: &mut App, island: &Entity<Island>, paths: Vec<PathBuf>) {
             .update(cx, |panel, window, cx| {
                 panel.add(paths.clone(), cx);
                 if let Some(hwnd) = os::hwnd_of(window) {
-                    os::bring_to_front(hwnd);
+                    os::raise(hwnd);
                 }
             })
             .is_ok()
@@ -154,7 +154,7 @@ pub fn open(cx: &mut App, island: &Entity<Island>, paths: Vec<PathBuf>) {
         }),
         focus: true,
         show: true,
-        kind: WindowKind::PopUp,
+        kind: os::free_kind(point(logical(x), logical(y))),
         is_resizable: false,
         is_minimizable: false,
         window_background: WindowBackgroundAppearance::Transparent,
@@ -166,7 +166,7 @@ pub fn open(cx: &mut App, island: &Entity<Island>, paths: Vec<PathBuf>) {
         let raw = os::hwnd_of(window).map_or(0, |hwnd| hwnd.0 as usize);
         if let Some(hwnd) = os::hwnd_of(window) {
             os::apply_focus_styles(hwnd);
-            os::bring_to_front(hwnd);
+            os::raise(hwnd);
             cx.defer(move |_| {
                 let hwnd = HWND(raw as *mut _);
                 os::move_window(hwnd, x, y, w, h, true);
