@@ -24,7 +24,7 @@ const SAMPLES: usize = 3;
 
 /// Shrink a picture of `size` pixels in `format`, whose rows `read` fills (tightly packed), to fit
 /// in `most` pixels, never larger than it is. BGRA out, its colours not premultiplied.
-pub(super) fn shrink(
+pub(crate) fn shrink(
     format: Format,
     size: (u32, u32),
     most: (u32, u32),

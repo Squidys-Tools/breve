@@ -38,6 +38,7 @@ trap 'rm -rf "$work"' EXIT
 app=$work/breve.AppDir
 install -Dm755 "$BINARY" "$app/usr/bin/breve"
 install -Dm644 packaging/linux/breve.desktop "$app/usr/share/applications/breve.desktop"
+sed -i 's#^Exec=/usr/bin/#Exec=#' "$app/usr/share/applications/breve.desktop"
 install -Dm644 assets/app-icon/dark.png "$app/usr/share/icons/hicolor/256x256/apps/breve.png"
 install -Dm644 LICENSE "$app/usr/share/licenses/breve/LICENSE"
 # xkbcommon's X11 half is the one library a Wayland desktop may lack, and has to match the other.

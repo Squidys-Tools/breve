@@ -1,8 +1,10 @@
 //! Other apps' windows as small pictures that follow them, for the window switcher: each through
 //! an `ext-image-copy-capture` session of its own, on a connection and thread made for as long as
 //! they are watched. The compositor answers a session only once its window has changed, so a still
-//! window costs one copy. Sway 1.12, labwc, Hyprland and COSMIC offer it.
+//! window costs one copy. Sway 1.12, labwc, Hyprland and COSMIC offer it; KDE has a way of its own
+//! ([`kwin`]).
 
+mod kwin;
 mod shrink;
 
 use std::collections::HashMap;
@@ -35,11 +37,20 @@ use wayland_protocols::ext::image_copy_capture::v1::client::{
     ext_image_copy_capture_session_v1::{self as session, ExtImageCopyCaptureSessionV1},
 };
 
+pub(crate) use self::shrink::shrink;
 use crate::capture::Buffer;
 use crate::{Error, Image};
 
 /// The least time between two pictures of one window: a video in a card needs no more.
 const PACE: Duration = Duration::from_millis(66);
+
+/// Windows, by what the compositor's pictures of them go by.
+pub enum Names<T> {
+    /// `ext_foreign_toplevel` identifiers.
+    Toplevels(T),
+    /// KWin's ids.
+    KWin(T),
+}
 
 /// Watches windows until dropped.
 pub struct Follower {
@@ -53,11 +64,10 @@ impl Drop for Follower {
     }
 }
 
-/// Send a picture of each window in `windows`, named by its `ext_foreign_toplevel` identifier and
-/// at most as large as `most`, now and each time it changes, until `send` says to stop or the
+/// Send a picture of each window in `windows`, at most as large as `most`, now and each time it changes, until `send` says to stop or the
 /// follower is dropped.
 pub fn follow(
-    windows: Vec<String>,
+    windows: Names<Vec<String>>,
     most: (u32, u32),
     send: impl FnMut(&str, Image) -> bool + Send + 'static,
 ) -> Result<Follower, Error> {
@@ -66,7 +76,10 @@ pub fn follow(
     let stopped = stop.clone();
     std::thread::Builder::new()
         .name("breve-window-pictures".into())
-        .spawn(move || run(windows, most, send, &stopped))
+        .spawn(move || match windows {
+            Names::Toplevels(windows) => run(windows, most, send, &stopped),
+            Names::KWin(windows) => kwin::run(windows, most, send, &stopped),
+        })
         .map_err(|why| failed(&why))?;
     Ok(Follower { stop })
 }
@@ -137,7 +150,7 @@ fn run(
                 let stride = u64::from(size.0) * 4;
                 let read =
                     |row: u32, line: &mut [u8]| buffer.read_at(line, u64::from(row) * stride);
-                if let Ok(image) = shrink::shrink(*format, *size, most, read)
+                if let Ok(image) = shrink(*format, *size, most, read)
                     && !send(&watched.name, image)
                 {
                     return None;
