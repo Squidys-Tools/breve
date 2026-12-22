@@ -322,6 +322,8 @@ impl State {
         }
         self.lineup = lineup;
         self.turn(self.pages.at());
+        // A kit's command answers its shortcut only while the kit is on.
+        cx.defer(|cx| crate::launcher::shortcuts::arm(cx));
         Some(Effect::Refit)
     }
 }

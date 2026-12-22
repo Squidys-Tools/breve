@@ -17,6 +17,10 @@ pub enum Action {
     RemoveFavorite,
     MoveUpFavorite,
     MoveDownFavorite,
+    SetAlias,
+    RemoveAlias,
+    SetShortcut,
+    RemoveShortcut,
     CopyPath,
     CopyAnswer,
     CopyQuestion,
@@ -41,6 +45,10 @@ impl Action {
             Action::RemoveFavorite => "Remove from Favorites",
             Action::MoveUpFavorite => "Move Up in Favorites",
             Action::MoveDownFavorite => "Move Down in Favorites",
+            Action::SetAlias => "Set Alias\u{2026}",
+            Action::RemoveAlias => "Remove Alias",
+            Action::SetShortcut => "Set Shortcut\u{2026}",
+            Action::RemoveShortcut => "Remove Shortcut",
             Action::CopyPath => "Copy Path",
             Action::CopyAnswer => "Copy Answer",
             Action::CopyQuestion => "Copy Question",
@@ -59,6 +67,9 @@ impl Action {
             Action::AddFavorite | Action::RemoveFavorite => &["Ctrl", "Shift", "F"],
             Action::MoveUpFavorite => &["Ctrl", "Shift", "\u{2191}"],
             Action::MoveDownFavorite => &["Ctrl", "Shift", "\u{2193}"],
+            Action::SetAlias => &["Ctrl", "Shift", "A"],
+            Action::SetShortcut => &["Ctrl", "Shift", "K"],
+            Action::RemoveAlias | Action::RemoveShortcut => &[],
             Action::CopyAnswer => &["\u{21b5}"],
             Action::CopyQuestion | Action::ShowHistory => &[],
             Action::PutAnswerInSearch => &["Ctrl", "\u{21b5}"],
@@ -76,38 +87,65 @@ pub fn primary(kind: Kind) -> Action {
     }
 }
 
-/// The actions that apply to `entry`. The favorite moves are in it only where it is a favorite
-/// and not already at that end of the favorites; Run as Administrator only where the system can
-/// elevate an app.
-pub fn actions(
-    entry: &Entry,
-    favorite: bool,
-    is_first_favorite: bool,
-    is_last_favorite: bool,
-    can_elevate: bool,
-) -> Vec<Action> {
+/// What decides an entry's actions beside the entry itself.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Facts {
+    pub favorite: bool,
+    /// At either end of the favorites, so it can't move that way.
+    pub first_favorite: bool,
+    pub last_favorite: bool,
+    /// The system can open an app as administrator.
+    pub can_elevate: bool,
+    pub has_alias: bool,
+    pub shortcut: Shortcut,
+}
+
+/// What can be done about an entry's shortcut.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Shortcut {
+    /// Nothing: this desktop lets no app have one.
+    #[default]
+    Unavailable,
+    None,
+    /// The user gave it one.
+    Given,
+    /// It is breve's own, which can be changed but not taken away.
+    Own,
+}
+
+/// The actions that apply to `entry`.
+pub fn actions(entry: &Entry, facts: Facts) -> Vec<Action> {
     let mut actions = vec![primary(entry.kind)];
     if entry.kind == Kind::App {
         actions.extend((0..entry.quick.len()).map(Action::Quick));
-        if can_elevate {
+        if facts.can_elevate {
             actions.push(Action::RunAsAdministrator);
         }
         if entry.path.is_some() {
             actions.push(Action::OpenFileLocation);
         }
     }
-    actions.push(if favorite {
+    actions.push(if facts.favorite {
         Action::RemoveFavorite
     } else {
         Action::AddFavorite
     });
-    if favorite {
-        if !is_first_favorite {
+    if facts.favorite {
+        if !facts.first_favorite {
             actions.push(Action::MoveUpFavorite);
         }
-        if !is_last_favorite {
+        if !facts.last_favorite {
             actions.push(Action::MoveDownFavorite);
         }
+    }
+    actions.push(Action::SetAlias);
+    if facts.has_alias {
+        actions.push(Action::RemoveAlias);
+    }
+    match facts.shortcut {
+        Shortcut::Unavailable => {}
+        Shortcut::None | Shortcut::Own => actions.push(Action::SetShortcut),
+        Shortcut::Given => actions.extend([Action::SetShortcut, Action::RemoveShortcut]),
     }
     if entry.kind == Kind::App {
         actions.push(Action::CopyPath);
@@ -130,22 +168,8 @@ pub fn calculator(swappable: bool, query: &str) -> Vec<Action> {
 }
 
 /// The applicable actions every word of `query` finds in the label, ignoring case.
-pub fn matching(
-    entry: &Entry,
-    favorite: bool,
-    is_first_favorite: bool,
-    is_last_favorite: bool,
-    can_elevate: bool,
-    query: &str,
-) -> Vec<Action> {
-    let listed = actions(
-        entry,
-        favorite,
-        is_first_favorite,
-        is_last_favorite,
-        can_elevate,
-    );
-    retain_matching(listed, &entry.quick, query)
+pub fn matching(entry: &Entry, facts: Facts, query: &str) -> Vec<Action> {
+    retain_matching(actions(entry, facts), &entry.quick, query)
 }
 
 fn retain_matching(actions: Vec<Action>, quick: &[String], query: &str) -> Vec<Action> {
@@ -164,6 +188,15 @@ mod tests {
     use super::*;
     use std::path::PathBuf;
 
+    const ELEVATES: Facts = Facts {
+        favorite: false,
+        first_favorite: false,
+        last_favorite: false,
+        can_elevate: true,
+        has_alias: false,
+        shortcut: Shortcut::Unavailable,
+    };
+
     fn entry(kind: Kind, path: Option<PathBuf>) -> Entry {
         Entry {
             id: "entry".into(),
@@ -178,12 +211,13 @@ mod tests {
     fn an_app_with_a_path_has_the_apps_actions() {
         let entry = entry(Kind::App, Some(PathBuf::from(r"C:\Apps\entry.exe")));
         assert_eq!(
-            actions(&entry, false, false, false, true),
+            actions(&entry, ELEVATES),
             [
                 Action::OpenApplication,
                 Action::RunAsAdministrator,
                 Action::OpenFileLocation,
                 Action::AddFavorite,
+                Action::SetAlias,
                 Action::CopyPath,
             ]
         );
@@ -192,7 +226,7 @@ mod tests {
     #[test]
     fn a_packaged_app_has_no_file_location_but_still_has_copy_path() {
         let entry = entry(Kind::App, None);
-        let got = actions(&entry, false, false, false, true);
+        let got = actions(&entry, ELEVATES);
         assert!(!got.contains(&Action::OpenFileLocation));
         assert!(got.contains(&Action::CopyPath));
     }
@@ -201,13 +235,13 @@ mod tests {
     fn a_command_or_page_has_no_shell_actions() {
         let command = entry(Kind::Command, None);
         assert_eq!(
-            actions(&command, false, false, false, true),
-            [Action::RunCommand, Action::AddFavorite]
+            actions(&command, ELEVATES),
+            [Action::RunCommand, Action::AddFavorite, Action::SetAlias]
         );
         let page = entry(Kind::Page, None);
         assert_eq!(
-            actions(&page, false, false, false, true),
-            [Action::OpenPage, Action::AddFavorite]
+            actions(&page, ELEVATES),
+            [Action::OpenPage, Action::AddFavorite, Action::SetAlias]
         );
     }
 
@@ -215,14 +249,14 @@ mod tests {
     fn an_apps_quick_actions_follow_open_and_are_found_by_name() {
         let mut entry = entry(Kind::App, None);
         entry.quick = vec!["New Window".into(), "New Private Window".into()];
-        let got = actions(&entry, false, false, false, false);
+        let got = actions(&entry, Facts::default());
         assert_eq!(
             got[..3],
             [Action::OpenApplication, Action::Quick(0), Action::Quick(1)]
         );
         assert_eq!(Action::Quick(1).label(&entry.quick), "New Private Window");
         assert_eq!(
-            matching(&entry, false, false, false, false, "private"),
+            matching(&entry, Facts::default(), "private"),
             [Action::Quick(1)]
         );
     }
@@ -233,7 +267,7 @@ mod tests {
             Kind::App,
             Some(PathBuf::from("/usr/share/applications/a.desktop")),
         );
-        let got = actions(&entry, false, false, false, false);
+        let got = actions(&entry, Facts::default());
         assert!(!got.contains(&Action::RunAsAdministrator));
         assert!(got.contains(&Action::OpenFileLocation));
     }
@@ -241,7 +275,11 @@ mod tests {
     #[test]
     fn favorite_moves_only_where_it_can_move() {
         let entry = entry(Kind::App, None);
-        let got = actions(&entry, true, false, false, true);
+        let favorite = Facts {
+            favorite: true,
+            ..ELEVATES
+        };
+        let got = actions(&entry, favorite);
         assert_eq!(
             got,
             [
@@ -250,25 +288,55 @@ mod tests {
                 Action::RemoveFavorite,
                 Action::MoveUpFavorite,
                 Action::MoveDownFavorite,
+                Action::SetAlias,
                 Action::CopyPath,
             ]
         );
-        assert!(!actions(&entry, true, true, false, true).contains(&Action::MoveUpFavorite));
-        assert!(!actions(&entry, true, false, true, true).contains(&Action::MoveDownFavorite));
+        let first = Facts {
+            first_favorite: true,
+            ..favorite
+        };
+        assert!(!actions(&entry, first).contains(&Action::MoveUpFavorite));
+        let last = Facts {
+            last_favorite: true,
+            ..favorite
+        };
+        assert!(!actions(&entry, last).contains(&Action::MoveDownFavorite));
+    }
+
+    #[test]
+    fn only_what_the_user_gave_can_be_taken_away() {
+        let command = entry(Kind::Command, None);
+        let got = |has_alias, shortcut| {
+            let facts = Facts {
+                has_alias,
+                shortcut,
+                ..ELEVATES
+            };
+            actions(&command, facts).split_off(2)
+        };
+        let (alias, keys) = (Action::SetAlias, Action::SetShortcut);
+        assert_eq!(got(false, Shortcut::Unavailable), [alias]);
+        assert_eq!(got(false, Shortcut::None), [alias, keys]);
+        assert_eq!(got(false, Shortcut::Own), [alias, keys]);
+        assert_eq!(
+            got(true, Shortcut::Given),
+            [alias, Action::RemoveAlias, keys, Action::RemoveShortcut]
+        );
     }
 
     #[test]
     fn a_search_matches_every_word_in_the_label() {
         let entry = entry(Kind::App, Some(PathBuf::from(r"C:\Apps\entry.exe")));
         assert_eq!(
-            matching(&entry, false, false, false, true, "FILE open"),
+            matching(&entry, ELEVATES, "FILE open"),
             [Action::OpenFileLocation]
         );
         assert_eq!(
-            matching(&entry, false, false, false, true, "admin"),
+            matching(&entry, ELEVATES, "admin"),
             [Action::RunAsAdministrator]
         );
-        assert!(matching(&entry, false, false, false, true, "missing").is_empty());
+        assert!(matching(&entry, ELEVATES, "missing").is_empty());
     }
 
     #[test]

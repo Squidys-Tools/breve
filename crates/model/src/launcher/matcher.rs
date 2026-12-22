@@ -1,7 +1,11 @@
 //! How a query matches an entry's name: exact, prefix, word, initials, substring and subsequence.
 
+use super::bindings::Match;
+
 pub(crate) const TIER_SIZE: u32 = 100_000_000;
 
+/// The entry's whole alias, which the user gave it to be found by.
+const ALIAS: u32 = 7;
 const EXACT: u32 = 6;
 const PREFIX: u32 = 5;
 const WORD_PREFIX: u32 = 4;
@@ -82,6 +86,15 @@ pub fn score(query: &str, name: &str) -> Option<u32> {
     let query = Query::new(query);
     let name = Text::new(name);
     score_text(&query, &name)
+}
+
+/// How well a search that finds an entry by its alias, `length` characters long, matches it: the
+/// whole alias before any name, the start of one as the start of a name.
+pub(crate) fn score_alias(found: Match, length: usize) -> u32 {
+    match found {
+        Match::Whole => placed(ALIAS, 0, length),
+        Match::Start => placed(PREFIX, 0, length),
+    }
 }
 
 pub(crate) fn score_text(query: &Query, name: &Text) -> Option<u32> {

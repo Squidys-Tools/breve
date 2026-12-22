@@ -1,4 +1,4 @@
-//! The launcher's favorites and frecency, and the emoji pinned and how often each was picked, read
+//! The launcher's favorites, frecency, aliases and shortcuts, and the emoji pinned and how often each was picked, read
 //! once and kept beside its index. Scripted runs have no cache folder; there they live in memory only.
 
 use std::path::Path;
@@ -6,6 +6,7 @@ use std::sync::{Mutex, OnceLock};
 
 use crate::log::LogErr;
 use model::calc::history::History;
+use model::launcher::bindings::Bindings;
 use model::launcher::favorites::Favorites;
 use model::launcher::frecency::Frecency;
 
@@ -13,6 +14,7 @@ use model::launcher::frecency::Frecency;
 struct Store {
     favorites: Favorites,
     frecency: Frecency,
+    bindings: Bindings,
     /// By each emoji's default-tone glyph.
     emoji: Frecency,
     emoji_pins: Favorites,
@@ -41,6 +43,17 @@ pub(crate) fn record(id: &str, now: u64) {
     let mut store = lock();
     store.frecency.record(id, now);
     save("frecency.json", &store.frecency.to_json());
+}
+
+/// The aliases and shortcuts the user gave entries.
+pub(super) fn bindings() -> Bindings {
+    lock().bindings.clone()
+}
+
+pub(super) fn set_bindings(bindings: Bindings) {
+    let mut store = lock();
+    store.bindings = bindings;
+    save("bindings.json", &store.bindings.to_json());
 }
 
 pub(crate) fn emoji_frecency() -> Frecency {
@@ -118,6 +131,7 @@ fn load() -> Store {
     Store {
         favorites: read(&folder.join("favorites.json"), Favorites::from_json),
         frecency: read(&folder.join("frecency.json"), Frecency::from_json),
+        bindings: read(&folder.join("bindings.json"), Bindings::from_json),
         emoji: read(&folder.join("emoji.json"), Frecency::from_json),
         emoji_pins: read(&folder.join("emoji-pins.json"), Favorites::from_json),
         calculations: read(&folder.join("calculator-history.json"), History::from_json),

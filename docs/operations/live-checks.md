@@ -42,6 +42,11 @@ footprint on a release build (see [Building](building.md)). Each script states i
   and how much of each probe's colour shows, so it runs headless too (a GitHub Windows runner). The minimized
   probe's blue still shows through its kept picture, and neither hidden probe is offered. Needs the Window
   switcher kit on, as a new lineup has it.
+- `e2e-shortcuts.ps1`: gives a small app of its own, in the Start menu for the run, a shortcut and an alias in the
+  launcher with real keystrokes, then checks the shortcut opens it, brings it forward from behind another window
+  without opening a second, and does the same for the Settings app; that keys another program holds are refused; and
+  that a removed shortcut does nothing. Uses a data folder of its own, so your own aliases and shortcuts stay as they
+  are. Runs headless too (a GitHub Windows runner).
 - `e2e-snippets.ps1`: types keywords into a text box of its own and reads what lands: a short snippet, one behind a
   letter (left alone), Shift still down, keys typed straight after, lines with `{cursor}`, a long one, one that asks a
   question, and one chosen in the launcher; the clipboard keeps what it held. It runs on a GitHub Windows runner too,

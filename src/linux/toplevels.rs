@@ -84,6 +84,10 @@ impl Toplevel {
         }
     }
 
+    pub fn app_id(&self) -> &str {
+        &self.app_id
+    }
+
     pub fn title(&self) -> &str {
         if self.title.is_empty() {
             &self.app_id

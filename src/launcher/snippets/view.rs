@@ -315,7 +315,7 @@ pub(super) fn action(
         .when(!usable, |action| action.opacity(0.4))
         .hover(|action| action.bg(rgba(KEYCAP)))
         .child(label)
-        .children(keys.iter().map(|key| keycap(key)))
+        .children(keys.iter().map(|key| keycap(*key)))
 }
 
 /// The band along the bottom: what there is to say, and what can be done.

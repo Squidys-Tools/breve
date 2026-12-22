@@ -35,6 +35,7 @@ pub mod ocr;
 pub mod paste;
 pub mod power;
 pub mod process;
+pub mod running;
 pub mod screen;
 pub mod sendto;
 pub mod share;

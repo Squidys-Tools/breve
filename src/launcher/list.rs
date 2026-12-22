@@ -9,7 +9,7 @@ use gpui::{Context, point, px};
 
 use super::palette::{Item, Palette, now};
 use super::view::{ICON, LIST, ROW};
-use super::{commands, index, store};
+use super::{commands, index, shortcuts, store};
 use crate::log::LogErr;
 use model::launcher::list::Prepared;
 use model::launcher::{Entry, Kind};
@@ -23,7 +23,11 @@ impl Palette {
         let refresh = index::refresh();
         cx.spawn(async move |this, cx| {
             if refresh.recv().await.is_ok() {
-                this.update(cx, |this, cx| this.reload_index(cx)).log_err();
+                this.update(cx, |this, cx| {
+                    this.reload_index(cx);
+                    shortcuts::arm(cx);
+                })
+                .log_err();
             }
         })
         .detach();
@@ -51,10 +55,12 @@ impl Palette {
     }
 
     fn refilter_holding(&mut self, cx: &mut Context<Self>, held: Option<String>, preserve: bool) {
+        self.read_bindings();
         self.rows = self.prepared.listed(
             &self.query,
             &store::favorites(),
             &store::frecency(),
+            &self.bindings,
             now(),
             usize::MAX,
         );
@@ -64,6 +70,11 @@ impl Palette {
             && self.position(&panel.id).is_none()
         {
             self.panel = None;
+        }
+        if let Some(assign) = &self.assign
+            && self.position(&assign.entry.id).is_none()
+        {
+            self.assign = None;
         }
         self.rebuild_items();
         if !preserve {
@@ -78,6 +89,20 @@ impl Palette {
         self.snap_cursor();
         let end = self.items.len().min(24);
         self.fetch_icons(0..end, cx);
+    }
+
+    fn read_bindings(&mut self) {
+        self.bindings = store::bindings();
+        self.shortcuts = (self.bindings.shortcuts().into_iter())
+            .map(|bound| (bound.id, bound.hotkey))
+            .collect();
+        if cfg!(windows) {
+            for entry in &*self.entries {
+                if let Some(shortcut) = shortcuts::own(&entry.id) {
+                    self.shortcuts.insert(entry.id.clone(), shortcut.get());
+                }
+            }
+        }
     }
 
     fn rebuild_items(&mut self) {
@@ -147,7 +172,7 @@ impl Palette {
 
     /// Moving the pointer over a row selects it; keyboard movement under a still pointer doesn't.
     pub(super) fn hover_row(&mut self, at: usize, cx: &mut Context<Self>) {
-        if at != self.selected && self.panel.is_none() {
+        if at != self.selected && self.panel.is_none() && self.assign.is_none() {
             self.select(at, cx);
         }
     }

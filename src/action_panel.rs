@@ -6,8 +6,8 @@
 use std::time::Duration;
 
 use gpui::{
-    Animation, AnimationExt, AnyElement, Div, FontWeight, Keystroke, SharedString, Stateful, div,
-    prelude::*, px, rgba,
+    Animation, AnimationExt, AnyElement, Div, FontWeight, Keystroke, ScrollHandle, SharedString,
+    Stateful, div, prelude::*, px, rgba,
 };
 
 use crate::clipboard::motion::ease_out;
@@ -27,6 +27,8 @@ pub struct Look {
     pub width: f32,
     pub footer: f32,
     pub radius: f32,
+    /// The most rows it shows; more scroll.
+    pub rows: usize,
     /// Rows and the search field as pills, or with small corners.
     pub pills: bool,
     pub lit: u32,
@@ -39,6 +41,7 @@ pub struct Panel<Id> {
     pub id: Id,
     query: String,
     highlight: Option<usize>,
+    scroll: ScrollHandle,
 }
 
 /// What a key pressed over the panel asks for.
@@ -56,6 +59,7 @@ impl<Id> Panel<Id> {
             id,
             query: String::new(),
             highlight: Some(0),
+            scroll: ScrollHandle::new(),
         }
     }
 
@@ -88,10 +92,14 @@ impl<Id> Panel<Id> {
             }
             "up" | "down" => {
                 self.highlight = step(&vec![true; listed], self.highlight, key.key == "down");
+                if let Some(row) = self.highlight {
+                    self.scroll.scroll_to_item(row);
+                }
             }
             "backspace" => {
-                self.query.pop();
-                self.highlight = Some(0);
+                self.edit(|query| {
+                    query.pop();
+                });
             }
             "space" if !command => self.edit(|query| query.push(' ')),
             _ => match key.key_char.as_deref() {
@@ -107,6 +115,7 @@ impl<Id> Panel<Id> {
     fn edit(&mut self, change: impl FnOnce(&mut String)) {
         change(&mut self.query);
         self.highlight = Some(0);
+        self.scroll.scroll_to_item(0);
     }
 }
 
@@ -138,10 +147,10 @@ pub fn row(
 
 /// The panel over the bottom right of the window, titled `title`, inside a layer that covers the
 /// window. The caller closes the panel on a mouse down on the layer.
-pub fn layer(
+pub fn layer<Id>(
     look: &Look,
     title: SharedString,
-    query: &str,
+    panel: &Panel<Id>,
     rows: Vec<AnyElement>,
 ) -> Stateful<Div> {
     let empty = rows.is_empty().then(|| {
@@ -153,10 +162,24 @@ pub fn layer(
             .text_color(rgba(DIM))
             .child("No matching actions")
     });
-    let search = match query.is_empty() {
+    let search = match panel.query.is_empty() {
         true => div().text_color(rgba(FAINT)).child("Search for actions"),
-        false => div().child(format!("{query}\u{258f}")),
+        false => div().child(format!("{}\u{258f}", panel.query)),
     };
+    let list = div()
+        .id("actions")
+        .flex()
+        .flex_col()
+        .max_h(px(ROW * look.rows as f32))
+        .overflow_y_scroll()
+        .track_scroll(&panel.scroll)
+        .children(rows)
+        .children(empty);
+    card(look, title, [list.into_any_element(), field(look, search)])
+}
+
+/// The panel's field, at its foot.
+pub fn field(look: &Look, content: impl IntoElement) -> AnyElement {
     let field = div()
         .mt(px(6.0))
         .h(px(34.0))
@@ -164,11 +187,20 @@ pub fn layer(
         .items_center()
         .px(px(14.0))
         .bg(rgba(look.field))
-        .child(search);
-    let field = match look.pills {
+        .child(content);
+    match look.pills {
         true => field.rounded_full(),
         false => field.rounded(px(10.0)),
-    };
+    }
+    .into_any_element()
+}
+
+/// A card where the panel sits, titled `title`, inside a layer that covers the window.
+pub fn card(
+    look: &Look,
+    title: SharedString,
+    content: impl IntoIterator<Item = AnyElement>,
+) -> Stateful<Div> {
     let footer = look.footer;
     let card = div()
         .id("panel")
@@ -200,8 +232,7 @@ pub fn layer(
                 .text_ellipsis()
                 .child(title),
         )
-        .child(div().flex().flex_col().children(rows).children(empty))
-        .child(field);
+        .children(content);
     div()
         .id("panel-layer")
         .absolute()

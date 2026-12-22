@@ -10,7 +10,16 @@ use crate::autostart::RegString;
 use crate::log::LogErr;
 use crate::os::hotkey::Slot;
 use crate::os::{self, hotkey};
+use crate::quick_convert;
 use model::hotkey::Hotkey;
+
+pub(crate) const SLOTS: [Slot; 5] = [
+    Slot::QuickConvert,
+    Slot::Launcher,
+    Slot::Emoji,
+    Slot::Magnify,
+    Slot::CopyText,
+];
 
 pub(crate) struct KitShortcut {
     slot: Slot,
@@ -106,5 +115,24 @@ pub(crate) fn of(slot: Slot) -> Option<&'static KitShortcut> {
         Slot::Emoji => Some(&crate::launcher::emoji::SHORTCUT),
         Slot::Magnify => Some(&crate::kits::magnify::SHORTCUT),
         Slot::CopyText => Some(&crate::kits::copy_text::SHORTCUT),
+    }
+}
+
+/// The feature with this shortcut, while it is on.
+pub(crate) fn holder(hotkey: Hotkey) -> Option<Slot> {
+    SLOTS.into_iter().find(|slot| match of(*slot) {
+        Some(shortcut) => shortcut.is_on() && shortcut.get() == hotkey,
+        None => quick_convert::is_enabled() && quick_convert::shortcut() == hotkey,
+    })
+}
+
+/// What is said of the feature that already has a shortcut.
+pub(crate) fn has_it(slot: Slot) -> &'static str {
+    match slot {
+        Slot::QuickConvert => "Quick convert has this shortcut",
+        Slot::Launcher => "The app launcher has this shortcut",
+        Slot::Emoji => "The emoji picker has this shortcut",
+        Slot::Magnify => "Magnify has this shortcut",
+        Slot::CopyText => "Copy text has this shortcut",
     }
 }
