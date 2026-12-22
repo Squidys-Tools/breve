@@ -27,7 +27,8 @@ Words can come in any order and be anywhere in the name or in the folders above:
 Downloads. Small typos and skipped letters are forgiven when little else fits, so `presentaiton` and `brvcfg` still find
 `presentation.key` and `breve-config`; numbers are taken as you typed them. To narrow it down, add:
 
-- `.pdf` or `ext:pdf,docx` for an extension, `*.mp3` for a pattern
+- `.pdf` or `ext:pdf,docx` for an extension, `ray.pdf` for a word and an extension (it finds *x-ray results.pdf* too),
+  `*.mp3` for a pattern
 - `image:`, `video:`, `audio:`, `doc:` or `archive:` for a kind of file, `folder:` for folders only
 - `in:downloads` for files under a folder with that in its name
 - `!draft` to leave out names with a word

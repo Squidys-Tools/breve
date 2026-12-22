@@ -40,6 +40,8 @@ pub struct Query {
     /// Any of these, folded, without the dot. Empty for any extension.
     pub extensions: Vec<Vec<u8>>,
     pub only: Option<Only>,
+    /// The same with each `ray.pdf` as `ray` and `.pdf`, for the names with something in between.
+    pub parted: Option<Box<Query>>,
 }
 
 const IMAGES: &str =
@@ -95,6 +97,17 @@ pub fn is_wild(byte: u8) -> bool {
     byte == b'*' || byte == b'?'
 }
 
+/// Where the extension of a name typed as `ray.pdf` starts, with its dot. Not in `v1.2`.
+fn extension_typed(word: &str) -> Option<usize> {
+    let dot = word.rfind('.').filter(|&dot| dot > 0)?;
+    let extension = &word.as_bytes()[dot + 1..];
+    (extension.len() <= 5
+        && extension.iter().all(u8::is_ascii_alphanumeric)
+        && extension.iter().any(u8::is_ascii_alphabetic)
+        && !word.bytes().any(is_wild))
+    .then_some(dot)
+}
+
 /// Split at spaces, except inside quotes; whether each piece was quoted.
 fn pieces(input: &str) -> Vec<(String, bool)> {
     let mut pieces = Vec::new();
@@ -122,18 +135,27 @@ fn pieces(input: &str) -> Vec<(String, bool)> {
 
 impl Query {
     pub fn new(input: &str) -> Query {
+        let mut query = Query::read(input, false);
+        let parted = Query::read(input, true);
+        if parted.words.len() > query.words.len() {
+            query.parted = Some(Box::new(parted));
+        }
+        query
+    }
+
+    fn read(input: &str, parted: bool) -> Query {
         let mut query = Query::default();
         for (piece, quoted) in pieces(input) {
             if quoted && !piece.contains(':') {
                 query.words.extend(Word::new(&piece, Where::NameOrPath));
             } else {
-                query.piece(&piece);
+                query.piece(&piece, parted);
             }
         }
         query
     }
 
-    fn piece(&mut self, piece: &str) {
+    fn piece(&mut self, piece: &str, parted: bool) {
         if let Some(without) = piece.strip_prefix('!') {
             self.without.extend(Word::new(without, Where::NameOrPath));
             return;
@@ -146,7 +168,12 @@ impl Query {
         // A path: its last part is looked for in the name, those before it in the folders above.
         let mut parts = piece.rsplit(['/', '\\']);
         if let Some(last) = parts.next() {
-            self.words.extend(Word::new(last, Where::NameOrPath));
+            let (name, extension) = last.split_at(match parted {
+                true => extension_typed(last).unwrap_or(last.len()),
+                false => last.len(),
+            });
+            self.words.extend(Word::new(name, Where::NameOrPath));
+            self.words.extend(Word::new(extension, Where::NameOrPath));
         }
         for part in parts.filter(|part| *part != "~") {
             self.words.extend(Word::new(part, Where::Path));
@@ -280,6 +307,32 @@ mod tests {
         assert!(!query.admits(b"tax.txt"));
         assert!(!query.admits(b"tax draft.pdf"));
         assert!(Query::new("image:cat").admits(b"cat.jpeg"));
+    }
+
+    #[test]
+    fn a_name_typed_with_its_extension_is_also_taken_apart() {
+        let parted = |typed| {
+            Some(words(
+                Query::new(typed).parted.as_deref()?,
+                Where::NameOrPath,
+            ))
+        };
+        assert_eq!(parted("ray.png"), Some(vec!["ray".into(), ".png".into()]));
+        assert_eq!(
+            parted("tax ray.7z"),
+            Some(vec!["tax".into(), "ray".into(), ".7z".into()])
+        );
+        for whole in [
+            "ray",
+            ".png",
+            "ray.",
+            "v1.2",
+            "*.png",
+            "\"ray.png\"",
+            "St. Anton",
+        ] {
+            assert_eq!(parted(whole), None, "{whole}");
+        }
     }
 
     #[test]

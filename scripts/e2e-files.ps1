@@ -82,7 +82,7 @@ function Search([string]$text) {
 $data = Join-Path ([IO.Path]::GetTempPath()) "breve-files-$PID"
 $files = Join-Path $On "breve-files-$PID-searched"
 $places = "$data\file-search.json"
-foreach ($folder in "$files\Pictures\Lisbon", "$files\Projects\harbour\src", "$files\Documents") {
+foreach ($folder in $data, "$files\Pictures\Lisbon", "$files\Projects\harbour\src", "$files\Documents") {
     New-Item -ItemType Directory -Force $folder | Out-Null
 }
 $picture = New-Object System.Drawing.Bitmap 1200, 800
@@ -121,6 +121,8 @@ try {
     Search 'invoice'
     Check 'every invoice is found' { (Found) -eq 40 }
     Shot 'many'
+    Search 'lisbon.jpg'
+    Check 'a word and an extension are enough' { (Found) -eq 1 }
     Search 'sunsett'
     Check 'a typo is forgiven' { (Found) -eq 1 }
 

@@ -57,6 +57,29 @@ fn names_starting_with_the_query_come_before_those_with_it_inside() {
 }
 
 #[test]
+fn a_name_and_its_extension_may_have_more_between_them() {
+    let names = [
+        "x-ray photo.png",
+        "x-ray photo.png.bak",
+        "ray notes.txt",
+        "ray.png",
+        "gray.png",
+    ];
+    let index = index(&[("scans", &names)]);
+    assert_eq!(
+        found(&index, "ray.png"),
+        [
+            "scans/ray.png",
+            "scans/x-ray photo.png",
+            "scans/x-ray photo.png.bak",
+            "scans/gray.png"
+        ]
+    );
+    assert_eq!(found(&index, "rya.png")[0], "scans/ray.png");
+    assert_eq!(found(&index, "ray.txt"), ["scans/ray notes.txt"]);
+}
+
+#[test]
 fn words_are_found_in_the_name_or_in_the_folders_above() {
     let index = index(&[
         ("Work/Acme", &["invoice 7.pdf", "logo.png"]),
@@ -250,7 +273,7 @@ fn slowly(index: &Index, query: &Query, limit: usize) -> Vec<u32> {
 
 fn costs(index: &Index, query: &Query, limit: usize) -> Vec<u32> {
     let base = index.base();
-    let found = Search::new(index, query).run(limit).into_sorted();
+    let found = Search::new(index, query).run(limit, true).into_sorted();
     assert!(found.iter().all(|&(_, entry)| {
         (entry as usize) >= base.entries() || !index.is_gone(entry as usize)
     }));

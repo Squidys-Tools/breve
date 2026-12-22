@@ -15,6 +15,8 @@ const NAME_START_PART: u32 = 25;
 /// A word inside the name starts with it.
 pub const WORD_START: u32 = 35;
 const WORD_START_PART: u32 = 45;
+/// `.png` before the end of the name: in `photo.png.bak`, or not all typed yet.
+const NOT_LAST: u32 = 85;
 /// The word is in the path rather than in the name.
 pub const IN_PATH: u32 = 60;
 pub const INSIDE: u32 = 110;
@@ -52,6 +54,9 @@ fn cost_of(finder: &Finder, text: &[u8], starts: impl Fn(usize) -> bool) -> Opti
             } else {
                 NAME_START_PART
             });
+        }
+        if text[at] == b'.' && end != text.len() {
+            return Some(NOT_LAST);
         }
         // What was typed may itself start with punctuation: `.pdf`, `_final`.
         if starts(at) || !is_letter(text[at]) {

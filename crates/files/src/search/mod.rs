@@ -51,11 +51,22 @@ impl Index {
         if query.is_empty() || limit == 0 {
             return Vec::new();
         }
-        let best = Search::new(self, query).run(limit);
-        best.into_sorted()
-            .into_iter()
-            .map(|(_, entry)| entry)
-            .collect()
+        let run = |query, forgiving| Search::new(self, query).run(limit, forgiving).into_sorted();
+        let mut all = run(query, query.parted.is_none());
+        if let Some(parted) = &query.parted {
+            all.extend(run(parted, true));
+            all.sort_unstable();
+            if all.len() < ENOUGH.min(limit) {
+                all.extend(run(query, true));
+            }
+        }
+        let mut found = Vec::with_capacity(all.len());
+        for (_, entry) in all {
+            if found.len() < limit && !found.contains(&entry) {
+                found.push(entry);
+            }
+        }
+        found
     }
 }
 
@@ -99,7 +110,8 @@ impl<'a> Search<'a> {
         }
     }
 
-    fn run(mut self, limit: usize) -> Best {
+    /// With `forgiving`, names spelt like the words too when few have them.
+    fn run(mut self, limit: usize, forgiving: bool) -> Best {
         let mut best = Best::new(limit);
         if self.words.len() < 2 {
             self.added(&mut best, Self::exactly);
@@ -107,7 +119,7 @@ impl<'a> Search<'a> {
         } else {
             self = self.several_words(&mut best);
         }
-        if best.len() < ENOUGH.min(limit) && !self.words.is_empty() {
+        if forgiving && best.len() < ENOUGH.min(limit) && !self.words.is_empty() {
             self.added(&mut best, Self::loosely);
             self.loose_names(&mut best);
         }
