@@ -103,6 +103,7 @@ impl Command {
             ["add-headset"] => Command::Tray(TrayEvent::AddHeadset),
             ["quit"] => Command::Tray(TrayEvent::Quit),
             ["check-updates"] => Command::Tray(TrayEvent::CheckUpdates),
+            ["update"] => Command::Tray(TrayEvent::Update),
             ["lock"] => Command::Tray(TrayEvent::Lock),
             ["launcher"] => Command::Launcher,
             ["emoji"] => Command::Emoji,

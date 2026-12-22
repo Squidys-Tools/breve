@@ -41,13 +41,14 @@ It calls `build.yml`, so a nightly passes the same gates as every PR. The tag is
 `v<next patch>-nightly.<UTC date>.<run number>`, as T3 Code's nightlies are. The release carries
 `breve-setup.exe`, which people download; `breve-portable.exe`, the bare app, which a nightly downloads and puts in
 place of its own `breve.exe` (so *Start with Windows* keeps pointing at it); `breve-linux-x86_64`, the bare app on Linux,
-which updates itself the same way; the Linux packages; and their `SHA256SUMS`. A
+which updates itself the same way; the Linux packages, which an installed one downloads its own format of; and their `SHA256SUMS`. A
 nightly is never marked latest, so a stable release later takes `releases/latest` without a change here.
 
 `scripts/package-linux.sh` makes the packages. [nfpm](https://nfpm.goreleaser.com) writes the `.deb`, `.rpm` and Arch
 package from `packaging/linux/nfpm.yaml`, and the AppImage is AppImage's own runtime, a pinned release, with a
-squashfs image after it. They are unsigned, and there is no apt or dnf repository, so a package manager never
-finds a newer one by itself. A new library in `ldd breve`, or one loaded by name, has to be added to all three
+squashfs image after it. They are unsigned, and there is no apt or dnf repository, so only pacman
+finds a newer one by itself. Its repository is the release tagged `pacman`, which each nightly's `pacman` job gives the new
+package and database: pacman reads both from one fixed address, and takes no package from another release's. A new library in `ldd breve`, or one loaded by name, has to be added to all three
 lists of dependencies in `nfpm.yaml`.
 
 A nightly's build uses the `dist` profile instead of release: whole-program LTO and no symbols make it about half

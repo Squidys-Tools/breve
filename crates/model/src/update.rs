@@ -11,17 +11,90 @@ pub const EXE: &str = "breve.exe";
 pub const PORTABLE: &str = "breve-portable.exe";
 /// The Linux binary a nightly carries beside it.
 pub const LINUX: &str = "breve-linux-x86_64";
-/// The packages made of it (`scripts/package-linux.sh`), of which breve updates only the first.
+/// The packages made of it (`scripts/package-linux.sh`).
 pub const APPIMAGE: &str = "breve-linux-x86_64.AppImage";
 pub const DEB: &str = "breve-linux-x86_64.deb";
+pub const RPM: &str = "breve-linux-x86_64.rpm";
+pub const ARCH: &str = "breve-linux-x86_64.pkg.tar.zst";
 pub const SUMS: &str = "SHA256SUMS";
 
-/// Where a check for updates the user asked for stands, while it has no update to offer.
+/// How a breve gets a newer one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Way {
+    /// By swapping its own file for this one of the release's.
+    Swap(&'static str),
+    /// By having the package manager that installed it install the release's package over it.
+    Package(Package),
+    /// By hand, from the release's page: nothing here can install it.
+    Page,
+}
+
+/// The package formats a release carries.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Package {
+    Deb,
+    Rpm,
+    Arch,
+}
+
+impl Way {
+    /// Whether breve installs the update itself, rather than send the user to its page.
+    pub fn installs(self) -> bool {
+        match self {
+            Way::Swap(_) | Way::Package(_) => true,
+            Way::Page => false,
+        }
+    }
+
+    /// The release's file to download, if breve is to install it.
+    pub fn asset(self) -> Option<&'static str> {
+        match self {
+            Way::Swap(file) => Some(file),
+            Way::Package(Package::Deb) => Some(DEB),
+            Way::Package(Package::Rpm) => Some(RPM),
+            Way::Package(Package::Arch) => Some(ARCH),
+            Way::Page => None,
+        }
+    }
+
+    /// The folder downloads wait in. An AppImage, a bare binary and a package can't take each
+    /// other's place, so each has its own.
+    pub fn folder(self) -> &'static str {
+        match self {
+            Way::Swap(APPIMAGE) => "update-appimage",
+            Way::Swap(_) | Way::Page => "update",
+            Way::Package(_) => "update-package",
+        }
+    }
+
+    /// What a downloaded copy's name ends in. apt and dnf tell a file from a package's name by it.
+    fn extension(self) -> &'static str {
+        match self {
+            Way::Swap(_) | Way::Page => ".exe",
+            Way::Package(Package::Deb) => ".deb",
+            Way::Package(Package::Rpm) => ".rpm",
+            Way::Package(Package::Arch) => ".pkg.tar.zst",
+        }
+    }
+}
+
+/// Where a check or an install the user asked for stands, while it has no update to offer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Check {
     Checking,
     UpToDate,
     Failed,
+    /// A package manager is installing the update, which can ask for a password and take a while.
+    Installing,
+    InstallFailed,
+}
+
+/// What came of an install that didn't fail.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Installed {
+    Yes,
+    /// The user closed the password prompt.
+    Dismissed,
 }
 
 /// A nightly's version, `0.1.1-nightly.20261121.12`, ordered as nightlies come out.
@@ -51,12 +124,12 @@ impl Nightly {
     }
 
     /// Where a downloaded copy is kept until it is installed.
-    pub fn file_name(self) -> String {
-        format!("breve-{self}.exe")
+    pub fn file_name(self, way: Way) -> String {
+        format!("breve-{self}{}", way.extension())
     }
 
-    pub fn from_file_name(name: &str) -> Option<Self> {
-        Self::parse(name.strip_prefix("breve-")?.strip_suffix(".exe")?)
+    pub fn from_file_name(name: &str, way: Way) -> Option<Self> {
+        Self::parse(name.strip_prefix("breve-")?.strip_suffix(way.extension())?)
     }
 
     /// Short enough for the HUD: `0.1.1 #12`.
@@ -173,10 +246,23 @@ mod tests {
     #[test]
     fn a_nightly_round_trips_through_its_file_name() {
         let version = nightly("0.1.1-nightly.20261121.12");
-        assert_eq!(version.file_name(), "breve-0.1.1-nightly.20261121.12.exe");
-        assert_eq!(Nightly::from_file_name(&version.file_name()), Some(version));
+        let exe = Way::Swap(PORTABLE);
+        for (way, name) in [
+            (exe, "breve-0.1.1-nightly.20261121.12.exe"),
+            (
+                Way::Package(Package::Deb),
+                "breve-0.1.1-nightly.20261121.12.deb",
+            ),
+            (
+                Way::Package(Package::Arch),
+                "breve-0.1.1-nightly.20261121.12.pkg.tar.zst",
+            ),
+        ] {
+            assert_eq!(version.file_name(way), name);
+            assert_eq!(Nightly::from_file_name(name, way), Some(version));
+        }
         assert_eq!(
-            Nightly::from_file_name("breve-0.1.1-nightly.20261121.12.exe.part"),
+            Nightly::from_file_name("breve-0.1.1-nightly.20261121.12.exe.part", exe),
             None
         );
         assert_eq!(version.short(), "0.1.1 #12");

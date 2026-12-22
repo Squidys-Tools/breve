@@ -163,9 +163,9 @@ impl Island {
     /// thread; the wait is so the close isn't cut short by the restart.
     pub(crate) fn restart_into_update(&mut self, cx: &mut Context<Self>) {
         self.fold(cx);
-        cx.spawn(async move |_, cx| {
+        cx.spawn(async move |this, cx| {
             cx.background_executor().timer(UPDATE_CLOSE).await;
-            cx.update(update::restart);
+            this.update(cx, update::restart).ok();
         })
         .detach();
     }
