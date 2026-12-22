@@ -113,27 +113,37 @@ fn text(picture: Grey, breaks: bool) -> Found {
 mod tests {
     use super::*;
 
-    /// Read by the system's own reader, so on a machine without one it is skipped, unless
-    /// `BREVE_LIVE_TESTS` is set (CI).
-    #[test]
-    fn code_on_a_dark_ground_is_read_as_it_stands() {
-        let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/kits/copy_text/sample.png");
+    /// What the system's own reader makes of a sample, so on a machine without one it is skipped,
+    /// unless `BREVE_LIVE_TESTS` is set (CI).
+    fn assert_read(sample: &str, expected: &str) {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/kits/copy_text");
         let found = os::with_mta(|| {
             os::ocr::check()?;
-            pictures(&[sample], true)
+            pictures(&[folder.join(sample)], true)
         });
         match found {
-            Ok(text) => assert_eq!(
-                text.as_deref(),
-                Some(
-                    "fn total(items) {\n    let mut sum = 0;\n    for item in items {\n        \
-                     sum = sum + item;\n    }\n    return sum;\n}"
-                )
-            ),
+            Ok(text) => assert_eq!(text.as_deref(), Some(expected)),
             Err(why) => {
                 assert!(std::env::var_os("BREVE_LIVE_TESTS").is_none(), "{why}");
                 eprintln!("skipped: {why}");
             }
         }
+    }
+
+    #[test]
+    fn code_on_a_dark_ground_is_read_as_it_stands() {
+        assert_read(
+            "code.png",
+            "fn total(items) {\n    let mut sum = 0;\n    for item in items {\n        \
+             sum = sum + item;\n    }\n    return sum;\n}",
+        );
+    }
+
+    #[test]
+    fn a_tables_cells_are_parted_and_its_lone_digits_kept() {
+        assert_read(
+            "table.png",
+            "Item\tHours\tPrice\nDesign review\t4\t$320\nIcon set\t11\t$880\nHandover\t2\t$160",
+        );
     }
 }
