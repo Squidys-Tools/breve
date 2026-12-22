@@ -1,6 +1,6 @@
 # The .deb, .rpm and Arch package, made by scripts/package-linux.sh, which sets the variables.
 # The libraries breve loads by name (Wayland, Vulkan) are listed by hand: no linker knows them.
-name: breve
+name: ${NAME}
 arch: amd64
 version: ${VERSION}
 version_schema: none
@@ -41,7 +41,7 @@ contents:
       mode: 0644
     packager: rpm
   - src: LICENSE
-    dst: /usr/share/licenses/breve/LICENSE
+    dst: /usr/share/licenses/breve-bin/LICENSE
     file_info:
       mode: 0644
     packager: archlinux
@@ -84,6 +84,10 @@ overrides:
       - tesseract
       - xdg-utils
   archlinux:
+    provides:
+      - breve=${VERSION}
+    conflicts:
+      - breve
     depends:
       - glibc>=${GLIBC}
       - gcc-libs

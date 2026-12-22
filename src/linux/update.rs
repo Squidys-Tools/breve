@@ -38,7 +38,7 @@ pub fn way() -> Way {
 }
 
 /// The format breve was installed from, by which package manager's records under `root` name it. A
-/// package under another name (someone's `breve-bin`) isn't ours to replace, nor is one layered onto
+/// package under another name (someone's `breve-git`) isn't ours to replace, nor is one layered onto
 /// an image-based system, whose `/usr` no package manager writes to.
 fn package(root: &Path) -> Option<Package> {
     if root.join("run/ostree-booted").exists() {
@@ -47,11 +47,14 @@ fn package(root: &Path) -> Option<Package> {
     if root.join("var/lib/dpkg/info/breve.list").exists() {
         return Some(Package::Deb);
     }
-    // pacman keeps a folder per package, `<name>-<version>-<release>`.
+    // pacman keeps a folder per package, `<name>-<version>-<release>`. Ours is `breve-bin`, from the
+    // release's page or from the AUR.
     let pacman = fs::read_dir(root.join("var/lib/pacman/local"));
     let ours = pacman.into_iter().flatten().flatten().any(|entry| {
         let name = entry.file_name();
-        let version = name.to_str().and_then(|name| name.strip_prefix("breve-"));
+        let version = name
+            .to_str()
+            .and_then(|name| name.strip_prefix("breve-bin-"));
         version.is_some_and(|version| version.starts_with(|first: char| first.is_ascii_digit()))
     });
     if ours {
@@ -172,9 +175,9 @@ mod tests {
             found("deb", "var/lib/dpkg/info/breve.list"),
             Some(Package::Deb)
         );
-        let arch = "var/lib/pacman/local/breve-0.1.1nightly.20261222.59-1/desc";
+        let arch = "var/lib/pacman/local/breve-bin-0.1.1nightly.20261222.59-1/desc";
         assert_eq!(found("arch", arch), Some(Package::Arch));
-        let another = "var/lib/pacman/local/breve-bin-0.1.1-1/desc";
+        let another = "var/lib/pacman/local/breve-git-0.1.1-1/desc";
         assert_eq!(found("another", another), None);
         let image = Root::new("image").with("run/ostree-booted");
         let image = image.with("var/lib/dpkg/info/breve.list");
