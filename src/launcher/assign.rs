@@ -55,9 +55,16 @@ impl Drop for Recording {
     }
 }
 
-/// What the recording heard, if the launcher is what records; false if it isn't.
+/// What the recording heard, if the launcher is what records; false if it isn't. It acts on it once
+/// the update this is called from is over: registering a shortcut reads the island.
 pub(crate) fn heard(heard: Heard, cx: &mut App) -> bool {
-    palette::with_open(cx, |palette, cx| palette.on_heard(heard, cx)).unwrap_or(false)
+    let ours = palette::with_open(cx, |palette, _| palette.recording().is_some()) == Some(true);
+    if ours {
+        cx.defer(move |cx| {
+            palette::with_open(cx, |palette, cx| palette.on_heard(heard, cx));
+        });
+    }
+    ours
 }
 
 impl Palette {
@@ -178,9 +185,9 @@ impl Palette {
         cx.notify();
     }
 
-    fn on_heard(&mut self, heard: Heard, cx: &mut Context<Self>) -> bool {
+    fn on_heard(&mut self, heard: Heard, cx: &mut Context<Self>) {
         let Some(recording) = self.recording() else {
-            return false;
+            return;
         };
         if heard.recorded.is_some() {
             recording.listening = false;
@@ -191,7 +198,6 @@ impl Palette {
             (None, Some(refused)) => self.refuse(refused, cx),
             (None, None) => {}
         }
-        true
     }
 
     fn recording(&mut self) -> Option<&mut Recording> {
