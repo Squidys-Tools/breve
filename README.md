@@ -23,6 +23,8 @@ this one.
   on screen, in liquid glass.
 - **[Clipboard history.](./docs/user/clipboard-history.md)** Ctrl+Alt+V opens everything you copied: text,
   links, colours, code, images and files. Search, pin, paste.
+- **[A launcher.](./docs/user/launcher.md)** Alt+Space opens apps, commands and files. File search answers before the
+  next keystroke over millions of files, forgives typos and shows what is in each file.
 - **[Snippets.](./docs/user/snippets.md)** Text you type often, swapped in wherever you type its keyword, with dates,
   the clipboard and blanks to fill in. Takes Raycast's export.
 - **[HUDs.](./docs/user/huds.md)** Volume, brightness and battery changes drop the notch down instead of

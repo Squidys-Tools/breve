@@ -691,6 +691,7 @@ name = "breve"
 version = "0.1.0"
 dependencies = [
  "async-channel",
+ "breve-files",
  "breve-glass",
  "breve-model",
  "cosmic-text",
@@ -746,6 +747,20 @@ dependencies = [
  "breve-model",
  "image",
  "serde_json",
+]
+
+[[package]]
+name = "breve-files"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "hashbrown 0.17.1",
+ "libc",
+ "memchr",
+ "memmap2",
+ "rayon",
+ "unicode-normalization",
+ "windows 0.62.2",
 ]
 
 [[package]]

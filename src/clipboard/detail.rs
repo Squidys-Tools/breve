@@ -32,8 +32,8 @@ const SITE_ICON: f32 = 60.0;
 /// Droppy's card, a shade above the glass.
 const CARD: u32 = 0x1c1c1e;
 const FACT: u32 = 0xffffff14;
-const CODE_INK: u32 = 0xd6deeb;
-const MONO: &str = "Consolas";
+pub(crate) const CODE_INK: u32 = 0xd6deeb;
+pub(crate) const MONO: &str = "Consolas";
 /// Whole lines that fit the card, so none is cut through.
 const TEXT_FACE: Face = Face {
     family: None,
@@ -298,7 +298,7 @@ fn file_name(path: &Path) -> Div {
 }
 
 /// Code, coloured by [`highlight`].
-fn code(text: String) -> StyledText {
+pub(crate) fn code(text: String) -> StyledText {
     let spans = highlight(&text);
     let style = |token| {
         let (colour, italic) = match token {

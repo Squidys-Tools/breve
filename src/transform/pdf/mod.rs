@@ -21,7 +21,7 @@ use model::image_geometry::Rotation;
 use model::pdf::{LADDER, PageSize, PdfCompress};
 
 use combine::Builder;
-pub use render::{PDFIUM, ensure_renderer, fetch, first_page, to_images};
+pub use render::{PDFIUM, ensure_renderer, fetch, first_page, has_renderer, to_images};
 
 /// What Compress PDF wrote.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

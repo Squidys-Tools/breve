@@ -6,6 +6,6 @@ use crate::config;
 
 /// The launcher's folder, `breve\launcher` in the user's data folder unless `BREVE_LAUNCHER` says
 /// otherwise. A run with `BREVE_STATE` set is scripted and has none, as with clipboard history.
-pub(super) fn folder() -> Option<PathBuf> {
+pub(crate) fn folder() -> Option<PathBuf> {
     config::get().launcher.clone()
 }

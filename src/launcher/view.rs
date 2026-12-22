@@ -18,7 +18,7 @@ use crate::clipboard::view::{DIM, TEXT};
 use crate::icons::{Icon, icon};
 use crate::log;
 use model::launcher::actions::{Action, primary};
-use model::launcher::list::section_label;
+use model::launcher::list::{Section, section_label};
 use model::launcher::{Entry, Kind};
 
 /// The launcher's body, and its bands, in logical pixels; the notch's ears are beside it.
@@ -119,15 +119,20 @@ impl Palette {
         ));
     }
 
-    /// The search field and what is under it: the list, or the emoji page.
+    /// The search field and what is under it: the list, or a page in its place.
     fn page(&mut self, cx: &mut Context<Self>) -> [AnyElement; 2] {
         match self.page {
             Page::List => {}
             Page::Emoji(_) => return self.emoji_page(cx),
             Page::History(_) => return self.history_page(cx),
             Page::Snippets(_) => return self.snippets_page(cx),
+            Page::Files(_) => return self.files_page(cx),
         }
-        let search = search_bar(&self.query, "Search for apps and commands\u{2026}", None);
+        let search = search_bar(
+            &self.query,
+            "Search for apps, commands and files\u{2026}",
+            None,
+        );
         [search.into_any_element(), self.body(cx)]
     }
 }
@@ -181,6 +186,7 @@ impl Palette {
                 .justify_center()
                 .child(icon(commands::icon(&entry.id), 17.0, rgba(DIM)))
                 .into_any_element(),
+            Kind::File => div().into_any_element(),
             Kind::App => {
                 let size = (ICON * self.scale).round().max(1.0) as u32;
                 match self.icons.get(&entry.id, size) {
@@ -202,6 +208,9 @@ impl Palette {
     fn row(&self, at: usize, cx: &mut Context<Self>) -> AnyElement {
         if self.is_answer(at) {
             return self.answer_card(at, cx);
+        }
+        if self.file_at(at).is_some() {
+            return self.file_row(at, cx);
         }
         let Some(entry) = self.entry(at) else {
             return div().into_any_element();
@@ -270,7 +279,7 @@ impl Palette {
         row.into_any_element()
     }
 
-    fn header(section: model::launcher::list::Section) -> AnyElement {
+    fn header(section: Section) -> AnyElement {
         div()
             .h_full()
             .flex()
@@ -280,7 +289,12 @@ impl Palette {
             .text_size(px(12.0))
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(rgba(SECTION))
+            .justify_between()
+            .pr(px(14.0))
             .child(section_label(section))
+            .when(section == Section::Files, |header| {
+                header.child(keycap("Tab"))
+            })
             .into_any_element()
     }
 
@@ -372,7 +386,7 @@ impl Palette {
             None if answer => Action::CopyAnswer.label(&[]).to_owned().into(),
             Some(entry) => match entry.kind {
                 Kind::Page => SharedString::from(format!("Open {}", entry.name)),
-                Kind::App | Kind::Command => {
+                Kind::App | Kind::Command | Kind::File => {
                     primary(entry.kind).label(&entry.quick).to_owned().into()
                 }
             },

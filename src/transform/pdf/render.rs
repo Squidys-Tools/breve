@@ -88,6 +88,11 @@ pub fn fetch(progress: &dyn Fn(f32), cancel: &AtomicBool) -> io::Result<()> {
     PDFIUM.get_with(&keep, progress, cancel).map(drop)
 }
 
+/// Whether [`first_page`] can draw.
+pub fn has_renderer() -> bool {
+    PDFIUM.program().is_ok_and(|program| program.is_file())
+}
+
 /// Gets pdfium for page pictures unless it is here. Blocking, so a worker thread asks; a failure
 /// only leaves the PDF with its icon.
 pub fn ensure_renderer() {
@@ -105,6 +110,7 @@ pub fn first_page(path: &Path, side: i32) -> Option<image::RgbaImage> {
     let (w, h) = fit_square((page.width().value, page.height().value), side);
     let config = PdfRenderConfig::new()
         .set_target_size(w, h)
+        .set_reverse_byte_order(false)
         .render_form_data(true);
     let bitmap = page.render_with_config(&config).ok()?;
     image::RgbaImage::from_raw(

@@ -18,6 +18,7 @@ pub mod emoji;
 pub mod escape;
 pub mod explorer;
 pub mod file_menus;
+mod filetype;
 pub mod folder;
 pub mod grab;
 mod hold;
@@ -97,6 +98,11 @@ impl Default for HWND {
 /// No apartments to enter on Linux: `f` runs as it is.
 pub fn with_mta<T>(f: impl FnOnce() -> T) -> T {
     f()
+}
+
+/// Whether reading the file reads a disk of this machine, rather than fetching it from a cloud.
+pub fn is_here(_facts: &std::fs::Metadata) -> bool {
+    true
 }
 
 /// Where an app keeps its data for this user, `$XDG_DATA_HOME` or `~/.local/share`, read

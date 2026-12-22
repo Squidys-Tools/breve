@@ -34,6 +34,7 @@ fn kind_rank(kind: Kind) -> u8 {
         Kind::App => 0,
         Kind::Command => 1,
         Kind::Page => 2,
+        Kind::File => 3,
     }
 }
 

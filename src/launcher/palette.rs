@@ -17,6 +17,7 @@ use super::actions::Panel;
 use super::assign::Assign;
 use super::calc::Calc;
 use super::emoji::Picker;
+use super::files::{FileRow, Finder, Looks};
 use super::history::Shelf;
 use super::icons::Icons;
 use super::snippets::Drawer;
@@ -49,6 +50,7 @@ pub(super) enum Page {
     Emoji(Box<Picker>),
     History(Box<Shelf>),
     Snippets(Box<Drawer>),
+    Files(Box<Finder>),
 }
 
 /// A section header or a row in the flattened list, with rows counted in `rows`.
@@ -81,6 +83,9 @@ pub(crate) struct Palette {
     hwnd: Option<HWND>,
     pub(super) scale: f32,
     pub(super) icons: Icons,
+    /// The files found for the query, listed under the entries.
+    pub(super) files: Vec<FileRow>,
+    pub(super) looks: Looks,
     /// The actions panel, over the list, while it is open.
     pub(super) panel: Option<Panel>,
     /// The card giving an entry an alias or a shortcut, in the panel's place, while it is open.
@@ -166,6 +171,8 @@ pub(crate) fn toggle_page(cx: &mut App, previous: usize, emoji: bool) {
                 hwnd,
                 scale,
                 icons: Icons::default(),
+                files: Vec::new(),
+                looks: Looks::default(),
                 panel: None,
                 assign: None,
                 bindings: Bindings::default(),
@@ -231,6 +238,8 @@ pub(crate) enum Turn {
     History,
     /// The snippets, with a line on what was just done to them.
     Snippets(Option<String>),
+    /// The files, searched for this.
+    Files(String),
     /// A new snippet's form.
     NewSnippet,
     /// What this snippet asks for, its keyword typed with that delimiter.
@@ -274,7 +283,9 @@ pub(crate) fn show_emoji(cx: &mut App, previous: usize) {
             .update(cx, |palette, _, cx| match palette.page {
                 Page::List => palette.show_emoji(true, cx),
                 Page::Emoji(_) => {}
-                Page::History(_) | Page::Snippets(_) => palette.show_emoji(true, cx),
+                Page::History(_) | Page::Snippets(_) | Page::Files(_) => {
+                    palette.show_emoji(true, cx);
+                }
             })
             .is_ok()
     });
@@ -299,8 +310,12 @@ impl Palette {
         match (&self.page, emoji) {
             (Page::Emoji(_), true) | (Page::List, false) => return self.fold(cx, true),
             (Page::List, true) => self.show_emoji(true, cx),
-            (Page::Emoji(_) | Page::History(_) | Page::Snippets(_), false) => self.leave_page(cx),
-            (Page::History(_) | Page::Snippets(_), true) => self.show_emoji(true, cx),
+            (Page::Emoji(_) | Page::History(_) | Page::Snippets(_) | Page::Files(_), false) => {
+                self.leave_page(cx)
+            }
+            (Page::History(_) | Page::Snippets(_) | Page::Files(_), true) => {
+                self.show_emoji(true, cx);
+            }
         }
         true
     }
@@ -309,6 +324,7 @@ impl Palette {
         match turn {
             Turn::History => self.show_history(cx),
             Turn::Snippets(note) => self.show_snippets(note, cx),
+            Turn::Files(query) => self.show_files(query, None, cx),
             Turn::NewSnippet => self.new_snippet(cx),
             Turn::Ask(id, delimiter) => self.ask(id, delimiter, false, cx),
         }
@@ -361,7 +377,7 @@ impl Palette {
         let page = match &mut self.page {
             Page::List => false,
             Page::Emoji(picker) => picker.step(dt),
-            Page::History(_) | Page::Snippets(_) => false,
+            Page::History(_) | Page::Snippets(_) | Page::Files(_) => false,
         };
         let moving = [&mut self.height, &mut self.cursor]
             .map(|spring| spring.step(dt))

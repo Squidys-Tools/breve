@@ -7,6 +7,12 @@ use super::{Entry, Kind};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
     OpenApplication,
+    OpenFile,
+    /// Turn to the page of files, on this one.
+    PreviewFile,
+    /// Never read the folder the file is in again.
+    LeaveFolderOut,
+    CopyFile,
     RunCommand,
     OpenPage,
     /// The app's quick action at this place in its entry's `quick`.
@@ -37,6 +43,10 @@ impl Action {
         match self {
             Action::Quick(at) => quick.get(at).map_or("", String::as_str),
             Action::OpenApplication => "Open Application",
+            Action::OpenFile => "Open",
+            Action::PreviewFile => "Preview",
+            Action::LeaveFolderOut => "Leave Its Folder out of Search",
+            Action::CopyFile => "Copy File",
             Action::RunCommand => "Run Command",
             Action::OpenPage => "Open",
             Action::RunAsAdministrator => "Run as Administrator",
@@ -61,9 +71,16 @@ impl Action {
     /// The keys that do it from the list, as the panel shows them; empty where it has none.
     pub fn keys(self) -> &'static [&'static str] {
         match self {
-            Action::OpenApplication | Action::RunCommand | Action::OpenPage => &["\u{21b5}"],
+            Action::OpenApplication | Action::OpenFile | Action::RunCommand | Action::OpenPage => {
+                &["\u{21b5}"]
+            }
+            Action::PreviewFile => &["Tab"],
+            Action::LeaveFolderOut => &[],
+            Action::CopyFile => &["Ctrl", "C"],
             Action::RunAsAdministrator => &["Ctrl", "\u{21b5}"],
-            Action::OpenFileLocation | Action::CopyPath | Action::Quick(_) => &[],
+            Action::OpenFileLocation => &["Ctrl", "O"],
+            Action::CopyPath => &["Ctrl", "Shift", "C"],
+            Action::Quick(_) => &[],
             Action::AddFavorite | Action::RemoveFavorite => &["Ctrl", "Shift", "F"],
             Action::MoveUpFavorite => &["Ctrl", "Shift", "\u{2191}"],
             Action::MoveDownFavorite => &["Ctrl", "Shift", "\u{2193}"],
@@ -84,12 +101,15 @@ pub fn primary(kind: Kind) -> Action {
         Kind::App => Action::OpenApplication,
         Kind::Command => Action::RunCommand,
         Kind::Page => Action::OpenPage,
+        Kind::File => Action::OpenFile,
     }
 }
 
 /// What decides an entry's actions beside the entry itself.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Facts {
+    /// A file already on the page that shows what is in it.
+    pub is_previewed: bool,
     pub favorite: bool,
     /// At either end of the favorites, so it can't move that way.
     pub first_favorite: bool,
@@ -113,8 +133,22 @@ pub enum Shortcut {
     Own,
 }
 
+/// A file is found again by its name, so it takes no place among the favorites and has no alias.
+const FILE: [Action; 6] = [
+    Action::OpenFile,
+    Action::PreviewFile,
+    Action::OpenFileLocation,
+    Action::CopyFile,
+    Action::CopyPath,
+    Action::LeaveFolderOut,
+];
+
 /// The actions that apply to `entry`.
 pub fn actions(entry: &Entry, facts: Facts) -> Vec<Action> {
+    if entry.kind == Kind::File {
+        let shown = |action: &Action| !(facts.is_previewed && *action == Action::PreviewFile);
+        return FILE.into_iter().filter(shown).collect();
+    }
     let mut actions = vec![primary(entry.kind)];
     if entry.kind == Kind::App {
         actions.extend((0..entry.quick.len()).map(Action::Quick));
@@ -189,6 +223,7 @@ mod tests {
     use std::path::PathBuf;
 
     const ELEVATES: Facts = Facts {
+        is_previewed: false,
         favorite: false,
         first_favorite: false,
         last_favorite: false,
@@ -345,7 +380,7 @@ mod tests {
         assert_eq!(Action::RunAsAdministrator.keys(), ["Ctrl", "\u{21b5}"]);
         assert_eq!(Action::AddFavorite.keys(), ["Ctrl", "Shift", "F"]);
         assert_eq!(Action::MoveUpFavorite.keys(), ["Ctrl", "Shift", "\u{2191}"]);
-        assert!(Action::CopyPath.keys().is_empty());
+        assert_eq!(Action::CopyPath.keys(), &["Ctrl", "Shift", "C"]);
     }
 
     #[test]

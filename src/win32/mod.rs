@@ -73,7 +73,11 @@ pub use window::{
 };
 
 use std::ffi::c_void;
+use std::os::windows::fs::MetadataExt;
 
+use windows::Win32::Storage::FileSystem::{
+    FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS,
+};
 use windows::Win32::System::Com::{
     COINIT, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, COINIT_MULTITHREADED, CoInitializeEx,
     CoUninitialize,
@@ -135,6 +139,13 @@ pub fn with_com<T>(apartment: COINIT, f: impl FnOnce() -> T) -> T {
         unsafe { CoUninitialize() };
     }
     result
+}
+
+/// Whether reading the file reads a disk of this machine: one only in OneDrive's cloud, or
+/// another's, is downloaded whole by the first byte read.
+pub fn is_here(facts: &std::fs::Metadata) -> bool {
+    let away = FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS;
+    facts.file_attributes() & away.0 == 0
 }
 
 /// Where an app keeps its data for this user, `%LOCALAPPDATA%`, read through `var`.

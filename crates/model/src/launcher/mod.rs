@@ -7,11 +7,14 @@ pub mod bindings;
 pub mod cache;
 pub mod desktop;
 pub mod favorites;
+pub mod files;
 pub mod frecency;
 pub mod icon_theme;
 pub mod list;
 pub mod matcher;
+pub mod mime;
 pub mod running;
+pub mod thumbnailer;
 
 use std::path::PathBuf;
 
@@ -26,6 +29,8 @@ pub enum Kind {
     Command,
     /// A page of the launcher's own, such as the emoji picker, which the launcher turns to.
     Page,
+    /// A file or folder that file search found, opened as a double-click would.
+    File,
 }
 
 impl Kind {
@@ -34,6 +39,7 @@ impl Kind {
         match self {
             Kind::App => "Application",
             Kind::Command | Kind::Page => "Command",
+            Kind::File => "File",
         }
     }
 }
@@ -52,13 +58,13 @@ pub enum Launch {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Entry {
     /// Stable across runs, and the saved name for favorites and frecency: an app's shell parsing
-    /// name (an AppUserModelID or a path), or `breve:<command>` for a command.
+    /// name (an AppUserModelID or a path), `breve:<command>` for a command, or `file:<path>`.
     pub id: String,
     /// What the row shows and the query matches.
     pub name: String,
     pub kind: Kind,
     /// The file a shortcut points at, when there is one: for Run as administrator, Open file
-    /// location and Copy path. None for packaged apps and commands.
+    /// location and Copy path. The file itself, for one. None for packaged apps and commands.
     pub path: Option<PathBuf>,
     /// The names of the app's quick actions (a desktop entry's actions, such as New Private
     /// Window), offered in its actions panel. Empty for the rest.

@@ -42,6 +42,8 @@ pub(crate) enum Command {
     CalculatorHistory,
     /// Open the launcher on the snippets.
     Snippets,
+    /// Open the launcher on the files.
+    Files,
     /// Open the launcher on a new snippet's form.
     NewSnippet,
     /// Ask for a file of snippets to add.
@@ -76,6 +78,7 @@ impl Command {
             | Command::Emoji
             | Command::CalculatorHistory
             | Command::Snippets
+            | Command::Files
             | Command::NewSnippet
             | Command::Clipboard
             | Command::Magnify
@@ -117,6 +120,7 @@ impl Command {
             ["emoji"] => Command::Emoji,
             ["calculator-history"] => Command::CalculatorHistory,
             ["snippets"] => Command::Snippets,
+            ["files"] => Command::Files,
             ["new-snippet"] => Command::NewSnippet,
             ["import-snippets"] => Command::ImportSnippets,
             ["export-snippets"] => Command::ExportSnippets,
@@ -184,6 +188,10 @@ impl Command {
             Command::Snippets => {
                 let previous = os::foreground_window().0 as usize;
                 cx.defer(move |cx| turn_to(cx, previous, Turn::Snippets(None)));
+            }
+            Command::Files => {
+                let previous = os::foreground_window().0 as usize;
+                cx.defer(move |cx| turn_to(cx, previous, Turn::Files(String::new())));
             }
             Command::NewSnippet => {
                 let previous = os::foreground_window().0 as usize;
@@ -300,6 +308,7 @@ mod tests {
             Some(Command::CalculatorHistory)
         );
         assert_eq!(parse("snippets"), Some(Command::Snippets));
+        assert_eq!(parse("files"), Some(Command::Files));
         assert_eq!(parse("new-snippet"), Some(Command::NewSnippet));
         assert_eq!(parse("clipboard"), Some(Command::Clipboard));
         assert_eq!(parse("switcher"), Some(Command::Switcher { back: false }));

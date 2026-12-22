@@ -57,6 +57,7 @@ icons! {
     File => "file",
     Fire => "fire",
     Fog => "fog",
+    Folder => "folder",
     FolderExport => "folder-export",
     Gif => "gif",
     Headphones => "headphones",
