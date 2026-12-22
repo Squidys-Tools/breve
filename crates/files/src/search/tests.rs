@@ -113,6 +113,13 @@ fn what_is_added_and_removed_since_is_searched_too() {
 }
 
 #[test]
+fn a_number_is_not_taken_for_another() {
+    let index = index(&[("photos", &["IMG_0042.jpg", "IMG_0043.jpg", "IMG_1042.jpg"])]);
+    assert_eq!(found(&index, "img0042"), ["photos/IMG_0042.jpg"]);
+    assert_eq!(found(&index, "imgg_0042"), ["photos/IMG_0042.jpg"]);
+}
+
+#[test]
 fn every_name_with_few_enough_typos_is_found() {
     let words = ["receive", "house", "presentation", "blackboard"];
     // Each beside many that share its first letters, so its block is found by its runs alone.

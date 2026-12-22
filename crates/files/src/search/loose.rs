@@ -34,6 +34,9 @@ impl Search<'_> {
         let mut runs = Vec::new();
         for word in &self.words {
             grams::wanted(&word.text[..1], Anchor::WordStart, &mut runs);
+            for number in word.numbers() {
+                grams::wanted(number, Anchor::Anywhere, &mut runs);
+            }
         }
         let blocks = self.base.grams.set(&runs, self.base.names());
         // The few blocks that could have a word with one typo come first: with enough of those

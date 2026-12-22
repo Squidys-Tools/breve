@@ -81,6 +81,15 @@ impl Word {
     }
 }
 
+impl Word {
+    /// The numbers in it that a name must have as they are, however loosely the rest is found: 2023
+    /// is no misspelling of 2024. A short one can be a slip, or a version with its dots left out.
+    pub fn numbers(&self) -> impl Iterator<Item = &[u8]> {
+        const SHORTEST: usize = 3;
+        (self.text.split(|byte| !byte.is_ascii_digit())).filter(|digits| digits.len() >= SHORTEST)
+    }
+}
+
 /// Stands for something else in a glob.
 pub fn is_wild(byte: u8) -> bool {
     byte == b'*' || byte == b'?'

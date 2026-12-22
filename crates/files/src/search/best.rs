@@ -2,14 +2,17 @@
 
 use std::collections::BinaryHeap;
 use std::ops::Range;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use crate::grams::{InSet, Intersection};
 use crate::index::EntryId;
 
 pub(super) struct Best {
     limit: usize,
-    /// What an entry must cost less than, whatever is here.
-    ceiling: u32,
+    /// What an entry must cost less than, whatever is here: shared with the other parts of the
+    /// search, which run at the same time.
+    ceiling: Arc<AtomicU32>,
     /// The worst on top, to be replaced.
     heap: BinaryHeap<(u32, EntryId)>,
     /// Memory for a pass to use again with each name.
@@ -20,7 +23,7 @@ impl Best {
     pub fn new(limit: usize) -> Best {
         Best {
             limit,
-            ceiling: u32::MAX,
+            ceiling: Arc::new(AtomicU32::new(u32::MAX)),
             heap: BinaryHeap::with_capacity(limit + 1),
             scratch: Vec::new(),
         }
@@ -29,7 +32,7 @@ impl Best {
     /// For a part of the search done apart, to be taken in by this.
     pub fn apart(&self) -> Best {
         Best {
-            ceiling: self.bar(),
+            ceiling: self.ceiling.clone(),
             ..Best::new(self.limit)
         }
     }
@@ -37,23 +40,39 @@ impl Best {
     /// For a pass that shouldn't add more than `limit`.
     pub fn fewer(&self, limit: usize) -> Best {
         Best {
-            limit: limit.min(self.limit),
-            ..self.apart()
+            ceiling: Arc::new(AtomicU32::new(self.bar())),
+            ..Best::new(limit.min(self.limit))
+        }
+    }
+
+    /// Tell the other parts what they must beat, or do as well as: which of those that cost the
+    /// same get in mustn't depend on which part was quicker.
+    pub fn tell(&self) {
+        if let Some(&(cost, _)) = self.heap.peek()
+            && self.heap.len() >= self.limit
+        {
+            let ceiling = cost.saturating_add(1);
+            self.ceiling.fetch_min(ceiling, Ordering::Relaxed);
         }
     }
 
     pub fn take_in(&mut self, part: Best) {
-        for (cost, entry) in part.heap {
-            self.offer(cost, entry);
+        for found in part.heap {
+            self.heap.push(found);
+            if self.heap.len() > self.limit {
+                self.heap.pop();
+            }
         }
+        self.tell();
     }
 
     /// The cost an entry must beat to get in.
     #[inline]
     pub fn bar(&self) -> u32 {
+        let ceiling = self.ceiling.load(Ordering::Relaxed);
         match self.heap.peek() {
-            Some(&(cost, _)) if self.heap.len() >= self.limit => cost.min(self.ceiling),
-            _ => self.ceiling,
+            Some(&(cost, _)) if self.heap.len() >= self.limit => cost.min(ceiling),
+            _ => ceiling,
         }
     }
 

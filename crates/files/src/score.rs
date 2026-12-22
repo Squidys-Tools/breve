@@ -1,5 +1,7 @@
 //! How well a word fits a name: a cost on the same scale as `rank`, lower for a better fit.
 
+use memchr::memmem;
+
 use memchr::memmem::Finder;
 
 use crate::fold::extension_at;
@@ -75,9 +77,12 @@ pub fn typos(length: usize) -> u32 {
 }
 
 /// As [`cost`], for a word that isn't in the name as typed: as the initials of its words, with
-/// typos, or with letters skipped. `starts` are the places where the name's words start.
+/// typos, or with letters skipped, but with its numbers right. `starts` are the places where the name's words start.
 pub fn loose_cost(word: &Word, text: &[u8], starts: &[u32]) -> Option<u32> {
     let letters = &word.text;
+    if !(word.numbers()).all(|number| memmem::find(text, number).is_some()) {
+        return None;
+    }
     if letters.len() >= 2 && initials(letters, text, starts) {
         return Some(INITIALS);
     }

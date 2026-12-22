@@ -12,6 +12,11 @@ places.
 - **Blocks of names, and which bytes are in them.** Every run of one to three bytes leads to the blocks of names
   that contain it (`grams.rs`). A folder matching a word marks a run of bits (`cover.rs`), since folders are numbered so
   that everything under one follows it: words in the path cost no walk up the tree.
+- **The ways several words can fit are searched at the same time**, one to a core: all in the name, or some in the path. Done one
+  after the other, each woke the other cores anew, which took as long as the search. They share the cost that must be
+  beaten, and keep what merely equals it, so the same search always gives the same results (`best.rs`).
+- **A number is never a typo.** Three digits or more must be in the name as typed: 2023 is no misspelling of 2024, and it
+  rules out nearly everything before any name is read.
 - **The file is the index.** It is mapped, never parsed, so opening it takes no time and no memory of the process's own:
   the pages are the system's cache, and are given back when something else needs them. A damaged file must give wrong
   names, not a crash, so every read of it is bounds checked and its note says which scope it was built for.

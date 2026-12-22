@@ -68,18 +68,9 @@ impl<'a> Search<'a> {
             // More words than there are bits to tell them apart by add nothing.
             .take(32)
             .collect();
-        let mut covered: Vec<(&Word, Cover)> = match words.len() {
-            0 | 1 => Vec::new(),
-            _ => (words.par_iter())
-                .map(|&word| (word, cover(word)))
-                .collect(),
-        };
-        // The word in the fewest paths first: once it isn't in the name, little is left to look at.
-        covered.sort_by_key(|(_, cover)| cover.entries);
-        let (sorted, covers): (Vec<&Word>, Vec<Cover>) = covered.into_iter().unzip();
         Search {
-            words: if covers.is_empty() { words } else { sorted },
-            covers,
+            words,
+            covers: Vec::new(),
             within: (query.words.iter())
                 .filter(|word| word.place == Where::Path)
                 .map(cover)
@@ -91,10 +82,31 @@ impl<'a> Search<'a> {
         }
     }
 
-    fn run(&self, limit: usize) -> Best {
+    /// The same, knowing which folders have each word in their path.
+    fn covered(&self) -> Search<'a> {
+        let mut covered: Vec<(&Word, Cover)> = (self.words.par_iter())
+            .map(|&word| (word, Cover::new(self.index, &self.base, word)))
+            .collect();
+        // The word in the fewest paths first: once it isn't in the name, little is left to look at.
+        covered.sort_by_key(|(_, cover)| cover.entries);
+        let (words, covers) = covered.into_iter().unzip();
+        Search {
+            words,
+            covers,
+            within: self.within.clone(),
+            without: self.without.clone(),
+            ..*self
+        }
+    }
+
+    fn run(mut self, limit: usize) -> Best {
         let mut best = Best::new(limit);
-        self.added(&mut best, Self::exactly);
-        self.passes(&mut best);
+        if self.words.len() < 2 {
+            self.added(&mut best, Self::exactly);
+            self.passes(&mut best);
+        } else {
+            self = self.several_words(&mut best);
+        }
         if best.len() < ENOUGH.min(limit) && !self.words.is_empty() {
             self.added(&mut best, Self::loosely);
             self.loose_names(&mut best);
@@ -288,6 +300,7 @@ impl<'a> Search<'a> {
                         return;
                     }
                     each(best, block);
+                    best.tell();
                 }
             };
             if stretch.len() <= PART {

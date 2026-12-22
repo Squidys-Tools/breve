@@ -20,6 +20,14 @@ struct Pass {
     to: u32,
 }
 
+/// How several words, not all in the name, are looked for.
+enum Way {
+    /// The word with this place is the first that is in the name.
+    FirstInName(usize),
+    /// In these folders, whose paths have the words with a bit here.
+    InFolders(Cover, u32),
+}
+
 const PASSES: [Pass; 3] = [
     Pass {
         anchor: Anchor::NameStart,
@@ -40,18 +48,45 @@ const PASSES: [Pass; 3] = [
 
 impl Search<'_> {
     pub(super) fn passes(&self, best: &mut Best) {
-        if let Some(within) = self.within.iter().min_by_key(|cover| cover.entries)
-            && within.entries <= FEW
-        {
-            self.in_folders(best, within, 0);
+        if let Some(folders) = self.few_folders() {
+            self.in_folders(best, folders, 0);
         } else if let [word] = self.words[..] {
             self.one_word(best, word);
-        } else if self.words.is_empty() {
-            self.no_words(best);
         } else {
-            self.all_in_name(best);
-            self.some_in_path(best);
+            self.no_words(best);
         }
+    }
+
+    /// Several words. The ways they can fit are looked at together, one to a core: each takes long
+    /// enough, and the best of any is soon what the others must beat. The search is given back
+    /// knowing the folders that have each word in their path.
+    pub(super) fn several_words(self, best: &mut Best) -> Self {
+        let (mut in_name, mut in_path) = (best.apart(), best.apart());
+        let ((), covered) = rayon::join(
+            || {
+                if self.few_folders().is_none() {
+                    self.all_in_name(&mut in_name);
+                }
+            },
+            || {
+                let search = self.covered();
+                search.added(&mut in_path, Self::exactly);
+                match search.few_folders() {
+                    Some(folders) => search.in_folders(&mut in_path, folders, 0),
+                    None => search.some_in_path(&mut in_path),
+                }
+                search
+            },
+        );
+        best.take_in(in_name);
+        best.take_in(in_path);
+        covered
+    }
+
+    /// The folders asked for (`in:`), if so few that they are quickest read through.
+    fn few_folders(&self) -> Option<&Cover> {
+        let fewest = self.within.iter().min_by_key(|cover| cover.entries);
+        fewest.filter(|cover| cover.entries <= FEW)
     }
 
     fn one_word(&self, best: &mut Best, word: &Word) {
@@ -127,9 +162,10 @@ impl Search<'_> {
     /// Several words, some in the name and the others in the path.
     fn some_in_path(&self, best: &mut Best) {
         let mut above: Option<Cover> = None;
+        let mut ways = Vec::new();
         for (at, cover) in self.covers.iter().enumerate() {
             if at > 0 || self.covers[1..].iter().any(|cover| cover.entries > 0) {
-                self.first_in_name(best, at);
+                ways.push(Way::FirstInName(at));
             }
             // From here on the words up to this one are all in the path.
             let mut both = cover.clone();
@@ -137,10 +173,24 @@ impl Search<'_> {
                 both.keep(&self.base, above);
             }
             if both.entries <= FEW {
-                return self.in_folders(best, &both, u32::MAX >> (31 - at));
+                ways.push(Way::InFolders(both, u32::MAX >> (31 - at)));
+                break;
             }
             above = Some(both);
         }
+        let parts: Vec<Best> = (ways.par_iter())
+            .map(|way| {
+                let mut best = best.apart();
+                match way {
+                    Way::FirstInName(at) => self.first_in_name(&mut best, *at),
+                    Way::InFolders(folders, missing) => {
+                        self.in_folders(&mut best, folders, *missing);
+                    }
+                }
+                best
+            })
+            .collect();
+        parts.into_iter().for_each(|part| best.take_in(part));
     }
 
     /// Several words, the one at `at` the first of those in the name, and others in the path.
@@ -196,6 +246,7 @@ impl Search<'_> {
                 for &entry in self.base.children(folder) {
                     self.in_folder(&mut best, folder, entry as usize, missing);
                 }
+                best.tell();
             }
             best
         };

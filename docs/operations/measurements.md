@@ -51,18 +51,18 @@ same files. Medians for one search; the machine is shared, so they vary by a thi
 |---|---|---|
 | `report` | 0.02–0.04 ms | 4.5 ms |
 | `readme` | 0.01 ms | 2.2 ms |
-| `a` | 0.12–0.14 ms | 15.5 ms |
+| `a` | 0.10–0.11 ms | 15.5 ms |
 | `ext:pdf` | 0.02 ms | 9.5 ms |
 | `config.json` | 0.04–0.06 ms | 1.9 ms |
-| nothing by that name | 0.7–1.0 ms | 1.9 ms |
-| `src main` | 0.9–1.3 ms | 2.7 ms |
-| `invoice 2024` | 1.5–2.3 ms | 2.7 ms |
-| `the quick brown` | 2.1–3.0 ms | 5.8 ms |
-| `img_0042` | 1.4–1.8 ms | 1.6 ms |
-| `wedding photo` | 1.8–2.2 ms | 2.4 ms |
-| `chrome browser main` | 2.7–3.8 ms | 2.7 ms |
+| `img_0042` | 0.04–0.05 ms | 1.6 ms |
+| nothing by that name | 0.7–0.8 ms | 1.9 ms |
+| `src main` | 0.6–0.8 ms | 2.7 ms |
+| `invoice 2024` | 0.9–1.0 ms | 2.7 ms |
+| `wedding photo` | 1.1–1.2 ms | 2.4 ms |
+| `the quick brown` | 1.8–2.1 ms | 5.8 ms |
+| `chrome browser main` | 1.4–1.7 ms | 2.7 ms |
 
-In the last three breve also looks for the words in the folders above and for near spellings, which SearchForm doesn't. The
+With several words breve also looks for them in the folders above, which SearchForm doesn't. The
 index is 70 bytes a file (218 MB there), opens in 0.13 ms and catches up with 370,000 unchanged folders in 0.4 s. The first
 reading takes 15 to 19 s. After reading 3.3 million files breve's private memory under Sway was 49 MB, and
 47 MB at the next launch. Idle CPU with the index open: 10 ms in 20 s. Everything itself wasn't timed, nor breve's search on Windows.
