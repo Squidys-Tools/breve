@@ -17,8 +17,10 @@ Keep this honest: remove a gap you close, add one you find and leave.
   The settings page offers only what works there (`Setting::is_available`); each port turns its own setting back
   on. Not there yet: the share sheet, Quick convert
   and Send to (no file manager offers a selection or menu every desktop shares). The packages are for x86_64 and
-  glibc 2.39 or newer, unsigned, and in no repository, so an installed one is updated by hand; they were installed
-  on Ubuntu only (the `.rpm` and the Arch package into an empty root). The
+  glibc 2.39 or newer, and unsigned: breve's own pacman repository asks pacman to trust it as it is. apt, dnf and zypper have no
+  repository to find a newer one in; only breve's own check does. They were
+  installed and updated for real on Ubuntu only: on Fedora, openSUSE and Arch the update's command was tried on a
+  small stand-in package in containers, and the password prompt on no desktop. The
   Notifications kit lists only what arrived while it was on, and hears ids only from the notification server that
   was running when it started (a server started later is heard as nothing); there is no Do not disturb, so a
   notification passes through the notch while the server keeps quiet. Stay Awake keeps the screen on only where
@@ -107,8 +109,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   (falls back to acrylic with square corners), behaviour with "Transparency effects" turned off, and light
   backdrops.
 - **Commands.** `breve --do` reaches the tray icon's menu, the notch's pages and the settings, not yet a kit's own
-  menu lines and cards, a chip's right-click menu, the stash's tiles or putting it away, Transform or
-  *Restart to update*. It says only whether the command was taken, not what the island shows.
+  menu lines and cards, a chip's right-click menu, the stash's tiles or putting it away, or Transform.
+  It says only whether the command was taken, not what the island shows.
 - **Motion.** Resizing a window every frame is not profiled, and the window trails the spring by a frame. No
   tearing showed in sampled frames, but it was not measured at speed.
 - **Chips.** A chip's picture is fetched once, when it is parked; a file edited while on the ledge keeps its old

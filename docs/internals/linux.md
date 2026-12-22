@@ -110,6 +110,13 @@ Win32, and the decisions that follow from it.
   position (0, 0). On X11 it is `_NET_ACTIVE_WINDOW`'s state and place, asked at the gesture.
 - **An update restarts by a remembered path.** Linux's `current_exe` follows a renamed file, so once the old
   binary steps aside it names the old one. `update::exe` keeps the path as it was before.
+- **A package is updated by its package manager.** Replacing `/usr/bin/breve` alone would leave dpkg, rpm or pacman
+  naming a version that isn't there, so `src/linux/update.rs` runs the one that installed breve on the downloaded
+  package, as root through `pkexec`. The desktop's polkit agent asks for the password; breve ships no polkit rule to
+  skip it, since the packages are unsigned and any program of the user's could then install one as root. For the same
+  reason nothing that asks for a password is installed at launch. The Arch package is named `breve-bin`, the name the
+  AUR gives a ready-made program: one installed from the AUR takes the release's package as an upgrade, and an AUR
+  helper then sees it as up to date.
 - **https goes through `curl`.** WinHTTP is the system's own client on Windows; on Linux the system's `curl`
   plays that part, run without following redirects (`src/linux/http.rs`), so no TLS stack is compiled in.
   Transform's tools are Linux builds pinned beside the Windows ones: FFmpeg's only pinnable static build comes

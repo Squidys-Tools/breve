@@ -6,7 +6,6 @@ use gpui::{Context, Div, FontWeight, ObjectFit, div, img, prelude::*, px, rgba};
 
 use super::controls::{DIM, HAIRLINE, button, grid, row};
 use crate::island::chip::on_thread;
-use crate::update::Way;
 use crate::{Island, app_icon, log, os, update};
 
 const SOURCE: &str = env!("CARGO_PKG_REPOSITORY");
@@ -16,9 +15,10 @@ pub(super) fn about(cx: &mut Context<Island>) -> Div {
     let ready = update::ready();
     let version = match &ready {
         Some(nightly) => {
-            let state = match update::way() {
-                Way::Swap(_) => "ready",
-                Way::Package => "out",
+            let state = if update::way().installs() {
+                "ready"
+            } else {
+                "out"
             };
             format!(
                 "Version {} · {} is {state}",
@@ -38,9 +38,10 @@ pub(super) fn about(cx: &mut Context<Island>) -> Div {
                 .into_any_element()
         }));
     let restart = ready.map(|_| {
-        let label = match update::way() {
-            Way::Swap(_) => "Restart to update",
-            Way::Package => "Download update",
+        let label = if update::way().installs() {
+            "Restart to update"
+        } else {
+            "Download update"
         };
         button("settings-restart", label, true).on_click(cx.listener(|this, _, _, cx| {
             cx.stop_propagation();
