@@ -84,6 +84,10 @@ pub struct Config {
     /// Where the launcher keeps its app list, icons, favorites, aliases and shortcuts:
     /// `BREVE_LAUNCHER`, else `%LOCALAPPDATA%\breve\launcher`, by the same rules.
     pub launcher: Option<PathBuf>,
+    /// Where snippets are kept: `BREVE_SNIPPETS` (empty: nowhere), else
+    /// `%LOCALAPPDATA%\breve\snippets.json`. As with the clipboard's, a run with `BREVE_STATE` set
+    /// keeps none unless this says where.
+    pub snippets: Option<PathBuf>,
     /// `BREVE_FAKE_DEVICE=slug[:power]`: show a headset connecting at startup, a catalog entry
     /// or a shape, with `80` or `L80,R75,C40` for its batteries.
     pub fake_device: Option<String>,
@@ -114,10 +118,10 @@ impl Config {
     fn parse(var: impl Fn(&str) -> Option<OsString>) -> Self {
         let text = |name| var(name).and_then(|v| v.into_string().ok());
         let no_hook = var("BREVE_NO_HOOK").is_some();
-        let kept = |switch, folder| match var(switch) {
-            Some(dir) => (!dir.is_empty()).then(|| dir.into()),
+        let kept = |switch, name| match var(switch) {
+            Some(path) => (!path.is_empty()).then(|| path.into()),
             None if var("BREVE_STATE").is_some() => None,
-            None => crate::os::data_home(&var).map(|d| d.join("breve").join(folder)),
+            None => crate::os::data_home(&var).map(|d| d.join("breve").join(name)),
         };
         Self {
             log: var("BREVE_LOG").is_some(),
@@ -164,6 +168,7 @@ impl Config {
                 .map(Duration::from_millis),
             clipboard: kept("BREVE_CLIPBOARD", "clipboard"),
             launcher: kept("BREVE_LAUNCHER", "launcher"),
+            snippets: kept("BREVE_SNIPPETS", "snippets.json"),
             state: var("BREVE_STATE"),
             fake_device: text("BREVE_FAKE_DEVICE").filter(|v| !v.is_empty()),
             fake_camera: var("BREVE_FAKE_CAMERA")
@@ -250,7 +255,7 @@ mod tests {
     }
 
     #[test]
-    fn scripted_runs_keep_no_history_or_launcher_data_unless_told_where() {
+    fn scripted_runs_keep_no_user_data_unless_told_where() {
         #[cfg(windows)]
         let (home, data) = (
             ("LOCALAPPDATA", r"C:\Users\me\AppData\Local"),
@@ -263,6 +268,16 @@ mod tests {
             Some(PathBuf::from(data).join("breve").join("clipboard"))
         );
         assert_eq!(config(&[home, ("BREVE_STATE", "")]).clipboard, None);
+        let snippets = |vars: &[(&str, &str)]| config(vars).snippets;
+        assert_eq!(
+            snippets(&[home]),
+            Some(PathBuf::from(data).join("breve").join("snippets.json"))
+        );
+        assert_eq!(snippets(&[home, ("BREVE_STATE", "")]), None);
+        assert_eq!(
+            snippets(&[("BREVE_STATE", "x"), ("BREVE_SNIPPETS", "s.json")]),
+            Some("s.json".into())
+        );
         assert_eq!(config(&[home, ("BREVE_CLIPBOARD", "")]).clipboard, None);
         assert_eq!(
             config(&[home, ("BREVE_STATE", "x"), ("BREVE_CLIPBOARD", r"C:\t")]).clipboard,

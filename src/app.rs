@@ -17,10 +17,7 @@ use crate::{
     migrate, os, state, update,
 };
 
-use model::edge::EdgeZone;
-use model::jiggle::JiggleConfig;
-use model::open_cause::OpenCause;
-use model::update::Check;
+use model::{edge::EdgeZone, jiggle::JiggleConfig, open_cause::OpenCause, update::Check};
 
 impl Island {
     pub(crate) fn on_tray(&mut self, event: TrayEvent, cx: &mut Context<Self>) {
@@ -133,6 +130,7 @@ impl Island {
             | Setting::LockHud
             | Setting::Updates
             | Setting::QuickConvert
+            | Setting::Snippets
             | Setting::LockScreen => {}
         }
     }

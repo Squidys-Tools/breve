@@ -20,6 +20,7 @@ impl Palette {
             Page::List => {}
             Page::Emoji(_) => return self.on_emoji_key(event, window, cx),
             Page::History(_) => return self.on_history_key(event, window, cx),
+            Page::Snippets(_) => return self.on_snippets_key(event, window, cx),
         }
         if self.assign.is_some() {
             return self.on_assign_key(event, cx);

@@ -125,6 +125,7 @@ impl Palette {
             Page::List => {}
             Page::Emoji(_) => return self.emoji_page(cx),
             Page::History(_) => return self.history_page(cx),
+            Page::Snippets(_) => return self.snippets_page(cx),
         }
         let search = search_bar(&self.query, "Search for apps and commands\u{2026}", None);
         [search.into_any_element(), self.body(cx)]

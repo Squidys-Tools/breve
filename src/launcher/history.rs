@@ -39,14 +39,14 @@ impl Palette {
     fn shelf(&self) -> Option<&Shelf> {
         match &self.page {
             Page::History(shelf) => Some(shelf),
-            Page::List | Page::Emoji(_) => None,
+            Page::List | Page::Emoji(_) | Page::Snippets(_) => None,
         }
     }
 
     fn shelf_mut(&mut self) -> Option<&mut Shelf> {
         match &mut self.page {
             Page::History(shelf) => Some(shelf),
-            Page::List | Page::Emoji(_) => None,
+            Page::List | Page::Emoji(_) | Page::Snippets(_) => None,
         }
     }
 

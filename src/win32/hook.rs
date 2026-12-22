@@ -10,6 +10,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     TranslateMessage, WH_MOUSE_LL, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE,
 };
 
+use super::typing;
 use crate::log::LogErr;
 use model::edge::{EdgeWatch, EdgeZone};
 use model::jiggle::{JiggleConfig, JiggleDetector};
@@ -40,6 +41,9 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
     if code >= 0 {
         let info = unsafe { &*(lparam.0 as *const MSLLHOOKSTRUCT) };
         let now = Instant::now();
+        if wparam.0 as u32 == WM_LBUTTONDOWN {
+            typing::clicked();
+        }
         if let Ok(mut guard) = HOOK_STATE.try_lock()
             && let Some(state) = guard.as_mut()
         {

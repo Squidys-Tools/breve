@@ -48,6 +48,11 @@ Ctrl+K): search it, **Enter** copies an answer again, **Ctrl+Enter** puts its qu
 Exchange rates are fetched only when you type a currency, at most every six hours, and kept for when you are
 offline. Times follow your system's 12- or 24-hour clock.
 
+## Snippets
+
+Text you type often is kept here too: **Search Snippets** finds it and **Create Snippet** adds to it. See
+[Snippets](snippets.md).
+
 ## Emoji
 
 With the **Emoji picker** kit on (it is off to begin with; turn it on in the [Kit Store](kits.md#the-kit-store)),

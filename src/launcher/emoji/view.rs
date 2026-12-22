@@ -230,7 +230,7 @@ impl Palette {
                 .child(label)
                 .children(keys.iter().map(|key| keycap(*key)))
         };
-        let primary = match super::TYPES {
+        let primary = match os::paste::TYPES {
             true => "Paste Emoji",
             false => "Copy Emoji",
         };
@@ -240,7 +240,7 @@ impl Palette {
                 let at = this.picker().map_or(0, |picker| picker.selected);
                 this.choose_emoji(at, false, window, cx);
             }));
-        let copy = super::TYPES.then(|| {
+        let copy = os::paste::TYPES.then(|| {
             action("emoji-copy", "Copy", &["Ctrl", "C"]).on_click(cx.listener(
                 |this, _, window, cx| {
                     let at = this.picker().map_or(0, |picker| picker.selected);

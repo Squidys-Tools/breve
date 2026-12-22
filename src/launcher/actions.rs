@@ -7,7 +7,7 @@ use gpui::{
 
 use super::palette::{Palette, now};
 use super::view::{FOOTER, KEYCAP, MUTED, SOFT, keycap};
-use super::{commands, emoji, history, shortcuts, store};
+use super::{commands, emoji, history, shortcuts, snippets, store};
 use crate::action_panel::{self, Key, Look};
 use crate::os;
 use model::launcher::actions::{Action, Facts, Shortcut, calculator, matching};
@@ -62,6 +62,8 @@ impl Palette {
         match id.as_str() {
             emoji::ID => self.show_emoji(true, cx),
             history::ID => self.show_history(cx),
+            snippets::ID => self.show_snippets(None, cx),
+            snippets::NEW => self.new_snippet(cx),
             _ => eprintln!("breve: the launcher has no page {id}"),
         }
     }
@@ -139,11 +141,21 @@ impl Palette {
         cx.defer(move |cx| commands::run(&id, previous, cx));
     }
 
-    /// The footer's settings button: close first, then open settings as a command.
+    /// The footer's settings button.
     pub(super) fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.run_words("breve:open settings", window, cx);
+    }
+
+    /// Close first, then run the command with this id.
+    pub(super) fn run_words(
+        &mut self,
+        id: &'static str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let previous = self.previous;
         self.close(window);
-        cx.defer(move |cx| commands::run("breve:open settings", previous, cx));
+        cx.defer(move |cx| commands::run(id, previous, cx));
     }
 
     pub(super) fn open_panel(&mut self, at: usize, cx: &mut Context<Self>) {

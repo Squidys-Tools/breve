@@ -47,6 +47,11 @@ footprint on a release build (see [Building](building.md)). Each script states i
   without opening a second, and does the same for the Settings app; that keys another program holds are refused; and
   that a removed shortcut does nothing. Uses a data folder of its own, so your own aliases and shortcuts stay as they
   are. Runs headless too (a GitHub Windows runner).
+- `e2e-snippets.ps1`: types keywords into a text box of its own and reads what lands: a short snippet, one behind a
+  letter (left alone), Shift still down, keys typed straight after, lines with `{cursor}`, a long one, one that asks a
+  question, and one chosen in the launcher; the clipboard keeps what it held. It runs on a GitHub Windows runner too,
+  in builds started by hand. `-Apps` goes on to a rich text box, the import and export dialogs, Edge (40 rounds with
+  something else on the clipboard each time), a console, Windows Terminal and Notepad, in about four minutes.
 - `e2e-arrange.ps1`: puts a probe window in a half, a third, a corner, the whole screen and back with Caps Lock and
   keys, checks that a tap of Caps Lock still toggles it and that arranging never does, then holds it, moves the
   pointer round the ring with a screenshot at each place, and lets go. It turns the Arrange windows kit on for the
