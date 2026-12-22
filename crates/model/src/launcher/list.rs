@@ -3,9 +3,10 @@
 use std::cmp::Ordering;
 use std::collections::HashMap;
 
+use super::bindings::{Bindings, alias_of};
 use super::favorites::Favorites;
 use super::frecency::Frecency;
-use super::matcher::{INTRA_TIER_MAX, Query, TIER_SIZE, Text, score_text};
+use super::matcher::{INTRA_TIER_MAX, Query, TIER_SIZE, Text, score_alias, score_text};
 use super::{Entry, Kind};
 
 const FULL_BOOST_SCORE: f64 = 100.0;
@@ -82,6 +83,7 @@ impl Prepared {
         query: &str,
         favorites: &Favorites,
         frecency: &Frecency,
+        bindings: &Bindings,
         now: u64,
         limit: usize,
     ) -> Vec<Row> {
@@ -91,7 +93,7 @@ impl Prepared {
         if query.trim().is_empty() {
             self.unqueried(favorites, limit)
         } else {
-            self.results(query, favorites, frecency, now, limit)
+            self.results(query, favorites, frecency, bindings, now, limit)
         }
     }
 
@@ -140,16 +142,21 @@ impl Prepared {
         query: &str,
         favorites: &Favorites,
         frecency: &Frecency,
+        bindings: &Bindings,
         now: u64,
         limit: usize,
     ) -> Vec<Row> {
+        let alias = alias_of(query);
         let query = Query::new(query);
         let mut ranked: Vec<Ranked> = self
             .entries
             .iter()
             .enumerate()
             .filter_map(|(index, entry)| {
-                let score = score_text(&query, &self.names[index])?;
+                let named = score_text(&query, &self.names[index]);
+                let by_alias = (bindings.find(&entry.id, &alias))
+                    .map(|found| score_alias(found, entry.name_length));
+                let score = named.max(by_alias)?;
                 let mut boost = frequency_boost(frecency.score(&entry.id, now));
                 if favorites.contains(&entry.id) {
                     boost += FAVORITE_BOOST;
@@ -219,7 +226,8 @@ pub fn listed(
     now: u64,
     limit: usize,
 ) -> Vec<Row> {
-    Prepared::new(entries).listed(query, favorites, frecency, now, limit)
+    let bindings = Bindings::default();
+    Prepared::new(entries).listed(query, favorites, frecency, &bindings, now, limit)
 }
 
 #[cfg(test)]
@@ -397,6 +405,28 @@ mod tests {
     }
 
     #[test]
+    fn an_alias_puts_its_entry_above_every_name_and_its_start_among_them() {
+        let entries = vec![
+            app("g", "G"),
+            app("gimp", "Gimp"),
+            command("clipboard", "Clipboard History"),
+        ];
+        let mut bindings = Bindings::default();
+        bindings.set_alias("clipboard", "Clipboard History", "gi");
+        let got = |query: &str| -> Vec<String> {
+            let (favorites, frecency) = (Favorites::default(), Frecency::default());
+            (Prepared::new(&entries).listed(query, &favorites, &frecency, &bindings, NOW, 9))
+                .iter()
+                .map(|row| entries[row.index].id.clone())
+                .collect()
+        };
+        assert_eq!(got("GI"), ["clipboard", "gimp"]);
+        assert_eq!(got("g"), ["g", "gimp", "clipboard"]);
+        assert_eq!(got("gim"), ["gimp"]);
+        assert_eq!(got("history"), ["clipboard"]);
+    }
+
+    #[test]
     fn results_are_limited_and_deterministic() {
         let entries = vec![
             app("b", "Alpha"),
@@ -425,7 +455,14 @@ mod tests {
         for query in ["", "vsc", "note"] {
             assert_eq!(
                 listed(&entries, query, &favorites, &frecency, NOW, 20),
-                Prepared::new(&entries).listed(query, &favorites, &frecency, NOW, 20)
+                Prepared::new(&entries).listed(
+                    query,
+                    &favorites,
+                    &frecency,
+                    &Bindings::default(),
+                    NOW,
+                    20
+                )
             );
         }
     }

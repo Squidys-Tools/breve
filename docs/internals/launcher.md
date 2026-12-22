@@ -26,6 +26,16 @@ Decisions behind the [app launcher](../user/launcher.md).
   the AppsFolder is re-enumerated on a worker thread when the launcher is opened or breve starts, never on a
   timer. Commands are breve's own `--do` names under `breve:` ids, so a row does exactly what the inbox command
   would.
+- **An alias or a shortcut belongs to an entry's id**, in `bindings.json` beside the favorites, and to one entry at a
+  time (`model::launcher::bindings`). An exact alias outranks every name and the calculator, which may work the same
+  letters out as a unit.
+- **Only the shortcuts of listed entries are registered**, so an uninstalled app or a kit that is off holds no keys.
+  Whatever changes the list calls `shortcuts::arm`, which registers them all again, on one thread; on Windows the old
+  thread is joined first, since its keys are free only once it has ended.
+- **A shortcut to an open app brings its window forward.** `os::running` says which app each window is, and
+  `model::launcher::running` picks one. On Windows a window is an app's by the app id it or its package states, else
+  by its program, unless several entries start that program (the consoles `mmc.exe` opens): then the app is opened as
+  before rather than a wrong window shown.
 - **Pages replace the list in the same window** (`Page` in `palette.rs`): Esc on a page turns back to the
   list, and the page's own keys, drawing and motion are matched on there.
 - **The emoji picker is a page of the launcher, not a window of its own.** It needs the same focused, typed-into

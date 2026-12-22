@@ -4,6 +4,8 @@
 //! `breve --do clipboard` does the same.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use zbus::blocking::{Connection, MessageIterator, Proxy};
 use zbus::message::Type;
@@ -19,31 +21,94 @@ const INTERFACE: &str = "org.freedesktop.portal.GlobalShortcuts";
 /// A shortcut to ask for: its id, what the desktop shows the user, and the keys it suggests in
 /// the portal's spelling (`CTRL+ALT+v`).
 pub(crate) struct Shortcut {
-    pub id: &'static str,
-    pub description: &'static str,
+    pub id: String,
+    pub description: String,
     pub keys: String,
 }
 
+/// The portal answered: this desktop gives apps shortcuts.
+static OFFERED: AtomicBool = AtomicBool::new(false);
+
+/// Whether the desktop has the portal, known once a first binding was asked for.
+pub(super) fn offered() -> bool {
+    OFFERED.load(Ordering::Relaxed)
+}
+
+/// Shortcuts bound together, for as long as breve runs or until they are closed.
+#[derive(Clone, Default)]
+pub(crate) struct Binding(Arc<Mutex<Link>>);
+
+#[derive(Default)]
+enum Link {
+    #[default]
+    Connecting,
+    Up(Connection),
+    Closed,
+}
+
+impl Binding {
+    fn link(&self) -> MutexGuard<'_, Link> {
+        self.0.lock().unwrap_or_else(|err| err.into_inner())
+    }
+
+    /// Give the shortcuts up. A session binds once, so other shortcuts need another; the portal
+    /// ends this one with its connection, and so does its thread.
+    pub(super) fn close(self) {
+        match std::mem::replace(&mut *self.link(), Link::Closed) {
+            Link::Up(connection) => {
+                connection.close().log_err();
+            }
+            Link::Connecting | Link::Closed => {}
+        }
+    }
+
+    fn closed(&self) -> bool {
+        match *self.link() {
+            Link::Closed => true,
+            Link::Connecting | Link::Up(_) => false,
+        }
+    }
+}
+
 /// Ask the portal for `shortcuts` on a thread of its own, and run `pressed` with a shortcut's id
-/// each time it is pressed, for as long as breve runs.
-pub(crate) fn bind(shortcuts: Vec<Shortcut>, pressed: impl Fn(&str) + Send + 'static) {
+/// each time it is pressed. `tag` names the binding in the portal's object paths.
+pub(crate) fn bind(
+    tag: &'static str,
+    shortcuts: Vec<Shortcut>,
+    pressed: impl Fn(&str) + Send + 'static,
+) -> Binding {
+    let binding = Binding::default();
+    let ours = binding.clone();
     let spawned = std::thread::Builder::new()
         .name("breve-shortcuts".into())
         .spawn(move || {
-            if let Err(why) = run(&shortcuts, &pressed) {
+            if let Err(why) = run(&ours, tag, &shortcuts, &pressed)
+                && !ours.closed()
+            {
                 log(&format!("no global shortcuts ({why})"));
             }
         });
     spawned.log_err();
+    binding
 }
 
-fn run(shortcuts: &[Shortcut], pressed: &dyn Fn(&str)) -> Result<(), String> {
+fn run(
+    binding: &Binding,
+    tag: &str,
+    shortcuts: &[Shortcut],
+    pressed: &dyn Fn(&str),
+) -> Result<(), String> {
     let connection = Connection::session().map_err(|why| why.to_string())?;
+    let mut link = binding.link();
+    match *link {
+        Link::Closed => return Ok(()),
+        Link::Connecting | Link::Up(_) => *link = Link::Up(connection.clone()),
+    }
+    drop(link);
     let portal =
         Proxy::new(&connection, DESTINATION, PATH, INTERFACE).map_err(|why| why.to_string())?;
-    // Each bind is a session of its own, so its tokens carry the first shortcut's id.
-    let tag = shortcuts.first().map_or("none", |shortcut| shortcut.id);
     let session = create_session(&connection, &portal, tag)?;
+    OFFERED.store(true, Ordering::Relaxed);
     let activated = MatchRule::builder()
         .msg_type(Type::Signal)
         .interface(INTERFACE)
@@ -56,6 +121,9 @@ fn run(shortcuts: &[Shortcut], pressed: &dyn Fn(&str)) -> Result<(), String> {
     bind_shortcuts(&connection, &portal, &session, shortcuts, tag)?;
     log("global shortcuts bound");
     for message in presses {
+        if binding.closed() {
+            return Ok(());
+        }
         let Some(message) = message.log_err() else {
             continue;
         };
@@ -105,10 +173,10 @@ fn bind_shortcuts(
         .iter()
         .map(|shortcut| {
             let properties = HashMap::from([
-                ("description", Value::from(shortcut.description)),
+                ("description", Value::from(shortcut.description.as_str())),
                 ("preferred_trigger", Value::from(shortcut.keys.as_str())),
             ]);
-            (shortcut.id, properties)
+            (shortcut.id.as_str(), properties)
         })
         .collect();
     request(connection, &format!("breve_bind_{tag}"), |options| {
