@@ -30,6 +30,7 @@ macro_rules! icons {
 icons! {
     Add => "add",
     Archive => "archive",
+    Arrange => "arrange",
     Stash => "stash",
     Bell => "bell",
     Brightness => "brightness",
@@ -47,6 +48,7 @@ icons! {
     Compress => "compress",
     Convert => "convert",
     Copy => "copy",
+    CopyText => "copy-text",
     Cpu => "cpu",
     Delete => "delete",
     Download => "download",

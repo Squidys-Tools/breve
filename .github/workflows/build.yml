@@ -89,6 +89,9 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --release --workspace --all-targets --locked -- -D warnings
       - run: cargo test --release --workspace --locked
+        env:
+          # A runner that can't read text fails Copy text's test, not skips it.
+          BREVE_LIVE_TESTS: 1
       - run: cargo build --profile ${{ env.PROFILE }} --locked
       # After breve.exe, which it carries (crates/setup/build.rs).
       - run: cargo build --profile ${{ env.PROFILE }} --locked -p breve-setup
@@ -123,8 +126,9 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: echo "BREVE_RELEASE_VERSION=$VERSION" >> "$GITHUB_ENV"
       # What GPUI's Wayland and X11 backends and its font loading link against, and for the glass
-      # crate's tests a GPU (llvmpipe, software Vulkan) and an X server (Xvfb) to read.
-      - run: sudo apt-get update && sudo apt-get install -y libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev libfontconfig-dev libfreetype-dev libpam0g-dev mesa-vulkan-drivers xvfb
+      # crate's tests a GPU (llvmpipe, software Vulkan) and an X server (Xvfb) to read; for
+      # Copy text's, Tesseract.
+      - run: sudo apt-get update && sudo apt-get install -y libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev libfontconfig-dev libfreetype-dev libpam0g-dev mesa-vulkan-drivers xvfb tesseract-ocr
       - run: rustup toolchain install stable --profile minimal --component clippy --no-self-update
       - uses: Swatinem/rust-cache@v2
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings

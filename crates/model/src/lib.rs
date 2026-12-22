@@ -5,6 +5,7 @@
 pub mod ai_stats;
 pub mod app_icon;
 pub mod archive;
+pub mod arrange;
 pub mod browser_download;
 pub mod calc;
 pub mod calendar;
@@ -71,6 +72,7 @@ pub mod pdf_image;
 pub mod pdf_place;
 pub mod player;
 pub mod ring_menu;
+pub mod screen_text;
 pub mod selection;
 pub mod sessions;
 pub mod size_search;

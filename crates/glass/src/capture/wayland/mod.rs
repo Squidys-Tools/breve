@@ -1,13 +1,14 @@
 //! Reading the screen on Wayland, once: a connection of its own per read, nothing kept.
 //!
 //! Compositors that hand a client the screen do it with `ext-image-copy-capture-v1` (wlroots 0.19,
-//! COSMIC, recent KWin) or the older `wlr-screencopy-unstable-v1` (every wlroots compositor).
-//! GNOME's Mutter offers neither without a portal prompt, so there [`supported`] says no and the
+//! COSMIC) or the older `wlr-screencopy-unstable-v1` (every wlroots compositor), and KWin over
+//! D-Bus. GNOME's Mutter offers none without a portal prompt, so there [`supported`] says no and the
 //! notch keeps a tinted fill. The desktop rectangle asked for is read from every output it
-//! overlaps, each whole and without its cursor, and laid together (see [`outputs`] for how
+//! overlaps, each without its cursor and whole but on KWin, and laid together (see [`outputs`] for how
 //! outputs of different scales map onto physical desktop pixels).
 
 mod ext;
+mod kwin;
 mod outputs;
 mod pixels;
 mod shm;
@@ -41,8 +42,9 @@ use wayland_protocols_wlr::screencopy::v1::client::zwlr_screencopy_manager_v1::Z
 use self::outputs::Output;
 use self::pixels::Canvas;
 pub(crate) use self::shm::Buffer;
-use super::Image;
+use super::{Display, Image};
 use crate::Error;
+use crate::kwin::KWin;
 
 /// How long one read may take in all. It takes a few milliseconds; this is for a compositor that
 /// stops answering.
@@ -72,10 +74,11 @@ struct Connected {
     deadline: Instant,
 }
 
-/// The screen-copy protocol the compositor has.
+/// The compositor's way to copy the screen.
 enum Protocol {
     Ext,
     Wlr,
+    KWin(KWin),
 }
 
 /// Which protocol to read with, given whether the compositor advertises an interface.
@@ -98,6 +101,15 @@ fn protocol(advertises: impl Fn(&str) -> bool) -> Result<Protocol, Error> {
                 .into(),
         ))
     }
+}
+
+/// Which protocol `connected`'s compositor has, or KWin's own way.
+fn way(connected: &Connected) -> Result<Protocol, Error> {
+    protocol(advertised(&connected.globals)).or_else(|why| match (why, KWin::connect()) {
+        (_, Ok(kwin)) => Ok(Protocol::KWin(kwin)),
+        (Error::Unsupported(why), Err(kwin)) => Err(Error::Unsupported(format!("{why}; {kwin}"))),
+        (why, Err(_)) => Err(why),
+    })
 }
 
 fn connect() -> Result<Connected, Error> {
@@ -124,16 +136,32 @@ fn advertised(globals: &GlobalList) -> impl Fn(&str) -> bool {
 
 /// Whether this session can be read, and if not, why.
 pub(super) fn supported() -> Result<(), Error> {
-    let connected = connect()?;
-    protocol(advertised(&connected.globals)).map(|_| ())
+    way(&connect()?).map(|_| ())
+}
+
+/// Every output with a name and a mode.
+pub(super) fn displays() -> Result<Vec<Display>, Error> {
+    let mut connected = connect()?;
+    let qh = connected.queue.handle();
+    bind_outputs(&mut connected, &qh);
+    sync(&mut connected)?;
+    let displays = connected.state.outputs.iter().filter_map(|output| {
+        Some(Display {
+            name: output.name.clone()?,
+            area: output.desktop_rect()?,
+            scale: output.ratio()?,
+        })
+    });
+    Ok(displays.collect())
 }
 
 /// Read `rect`, in physical desktop pixels, from the outputs it overlaps. Where it overlaps
 /// none, or an output refuses, it is an error; where it is partly off every output, that part
-/// is black.
+/// is black. One output's own rectangle is read from it alone, since those of outputs with
+/// different scales can overlap.
 pub(super) fn read(rect: Rect) -> Result<Image, Error> {
     let mut connected = connect()?;
-    let protocol = protocol(advertised(&connected.globals))?;
+    let protocol = way(&connected)?;
     let qh = connected.queue.handle();
     connected.shm = Some(
         connected
@@ -146,7 +174,7 @@ pub(super) fn read(rect: Rect) -> Result<Image, Error> {
 
     let mut canvas = Canvas::new(rect);
     let mut read_any = false;
-    let reached: Vec<(usize, Rect)> = connected
+    let mut reached: Vec<(usize, Rect)> = connected
         .state
         .outputs
         .iter()
@@ -159,6 +187,9 @@ pub(super) fn read(rect: Rect) -> Result<Image, Error> {
                 && at.bottom > rect.top
         })
         .collect();
+    if let Some(exact) = reached.iter().copied().find(|(_, at)| *at == rect) {
+        reached = vec![exact];
+    }
     let bound = |e| Error::Capture(format!("binding the screen-copy protocol: {e}"));
     match protocol {
         Protocol::Ext => {
@@ -178,6 +209,16 @@ pub(super) fn read(rect: Rect) -> Result<Image, Error> {
             for (index, at) in reached {
                 let shot = wlr::read(&mut connected, &manager, index)?;
                 canvas.lay(&shot, (at.left, at.top));
+                read_any = true;
+            }
+        }
+        Protocol::KWin(kwin) => {
+            for (index, _) in reached {
+                let Some(output) = connected.state.outputs[index].rects() else {
+                    continue;
+                };
+                let (shot, at) = kwin::read(&kwin, output, rect)?;
+                canvas.lay(&shot, at);
                 read_any = true;
             }
         }

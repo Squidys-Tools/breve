@@ -79,7 +79,7 @@ fn has_layer_shell() -> bool {
     })
 }
 
-fn connection() -> Option<&'static RustConnection> {
+pub(super) fn connection() -> Option<&'static RustConnection> {
     CONNECTION
         .get_or_init(|| RustConnection::connect(None).log_err().map(|(c, _)| c))
         .as_ref()
@@ -178,6 +178,27 @@ pub(super) fn focus(window: u32) {
         .map(|_| ())
         .and_then(|()| connection.flush())
         .log_err();
+}
+
+/// Give the keyboard back to `previous`, what [`focused`] answered before breve took it. While a
+/// Wayland app is in front that is a stand-in of the compositor's, and focusing it leaves the app
+/// without the keyboard; as breve's window goes, Mutter focuses the front window by itself.
+pub(super) fn give_back(previous: u32) {
+    let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some_and(|name| !name.is_empty());
+    let app = |connection| !stand_in(connection, previous).log_err().unwrap_or(false);
+    if !wayland || connection().is_some_and(app) {
+        focus(previous);
+    }
+}
+
+/// Whether `window` is no app's: on the root itself, and not one the window manager manages.
+fn stand_in(connection: &RustConnection, window: u32) -> Result<bool, Box<dyn std::error::Error>> {
+    let tree = connection.query_tree(window)?.reply()?;
+    let state = connection.intern_atom(false, b"WM_STATE")?.reply()?.atom;
+    let managed = connection
+        .get_property(false, window, state, AtomEnum::ANY, 0, 1)?
+        .reply()?;
+    Ok(tree.parent == tree.root && managed.type_ == x11rb::NONE)
 }
 
 /// Whether the active window (`_NET_ACTIVE_WINDOW`) is fullscreen with its centre in `area`

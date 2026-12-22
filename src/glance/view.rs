@@ -81,6 +81,8 @@ impl State {
             | Glance::Archiving { .. }
             | Glance::ArchiveFailed { .. }
             | Glance::Notified { .. }
+            | Glance::TextCopied { .. }
+            | Glance::NoText { .. }
             | Glance::Ended(_) => None,
         });
         if let Some(after) = ends.filter_map(|ends| next_second(ends, now)).min() {
@@ -124,7 +126,9 @@ fn clickable(row: Div, key: &Key, glance: &Glance, cx: &mut Context<Island>) -> 
     let id = match key {
         Key::Download(id) | Key::Archive(id) => *id,
         Key::Notification => return notification(row, glance),
-        Key::Device(_) | Key::Timer | Key::Countdown(_) => return row.into_any_element(),
+        Key::Device(_) | Key::Timer | Key::Text | Key::Countdown(_) => {
+            return row.into_any_element();
+        }
     };
     match glance {
         Glance::Downloaded { path, .. } => {
@@ -151,6 +155,8 @@ fn clickable(row: Div, key: &Key, glance: &Glance, cx: &mut Context<Island>) -> 
         | Glance::PhaseOver { .. }
         | Glance::ArchiveFailed { .. }
         | Glance::Notified { .. }
+        | Glance::TextCopied { .. }
+        | Glance::NoText { .. }
         | Glance::Countdown { .. }
         | Glance::Ended(_) => row.into_any_element(),
     }
@@ -256,6 +262,13 @@ fn parts(glance: &Glance, now: Instant) -> (Icon, Rgba, String, Div) {
             title.as_str(),
             div().text_color(rgba(DIM)).child(app.clone()),
         ),
+        Glance::TextCopied { line } => (
+            Icon::CopyText,
+            rgb(GREEN),
+            line.as_str(),
+            div().text_color(rgba(DIM)).child("Copied"),
+        ),
+        Glance::NoText { why } => (Icon::CopyText, rgb(RED), why.as_str(), div()),
         Glance::Countdown { what, ends } => {
             let left = ends.map(|ends| ends.saturating_duration_since(now));
             let (glyph, color, name, clock) = match what {
@@ -302,6 +315,8 @@ fn ended(was: &Glance, now: Instant) -> (Icon, Rgba, String, Div) {
         | Glance::PhaseOver { .. }
         | Glance::ArchiveFailed { .. }
         | Glance::Notified { .. }
+        | Glance::TextCopied { .. }
+        | Glance::NoText { .. }
         | Glance::Ended(_) => (glyph, color, "Ended"),
     };
     (glyph, color, name, div().text_color(rgba(DIM)).child(word))

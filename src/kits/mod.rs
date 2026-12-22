@@ -7,12 +7,14 @@
 //! it is drawn.
 
 mod ai_stats;
+mod arrange;
 mod audio;
 mod calendar;
 pub(crate) mod camera;
 mod catalog;
 mod checksum;
 mod cleaner;
+pub(crate) mod copy_text;
 pub(crate) mod cutout;
 mod emoji;
 mod focus;
@@ -406,6 +408,7 @@ mod tests {
         assert!(state.get_mut::<cleaner::State>().is_some());
         assert!(state.get_mut::<spotless::State>().is_some());
         assert!(state.get_mut::<magnify::State>().is_some());
+        assert!(state.get_mut::<copy_text::State>().is_some());
     }
 
     #[test]
