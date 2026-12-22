@@ -61,3 +61,11 @@ Decisions behind the [window switcher](../user/switcher.md).
 - **Two window lists on Linux.** A picture is asked for by a window's `ext-foreign-toplevel-list` handle; what is in
   front, and switching to a window, only `wlr-foreign-toplevel-management` has. They share no id, so
   `model::switcher::pair` matches app and title, and windows alike in both by the order they came.
+- **KDE has one list and no live copy.** KWin's `org_kde_plasma_window_management` lists, tells which is in front and
+  switches, and its ids are what `org.kde.KWin.ScreenShot2` takes pictures by. That tells of no change in a window, so the
+  open panel asks for each in turn. KWin draws and reads each back between its own frames, so breve leaves it at least
+  three times as long as a picture took before the next (`glass::windows::kwin`).
+- **KWin before Plasma 6.8 answers only a program whose desktop file asks.** `X-KDE-Wayland-Interfaces` and
+  `X-KDE-DBUS-Restricted-Interfaces` in `packaging/linux/breve.desktop` do, and KWin finds that file by comparing its
+  `Exec` with the running executable's path, so there `Exec` must be a whole path. An AppImage runs from a mount that
+  no desktop file names, so it never qualifies.

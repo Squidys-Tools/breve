@@ -677,6 +677,7 @@ dependencies = [
  "wayland-client",
  "wayland-protocols",
  "wayland-protocols-misc",
+ "wayland-protocols-plasma",
  "wayland-protocols-wlr",
  "windows 0.62.2",
  "windows-collections 0.3.2",
@@ -706,12 +707,14 @@ dependencies = [
  "naga",
  "pollster",
  "rustix",
+ "serde",
  "thiserror 2.0.21",
  "wayland-client",
  "wayland-protocols",
  "wayland-protocols-wlr",
  "wgpu",
  "x11rb",
+ "zbus 5.19.0",
 ]
 
 [[package]]

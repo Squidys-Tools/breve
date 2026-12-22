@@ -108,7 +108,7 @@ Some kits reach beyond the Kits page while they are on:
   workspace, still work, and it covers every screen.
 - **Magnify** shows a picture taken the moment you ask, so what moves on the screen stays still while the lens is
   up. On Wayland, the screen can only be read on compositors that allow it (Sway, Hyprland and other wlroots
-  ones, COSMIC; not GNOME or KDE), the lens starts at the top centre of the primary display until the pointer
+  ones, COSMIC, KDE; not GNOME), the lens starts at the top centre of the primary display until the pointer
   moves, and Alt+Shift+M needs the desktop's GlobalShortcuts portal; on Sway bind `breve --do magnify` instead.
   `breve --do spotless` does the same for Spotless.
 

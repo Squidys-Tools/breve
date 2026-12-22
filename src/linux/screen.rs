@@ -1,7 +1,7 @@
 //! Reading the screen, once, for Magnify, and hiding the pointer over it. The screen is read the
-//! way the lens does (`glass::capture`), which an X server and the wlroots-style compositors
-//! allow. GNOME's and KDE's offer a client nothing without a portal prompt, so there it answers
-//! that the screen can't be read.
+//! way the lens does (`glass::capture`), which an X server, the wlroots-style compositors and
+//! KDE's allow. GNOME's offers a client nothing without a portal prompt, so there it answers that
+//! the screen can't be read.
 
 use std::io;
 

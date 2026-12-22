@@ -101,7 +101,7 @@ Win32, and the decisions that follow from it.
 - **A window outlives its display.** A compositor closes every layer surface on a display that goes away. GPUI
   would close the window with it, so breve's copy (`vendor/`) puts the same surface on another display, or waits
   for one. The island, its lens and the stash keep their state.
-- **Fullscreen is the focused window's.** `wlr-foreign-toplevel-management` tells which window is focused and
+- **Fullscreen is the focused window's.** `wlr-foreign-toplevel-management`, or KDE's own list, tells which window is focused and
   fullscreen, on a connection and thread of breve's own (`src/linux/toplevels.rs`, which also keeps the
   [window switcher's](switcher.md) list), and any display counts. Its
   outputs can't narrow that down: Sway leaves them stale when a window moves, and gives every `wl_output` the

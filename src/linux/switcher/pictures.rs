@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use glass::windows::{Follower, follow as follow_windows};
+use glass::windows::{Follower, Names, follow as follow_windows};
 
 use crate::log::LogErr;
 use crate::os::toplevels;
@@ -27,16 +27,22 @@ pub fn snap(id: usize) -> Option<Arc<Snap>> {
     snaps().as_ref()?.get(&id).cloned()
 }
 
+fn names(windows: &[(usize, String)]) -> Vec<String> {
+    windows.iter().map(|(_, name)| name.clone()).collect()
+}
+
 /// Picture the windows in `ids`, at most `most` pixels each, until [`stop`]: tells of each new one.
 pub fn follow(ids: Vec<usize>, most: (u32, u32)) -> async_channel::Receiver<usize> {
     let (tell, told) = async_channel::bounded(1);
     (snaps().get_or_insert_default()).retain(|id, _| ids.contains(id));
-    let named: HashMap<String, usize> = (toplevels::identifiers(&ids).into_iter())
-        .map(|(id, name)| (name, id))
-        .collect();
+    let (windows, named) = match toplevels::identifiers(&ids) {
+        Names::Toplevels(windows) => (Names::Toplevels(names(&windows)), windows),
+        Names::KWin(windows) => (Names::KWin(names(&windows)), windows),
+    };
     if !named.is_empty() {
-        let names = named.keys().cloned().collect();
-        let follower = follow_windows(names, most, move |name, image| {
+        let named: HashMap<String, usize> =
+            named.into_iter().map(|(id, name)| (name, id)).collect();
+        let follower = follow_windows(windows, most, move |name, image| {
             let Some(&id) = named.get(name) else {
                 return true;
             };
