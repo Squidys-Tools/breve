@@ -1,0 +1,95 @@
+# The .deb, .rpm and Arch package, made by scripts/package-linux.sh, which sets the variables.
+# The libraries breve loads by name (Wayland, Vulkan) are listed by hand: no linker knows them.
+name: breve
+arch: amd64
+version: ${VERSION}
+version_schema: none
+section: utils
+maintainer: Squidys-Tools <squidys-tools@users.noreply.github.com>
+vendor: Squidys-Tools
+homepage: https://github.com/Squidys-Tools/breve
+license: MIT
+description: |
+  A glass island at the top of the screen.
+  It holds files, shows what is playing, keeps the clipboard and opens apps.
+
+contents:
+  - src: ${BINARY}
+    dst: /usr/bin/breve
+    expand: true
+    file_info:
+      mode: 0755
+  - src: packaging/linux/breve.desktop
+    dst: /usr/share/applications/breve.desktop
+    file_info:
+      mode: 0644
+  - src: assets/app-icon/dark.png
+    dst: /usr/share/icons/hicolor/256x256/apps/breve.png
+    file_info:
+      mode: 0644
+  - src: LICENSE
+    dst: /usr/share/doc/breve/copyright
+    file_info:
+      mode: 0644
+    packager: deb
+  - dst: /usr/share/licenses/breve
+    type: dir
+    packager: rpm
+  - src: LICENSE
+    dst: /usr/share/licenses/breve/LICENSE
+    file_info:
+      mode: 0644
+    packager: rpm
+  - src: LICENSE
+    dst: /usr/share/licenses/breve/LICENSE
+    file_info:
+      mode: 0644
+    packager: archlinux
+
+overrides:
+  deb:
+    depends:
+      - libc6 (>= ${GLIBC})
+      - libgcc-s1
+      - libpam0g
+      - libxcb1
+      - libxkbcommon0
+      - libxkbcommon-x11-0
+      - libwayland-client0
+      - libvulkan1
+      - curl
+    recommends:
+      - mesa-vulkan-drivers
+      - fontconfig
+      - pulseaudio-utils
+      - xdg-utils
+  # Library names rather than package names, which Fedora and openSUSE don't share.
+  rpm:
+    depends:
+      - libc.so.6(GLIBC_${GLIBC})(64bit)
+      - libgcc_s.so.1()(64bit)
+      - libpam.so.0()(64bit)
+      - libxcb.so.1()(64bit)
+      - libxkbcommon.so.0()(64bit)
+      - libxkbcommon-x11.so.0()(64bit)
+      - libwayland-client.so.0()(64bit)
+      - libvulkan.so.1()(64bit)
+      - curl
+    recommends:
+      - fontconfig
+      - pulseaudio-utils
+      - xdg-utils
+  archlinux:
+    depends:
+      - glibc>=${GLIBC}
+      - gcc-libs
+      - pam
+      - libxcb
+      - libxkbcommon
+      - libxkbcommon-x11
+      - wayland
+      - vulkan-icd-loader
+      - curl
+      - fontconfig
+      - libpulse
+      - xdg-utils

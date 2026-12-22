@@ -58,8 +58,10 @@ the settings page's About, then *Restart to update*. The tray icon's menu has *R
 its own `breve.exe` and starts again; *Start with Windows* keeps working. An update you don't restart into is
 installed the next time Breve starts.
 
-On Linux it is the same, with the download in `~/.local/share/breve/update`; the folder Breve is in has to be
-yours to write to.
+On Linux the AppImage does the same, with the download in `~/.local/share/breve/update-appimage`; the folder it is
+in has to be yours to write to. A Breve installed from a package can't replace itself: the notch says *Update
+available*, and *Download update* opens the nightly's page. Install the new package over the old one, then quit
+Breve and start it again.
 
 Only nightlies update. A build from source or from CI never does.
 

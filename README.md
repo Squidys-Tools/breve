@@ -58,13 +58,23 @@ The Linux build is new: it has only been tested on simulated desktops, so expect
 them. It works best on compositors with `wlr-layer-shell`, such as Sway and Hyprland; KDE has fewer of the
 glass effects, and GNOME runs it through XWayland.
 
-1. Download `breve-linux-x86_64` from the newest **Nightly** on the
-   [releases page](https://github.com/Squidys-Tools/breve/releases) into a folder of your own, such as
-   `~/.local/bin`, so it can update itself.
-2. Run `chmod +x breve-linux-x86_64`, then start it. It needs a Vulkan driver, and `curl` for updates.
+1. Download the file for your system from the newest **Nightly** on the
+   [releases page](https://github.com/Squidys-Tools/breve/releases), and install it from the folder it is in:
+
+   | System | File | Install |
+   |---|---|---|
+   | Ubuntu 24.04, Debian 13 or newer | `breve-linux-x86_64.deb` | `sudo apt install ./breve-linux-x86_64.deb` |
+   | Fedora | `breve-linux-x86_64.rpm` | `sudo dnf install ./breve-linux-x86_64.rpm` |
+   | openSUSE Tumbleweed | `breve-linux-x86_64.rpm` | `sudo zypper install --allow-unsigned-rpm ./breve-linux-x86_64.rpm` |
+   | Arch | `breve-linux-x86_64.pkg.tar.zst` | `sudo pacman -U breve-linux-x86_64.pkg.tar.zst` |
+   | Anything else | `breve-linux-x86_64.AppImage` | `chmod +x breve-linux-x86_64.AppImage`, then run it |
+
+2. Start Breve from your apps. It needs a Vulkan driver.
 3. Turn on *Start at login* in its settings to keep it running.
 
-It is built on Ubuntu 24.04, so an older distribution may refuse to run it.
+The AppImage updates itself, like Breve on Windows. An installed package tells you when a newer nightly is out
+and opens its page to download ([Updates](./docs/user/settings.md#updates)). Breve needs glibc 2.39 or newer,
+so older distributions can't run it, the AppImage included.
 [Known gaps](./docs/internals/known-gaps.md) lists what the Windows version has that Linux doesn't yet.
 
 ## Build from source

@@ -12,6 +12,7 @@ use crate::frame::{Mode, PEEK};
 use crate::icons::{self, Icon};
 use crate::log::LogErr;
 use crate::os::{battery, brightness, keys, volume};
+use crate::update::{self, Way};
 use crate::{Island, config, log};
 use model::archive::Verb;
 use model::hud::{Battery, BatteryWatch, Hud, Lock, LockKey, Power, SEGMENTS, Saver, lit};
@@ -283,20 +284,21 @@ fn row(hud: Hud) -> Div {
                 }))
                 .children(percent.map(|percent| cell(percent, fill)))
         }
-        Hud::Update(version) => base
-            .text_xs()
-            .child(icon(Icon::Download))
-            .child(
-                div()
-                    .flex_1()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child("Update ready"),
-            )
-            .child(
-                div()
-                    .text_color(rgba(0xffffffb3))
-                    .child(format!("Breve {}", version.short())),
-            ),
+        Hud::Update(version) => {
+            base.text_xs()
+                .child(icon(Icon::Download))
+                .child(div().flex_1().font_weight(FontWeight::SEMIBOLD).child(
+                    match update::way() {
+                        Way::Swap(_) => "Update ready",
+                        Way::Package => "Update available",
+                    },
+                ))
+                .child(
+                    div()
+                        .text_color(rgba(0xffffffb3))
+                        .child(format!("Breve {}", version.short())),
+                )
+        }
         Hud::UpdateCheck(check) => {
             let (label, color) = match check {
                 Check::Checking => ("Checking for updates", 0xffffff),

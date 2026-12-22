@@ -1,0 +1,24 @@
+[Desktop Entry]
+Type=Application
+Name=Breve
+GenericName=Notch
+Comment=A glass island at the top of the screen
+Exec=breve
+Icon=breve
+Terminal=false
+Categories=Utility;
+Keywords=notch;island;clipboard;launcher;files;
+StartupNotify=false
+Actions=launcher;clipboard;settings;
+
+[Desktop Action launcher]
+Name=App launcher
+Exec=breve --do launcher
+
+[Desktop Action clipboard]
+Name=Clipboard history
+Exec=breve --do clipboard
+
+[Desktop Action settings]
+Name=Settings
+Exec=breve --do open settings

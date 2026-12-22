@@ -88,6 +88,9 @@ Win32, and the decisions that follow from it.
   second frame is made exclusive (`take_keyboard`). Not from the start: a compositor may keep an exclusive surface
   focused whatever is clicked, and a palette closes by losing the focus. A menu is a grabbing popup, and wlroots
   leaves its keys with whatever had the focus before the grab, so the island takes them for it (`vendor/README.md`).
+- **`exe::path`, never `current_exe`.** An AppImage runs from a mount with a new name each time, and a package or
+  an update replaces the file under a running breve. The start-at-login entry, the inbox's address and a restart
+  all need the file the user starts, so they ask `src/exe.rs`.
 - **Notifications are overheard, not read.** No notification server keeps a list another client can read, so
   `src/linux/notifications.rs` makes a session-bus connection of its own a monitor (`BecomeMonitor`) of
   `Notify` calls, the server's replies (which carry the id) and `NotificationClosed`, and keeps the list itself.

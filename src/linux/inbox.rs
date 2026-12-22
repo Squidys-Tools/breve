@@ -73,7 +73,7 @@ pub fn spawn() -> async_channel::Receiver<Delivery> {
 
 /// Where this exe's inbox is: the runtime folder, else the temporary one.
 fn socket() -> Option<PathBuf> {
-    let exe = std::env::current_exe().ok()?;
+    let exe = crate::exe::path().ok()?;
     let dir = std::env::var_os("XDG_RUNTIME_DIR")
         .filter(|dir| !dir.is_empty())
         .map_or_else(std::env::temp_dir, PathBuf::from);
