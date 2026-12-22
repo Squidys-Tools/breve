@@ -17,7 +17,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   The settings page offers only what works there (`Setting::is_available`); each port turns its own setting back
   on. Not there yet: the share sheet, Quick convert
   and Send to (no file manager offers a selection or menu every desktop shares). The packages are for x86_64 and
-  glibc 2.39 or newer, unsigned, and in no repository, so only breve's own check finds a newer one. They were
+  glibc 2.39 or newer, and unsigned: breve's own pacman repository asks pacman to trust it as it is. apt, dnf and zypper have no
+  repository to find a newer one in; only breve's own check does. They were
   installed and updated for real on Ubuntu only: on Fedora, openSUSE and Arch the update's command was tried on a
   small stand-in package in containers, and the password prompt on no desktop. The
   Notifications kit lists only what arrived while it was on, and hears ids only from the notification server that

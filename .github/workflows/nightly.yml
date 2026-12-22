@@ -126,3 +126,43 @@ jobs:
             --prerelease --latest=false \
             --notes "$notes" \
             --generate-notes "${start_tag[@]}"
+
+  # The [breve] pacman repository: the release tagged `pacman`, whose assets are the database pacman
+  # reads and the package it names. A job of its own, so a nightly is out even if this fails.
+  pacman:
+    needs: [plan, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: breve-linux-packages
+
+      - run: sudo apt-get update && sudo apt-get install -y pacman-package-manager libarchive-tools
+
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          package=breve-bin-${VERSION/-/}-1-x86_64.pkg.tar.zst
+          mv breve-linux-x86_64.pkg.tar.zst "$package"
+          repo-add breve.db.tar.gz "$package"
+          # repo-add leaves a link of this name, and an asset has to be a file.
+          mv breve.db.tar.gz breve.db
+          if ! gh release view pacman > /dev/null 2>&1; then
+            gh release create pacman --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "Breve for pacman" \
+              --notes "The files pacman installs Breve from on Arch Linux. The README says how to add it: there is nothing to download by hand here."
+          fi
+          # The package before the database that names it, and the one before kept for a pacman
+          # that read the database just before.
+          gh release upload pacman "$package" --clobber
+          gh release upload pacman breve.db --clobber
+          gh release view pacman --json assets --jq '
+            [.assets[] | select(.name | startswith("breve-bin-"))]
+            | sort_by(.createdAt) | reverse | .[2:][].name' |
+            while read -r old; do gh release delete-asset pacman "$old" --yes; done

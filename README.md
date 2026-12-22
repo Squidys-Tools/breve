@@ -71,8 +71,20 @@ glass.
    | Ubuntu 24.04, Debian 13 or newer | `breve-linux-x86_64.deb` | `sudo apt install ./breve-linux-x86_64.deb` |
    | Fedora | `breve-linux-x86_64.rpm` | `sudo dnf install ./breve-linux-x86_64.rpm` |
    | openSUSE Tumbleweed | `breve-linux-x86_64.rpm` | `sudo zypper install --allow-unsigned-rpm ./breve-linux-x86_64.rpm` |
-   | Arch | `breve-linux-x86_64.pkg.tar.zst` | `sudo pacman -U breve-linux-x86_64.pkg.tar.zst` |
+   | Arch | From Breve's repository | See below |
    | Anything else | `breve-linux-x86_64.AppImage` | `chmod +x breve-linux-x86_64.AppImage`, then run it |
+
+   On Arch, add Breve's repository once, then install it as any package. `pacman -Syu` updates it from then on:
+
+   ```sh
+   sudo tee -a /etc/pacman.conf <<'EOF'
+
+   [breve]
+   SigLevel = Optional TrustAll
+   Server = https://github.com/Squidys-Tools/breve/releases/download/pacman
+   EOF
+   sudo pacman -Syu breve
+   ```
 
 2. Start Breve from your apps. It needs a Vulkan driver.
 3. Turn on *Start at login* in its settings to keep it running.
