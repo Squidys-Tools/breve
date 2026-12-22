@@ -46,6 +46,10 @@ footprint on a release build (see [Building](building.md)). Each script states i
   letter (left alone), Shift still down, keys typed straight after, lines with `{cursor}`, a long one, one that asks a
   question, and one chosen in the launcher; the clipboard keeps what it held. It runs on a GitHub Windows runner too,
   in builds started by hand.
+- `e2e-arrange.ps1`: puts a probe window in a half, a third, a corner, the whole screen and back with Caps Lock and
+  keys, checks that a tap of Caps Lock still toggles it and that arranging never does, then holds it, moves the
+  pointer round the ring with a screenshot at each place, and lets go. It turns the Arrange windows kit on for the
+  run and restores the saved lineup. Runs headless too (a GitHub Windows runner).
 - `check-overlay.ps1`: the notch starts hidden (nothing hit-testable), comes down when the cursor rests on the
   top edge, then only the notch is hit-testable, and it folds once the cursor leaves; neither launching nor the
   reveal changes the foreground window. Last, it puts a borderless fullscreen window in front (`fullscreen.ps1`)
