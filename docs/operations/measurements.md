@@ -65,7 +65,7 @@ same files. Medians for one search; the machine is shared, so they vary by a thi
 With several words breve also looks for them in the folders above, which SearchForm doesn't. The
 index is 70 bytes a file (218 MB there), opens in 0.13 ms and catches up with 370,000 unchanged folders in 0.4 s. The first
 reading takes 15 to 19 s. After reading 3.3 million files breve's private memory under Sway was 49 MB, and
-47 MB at the next launch. Idle CPU with the index open: 10 ms in 20 s. 
+47 MB at the next launch. Idle CPU with the index open: 10 ms in 20 s.
 
 On Windows, over the 1.46 million files and folders of a GitHub runner's two NTFS drives (4 cores), against
 [Everything](https://www.voidtools.com) asked through its SDK for the first 100 results. Medians of 25, with another
