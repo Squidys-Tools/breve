@@ -1,12 +1,18 @@
-//! The file manager's selection, for Quick convert. Not read on Linux yet.
+//! The files Quick convert's shortcut is for. No file manager tells another program what is
+//! selected in it: its own menu hands breve the files (`file_menus`), and the shortcut takes the
+//! ones last copied.
 
-#![expect(dead_code, reason = "not made on Linux yet; shared code matches on it")]
+use std::path::PathBuf;
 
 use model::explorer::Selected;
 
 #[derive(Debug)]
 pub enum Unread {
     NotExplorer,
+    #[expect(
+        dead_code,
+        reason = "nothing is read here that can fail; shared code matches on it"
+    )]
     Failed(String),
 }
 
@@ -16,7 +22,13 @@ pub fn selection(_trace: Trace) -> Result<Selected, Unread> {
     Err(Unread::NotExplorer)
 }
 
-/// `--check-selection`: there is nothing to check on Linux yet.
+/// The files on the clipboard, none if something else is. Waits for the app they were copied in:
+/// not for the UI thread.
+pub fn copied() -> Vec<PathBuf> {
+    super::clipboard::copied_files().unwrap_or_default()
+}
+
+/// `--check-selection`: what the shortcut would take.
 pub fn check() {
-    eprintln!("breve: reading the file manager's selection isn't on Linux yet");
+    println!("copied: {:?}", copied());
 }

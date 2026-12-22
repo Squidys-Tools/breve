@@ -116,6 +116,15 @@ pub fn bring_to_front(hwnd: HWND) {
     }
 }
 
+/// Raise a window that may stay open beside the others. On Wayland it is on top already, and takes
+/// the keyboard as it appears or, on Sway, at the first click: [`bring_to_front`] would keep the
+/// keys from every other window there.
+pub fn raise(hwnd: HWND) {
+    if super::x11::on() {
+        super::window::apply_focus_styles(hwnd);
+    }
+}
+
 /// No file dialog on Linux yet: nothing is picked.
 pub fn pick_files() -> Vec<PathBuf> {
     Vec::new()

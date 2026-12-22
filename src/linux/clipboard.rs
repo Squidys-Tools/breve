@@ -8,7 +8,7 @@ use std::io::{ErrorKind, PipeReader, Read};
 use std::os::fd::{AsFd, AsRawFd};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{OnceLock, mpsc};
+use std::sync::{Arc, Mutex, OnceLock, mpsc};
 
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::{wl_registry, wl_seat::WlSeat};
@@ -162,10 +162,29 @@ fn connect() -> Option<(Wayland, EventQueue<State>)> {
     Some((wayland, queue))
 }
 
+/// What is on the clipboard now. Whoever reads it keeps it from going until they have.
+static HELD: Mutex<Option<Arc<Offer>>> = Mutex::new(None);
+
+fn hold(offer: Option<Offer>) {
+    *HELD.lock().unwrap_or_else(|err| err.into_inner()) = offer.map(Arc::new);
+}
+
+fn held() -> Option<Arc<Offer>> {
+    (HELD.lock().unwrap_or_else(|err| err.into_inner())).clone()
+}
+
+/// The files on the clipboard, if that is what is on it, whether history is on or off. Waits for
+/// the app they were copied in: not for the UI thread.
+pub(super) fn copied_files() -> Option<Vec<PathBuf>> {
+    let connection = &wayland()?.connection;
+    let offer = held()?;
+    read_files(connection, &offer)
+}
+
 #[derive(Default)]
 struct State {
-    /// The clipboard's offer, when it changed since it was last read.
-    fresh: Option<Offer>,
+    /// Whether the clipboard changed since it was last read.
+    changed: bool,
 }
 
 fn run(connection: &Connection, mut queue: EventQueue<State>) {
@@ -174,9 +193,10 @@ fn run(connection: &Connection, mut queue: EventQueue<State>) {
         if queue.blocking_dispatch(&mut state).log_err().is_none() {
             return;
         }
-        if let Some(offer) = state.fresh.take()
+        if std::mem::take(&mut state.changed)
             && WATCHING.load(Ordering::Relaxed)
             && let Some(handlers) = HANDLERS.get()
+            && let Some(offer) = held()
             && let Some(copy) = read(connection, &offer)
         {
             (handlers.copy)(copy);
@@ -190,11 +210,7 @@ fn read(connection: &Connection, offer: &Offer) -> Option<Copy> {
     if has(OURS) || (has(PASSWORD) && receive(connection, offer, PASSWORD)? == b"secret") {
         return None;
     }
-    let files = has("text/uri-list")
-        .then(|| receive(connection, offer, "text/uri-list"))
-        .flatten()
-        .and_then(|list| files(&list));
-    if let Some(files) = files {
+    if let Some(files) = read_files(connection, offer) {
         return copy(Content::Files(files), None);
     }
     if let Some(mime) = TEXT.into_iter().find(|mime| has(mime)) {
@@ -221,6 +237,14 @@ fn read(connection: &Connection, offer: &Offer) -> Option<Copy> {
         pixels,
     };
     copy(content, Some(rgba))
+}
+
+fn read_files(connection: &Connection, offer: &Offer) -> Option<Vec<PathBuf>> {
+    const LIST: &str = "text/uri-list";
+    if !offer.mimes().iter().any(|mime| mime == LIST) {
+        return None;
+    }
+    files(&receive(connection, offer, LIST)?)
 }
 
 fn copy(content: Content, pixels: Option<dib::Rgba>) -> Option<Copy> {

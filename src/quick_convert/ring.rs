@@ -24,7 +24,7 @@ use crate::frame::{Frame, Popup, Shape, open_window, when_open};
 use crate::icons::icon;
 use crate::log::LogErr;
 use crate::{Island, os};
-use model::float::center_under;
+use model::float::{Rect, center_under};
 use model::ring_menu::{Choice, Click, Pick, REVEAL, Ring, middle, reveal, sector_at};
 use model::spring::{Spring, SpringConfig};
 
@@ -85,14 +85,18 @@ pub struct RingView {
     _activation: Option<Subscription>,
 }
 
-/// Open the ring at the pointer for `files`, in place of one already up.
-pub(super) fn open(cx: &mut App, island: WeakEntity<Island>, files: Vec<PathBuf>, previous: usize) {
+/// Open the ring for `files` at the pointer, which is in `place` with its display's work area and
+/// scale, instead of one already up.
+pub(super) fn open(
+    cx: &mut App,
+    island: WeakEntity<Island>,
+    files: Vec<PathBuf>,
+    previous: usize,
+    (cursor, work, scale): ((i32, i32), Rect, f32),
+) {
     if let Some(handle) = cx.try_global::<Open>().map(|open| open.0) {
         handle.update(cx, |ring, _, cx| ring.close(false, cx)).ok();
     }
-    let Some((cursor, work, scale)) = os::cursor_monitor() else {
-        return;
-    };
     let side = (SIZE * scale).round() as i32;
     let margin = (MARGIN * scale).round() as i32;
     let center = center_under(cursor, (side, side), work, margin);

@@ -173,6 +173,7 @@ impl Shortcuts {
             return "Another app has this shortcut";
         }
         match slot {
+            Slot::QuickConvert if cfg!(not(windows)) => "In the right-click menu",
             Slot::QuickConvert => "A ring of conversions for Explorer's files",
             Slot::Launcher if cfg!(not(windows)) => "Change its keys in your desktop's settings",
             Slot::Launcher => "Open apps and Breve's commands",

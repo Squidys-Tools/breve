@@ -17,6 +17,7 @@ pub mod earbuds;
 pub mod emoji;
 pub mod escape;
 pub mod explorer;
+pub mod file_menus;
 pub mod folder;
 pub mod grab;
 mod hold;
@@ -33,6 +34,7 @@ pub mod mixer;
 pub mod notifications;
 pub mod ocr;
 pub mod paste;
+pub mod pointer;
 pub mod power;
 pub mod process;
 pub mod screen;
@@ -45,6 +47,7 @@ pub mod switcher;
 pub mod sysinfo;
 pub mod thumbnail;
 mod toplevels;
+mod veil;
 pub mod volume;
 mod window;
 pub mod x11;
@@ -55,14 +58,15 @@ pub use hook::{HookEvent, pause_gestures, set_edge, spawn_mouse_hook};
 pub use process::window_exe;
 pub(crate) use shell::file_path;
 pub use shell::{
-    MenuEntry, bring_to_front, exe_description, move_new, open_path, pick_files, popup_menu,
+    MenuEntry, bring_to_front, exe_description, move_new, open_path, pick_files, popup_menu, raise,
     show_in_folder,
 };
+pub use veil::{free_kind, panel_kind, place_veil, veil_kind};
 pub use window::{
     apply_focus_styles, apply_overlay_styles, attach, cursor_monitor, cursor_over,
-    foreground_window, fullscreen_over, hwnd_of, monitor_at, monitor_top_center, move_window,
-    move_window_under, note_edge, note_hover, panel_kind, place_veil, restore_foreground,
-    round_corners, set_acrylic, set_visible, veil_kind, window_kind, window_rect,
+    foreground_window, fullscreen_over, hwnd_of, monitor_at, monitor_top_center, monitor_under,
+    move_window, move_window_under, note_edge, note_hover, restore_foreground, round_corners,
+    set_acrylic, set_visible, window_kind, window_rect,
 };
 pub(crate) use window::{later, primary_monitor, wayland_display};
 

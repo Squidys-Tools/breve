@@ -51,14 +51,14 @@ mod veil;
 pub mod volume;
 mod window;
 
-pub use dialog::bring_to_front;
+pub use dialog::{bring_to_front, raise};
 pub use dragdrop::{DragOutcome, DropEvent, drag_files_out, draggable, watch_drop_refusals};
 pub use hook::{HookEvent, pause_gestures, set_edge, spawn_mouse_hook};
 pub use menu::{Entry as MenuEntry, popup as popup_menu};
 pub use picker::pick_files;
 pub use process::window_exe;
 pub use shell::{app_name, exe_description, move_new, open_path, show_in_folder};
-pub use veil::{panel_kind, place_veil, veil_kind};
+pub use veil::{free_kind, panel_kind, place_veil, veil_kind};
 pub use window::{
     Capsule, Clip, apply_focus_styles, apply_overlay_styles, attach, cursor_monitor, cursor_over,
     foreground_window, fullscreen_over, monitor_at, monitor_top_center, move_window,
