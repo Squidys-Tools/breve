@@ -47,10 +47,10 @@ Win32, and the decisions that follow from it.
   another app's menu. `src/linux/pointer.rs` puts unseen surfaces over the whole display until the compositor says
   the pointer entered one, a few milliseconds, off the UI thread. A window with no click of breve's behind it can't
   be a grabbing popup either, so the ring and the Transform panel are layer surfaces (`free_kind`).
-- **Quick convert is offered by the file managers.** None tells another program what is selected in it, so
-  `src/linux/file_menus.rs` writes each one's own kind of menu entry into the user's folders, which runs
-  `breve --do quick-convert` with the files. Not an *Open with* entry: a desktop with no default app for a type
-  would pick breve to open it.
+- **Quick convert and Send to are offered by the file managers.** None tells another program what is selected in it,
+  so `src/linux/file_menus.rs` writes each one's own kind of menu entry into the user's folders, which runs `breve
+  --do quick-convert`, or for Send to plain `breve`, with the files. Not an *Open with* entry: a desktop with no
+  default app for a type would pick breve to open it.
 - **Now Playing follows MPRIS on its own thread.** `src/linux/now_playing/session.rs` matches the
   shared media session of Windows with the MPRIS players on the session bus. MPRIS names no current
   player, so the same rules that pick among Windows sessions pick one playing, then paused. Players

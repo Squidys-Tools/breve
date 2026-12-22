@@ -8,7 +8,8 @@ the file itself is never touched.
 
 - **Add files** by dragging them to the top edge of the screen and dropping them on the notch, from a
   [stash](stash.md) stack, or with Explorer's *Send to* → *Breve* (turn on *Show in Send to* first, see
-  [Tray icon and settings](settings.md)).
+  [Tray icon and settings](settings.md)). On Linux, turn on *Send to Breve* and use the file manager's right-click
+  menu.
 - **Take a file out** by dragging its chip onto any window, as you would from Explorer. The window you drop on
   decides whether the file is copied or moved, as in Explorer, so a drag to a folder on the same drive moves
   it. A chip leaves the ledge once a drop is accepted.
