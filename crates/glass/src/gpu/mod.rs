@@ -131,6 +131,10 @@ impl Gpu {
         if width > limit || height > limit {
             return Err(failed("reading", "larger than the GPU takes"));
         }
+        // wgpu frees the last reading only when polled; its room is this one's.
+        self.device
+            .poll(wgpu::PollType::Poll)
+            .map_err(|why| failed("reading", why))?;
         let texture = self.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("glass source"),
             size: wgpu::Extent3d {

@@ -106,3 +106,4 @@ strip = true
 [patch.crates-io]
 gpui_renderer_d3d11 = { path = "vendor/gpui_renderer_d3d11" }
 gpui_platform_linux = { path = "vendor/gpui_platform_linux" }
+gpui_renderer_wgpu = { path = "vendor/gpui_renderer_wgpu" }
