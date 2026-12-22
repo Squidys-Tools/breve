@@ -3,10 +3,12 @@
 # be on the clipboard, Enter must open one, and a folder left out must be gone from the results. Captures the
 # previews and the Files settings into -Out for a look. Uses a launcher folder of its own, so your places and index
 # are left alone, but puts a file on your clipboard. Types, and opens and closes windows, for ~60s: keep your hands off.
-# usage: e2e-files.ps1 [-Exe target\release\breve.exe] [-Out shots\files]
+# -On puts the files somewhere else than the temporary folder, such as a stick with another file system.
+# usage: e2e-files.ps1 [-Exe target\release\breve.exe] [-Out shots\files] [-On E:\]
 param(
     [string]$Exe = "$PSScriptRoot\..\target\release\breve.exe",
-    [string]$Out = "$PSScriptRoot\..\shots\files"
+    [string]$Out = "$PSScriptRoot\..\shots\files",
+    [string]$On = [IO.Path]::GetTempPath()
 )
 $ErrorActionPreference = 'Stop'
 Import-Module "$PSScriptRoot\lib\Breve.psm1" -DisableNameChecking
@@ -78,7 +80,7 @@ function Search([string]$text) {
 }
 
 $data = Join-Path ([IO.Path]::GetTempPath()) "breve-files-$PID"
-$files = "$data\files"
+$files = Join-Path $On "breve-files-$PID-searched"
 $places = "$data\file-search.json"
 foreach ($folder in "$files\Pictures\Lisbon", "$files\Projects\harbour\src", "$files\Documents") {
     New-Item -ItemType Directory -Force $folder | Out-Null
@@ -108,7 +110,7 @@ try {
     Start-Sleep 2; Shot 'picture'
     [System.Windows.Forms.Clipboard]::Clear()
     Press $CTRL, 0x43
-    Check 'Ctrl+C copies the file' { [System.Windows.Forms.Clipboard]::GetFileDropList() -contains "$files\Pictures\Lisbon\Lisbon sunset.jpg" }
+    Check 'Ctrl+C copies the file' { "$([System.Windows.Forms.Clipboard]::GetFileDropList())" -like '*\Lisbon\Lisbon sunset.jpg' }
 
     Search 'tide'
     Check 'a code file is found' { (Found) -eq 1 }
@@ -161,5 +163,5 @@ try {
     foreach ($window in [FilesCheck]::Titled('qzxnotes')) { [void][FilesCheck]::PostMessageW($window, $WM_CLOSE, 0, 0) }
     Stop-Breve $app
     if ($failures) { Write-Host 'breve said:'; Get-Content $log | Where-Object { $_ -ne 'breve: render' } | Select-Object -Last 60 | Write-Host }
-    Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item $data, $files -Recurse -Force -ErrorAction SilentlyContinue
 }

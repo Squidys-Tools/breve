@@ -9,7 +9,7 @@ use std::path::{Component, Path, PathBuf, Prefix};
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::Storage::FileSystem::{
     CreateFileW, FILE_FLAG_BACKUP_SEMANTICS, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE,
-    FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
+    FILE_SHARE_READ, FILE_SHARE_WRITE, GetVolumeInformationW, OPEN_EXISTING,
 };
 use windows::Win32::System::IO::DeviceIoControl;
 use windows::Win32::System::Ioctl::{
@@ -17,7 +17,7 @@ use windows::Win32::System::Ioctl::{
     USN_JOURNAL_DATA_V0, USN_REASON_FILE_CREATE, USN_REASON_FILE_DELETE,
     USN_REASON_RENAME_NEW_NAME, USN_REASON_RENAME_OLD_NAME, USN_RECORD_V2,
 };
-use windows::core::PCWSTR;
+use windows::core::{HSTRING, PCWSTR};
 
 use super::system::{Open, wide};
 use crate::index::Index;
@@ -168,6 +168,30 @@ fn changed_folders(mut records: &[u8], folders: &mut Vec<u64>) {
     }
 }
 
+/// How the changed folders of a drive are told.
+#[derive(Clone, Copy)]
+enum Told<'a> {
+    /// Its journal's, by their numbers.
+    ByJournal(&'a [u64]),
+    /// Their stamps have moved.
+    ByStamp,
+    /// Not at all: any of them may have.
+    Never,
+}
+
+/// Whether adding a file to a folder there leaves the folder's stamp as it was: so it is on the FAT
+/// file systems, exFAT among them.
+fn is_fat(drive: &str) -> bool {
+    let mut name = [0; 16];
+    let drive = HSTRING::from(drive);
+    // SAFETY: a string ending in a zero, and a buffer as long as said.
+    let known = unsafe { GetVolumeInformationW(&drive, None, None, None, None, Some(&mut name)) };
+    known.is_ok()
+        && String::from_utf16_lossy(&name)
+            .to_ascii_uppercase()
+            .contains("FAT")
+}
+
 /// The folders to read again: what the journals say since `since`, and for what is on a drive
 /// without one, what `compare` finds. With them, the places reached.
 pub(crate) fn dirty(
@@ -185,24 +209,33 @@ pub(crate) fn dirty(
         .collect();
     let mut dirty = Vec::new();
     let mut rest = Vec::new();
-    // What the journal of each root's drive says. The folders come a root at a time, but for those
-    // added since the index was built.
-    let mut roots: HashMap<u32, Option<&Vec<u64>>> = HashMap::new();
+    // By the root they are under. The folders come a root at a time, but for those added since the
+    // index was built.
+    let mut roots: HashMap<u32, Told> = HashMap::new();
     for &(folder, stamp) in folders {
         let mut root = folder;
         while index.parent(root) != NO_PARENT {
             root = index.parent(root);
         }
-        let changes = roots.entry(root).or_insert_with(|| {
+        let told = roots.entry(root).or_insert_with(|| {
             let path = super::path_of(index.folder_name(root).to_vec());
-            read.get(drive(&path)?.as_str())
-        });
-        match changes {
-            Some(changes) if changes.binary_search(&index.number(folder)).is_ok() => {
-                dirty.push(folder);
+            let Some(drive) = drive(&path) else {
+                return Told::ByStamp;
+            };
+            match read.get(drive.as_str()) {
+                Some(changes) => Told::ByJournal(changes),
+                None if is_fat(&drive) => Told::Never,
+                None => Told::ByStamp,
             }
-            Some(_) => {}
-            None => rest.push((folder, stamp)),
+        });
+        match told {
+            Told::ByJournal(changes) => {
+                if changes.binary_search(&index.number(folder)).is_ok() {
+                    dirty.push(folder);
+                }
+            }
+            Told::ByStamp => rest.push((folder, stamp)),
+            Told::Never => dirty.push(folder),
         }
     }
     if !rest.is_empty() {

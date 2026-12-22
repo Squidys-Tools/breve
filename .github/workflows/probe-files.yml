@@ -27,6 +27,32 @@ jobs:
       - run: cargo build --release --locked
       - shell: pwsh
         run: ./scripts/e2e-files.ps1 -Out shots/files
+      - shell: pwsh
+        if: always()
+        run: |
+          @('create vdisk file="C:\fat.vhd" maximum=200 type=fixed', 'select vdisk file="C:\fat.vhd"', 'attach vdisk', 'create partition primary', 'format fs=exfat quick label=stick', 'assign letter=X') | Set-Content script.txt
+          diskpart /s script.txt
+          Get-Volume -DriveLetter X | Format-List FileSystem, DriveType
+          $before = (Get-Item X:\).LastWriteTime
+          New-Item -ItemType Directory X:\stamp | Out-Null; $before = (Get-Item X:\stamp).LastWriteTimeUtc.Ticks
+          Start-Sleep 4; Set-Content X:\stamp\new.txt x
+          "exFAT folder stamp moved when a file was added: $((Get-Item X:\stamp).LastWriteTimeUtc.Ticks -ne $before)"
+          ./scripts/e2e-files.ps1 -Out shots/exfat -On X:\
+      - shell: pwsh
+        if: always()
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          "clipboard formats: $([System.Windows.Forms.Clipboard]::GetDataObject().GetFormats() -join ', ')"
+          Add-Type -AssemblyName System.Drawing
+          foreach ($shot in Get-ChildItem shots -Recurse -Filter *.png) {
+            $from = [System.Drawing.Image]::FromFile($shot.FullName)
+            $to = New-Object System.Drawing.Bitmap 760, 500
+            $graphics = [System.Drawing.Graphics]::FromImage($to)
+            $graphics.DrawImage($from, [int](380 - $from.Width / 2), 0, $from.Width, $from.Height)
+            $stream = New-Object IO.MemoryStream
+            $to.Save($stream, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+            "SHOT $($shot.Directory.Name)/$($shot.BaseName) $([Convert]::ToBase64String($stream.ToArray()))"
+          }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
