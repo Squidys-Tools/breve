@@ -1,0 +1,40 @@
+name: arrange-check
+on:
+  push:
+    branches: [claude/project-thread-nhawzo]
+permissions:
+  contents: read
+jobs:
+  windows-gnu:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: |
+          if ((Get-Content rust-toolchain.toml -Raw) -notmatch 'channel\s*=\s*"([^"]+)"') { throw 'no channel' }
+          rustup toolchain install $Matches[1] --profile minimal --component rustfmt,clippy --no-self-update
+          if ($LASTEXITCODE -ne 0) { throw "rustup exited with $LASTEXITCODE" }
+          if (-not (Get-Command gcc -ErrorAction SilentlyContinue)) {
+            $dir = 'C:\mingw64\bin', 'C:\msys64\mingw64\bin', 'C:\msys64\ucrt64\bin' |
+              Where-Object { Test-Path "$_\gcc.exe" } | Select-Object -First 1
+            Add-Content $env:GITHUB_PATH $dir
+          }
+          $fxc = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\fxc.exe' |
+            Sort-Object { [version]$_.Directory.Parent.Name } -Descending | Select-Object -First 1
+          "GPUI_FXC_PATH=$($fxc.FullName)" | Add-Content $env:GITHUB_ENV
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: false
+      - run: cargo build --release --locked
+      - name: Bigger screen
+        shell: powershell
+        continue-on-error: true
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - name: Check
+        shell: powershell
+        run: ./scripts/e2e-arrange.ps1 -Out shots/arrange
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: arrange-shots
+          path: shots/arrange
