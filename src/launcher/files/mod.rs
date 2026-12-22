@@ -277,7 +277,9 @@ impl Palette {
         let Some(folder) = folder.map(Path::to_path_buf) else {
             return;
         };
-        file_search::change_places(|places| places.leave_out(&folder));
+        file_search::change_places(|places| {
+            places.leave_out(&folder, file_search::home().as_deref())
+        });
         self.follow_files(cx);
     }
 

@@ -160,14 +160,8 @@ impl Library {
     fn build(&mut self, rules: &Rules, pace: Pace, stop: &AtomicBool) -> io::Result<bool> {
         // Read before the drives, so what changes meanwhile is looked at next time.
         self.note.places = places(&self.scope);
-        let tree = crawl(
-            &self.scope.outermost(),
-            rules,
-            pace,
-            stop,
-            u32::MAX as usize,
-        )
-        .inspect_err(|_| self.is_too_much = true)?;
+        let tree = crawl(&rules.outermost(), rules, pace, stop, u32::MAX as usize)
+            .inspect_err(|_| self.is_too_much = true)?;
         if stop.load(std::sync::atomic::Ordering::Relaxed) {
             return Ok(false);
         }
@@ -237,7 +231,7 @@ fn places(_: &Scope) -> Vec<Place> {
 
 #[cfg(windows)]
 fn places(scope: &Scope) -> Vec<Place> {
-    crate::os::journal::places(&scope.outermost())
+    crate::os::journal::places(&Rules::new(scope).outermost())
 }
 
 fn map(file: &Path) -> io::Result<Index> {

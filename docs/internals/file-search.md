@@ -35,6 +35,11 @@ places.
 - **Other drives are never walked into.** A mount under a chosen folder is skipped unless chosen itself, so searching
   `/` doesn't read a network share or `/proc`. Finding which drives there are asks a server nothing: one that is
   away would hang the settings page.
+- **The computer's own drives are switched on once each** (`Places::meet`), and then are places like any other, so one
+  switched off stays off and one away for a while isn't forgotten. A disk on a USB port calls itself fixed on Windows, so
+  what tells them apart is the bus it is on; on Linux `/sys` does, through encryption and joined drives. A drive mounted
+  more than once counts once, or each snapshot of a btrfs system would be read as a drive.
+- **Home is read first.** With no index yet, one of home alone answers until the drives are read.
 - **A link is a file**, and isn't followed: no loops, and nothing listed twice.
 - **A build lets go of what it has used.** The list of files becomes the list of entries in the same memory, names are
   folded a batch at a time rather than all kept, and the columns go straight to the file (`builder::write`). Keeping a

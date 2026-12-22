@@ -27,6 +27,8 @@ pub struct Places {
     pub home: bool,
     /// Drives and folders switched on beside it, in the order they were.
     pub added: Vec<PathBuf>,
+    /// The computer's own drives that were switched on by themselves, once.
+    pub met: Vec<PathBuf>,
     /// Folders inside them that are not read.
     pub left_out: Vec<PathBuf>,
     /// Hidden files and folders too.
@@ -38,6 +40,7 @@ impl Default for Places {
         Places {
             home: true,
             added: Vec::new(),
+            met: Vec::new(),
             left_out: Vec::new(),
             hidden: false,
         }
@@ -60,6 +63,19 @@ impl Places {
         home.into_iter().chain(self.added.iter().cloned()).collect()
     }
 
+    /// Switch on each of the computer's own `drives` the first time it is seen, so one switched off
+    /// stays off. Whether any was new.
+    pub fn meet(&mut self, drives: &[PathBuf]) -> bool {
+        let before = self.met.len();
+        for drive in drives {
+            if !self.met.contains(drive) {
+                self.met.push(drive.clone());
+                self.set(drive, true);
+            }
+        }
+        self.met.len() > before
+    }
+
     pub fn has(&self, place: &Path) -> bool {
         self.added.iter().any(|added| added == place)
     }
@@ -74,7 +90,11 @@ impl Places {
     }
 
     /// Read neither `folder` nor what is in it: one switched on itself is switched off.
-    pub fn leave_out(&mut self, folder: &Path) {
+    pub fn leave_out(&mut self, folder: &Path, home: Option<&Path>) {
+        if home == Some(folder) {
+            self.home = false;
+            return;
+        }
         if self.has(folder) {
             return self.set(folder, false);
         }
@@ -197,22 +217,34 @@ mod tests {
         places.set(Path::new("/mnt/data"), true);
         places.set(Path::new("/mnt/data"), true);
         assert_eq!(places.roots(Some(home)), [home, Path::new("/mnt/data")]);
-        places.leave_out(Path::new("/mnt/data/games"));
-        places.leave_out(Path::new("/mnt/data/games"));
+        places.leave_out(Path::new("/mnt/data/games"), Some(home));
+        places.leave_out(Path::new("/mnt/data/games"), Some(home));
         assert_eq!(places.left_out, [Path::new("/mnt/data/games")]);
         assert_eq!(Places::from_json(&places.to_json()), places);
         // One left out and then added is read; one added and then left out isn't.
         places.set(Path::new("/mnt/data/games"), true);
         assert!(places.left_out.is_empty() && places.has(Path::new("/mnt/data/games")));
-        places.leave_out(Path::new("/mnt/data/games"));
+        places.leave_out(Path::new("/mnt/data/games"), Some(home));
         assert!(places.left_out.is_empty() && !places.has(Path::new("/mnt/data/games")));
-        places.home = false;
+        places.leave_out(home, Some(home));
         assert_eq!(places.roots(Some(home)), [Path::new("/mnt/data")]);
         assert_eq!(Places::from_json("not json"), Places::default());
         assert!(
             Places::from_json("{}").home,
             "what a newer breve adds has a default"
         );
+    }
+
+    #[test]
+    fn a_drive_of_the_computer_is_switched_on_once() {
+        let (first, second) = (PathBuf::from("/"), PathBuf::from("/mnt/data"));
+        let mut places = Places::default();
+        assert!(places.meet(std::slice::from_ref(&first)));
+        assert!(places.has(&first));
+        places.set(&first, false);
+        assert!(places.meet(&[first.clone(), second.clone()]));
+        assert!(!places.has(&first) && places.has(&second));
+        assert!(!places.meet(&[first, second]));
     }
 
     #[test]

@@ -48,19 +48,6 @@ impl Scope {
         LEFT_OUT.hash(&mut hasher);
         hasher.finish()
     }
-
-    /// The roots to read: none twice, or again inside another.
-    pub fn outermost(&self) -> Vec<PathBuf> {
-        let mut roots: Vec<PathBuf> = Vec::new();
-        let mut all = self.roots.clone();
-        all.sort();
-        for root in all {
-            if !roots.iter().any(|outer| root.starts_with(outer)) {
-                roots.push(root);
-            }
-        }
-        roots
-    }
 }
 
 /// A scope while it is read, with what it needs to know about the machine.
@@ -75,6 +62,9 @@ impl Rules {
     pub fn new(scope: &Scope) -> Rules {
         let mut closed: HashSet<PathBuf> = scope.without.iter().cloned().collect();
         closed.extend(os::other_drives());
+        if !scope.caches {
+            closed.extend(os::stores());
+        }
         for root in &scope.roots {
             closed.remove(root);
         }
@@ -87,6 +77,42 @@ impl Rules {
         }
     }
 
+    /// The roots to read: none twice, or again as a part of another.
+    pub fn outermost(&self) -> Vec<PathBuf> {
+        let mut roots: Vec<PathBuf> = Vec::new();
+        let mut all = self.scope.roots.clone();
+        all.sort();
+        for root in all {
+            if !roots.iter().any(|outer| self.leads(outer, &root)) {
+                roots.push(root);
+            }
+        }
+        roots
+    }
+
+    /// Whether reading `outer` gets to `folder`: a home on a partition of its own is not read with
+    /// the drive it is mounted in.
+    fn leads(&self, outer: &Path, folder: &Path) -> bool {
+        folder.starts_with(outer)
+            && (folder.ancestors())
+                .take_while(|above| *above != outer)
+                .all(|above| self.enters(above))
+    }
+
+    fn enters(&self, folder: &Path) -> bool {
+        let name = folder.file_name().unwrap_or_default().as_encoded_bytes();
+        !self.closed.contains(folder)
+            && !self.is_left_out(name)
+            && (self.scope.hidden || !os::is_hidden(folder))
+    }
+
+    fn is_left_out(&self, name: &[u8]) -> bool {
+        !self.scope.caches
+            && LEFT_OUT
+                .iter()
+                .any(|left| name.eq_ignore_ascii_case(left.as_bytes()))
+    }
+
     /// Whether `item`, in `folder`, is indexed.
     pub fn takes(&self, folder: &Path, item: &Item, name: &[u8]) -> bool {
         if item.hidden && !self.scope.hidden {
@@ -95,11 +121,7 @@ impl Rules {
         if !item.folder {
             return true;
         }
-        if !self.scope.caches
-            && LEFT_OUT
-                .iter()
-                .any(|left| name.eq_ignore_ascii_case(left.as_bytes()))
-        {
+        if self.is_left_out(name) {
             return false;
         }
         !(self.closed_names.contains(name) && self.closed.contains(&os::join(folder, name)))
@@ -132,9 +154,24 @@ mod tests {
             ..Scope::default()
         };
         assert_eq!(
-            scope.outermost(),
+            Rules::new(&scope).outermost(),
             [PathBuf::from("/data"), PathBuf::from("/home/me")]
         );
+    }
+
+    #[test]
+    fn a_root_another_does_not_get_to_is_read_itself() {
+        let inner = ["/a/old/keep", "/a/.config", "/a/node_modules/mine"].map(PathBuf::from);
+        let mut scope = Scope {
+            roots: inner.iter().cloned().chain(["/a".into()]).collect(),
+            without: vec!["/a/old".into()],
+            ..Scope::default()
+        };
+        assert_eq!(Rules::new(&scope).outermost().len(), 4);
+        scope.without.clear();
+        scope.hidden = true;
+        scope.caches = true;
+        assert_eq!(Rules::new(&scope).outermost(), [PathBuf::from("/a")]);
     }
 
     #[test]

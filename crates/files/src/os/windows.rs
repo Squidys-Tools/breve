@@ -1,16 +1,23 @@
 use std::io;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
+use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use windows::Win32::Foundation::{CloseHandle, ERROR_NO_MORE_FILES, HANDLE};
 use windows::Win32::Storage::FileSystem::{
-    BY_HANDLE_FILE_INFORMATION, CreateFileW, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_HIDDEN,
+    BY_HANDLE_FILE_INFORMATION, BusType1394, BusTypeFileBackedVirtual, BusTypeSd, BusTypeUnknown,
+    BusTypeUsb, BusTypeiScsi, CreateFileW, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_HIDDEN,
     FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS, FILE_ID_BOTH_DIR_INFO,
     FILE_LIST_DIRECTORY, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
     FileIdBothDirectoryInfo, FileIdBothDirectoryRestartInfo, GetDriveTypeW, GetFileAttributesExW,
     GetFileExInfoStandard, GetFileInformationByHandle, GetFileInformationByHandleEx,
-    GetLogicalDrives, OPEN_EXISTING, WIN32_FILE_ATTRIBUTE_DATA,
+    GetLogicalDrives, OPEN_EXISTING, STORAGE_BUS_TYPE, WIN32_FILE_ATTRIBUTE_DATA,
+};
+use windows::Win32::System::IO::DeviceIoControl;
+use windows::Win32::System::Ioctl::{
+    IOCTL_STORAGE_QUERY_PROPERTY, PropertyStandardQuery, STORAGE_DEVICE_DESCRIPTOR,
+    STORAGE_PROPERTY_QUERY, StorageDeviceProperty,
 };
 use windows::Win32::System::Threading::{
     GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_LOWEST,
@@ -189,6 +196,86 @@ pub fn stamp(folder: &Path) -> io::Result<i64> {
     // SAFETY: a path ending in a zero, and a buffer of the type the level asks for.
     unsafe { GetFileAttributesExW(PCWSTR(path.as_ptr()), GetFileExInfoStandard, into) }?;
     Ok(settle(ticks(about.ftLastWriteTime)))
+}
+
+/// Those in the computer: not on a USB port, in a card reader or on a server, nor an image.
+pub fn built_in_drives() -> Vec<PathBuf> {
+    (drives().into_iter())
+        .filter(|root| {
+            let root = HSTRING::from(root.as_path());
+            // SAFETY: a string ending in a zero.
+            unsafe { GetDriveTypeW(&root) == DRIVE_FIXED }
+        })
+        .filter(|root| bus_of(root).is_some_and(is_inside))
+        .collect()
+}
+
+fn is_inside(bus: STORAGE_BUS_TYPE) -> bool {
+    const OUTSIDE: [STORAGE_BUS_TYPE; 6] = [
+        BusTypeUnknown,
+        BusType1394,
+        BusTypeUsb,
+        BusTypeSd,
+        BusTypeiScsi,
+        BusTypeFileBackedVirtual,
+    ];
+    !OUTSIDE.contains(&bus)
+}
+
+/// What the drive is connected by. Asking wakes no drive that sleeps: Windows remembers.
+fn bus_of(root: &Path) -> Option<STORAGE_BUS_TYPE> {
+    let letter = root.to_str()?.trim_end_matches('\\');
+    let volume = HSTRING::from(format!(r"\\.\{letter}"));
+    let query = STORAGE_PROPERTY_QUERY {
+        PropertyId: StorageDeviceProperty,
+        QueryType: PropertyStandardQuery,
+        ..Default::default()
+    };
+    // The vendor's and the model's names follow what the type has.
+    let mut about = [STORAGE_DEVICE_DESCRIPTOR::default(); 32];
+    // SAFETY: a string ending in a zero, and buffers as long as said. Without asking for any access,
+    // any user may open the drive.
+    unsafe {
+        let volume = Open(
+            CreateFileW(
+                &volume,
+                0,
+                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                None,
+                OPEN_EXISTING,
+                Default::default(),
+                None,
+            )
+            .ok()?,
+        );
+        DeviceIoControl(
+            volume.0,
+            IOCTL_STORAGE_QUERY_PROPERTY,
+            Some(std::ptr::from_ref(&query).cast()),
+            size_of_val(&query) as u32,
+            Some(about.as_mut_ptr().cast()),
+            size_of_val(&about) as u32,
+            None,
+            None,
+        )
+        .ok()?;
+    }
+    Some(about[0].BusType)
+}
+
+/// Where Windows keeps a copy of each version of its own files.
+pub fn stores() -> Vec<PathBuf> {
+    let windows = std::env::var_os("SystemRoot").map(PathBuf::from);
+    (windows.into_iter())
+        .map(|windows| windows.join("WinSxS"))
+        .collect()
+}
+
+pub fn is_hidden(folder: &Path) -> bool {
+    let name = folder.file_name().unwrap_or_default();
+    name.as_encoded_bytes().starts_with(b".")
+        || std::fs::symlink_metadata(folder)
+            .is_ok_and(|about| about.file_attributes() & FILE_ATTRIBUTE_HIDDEN.0 != 0)
 }
 
 /// Drives mounted in a folder are links here, which are never followed.

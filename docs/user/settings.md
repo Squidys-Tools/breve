@@ -42,7 +42,8 @@ section) and links to the source and this help. *Quit Breve* is under General.
   Caja. Off until you turn it on.
 - **Clipboard history** and how long it is kept; see [Clipboard history](clipboard-history.md).
 - **Files** has a switch for your home folder and for each drive, *Add folder…* for any other folder, a network share
-  included, and *Hidden files*. Folders you left out from the launcher are listed there too, to be searched again. Names
+  included, and *Hidden files*. Home and the drives inside the computer are on until you turn them off; USB, memory card
+  and network drives are off until you turn them on. Folders you left out from the launcher are listed there too, to be searched again. Names
   are read once and then kept up to date each time the launcher opens; *Read again* does it now.
 - **Quick convert** opens a ring of conversions for the files selected in Explorer when you press its shortcut,
   Alt+F unless you change it beside the switch; see [Quick convert](quick-convert.md). On Linux it is in the file

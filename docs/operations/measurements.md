@@ -62,10 +62,10 @@ same files. Medians for one search; the machine is shared, so they vary by a thi
 | `the quick brown` | 1.8–2.1 ms | 5.8 ms |
 | `chrome browser main` | 1.4–1.7 ms | 2.7 ms |
 
-With several words breve also looks for them in the folders above, which SearchForm doesn't. The
-index is 70 bytes a file (218 MB there), opens in 0.13 ms and catches up with 370,000 unchanged folders in 0.4 s. The first
-reading takes 15 to 19 s. After reading 3.3 million files breve's private memory under Sway was 49 MB, and
-47 MB at the next launch. Idle CPU with the index open: 10 ms in 20 s.
+With several words breve also looks for them in the folders above, which SearchForm doesn't. The index is 70 bytes a
+file (218 MB there), opens in 0.13 ms and catches up with 370,000 unchanged folders in 0.4 s. The first reading takes 11
+to 19 s and peaks at 367 MB of private memory. After reading 3.3 million files breve's private memory under Sway was 60
+to 86 MB, and 47 MB at the next launch. Idle CPU with the index open: 10 ms in 20 s.
 
 On Windows, over the 1.46 million files and folders of a GitHub runner's two NTFS drives (4 cores), against
 [Everything](https://www.voidtools.com) asked through its SDK for the first 100 results. Medians of 25, with another
@@ -89,3 +89,9 @@ search before each so nothing is answered from the last one:
 
 Everything counts every match and passes its answer between processes, which breve has no need to; its empty search,
 3 to 7 ms, is about what that costs.
+
+The first index of those files takes breve 6 to 12 s when Windows has the folders in memory, against 6 s for
+Everything 1.5, which reads the drive's file table as an administrator. Straight after the runner starts, nothing is in
+memory and its disk is slow: 7 to 11 minutes, as long with 4 threads as with 32, against 1.5 to 1.7 minutes for
+Everything 1.4. Catching up takes 25 to 100 ms. The index is 56 bytes a file (81 MB), and building it peaks at 192 to
+198 MB of private memory.

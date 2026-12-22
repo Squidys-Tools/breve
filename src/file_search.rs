@@ -104,11 +104,24 @@ pub(crate) fn home() -> Option<PathBuf> {
     std::env::home_dir()
 }
 
+/// Switch on the computer's own drives not seen before.
+fn meet_drives() {
+    let drives = files::built_in_drives();
+    let mut places = lock(chosen());
+    if places.meet(&drives) {
+        store::save(PLACES, &places.to_json());
+    }
+}
+
 fn scope() -> Scope {
     let places = places();
+    let home = home();
     Scope {
-        roots: places.roots(home().as_deref()),
-        without: places.left_out,
+        roots: places.roots(home.as_deref()),
+        // Switched off, it isn't read as a part of its drive either.
+        without: (home.filter(|_| !places.home).into_iter())
+            .chain(places.left_out)
+            .collect(),
         hidden: places.hidden,
         caches: false,
     }
@@ -171,6 +184,7 @@ fn read(mut pace: Pace) {
 }
 
 fn catch_up(library: &mut Option<Library>, pace: Pace, stop: &AtomicBool) {
+    meet_drives();
     let scope = scope();
     if scope.roots.is_empty() {
         *library = None;
@@ -184,7 +198,12 @@ fn catch_up(library: &mut Option<Library>, pace: Pace, stop: &AtomicBool) {
         if let Some(folder) = &folder {
             std::fs::create_dir_all(folder).log_err();
         }
-        *library = Some(Library::open(folder, scope));
+        let opened = Library::open(folder, scope);
+        if opened.index().is_none() {
+            lock(&STATE).is_of_others = true;
+            read_home_first(opened.scope(), pace, stop);
+        }
+        *library = Some(opened);
     }
     let Some(library) = library else {
         return;
@@ -211,6 +230,25 @@ fn catch_up(library: &mut Option<Library>, pace: Pace, stop: &AtomicBool) {
         Err(err) => eprintln!("breve: could not read the files to search: {err}"),
     }
     if library.tidy().log_err() == Some(true) {
+        publish(library.index());
+    }
+}
+
+/// The user's own folder takes seconds, and whole drives can take minutes: with nothing to search
+/// yet, search that until they are read.
+fn read_home_first(scope: &Scope, pace: Pace, stop: &AtomicBool) {
+    let Some(home) = home().filter(|home| scope.roots.contains(home)) else {
+        return;
+    };
+    if scope.roots.len() < 2 || lock(&STATE).index.is_some() {
+        return;
+    }
+    let scope = Scope {
+        roots: vec![home],
+        ..scope.clone()
+    };
+    let mut library = Library::open(None, scope);
+    if library.refresh(pace, stop).log_err() == Some(true) {
         publish(library.index());
     }
 }

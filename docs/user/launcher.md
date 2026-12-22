@@ -33,9 +33,9 @@ Downloads. Small typos and skipped letters are forgiven when little else fits, s
 - `in:downloads` for files under a folder with that in its name
 - `!draft` to leave out names with a word
 
-Only names are searched, not what is in the files. Your home folder is read to begin with; add drives and other folders
-under **Files** on the [settings page](settings.md). Caches and the folders programs fill, such as `node_modules`, are left
-out.
+Only names are searched, not what is in the files. Your home folder and the drives inside the computer are read
+to begin with, home first; USB and network drives and single folders are added under **Files** on the
+[settings page](settings.md). Caches and the folders programs fill, such as `node_modules`, are left out.
 
 ## Aliases and shortcuts
 

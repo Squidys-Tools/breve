@@ -24,6 +24,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           save-if: false
+      - run: cargo run --release --locked -p breve-files --example bench -- .github
       - run: cargo build --release --locked
       - shell: pwsh
         run: ./scripts/e2e-files.ps1 -Out shots/files

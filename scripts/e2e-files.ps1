@@ -96,7 +96,9 @@ $picture.Dispose()
 Set-Content "$files\Projects\harbour\src\tide.rs" "//! When the tide turns.`n`nuse std::time::Duration;`n`npub fn turns(hours: u64) -> Duration {`n    Duration::from_secs(hours * 3600)`n}"
 Set-Content "$files\Documents\qzxnotes.txt" "Notes for the harbour project`n`nAsk about the moorings."
 foreach ($number in 1..40) { Set-Content "$files\Documents\Invoice $number.csv" "Item,Total`nMooring,$number" }
-[IO.File]::WriteAllText($places, (@{ home = $false; added = @($files); left_out = @(); hidden = $false } | ConvertTo-Json))
+# Drives already met stay off, or the whole computer would be read.
+$met = @((Get-PSDrive -PSProvider FileSystem).Root)
+[IO.File]::WriteAllText($places, (@{ home = $false; added = @($files); met = $met; left_out = @(); hidden = $false } | ConvertTo-Json))
 
 $log = "$Out\breve.log"
 $app = Start-Breve $Exe @{

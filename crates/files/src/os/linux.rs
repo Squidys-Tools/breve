@@ -132,7 +132,7 @@ pub fn stamp(folder: &Path) -> io::Result<i64> {
 /// indexed only when chosen itself.
 pub fn other_drives() -> Vec<PathBuf> {
     (mounts().into_iter())
-        .map(|(path, _)| path)
+        .map(|mount| mount.path)
         .filter(|path| path != Path::new("/"))
         .collect()
 }
@@ -145,14 +145,21 @@ enum Source {
     System,
 }
 
-fn mounts() -> Vec<(PathBuf, Source)> {
+#[derive(Debug, PartialEq, Eq)]
+struct Mount {
+    path: PathBuf,
+    source: Source,
+    device: PathBuf,
+}
+
+fn mounts() -> Vec<Mount> {
     let mounts = std::fs::read("/proc/self/mountinfo").unwrap_or_default();
     (mounts.split(|&byte| byte == b'\n'))
         .filter_map(mount)
         .collect()
 }
 
-fn mount(line: &[u8]) -> Option<(PathBuf, Source)> {
+fn mount(line: &[u8]) -> Option<Mount> {
     const SERVERS: [&[u8]; 6] = [
         b"nfs",
         b"nfs4",
@@ -172,31 +179,113 @@ fn mount(line: &[u8]) -> Option<(PathBuf, Source)> {
         false if is_disk => Source::Disk,
         false => Source::System,
     };
-    Some((path, source))
+    Some(Mount {
+        path,
+        source,
+        device: path_of(unescape(device)),
+    })
 }
 
 /// The drives someone may have files on: the system's own first, then those mounted in it, less
 /// the ones it keeps for itself.
 pub fn drives() -> Vec<PathBuf> {
+    let mut drives: Vec<PathBuf> = (other_places().into_iter())
+        .map(|mount| mount.path)
+        .chain([PathBuf::from("/")])
+        .collect();
+    drives.sort();
+    drives.dedup();
+    drives
+}
+
+/// What is mounted in the system's own drive that someone may have files on.
+fn other_places() -> Vec<Mount> {
     const SYSTEM: [&str; 7] = ["/boot", "/efi", "/etc", "/nix", "/snap", "/usr", "/var"];
-    let home = std::env::var_os("HOME").map(PathBuf::from);
-    let mut drives: Vec<PathBuf> = (mounts().into_iter())
-        .filter(|(path, source)| match source {
+    (mounts().into_iter())
+        .filter(|mount| match mount.source {
             // Single files can be mounted as well.
-            Source::Disk => path.is_dir(),
+            Source::Disk => mount.path.is_dir(),
             // One that is away would hang whoever asks it anything.
             Source::Server => true,
             Source::System => false,
         })
-        .map(|(path, _)| path)
-        .filter(|path| !SYSTEM.iter().any(|own| path.starts_with(own)))
+        .filter(|mount| !SYSTEM.iter().any(|own| mount.path.starts_with(own)))
         // The home folder is offered by itself, with whatever it is on.
-        .filter(|path| home.as_ref().is_none_or(|home| !home.starts_with(path)))
+        .filter(|mount| !holds_home(&mount.path))
+        .collect()
+}
+
+fn holds_home(folder: &Path) -> bool {
+    std::env::var_os("HOME").is_some_and(|home| Path::new(&home).starts_with(folder))
+}
+
+/// Those in the computer: not on a USB port, in a card reader or on a server, nor an image.
+pub fn built_in_drives() -> Vec<PathBuf> {
+    // A drive can be mounted in several places, such as one for each snapshot of it.
+    let mut devices: Vec<PathBuf> = (mounts().into_iter())
+        .filter(|mount| holds_home(&mount.path) || mount.path == Path::new("/"))
+        .map(|mount| mount.device)
         .collect();
-    drives.push(PathBuf::from("/"));
-    drives.sort();
-    drives.dedup();
+    let mut drives = vec![PathBuf::from("/")];
+    for mount in other_places() {
+        if mount.source == Source::Disk
+            && !mount
+                .path
+                .iter()
+                .any(|name| name.as_bytes().starts_with(b"."))
+            && !devices.contains(&mount.device)
+            && let Ok(device) = mount.device.canonicalize()
+            && let Some(name) = device.file_name()
+            && is_inside(Path::new("/sys"), name)
+        {
+            devices.push(mount.device);
+            drives.push(mount.path);
+        }
+    }
     drives
+}
+
+/// Whether the block device `name` is part of the computer, as `sys` tells.
+fn is_inside(sys: &Path, name: &OsStr) -> bool {
+    let Ok(at) = sys.join("class/block").join(name).canonicalize() else {
+        return false;
+    };
+    // An encrypted drive or several joined into one stand for those below them.
+    if at.iter().any(|part| part == "virtual") {
+        let below = std::fs::read_dir(at.join("slaves"));
+        let mut below = below.into_iter().flatten().flatten().peekable();
+        return below.peek().is_some() && below.all(|below| is_inside(sys, &below.file_name()));
+    }
+    let disk = match at.join("partition").exists() {
+        true => at.parent().unwrap_or(&at),
+        false => &at,
+    };
+    let says = |file: &str, what: &str| {
+        std::fs::read_to_string(disk.join(file)).is_ok_and(|text| text.trim() == what)
+    };
+    let is_outside = |part: &OsStr| {
+        let part = part.as_bytes();
+        // What follows is the port's number, or an iSCSI connection's.
+        part.starts_with(b"usb") || part.starts_with(b"session")
+    };
+    !at.iter().any(is_outside) && !says("removable", "1") && !says("device/type", "SD")
+}
+
+/// Where package managers keep their copies of everything, by the million.
+pub fn stores() -> Vec<PathBuf> {
+    [
+        "/nix/store",
+        "/gnu/store",
+        "/var/lib/flatpak",
+        "/var/lib/docker",
+    ]
+    .map(PathBuf::from)
+    .to_vec()
+}
+
+pub fn is_hidden(folder: &Path) -> bool {
+    let name = folder.file_name().unwrap_or_default();
+    name.as_bytes().starts_with(b".")
 }
 
 /// The kernel writes a space in a path as `\040`, and a few more like it.
@@ -249,7 +338,10 @@ mod tests {
 
     #[test]
     fn a_disk_is_told_from_the_systems_own_mounts() {
-        let read = |line: &str| mount(line.as_bytes()).unwrap();
+        let read = |line: &str| {
+            let mount = mount(line.as_bytes()).unwrap();
+            (mount.path, mount.source)
+        };
         let disk = "36 35 98:0 / /mnt/data rw,noatime master:1 - ext4 /dev/sdb1 rw";
         assert_eq!(read(disk), (PathBuf::from("/mnt/data"), Source::Disk));
         let share = "40 35 0:50 / /mnt/nas rw - cifs //nas/share rw";
@@ -263,6 +355,45 @@ mod tests {
             Source::System
         );
         assert_eq!(mount(b""), None);
+    }
+
+    #[test]
+    fn a_drive_in_the_computer_is_told_from_one_plugged_in() {
+        let sys = std::env::temp_dir().join(format!("breve-files-sys-{}", std::process::id()));
+        let device = |at: &str, files: &[(&str, &str)]| {
+            let at = sys.join("devices").join(at);
+            std::fs::create_dir_all(at.join("slaves")).unwrap();
+            for (file, says) in files {
+                std::fs::create_dir_all(at.join(file).parent().unwrap()).unwrap();
+                std::fs::write(at.join(file), says).unwrap();
+            }
+            let class = sys.join("class/block");
+            std::fs::create_dir_all(&class).unwrap();
+            std::os::unix::fs::symlink(&at, class.join(at.file_name().unwrap())).unwrap();
+        };
+        device("pci0/nvme0n1", &[("removable", "0\n")]);
+        device("pci0/nvme0n1/nvme0n1p2", &[("partition", "2\n")]);
+        device("pci0/usb2/2-1/sdb", &[("removable", "0\n")]);
+        device("pci0/usb2/2-1/sdb/sdb1", &[("partition", "1\n")]);
+        device("pci0/ata1/sr0", &[("removable", "1\n")]);
+        device("pci0/mmc0/mmcblk0", &[("device/type", "SD\n")]);
+        device("virtual/dm-0", &[("slaves/nvme0n1p2", "")]);
+        device("virtual/dm-1", &[("slaves/sdb1", "")]);
+        device("virtual/loop0", &[]);
+        let inside = |name: &str| is_inside(&sys, OsStr::new(name));
+        for (name, expected) in [
+            ("nvme0n1p2", true),
+            ("sdb1", false),
+            ("sr0", false),
+            ("mmcblk0", false),
+            ("dm-0", true),
+            ("dm-1", false),
+            ("loop0", false),
+            ("gone", false),
+        ] {
+            assert_eq!(inside(name), expected, "{name}");
+        }
+        std::fs::remove_dir_all(&sys).unwrap();
     }
 
     #[test]

@@ -149,13 +149,13 @@ Keep this honest: remove a gap you close, add one you find and leave.
   and not over its buttons. Dragged to a monitor of another DPI, it relies on GPUI's DPI-change handling as the
   stash does; untested. The open notch's button shows whether it is out as of the open notch's last redraw. Dragging it
   back onto the notch doesn't put it away; its cross does.
-- **File search.** On Windows the engine and its use of the change journal are unit tested on CI's runner, but the
-  launcher's file rows, the previews and the Files settings are compiled there, not tried on a desktop; its speed was measured on Linux
-  only. On Linux it was used on a headless Sway; *Add folder…* needs the desktop's file dialog and was not run. A drive without a change
-  journal (exFAT, a network share) is caught up with folder by folder, which over a slow network takes as long as it takes. A
-  file written in place keeps its old place in the results until its folder changes. Nothing inside files is searched. Video
-  pictures on Linux need one of the desktop's own thumbnailers. A PDF shows its page once pdfium has been downloaded, which looking at
-  the first one does.
+- **File search.** Checked on a GitHub Windows runner (`e2e-files.ps1`, on NTFS and exFAT) and on a headless Sway, not on a
+  real desktop of either; *Add folder…* needs the system's folder dialog and was not run. Telling USB, card and network
+  drives from the computer's own was not tried with such drives. A drive without a change journal (exFAT, a network share)
+  is caught up with folder by folder, which over a slow network takes as long as it takes. A file written in place keeps
+  its old place in the results until its folder changes. Nothing inside files is searched. Video pictures on Linux need
+  one of the desktop's own thumbnailers. A PDF shows its page once pdfium has been downloaded, which looking at the first
+  one does.
 - **Snippets.** On Windows, expanding is checked on a GitHub runner (`e2e-snippets.ps1 -Apps`: Edge, a page with a
   chat-like box, a console, Windows Terminal, Notepad), not in Office or a real chat app, nor with a keyboard layout
   besides US. A long snippet borrows the clipboard,

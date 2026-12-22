@@ -38,6 +38,8 @@ fn main() -> std::io::Result<()> {
         caches: true,
         ..Scope::default()
     };
+    println!("drives {:?}", files::drives());
+    println!("built in {:?}", files::built_in_drives());
     let folder = std::env::temp_dir().join("breve-files-bench");
     let stop = AtomicBool::new(false);
     let mut library = Library::open(Some(folder.clone()), scope.clone());

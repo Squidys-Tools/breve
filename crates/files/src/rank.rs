@@ -12,7 +12,7 @@ const DEPTH: u32 = 3;
 const NOISE: u32 = 50;
 
 /// Folders, folded, whose contents nobody made by hand.
-const MACHINE_MADE: [&[u8]; 20] = [
+const MACHINE_MADE: [&[u8]; 23] = [
     b"node_modules",
     b"target",
     b"build",
@@ -33,6 +33,9 @@ const MACHINE_MADE: [&[u8]; 20] = [
     b"programdata",
     b"program files",
     b"program files (x86)",
+    b"usr",
+    b"var",
+    b"etc",
 ];
 
 /// Extensions, folded, of files made by programs for programs.
