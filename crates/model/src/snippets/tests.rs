@@ -1,6 +1,6 @@
 use jiff::Zoned;
 
-use super::expand::{Key, Match, Typed, Watched, When, grown};
+use super::expand::{Key, Match, Typed, Watched, When, caught_up, grown};
 use super::placeholder::{Filled, OFFERED, Sources, arguments, fill, spans};
 use super::*;
 
@@ -158,6 +158,15 @@ fn text_that_grew_by_a_letter_was_typed() {
     assert!(!grown("hello ;sigh", "hello ;sig"));
     let long = "é".repeat(100);
     assert!(grown(&long, &format!("{}x", &long[20..])));
+}
+
+#[test]
+fn keys_typed_before_the_snippet_lands_are_kept() {
+    let put = |delete: usize, text: &str| Some((delete, text.to_owned()));
+    assert_eq!(caught_up("on ;d", ";d", "22 é", 0), put(2, "22 é"));
+    assert_eq!(caught_up("on ;d so", ";d", "22 é", 0), put(5, "22 é so"));
+    assert_eq!(caught_up(";d so", ";d", "[é]", 1), put(5, "[é so]"));
+    assert_eq!(caught_up("gone", ";d", "22", 0), None);
 }
 
 fn filled(text: &str) -> Filled {

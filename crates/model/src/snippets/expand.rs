@@ -139,3 +139,18 @@ pub fn grown(before: &str, now: &str) -> bool {
     }
     true
 }
+
+/// How much of `before`, the text up to the caret, gives way to `text` when `typed` may have more
+/// typed after it by now, in bytes; and the text, with that more where its caret goes, `back`
+/// characters from its end.
+pub fn caught_up(before: &str, typed: &str, text: &str, back: usize) -> Option<(usize, String)> {
+    const LATE: usize = 32;
+    let at = before.rfind(typed)?;
+    let since = &before[at + typed.len()..];
+    if since.chars().count() > LATE {
+        return None;
+    }
+    let caret = (text.char_indices().rev().take(back).last()).map_or(text.len(), |(at, _)| at);
+    let (left, right) = text.split_at(caret);
+    Some((before.len() - at, format!("{left}{since}{right}")))
+}

@@ -9,14 +9,13 @@ use std::fs::File;
 use std::io::Write;
 use std::os::fd::{AsFd, FromRawFd};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::time::Duration;
 
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::{wl_callback::WlCallback, wl_registry::WlRegistry, wl_seat::WlSeat};
 use wayland_client::{Connection, Dispatch, EventQueue, Proxy, QueueHandle, WEnum, delegate_noop};
-use wayland_protocols::wp::text_input::zv3::client::zwp_text_input_v3::{
-    ChangeCause, ContentPurpose,
-};
+use wayland_protocols::wp::text_input::zv3::client::zwp_text_input_v3::ContentPurpose;
 use wayland_protocols_misc::zwp_input_method_v2::client::{
     zwp_input_method_manager_v2::ZwpInputMethodManagerV2,
     zwp_input_method_v2::{self, ZwpInputMethodV2},
@@ -27,10 +26,12 @@ use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::{
 };
 
 use crate::log::{LogErr, log};
-use model::snippets::expand::{Match, Watched, grown};
+use model::snippets::expand::{Match, Watched, caught_up, grown};
 
 /// The longest text one `commit_string` takes, under the protocol's 4000 bytes.
 const CHUNK: usize = 3000;
+/// How long the app in front gets to take the caret back.
+const APP_BACK: Duration = Duration::from_millis(800);
 /// evdev's Left, and the same key in a keymap, which counts from 8.
 const LEFT: u32 = 105;
 const KEYMAP: &str = "xkb_keymap {
@@ -89,6 +90,20 @@ pub fn replace(typed: &str, text: &str, back: usize) -> bool {
     session.is_some_and(|session| session.replace(typed, text, back))
 }
 
+/// Whether text can be put into an app here: breve is the desktop's input method now.
+pub fn reaches() -> bool {
+    works() && (watch_state().as_ref()).is_some_and(|watch| watch.session.is_some())
+}
+
+/// Wait, briefly, for an app that takes an input method to get the caret from a window of breve's
+/// that is closing.
+pub(super) fn app_is_back() -> bool {
+    let session = watch_state()
+        .as_ref()
+        .and_then(|watch| watch.session.clone());
+    session.is_some_and(|session| session.next_app())
+}
+
 /// The input method the session's environment names, if any.
 fn other(var: impl Fn(&str) -> Option<String>) -> Option<String> {
     let modifiers = var("XMODIFIERS").and_then(|value| {
@@ -124,7 +139,6 @@ fn connect() -> Option<Arc<Session>> {
     let state = State {
         session: session.clone(),
         pending: Pending::default(),
-        before: None,
     };
     std::thread::Builder::new()
         .name("breve-typing".into())
@@ -143,6 +157,11 @@ struct Session {
     serial: AtomicU32,
     /// An app that takes an input method has the caret.
     active: AtomicBool,
+    /// The text before its caret, once it has told, and not a password.
+    before: Mutex<Option<String>>,
+    /// How many times an app got the caret.
+    apps: Mutex<u32>,
+    app: Condvar,
     ended: AtomicBool,
 }
 
@@ -165,6 +184,9 @@ fn bind() -> Option<(Session, EventQueue<State>)> {
         keyboard,
         serial: AtomicU32::new(0),
         active: AtomicBool::new(false),
+        before: Mutex::new(None),
+        apps: Mutex::new(0),
+        app: Condvar::new(),
         ended: AtomicBool::new(false),
         connection,
         queue: handle,
@@ -193,9 +215,19 @@ impl Session {
         if !self.active.load(Ordering::Relaxed) {
             return false;
         }
+        let caught_up = match typed {
+            // Not every app that takes text tells of its own.
+            "" => Some((0, text.to_owned())),
+            _ => (self.before().as_deref()).and_then(|before| caught_up(before, typed, text, back)),
+        };
+        let Some((delete, text)) = caught_up else {
+            return false;
+        };
         let serial = self.serial.load(Ordering::Relaxed);
-        self.method.delete_surrounding_text(typed.len() as u32, 0);
-        let mut rest = text;
+        if delete > 0 {
+            self.method.delete_surrounding_text(delete as u32, 0);
+        }
+        let mut rest = text.as_str();
         loop {
             let (now, later) = rest.split_at(rest.floor_char_boundary(CHUNK));
             if !now.is_empty() {
@@ -219,6 +251,17 @@ impl Session {
         self.connection.flush().log_err().is_some()
     }
 
+    fn next_app(&self) -> bool {
+        let apps = self.apps.lock().unwrap_or_else(|err| err.into_inner());
+        let so_far = *apps;
+        let waited = (self.app).wait_timeout_while(apps, APP_BACK, |apps| *apps == so_far);
+        waited.is_ok_and(|(_, waited)| !waited.timed_out()) && self.active.load(Ordering::Relaxed)
+    }
+
+    fn before(&self) -> MutexGuard<'_, Option<String>> {
+        self.before.lock().unwrap_or_else(|err| err.into_inner())
+    }
+
     fn end(&self) {
         self.ended.store(true, Ordering::Relaxed);
         self.active.store(false, Ordering::Relaxed);
@@ -238,16 +281,12 @@ struct Pending {
     activated: bool,
     deactivated: bool,
     before: Option<String>,
-    /// The text changed by breve's own hand.
-    ours: bool,
     secret: Option<bool>,
 }
 
 struct State {
     session: Arc<Session>,
     pending: Pending,
-    /// The text before the caret of the app in front, once it has told, and not a password.
-    before: Option<String>,
 }
 
 fn run(mut state: State, mut queue: EventQueue<State>) {
@@ -264,7 +303,7 @@ impl State {
         self.session.serial.fetch_add(1, Ordering::Relaxed);
         let pending = std::mem::take(&mut self.pending);
         if pending.deactivated || pending.activated {
-            self.before = None;
+            *self.session.before() = None;
             self.session
                 .active
                 .store(pending.activated, Ordering::Relaxed);
@@ -273,21 +312,21 @@ impl State {
             // Nothing is read from it, and it can't be written to by mistake.
             self.session.active.store(false, Ordering::Relaxed);
         }
+        if pending.activated {
+            *(self.session.apps.lock()).unwrap_or_else(|err| err.into_inner()) += 1;
+            self.session.app.notify_all();
+        }
         if !self.session.active.load(Ordering::Relaxed) {
             return;
         }
         let Some(now) = pending.before else {
             return;
         };
-        let typed = !pending.ours
-            && self
-                .before
-                .as_ref()
-                .is_some_and(|before| grown(before, &now));
-        if typed {
+        // Not by the cause an app gives: GTK says "input method" for ordinary keys too.
+        let before = self.session.before().replace(now.clone());
+        if before.is_some_and(|before| grown(&before, &now)) {
             found(&now);
         }
-        self.before = Some(now);
     }
 }
 
@@ -325,9 +364,6 @@ impl Dispatch<ZwpInputMethodV2, ()> for State {
             Event::Deactivate => pending.deactivated = true,
             Event::SurroundingText { text, cursor, .. } => {
                 pending.before = text.get(..cursor as usize).map(str::to_owned);
-            }
-            Event::TextChangeCause { cause } => {
-                pending.ours = cause == WEnum::Value(ChangeCause::InputMethod);
             }
             Event::ContentType { purpose, .. } => {
                 pending.secret = Some(matches!(

@@ -12,7 +12,7 @@ use gpui::{ClipboardItem, Context, KeyDownEvent, ScrollHandle, Window};
 
 use super::palette::{Page, Palette};
 use crate::log::LogErr;
-use crate::os::paste;
+use crate::os;
 use crate::snippets;
 use ask::Ask;
 use edit::Editor;
@@ -187,7 +187,7 @@ impl Palette {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !copy && paste::TYPES {
+        if !copy && os::typing::reaches() {
             let previous = self.previous;
             self.close(window);
             return snippets::put(text, given, after, previous);

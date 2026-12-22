@@ -5,7 +5,9 @@
 use gpui::{Context, Div, FontWeight, MouseButton, div, prelude::*, px, rgb, rgba};
 
 use super::about::about;
-use super::controls::{PAD_Y, button, dot, grid, keep_press, pressable, row, segments, switch};
+use super::controls::{
+    LINE, PAD_Y, button, dot, grid, keep_press, pressable, row, segments, switch,
+};
 use super::lock::HEIGHT as LOCK_HEIGHT;
 #[cfg(target_os = "linux")]
 use super::lock::LockPage;
@@ -138,12 +140,15 @@ impl State {
     }
 
     pub fn show(&mut self, section: Section) -> Option<Effect> {
-        let refit = height_of(self.section, 0.0) != height_of(section, 0.0);
+        let before = self.height(0.0);
         if section == Section::Store && self.section != section {
             self.store.shown();
         }
         self.section = section;
-        Some(if refit { Effect::Refit } else { Effect::Redraw })
+        Some(match self.height(0.0) == before {
+            true => Effect::Redraw,
+            false => Effect::Refit,
+        })
     }
 
     /// Turn to the Store's list of kits.
@@ -154,7 +159,12 @@ impl State {
 
     /// The page's height, over an open notch `tray` tall.
     pub fn height(&self, tray: f32) -> f32 {
-        height_of(self.section, tray)
+        match self.section {
+            Section::Store => store::HEIGHT,
+            Section::Lock => LOCK_HEIGHT,
+            Section::General => tray.max(nav_height()).max(self.general_height()),
+            Section::Notch | Section::Clipboard | Section::About => tray.max(nav_height()),
+        }
     }
 
     /// Advance the page's motion; true while any of it still moves.
@@ -274,6 +284,32 @@ impl State {
             .children(items)
     }
 
+    fn other_shortcuts(&self) -> impl Iterator<Item = (Slot, &'static str)> {
+        [
+            (Slot::Launcher, None, "App launcher"),
+            (Slot::Emoji, Some("emoji"), "Emoji picker"),
+            (Slot::Magnify, Some("magnify"), "Magnify"),
+        ]
+        .into_iter()
+        .filter(|(_, kit, _)| kit.is_none_or(|kit| self.lineup.contains(kit)))
+        .map(|(slot, _, label)| (slot, label))
+    }
+
+    /// What General's rows need, so the last ones are never cut off.
+    fn general_height(&self) -> f32 {
+        // When snippets expand, the app icon and Quit.
+        const OWN: usize = 3;
+        let switches = Setting::ALL
+            .into_iter()
+            .filter(|setting| setting.section() == Section::General && setting.is_available());
+        let shortcuts = match Setting::QuickConvert.is_available() {
+            true => self.other_shortcuts().count(),
+            false => 0,
+        };
+        let lines = (switches.count() + shortcuts + OWN).div_ceil(2);
+        lines as f32 * LINE + 2.0 * PAD_Y
+    }
+
     /// The section's switches, two to a line, and General's Quit after them.
     fn switch_grid(&self, cx: &mut Context<Island>) -> Div {
         let section = self.section;
@@ -285,25 +321,19 @@ impl State {
             rows.push(self.switch_row(setting, cx));
             if section == Section::General && setting == Setting::QuickConvert {
                 // The launcher's shortcut and those of the kits that are on, beside Quick convert's.
-                for (slot, kit, label) in [
-                    (Slot::Launcher, None, "App launcher"),
-                    (Slot::Emoji, Some("emoji"), "Emoji picker"),
-                    (Slot::Magnify, Some("magnify"), "Magnify"),
-                ] {
-                    if kit.is_none_or(|kit| self.lineup.contains(kit)) {
-                        rows.push(row(
-                            label,
-                            self.shortcut_line(slot, true),
-                            self.shortcut_button(slot, cx),
-                        ));
-                    }
+                for (slot, label) in self.other_shortcuts() {
+                    rows.push(row(
+                        label,
+                        self.shortcut_line(slot, true),
+                        self.shortcut_button(slot, cx),
+                    ));
                 }
             }
         }
         if section == Section::General {
             let choices = [
                 (When::AtOnce, "At once"),
-                (When::AfterDelimiter, "After a space"),
+                (When::AfterDelimiter, "After space"),
             ]
             .map(|(when, label)| (when, label.into()));
             let when = segments(
@@ -313,7 +343,7 @@ impl State {
                 cx,
                 State::expand_when,
             );
-            rows.push(row("Snippets expand", "Or after punctuation", when));
+            rows.push(row("Expand", "As you type", when));
             let choices = Choice::ALL.map(|icon| (icon, icon.label().into()));
             let icon = segments("app-icon", choices, self.icon, cx, State::choose_icon);
             let description = match update::STAMP {
@@ -432,17 +462,6 @@ impl Setting {
             Setting::LockScreen => {
                 "Lock with Breve when the system asks to, as loginctl lock-session does"
             }
-        }
-    }
-}
-
-/// A section's height, over an open notch `tray` tall: the Store and Lock are taller, for their rows.
-fn height_of(section: Section, tray: f32) -> f32 {
-    match section {
-        Section::Store => store::HEIGHT,
-        Section::Lock => LOCK_HEIGHT,
-        Section::Notch | Section::Clipboard | Section::General | Section::About => {
-            tray.max(nav_height())
         }
     }
 }

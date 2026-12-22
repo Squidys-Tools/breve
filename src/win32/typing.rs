@@ -35,6 +35,11 @@ pub fn works() -> bool {
     true
 }
 
+/// Whether text can be put into the app in front.
+pub fn reaches() -> bool {
+    true
+}
+
 struct Watch {
     watched: Watched,
     matched: Option<fn(Match)>,

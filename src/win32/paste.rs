@@ -135,14 +135,8 @@ pub fn type_into(previous: HWND, text: &str) -> bool {
     insert::send(&insert::typed(text))
 }
 
-/// Bring `previous` back to the front and put `text` into it as a snippet's (`insert`), stepping
-/// the caret back `back` characters; whether it went.
-pub fn insert_into(previous: HWND, text: &str, back: usize) -> bool {
-    bring_back(previous) && insert::insert(0, text, back)
-}
-
 /// Bring `previous` back to the front; whether it got there in time for keys to reach it.
-fn bring_back(previous: HWND) -> bool {
+pub fn bring_back(previous: HWND) -> bool {
     restore_foreground(previous);
     // Windows says nothing to a thread with no window when the foreground changes, so look,
     // briefly, until it has.

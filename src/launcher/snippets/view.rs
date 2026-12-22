@@ -12,7 +12,7 @@ use super::Over;
 use super::field::PLACEHOLDER;
 use crate::clipboard::view::{DIM, TEXT};
 use crate::icons::{Icon, icon};
-use crate::os::paste;
+use crate::os;
 use crate::snippets;
 use model::snippets::Snippet;
 use model::snippets::placeholder::spans;
@@ -23,7 +23,7 @@ const SHOWN: usize = 4000;
 
 /// What Enter does with a snippet.
 pub(super) fn put_label(copy: bool) -> &'static str {
-    match !copy && paste::TYPES {
+    match !copy && os::typing::reaches() {
         true => "Paste Snippet",
         false => "Copy Snippet",
     }
@@ -87,7 +87,9 @@ impl Palette {
                     this.choose_snippet(false, window, cx);
                 })),
         );
-        if paste::TYPES {
+        // What is said about the last action takes the room of the less used ones.
+        let all = said.is_none();
+        if all && os::typing::reaches() {
             actions = actions.child(divider()).child(
                 action("snippet-copy", "Copy", &["Ctrl", "\u{21b5}"], any).on_click(
                     cx.listener(|this, _, window, cx| this.choose_snippet(true, window, cx)),
@@ -95,22 +97,23 @@ impl Palette {
             );
         }
         let delete = if doomed { "Delete for good" } else { "Delete" };
-        let actions = actions
-            .child(divider())
-            .child(
-                action("snippet-edit", "Edit", &["Ctrl", "E"], any)
-                    .on_click(cx.listener(|this, _, _, cx| this.edit_snippet(cx))),
-            )
-            .child(divider())
-            .child(
-                action("snippet-delete", delete, &["Ctrl", "\u{232b}"], any)
-                    .on_click(cx.listener(|this, _, _, cx| this.delete_snippet(cx))),
-            )
-            .child(divider())
-            .child(
-                action("snippet-new", "New", &["Ctrl", "N"], true)
-                    .on_click(cx.listener(|this, _, _, cx| this.new_snippet(cx))),
-            );
+        let mut actions = actions.child(divider()).child(
+            action("snippet-edit", "Edit", &["Ctrl", "E"], any)
+                .on_click(cx.listener(|this, _, _, cx| this.edit_snippet(cx))),
+        );
+        if all {
+            actions = actions
+                .child(divider())
+                .child(
+                    action("snippet-delete", delete, &["Ctrl", "\u{232b}"], any)
+                        .on_click(cx.listener(|this, _, _, cx| this.delete_snippet(cx))),
+                )
+                .child(divider())
+                .child(
+                    action("snippet-new", "New", &["Ctrl", "N"], true)
+                        .on_click(cx.listener(|this, _, _, cx| this.new_snippet(cx))),
+                );
+        }
         let body = div()
             .flex_1()
             .min_h_0()

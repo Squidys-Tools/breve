@@ -313,8 +313,8 @@ pub(crate) fn export(previous: usize, cx: &mut Context<Island>) {
     .detach();
 }
 
-/// Fill `text` and put it into the window `previous`, which the launcher came from. On a thread
-/// of its own: it waits on that app.
+/// Fill `text` and put it into the window `previous`, which the launcher came from, or on the
+/// clipboard if that takes no text. On a thread of its own: it waits on that app.
 pub(crate) fn put(
     text: String,
     given: Vec<(String, String)>,
@@ -324,9 +324,11 @@ pub(crate) fn put(
     std::thread::Builder::new()
         .name("breve-snippet".into())
         .spawn(move || {
+            let is_back = paste::bring_back(os::HWND(previous as *mut _));
             let (text, back) = ready(&text, &given, after);
-            if !paste::insert_into(os::HWND(previous as *mut _), &text, back) {
-                log("snippet not put in: the app in front did not come back");
+            if !(is_back && os::typing::replace("", &text, back)) {
+                log("snippet copied: the app in front did not take it");
+                paste::put(&paste::Data::Text(text));
             }
         })
         .log_err();
