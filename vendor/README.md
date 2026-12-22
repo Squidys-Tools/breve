@@ -22,6 +22,9 @@ once an upstream release makes its change unnecessary.
   the edge of its output doesn't wait for frame callbacks. A turned output's size is given turned.
   A size a compositor sent before a resize no longer undoes it, and no size falls below one logical pixel: that is
   a protocol error, and it ended breve at launch on any display scaled above 100%.
+  `layer_keyboard` changes whether a layer surface may have the keyboard once it is up. A layer surface that takes no
+  keys takes them while a grabbing popup of its own is open, and passes them to it; before that Sway sent a menu's
+  keys to the app behind. It lets go only after the popup is destroyed, since no focus moves while a grab lasts.
   The same crate also takes `hide_pointer`, which Magnify uses to hide the pointer over its veil: GPUI's
   `CursorStyle` has no hidden style, so with the flag set a pointer entering a window gets no cursor image and the
   window's style is ignored, on Wayland and X11.

@@ -12,7 +12,7 @@ use gpui::popup::{PopupAnchor, PopupConstraintAdjustment, PopupGravity, PopupOpt
 use gpui::{
     AnyWindowHandle, App, AsyncApp, Bounds, Pixels, Point, Window, WindowKind, point, px, size,
 };
-use gpui_platform_linux::layer_move;
+use gpui_platform_linux::{layer_keyboard, layer_move};
 use model::float::Rect;
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle};
 
@@ -38,6 +38,8 @@ thread_local! {
     static ISLAND_WIDTH: Cell<f32> = const { Cell::new(0.0) };
     /// The size each window was last given, physical: a layer surface's own is whole logical pixels.
     static SIZES: RefCell<HashMap<HWND, (i32, i32)>> = RefCell::new(HashMap::new());
+    /// The window [`take_keyboard`] was last asked for.
+    static TYPING: Cell<HWND> = const { Cell::new(HWND(std::ptr::null_mut())) };
     /// Whether the pointer (or a drag) was last seen on the folded island's top row.
     static AT_EDGE: Cell<bool> = const { Cell::new(false) };
     /// GPUI's `wl_display`, once a window on Wayland has been seen.
@@ -427,17 +429,48 @@ pub fn set_visible(hwnd: HWND, visible: bool) {
     }
 }
 
-/// Wayland keeps which window is in front to itself; X11 says which has the keyboard.
+/// The window with the keyboard. Wayland tells only when it is one of breve's own.
 pub fn foreground_window() -> HWND {
     if !x11::on() {
-        return HWND::default();
+        return HWND(layer_keyboard::focused().unwrap_or_default());
     }
     HWND(x11::focused() as usize as *mut c_void)
 }
 
-/// Give the keyboard back to the window that had it before a palette took it (X11 only).
+/// Give the keyboard back to the window that had it before a palette took it. On Wayland the
+/// compositor picks that window, once breve's lets go.
 pub fn restore_foreground(previous: HWND) {
-    if x11::on() && !previous.0.is_null() {
-        x11::focus(xid(previous));
+    if x11::on() {
+        if !previous.0.is_null() {
+            x11::focus(xid(previous));
+        }
+        return;
     }
+    let typing = TYPING.take();
+    if !typing.0.is_null() {
+        layer_keyboard::set(typing.0, KeyboardInteractivity::None);
+    }
+}
+
+/// Give one of breve's layer surfaces the keyboard, until [`restore_foreground`] or its end. Most
+/// compositors focus one that takes it on demand as it appears, and a click elsewhere takes it
+/// away again; one that hasn't by the time it is on screen (Sway) is asked for it outright.
+pub(super) fn take_keyboard(hwnd: HWND) {
+    // The switcher hears its keys another way.
+    if super::hold::held_by_switcher() {
+        return;
+    }
+    super::escape::step_aside();
+    TYPING.set(hwnd);
+    later(hwnd, move |window, _| {
+        layer_keyboard::set(hwnd.0, KeyboardInteractivity::OnDemand);
+        // The first of these frames may be the one that puts the window on screen.
+        window.on_next_frame(move |window, _| {
+            window.on_next_frame(move |window, _| {
+                if TYPING.get() == hwnd && !window.is_window_active() {
+                    layer_keyboard::set(hwnd.0, KeyboardInteractivity::Exclusive);
+                }
+            });
+        });
+    });
 }
