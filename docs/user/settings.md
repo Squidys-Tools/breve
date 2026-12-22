@@ -37,7 +37,9 @@ section) and links to the source and this help. *Quit Breve* is under General.
   follows it the next time you start it.
 - **Show in Send to** adds Breve to Explorer's *Send to* menu (a `Breve.lnk` in
   `%APPDATA%\Microsoft\Windows\SendTo`). Sending files to Breve parks them on the [ledge](ledge.md) and opens
-  the notch, whether Breve is running or not. Off until you turn it on.
+  the notch, whether Breve is running or not. On Linux the switch is *Send to Breve*, and puts that entry in the
+  right-click menu of Dolphin, Nemo and PCManFM, under *Send To* in Thunar, and under *Scripts* in GNOME Files and
+  Caja. Off until you turn it on.
 - **Clipboard history** and how long it is kept; see [Clipboard history](clipboard-history.md).
 - **Files** has a switch for your home folder and for each drive, *Add folder…* for any other folder, a network share
   included, and *Hidden files*. Folders you left out from the launcher are listed there too, to be searched again. Names

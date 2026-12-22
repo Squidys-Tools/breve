@@ -30,6 +30,7 @@ pub mod inputlock;
 pub mod keys;
 pub mod launch;
 pub mod location;
+mod menu;
 pub mod meter;
 pub mod mixer;
 pub mod notifications;
@@ -59,11 +60,11 @@ pub mod x11;
 pub use clip::{Capsule, Clip, set_clip};
 pub use dragdrop::{DragOutcome, DropEvent, drag_files_out, draggable, watch_drop_refusals};
 pub use hook::{HookEvent, pause_gestures, set_edge, spawn_mouse_hook};
+pub use menu::{Entry as MenuEntry, popup as popup_menu};
 pub use process::window_exe;
 pub(crate) use shell::file_path;
 pub use shell::{
-    MenuEntry, bring_to_front, exe_description, move_new, open_path, pick_files, popup_menu, raise,
-    show_in_folder,
+    bring_to_front, exe_description, move_new, open_path, pick_files, raise, show_in_folder,
 };
 pub use veil::{free_kind, panel_kind, place_veil, veil_kind};
 pub use window::{

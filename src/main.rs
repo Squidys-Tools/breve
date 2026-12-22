@@ -38,6 +38,7 @@ mod island;
 mod kit_shortcut;
 mod kits;
 mod launcher;
+mod localsend;
 #[cfg(target_os = "linux")]
 mod lock;
 mod log;

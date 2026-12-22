@@ -57,9 +57,9 @@ pub fn set_enabled(on: bool) -> crate::os::Result<()> {
     }
     #[cfg(target_os = "linux")]
     if on {
-        os::file_menus::add(&crate::exe::path()?);
+        os::file_menus::Entry::QuickConvert.add(&crate::exe::path()?);
     } else {
-        os::file_menus::remove();
+        os::file_menus::Entry::QuickConvert.remove();
     }
     arm();
     Ok(())
@@ -150,7 +150,7 @@ pub fn start(cx: &mut App, island: &Entity<Island>) {
         && is_enabled()
         && let Some(exe) = crate::exe::path().log_err()
     {
-        os::file_menus::refresh(&exe);
+        os::file_menus::Entry::QuickConvert.refresh(&exe);
     }
     let island = island.downgrade();
     cx.spawn(async move |cx| {
