@@ -25,7 +25,7 @@ pub fn selection(_trace: Trace) -> Result<Selected, Unread> {
 /// The files on the clipboard, none if something else is. Waits for the app they were copied in:
 /// not for the UI thread.
 pub fn copied() -> Vec<PathBuf> {
-    super::clipboard::copied_files().unwrap_or_default()
+    super::clipboard::current_files().unwrap_or_default()
 }
 
 /// `--check-selection`: what the shortcut would take.

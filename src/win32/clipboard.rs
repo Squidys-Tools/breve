@@ -209,6 +209,21 @@ unsafe fn read(hwnd: HWND) -> Option<Copy> {
     }
 }
 
+/// The text on the clipboard now, private or not: for a snippet that asks for it.
+pub fn current_text() -> Option<String> {
+    // SAFETY: the clipboard is this thread's from open to close.
+    unsafe {
+        if !open(HWND::default()) {
+            return None;
+        }
+        let text = IsClipboardFormatAvailable(CF_UNICODETEXT)
+            .ok()
+            .and_then(|()| text());
+        CloseClipboard().log_err();
+        text
+    }
+}
+
 /// Open the clipboard for `hwnd`, waiting a little for an app that holds it open (one that
 /// has just copied, often).
 pub(super) unsafe fn open(hwnd: HWND) -> bool {
@@ -241,7 +256,7 @@ unsafe fn private() -> bool {
 }
 
 /// Lock a clipboard format's global memory for `f`.
-unsafe fn with_bytes<T>(format: u32, f: impl FnOnce(&[u8]) -> Option<T>) -> Option<T> {
+pub(super) unsafe fn with_bytes<T>(format: u32, f: impl FnOnce(&[u8]) -> Option<T>) -> Option<T> {
     unsafe {
         let handle = GetClipboardData(format).ok()?;
         let global = HGLOBAL(handle.0);

@@ -17,6 +17,7 @@ use super::calc::Calc;
 use super::emoji::Picker;
 use super::history::Shelf;
 use super::icons::Icons;
+use super::snippets::Drawer;
 use super::view::{HEIGHT, WIDTH};
 use crate::frame::{self, Frame, Popup, Shape, open_window};
 use crate::log;
@@ -24,6 +25,7 @@ use crate::log::LogErr;
 use crate::os;
 use model::launcher::Entry;
 use model::launcher::list::{Prepared, Row, Section};
+use model::snippets::Id;
 use model::spring::{Spring, SpringConfig};
 
 struct Open(WindowHandle<Palette>);
@@ -42,6 +44,7 @@ pub(super) enum Page {
     List,
     Emoji(Box<Picker>),
     History(Box<Shelf>),
+    Snippets(Box<Drawer>),
 }
 
 /// A section header or a row in the flattened list, with rows counted in `rows`.
@@ -169,9 +172,9 @@ pub(crate) fn toggle_page(cx: &mut App, previous: usize, emoji: bool) {
             if !emoji {
                 palette.load(cx);
             }
-            if cx.has_global::<HistoryFirst>() {
-                cx.remove_global::<HistoryFirst>();
-                palette.show_history(cx);
+            if cx.has_global::<First>() {
+                let First(turn) = cx.remove_global::<First>();
+                palette.turn(turn, cx);
             }
             palette
         },
@@ -190,21 +193,43 @@ pub(crate) fn show(cx: &mut App, previous: usize) {
     }
 }
 
-/// The launcher being opened turns to the calculator's history first.
-struct HistoryFirst;
+/// A page the launcher can be opened on.
+pub(crate) enum Turn {
+    /// The calculator's history.
+    History,
+    /// The snippets, with a line on what was just done to them.
+    Snippets(Option<String>),
+    /// A new snippet's form.
+    NewSnippet,
+    /// What this snippet asks for, its keyword typed with that delimiter.
+    Ask(Id, Option<char>),
+}
 
-impl Global for HistoryFirst {}
+/// The page the launcher being opened turns to first.
+struct First(Turn);
 
-/// Open the launcher on the calculator's history; one already open turns to it.
-pub(crate) fn show_history(cx: &mut App, previous: usize) {
+impl Global for First {}
+
+/// Open the launcher on a page; one already open turns to it.
+pub(crate) fn turn_to(cx: &mut App, previous: usize, turn: Turn) {
     let open = cx.try_global::<Open>().map(|open| open.0);
-    let turned = open.is_some_and(|handle| {
-        handle
-            .update(cx, |palette, _, cx| palette.show_history(cx))
-            .is_ok()
-    });
-    if !turned {
-        cx.set_global(HistoryFirst);
+    let left = match open {
+        Some(handle) => {
+            let mut turn = Some(turn);
+            let turned = handle.update(cx, |palette, _, cx| {
+                if !palette.folding
+                    && let Some(turn) = turn.take()
+                {
+                    palette.turn(turn, cx);
+                }
+            });
+            turned.ok();
+            turn
+        }
+        None => Some(turn),
+    };
+    if let Some(turn) = left {
+        cx.set_global(First(turn));
         toggle(cx, previous);
     }
 }
@@ -217,7 +242,7 @@ pub(crate) fn show_emoji(cx: &mut App, previous: usize) {
             .update(cx, |palette, _, cx| match palette.page {
                 Page::List => palette.show_emoji(true, cx),
                 Page::Emoji(_) => {}
-                Page::History(_) => palette.show_emoji(true, cx),
+                Page::History(_) | Page::Snippets(_) => palette.show_emoji(true, cx),
             })
             .is_ok()
     });
@@ -242,10 +267,19 @@ impl Palette {
         match (&self.page, emoji) {
             (Page::Emoji(_), true) | (Page::List, false) => return self.fold(cx, true),
             (Page::List, true) => self.show_emoji(true, cx),
-            (Page::Emoji(_), false) | (Page::History(_), false) => self.leave_page(cx),
-            (Page::History(_), true) => self.show_emoji(true, cx),
+            (Page::Emoji(_) | Page::History(_) | Page::Snippets(_), false) => self.leave_page(cx),
+            (Page::History(_) | Page::Snippets(_), true) => self.show_emoji(true, cx),
         }
         true
+    }
+
+    fn turn(&mut self, turn: Turn, cx: &mut Context<Self>) {
+        match turn {
+            Turn::History => self.show_history(cx),
+            Turn::Snippets(note) => self.show_snippets(note, cx),
+            Turn::NewSnippet => self.new_snippet(cx),
+            Turn::Ask(id, delimiter) => self.ask(id, delimiter, false, cx),
+        }
     }
 
     /// Turn back to the list from a page, reading the apps if the launcher opened on the page.
@@ -295,7 +329,7 @@ impl Palette {
         let page = match &mut self.page {
             Page::List => false,
             Page::Emoji(picker) => picker.step(dt),
-            Page::History(_) => false,
+            Page::History(_) | Page::Snippets(_) => false,
         };
         let moving = [&mut self.height, &mut self.cursor]
             .map(|spring| spring.step(dt))

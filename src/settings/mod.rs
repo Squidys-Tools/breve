@@ -15,7 +15,9 @@ pub(crate) use lock::pick_file;
 pub(crate) use page::{Effect, Section, State, WIDTH};
 
 use crate::os::sendto;
-use crate::{autostart, clipboard, exe, glance, hud, look, quick_convert, reveal, update};
+use crate::{
+    autostart, clipboard, exe, glance, hud, look, quick_convert, reveal, snippets, update,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Setting {
@@ -41,13 +43,15 @@ pub enum Setting {
     Updates,
     /// A shortcut opens a ring of conversions for Explorer's selection (`quick_convert`).
     QuickConvert,
+    /// A snippet's keyword gives way to it in any app (`snippets`).
+    Snippets,
     /// The system's lock request starts `breve --lock` (`lock`, Linux).
     LockScreen,
 }
 
 impl Setting {
     /// In the order the page shows them.
-    pub const ALL: [Setting; 13] = [
+    pub const ALL: [Setting; 14] = [
         Setting::Black,
         Setting::Frosted,
         Setting::LiveGlass,
@@ -56,6 +60,7 @@ impl Setting {
         Setting::SendTo,
         Setting::Clipboard,
         Setting::QuickConvert,
+        Setting::Snippets,
         Setting::VolumeHud,
         Setting::LockHud,
         Setting::Glance,
@@ -78,6 +83,7 @@ impl Setting {
             Setting::Glance => "Glance",
             Setting::Updates => "Check for updates",
             Setting::QuickConvert => "Quick convert",
+            Setting::Snippets => "Expand snippets",
             Setting::LockScreen => "Lock screen",
         }
     }
@@ -92,6 +98,7 @@ impl Setting {
             | Setting::Clipboard
             | Setting::VolumeHud
             | Setting::Glance
+            | Setting::Snippets
             | Setting::Updates
             | Setting::QuickConvert => true,
             Setting::LockScreen => cfg!(target_os = "linux"),
@@ -114,6 +121,7 @@ impl Setting {
             Setting::Glance => "glance",
             Setting::Updates => "updates",
             Setting::QuickConvert => "quick-convert",
+            Setting::Snippets => "snippets",
             Setting::LockScreen => "lock-screen",
         }
     }
@@ -133,6 +141,7 @@ impl Setting {
             Setting::Glance => glance::is_enabled(),
             Setting::Updates => update::is_enabled(),
             Setting::QuickConvert => quick_convert::is_enabled(),
+            Setting::Snippets => snippets::is_enabled(),
             #[cfg(target_os = "linux")]
             Setting::LockScreen => crate::lock::is_enabled(),
             #[cfg(not(target_os = "linux"))]
@@ -156,6 +165,7 @@ impl Setting {
             Setting::Glance => glance::set_enabled(on),
             Setting::Updates => update::set_enabled(on),
             Setting::QuickConvert => quick_convert::set_enabled(on),
+            Setting::Snippets => snippets::set_enabled(on),
             #[cfg(target_os = "linux")]
             Setting::LockScreen => crate::lock::set_enabled(on),
             #[cfg(not(target_os = "linux"))]

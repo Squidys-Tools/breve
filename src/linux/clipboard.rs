@@ -8,7 +8,7 @@ use std::io::{ErrorKind, PipeReader, Read};
 use std::os::fd::{AsFd, AsRawFd};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, OnceLock, mpsc};
+use std::sync::{OnceLock, mpsc};
 
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::{wl_registry, wl_seat::WlSeat};
@@ -162,29 +162,36 @@ fn connect() -> Option<(Wayland, EventQueue<State>)> {
     Some((wayland, queue))
 }
 
-/// What is on the clipboard now. Whoever reads it keeps it from going until they have.
-static HELD: Mutex<Option<Arc<Offer>>> = Mutex::new(None);
-
-fn hold(offer: Option<Offer>) {
-    *HELD.lock().unwrap_or_else(|err| err.into_inner()) = offer.map(Arc::new);
+/// What is on the clipboard now. Asked on a connection of its own, since the watcher's may be off,
+/// or be what must answer.
+fn current() -> Option<(Wayland, Offer)> {
+    let (wayland, mut queue) = connect()?;
+    let mut state = State::default();
+    queue.roundtrip(&mut state).log_err()?;
+    Some((wayland, state.fresh.take()?))
 }
 
-fn held() -> Option<Arc<Offer>> {
-    (HELD.lock().unwrap_or_else(|err| err.into_inner())).clone()
+/// The files on the clipboard now, if that is what is on it: for Quick convert.
+pub(super) fn current_files() -> Option<Vec<PathBuf>> {
+    let (wayland, offer) = current()?;
+    read_files(&wayland.connection, &offer)
 }
 
-/// The files on the clipboard, if that is what is on it, whether history is on or off. Waits for
-/// the app they were copied in: not for the UI thread.
-pub(super) fn copied_files() -> Option<Vec<PathBuf>> {
-    let connection = &wayland()?.connection;
-    let offer = held()?;
-    read_files(connection, &offer)
+/// The text on the clipboard now, private or not: for a snippet that asks for it.
+pub fn current_text() -> Option<String> {
+    let (wayland, offer) = current()?;
+    let mimes = offer.mimes();
+    let mime = TEXT
+        .into_iter()
+        .find(|mime| mimes.iter().any(|m| m == mime))?;
+    let text = receive(&wayland.connection, &offer, mime)?;
+    Some(String::from_utf8_lossy(&text).into_owned())
 }
 
 #[derive(Default)]
 struct State {
-    /// Whether the clipboard changed since it was last read.
-    changed: bool,
+    /// The clipboard's offer, when it changed since it was last read.
+    fresh: Option<Offer>,
 }
 
 fn run(connection: &Connection, mut queue: EventQueue<State>) {
@@ -193,10 +200,9 @@ fn run(connection: &Connection, mut queue: EventQueue<State>) {
         if queue.blocking_dispatch(&mut state).log_err().is_none() {
             return;
         }
-        if std::mem::take(&mut state.changed)
+        if let Some(offer) = state.fresh.take()
             && WATCHING.load(Ordering::Relaxed)
             && let Some(handlers) = HANDLERS.get()
-            && let Some(offer) = held()
             && let Some(copy) = read(connection, &offer)
         {
             (handlers.copy)(copy);

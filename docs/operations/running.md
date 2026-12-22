@@ -23,6 +23,7 @@ row here.
 | `BREVE_TRANSFORM=<path;path>` | Open the Transform panel on these files at launch. |
 | `BREVE_STATE=<path>` | The ledge's save file, `%LOCALAPPDATA%\breve\shelf.txt` by default (the stash's sits beside it). Set empty to not save. A run with it set also leaves the floating player's saved place alone. |
 | `BREVE_CLIPBOARD=<dir>` | Where clipboard history is kept, `%LOCALAPPDATA%\breve\clipboard` by default. Set empty for none. A run with `BREVE_STATE` set keeps none unless this says where, so a live check never touches the real history. |
+| `BREVE_SNIPPETS=<file>` | Where snippets are kept, `%LOCALAPPDATA%\breve\snippets.json` by default. Set empty for none. A run with `BREVE_STATE` set keeps none unless this says where, so a live check never touches the real ones. |
 | `BREVE_LENS=off\|snapshot\|live` | The open notch's lens: none, the screen read once as it opens, or following the screen, whatever the *Live glass* setting says. `off` takes the floating player's lens away too. See [Glass](../internals/glass.md). |
 | `BREVE_FAKE_DEVICE=<slug>[:<power>]` | Show a headset connecting at startup, for screenshots without the device. The slug is a catalog entry's (`airpods-pro-2`) or a shape's (`stem-buds`, `buds`, `over-ear`, `speaker`); the power is `80`, or `L80,R75,C40` for each bud and the case. See [Devices](devices.md). |
 | `BREVE_CUTOUT=<path;path>` | Remove these pictures' backgrounds at launch, as their right-click menu does, when the Remove background kit is on. |
@@ -51,12 +52,14 @@ that exe, 2 no such command. A script or an agent drives the island with it, and
 | `lock` | *Lock screen* in the tray icon's menu (Linux): starts `breve --lock`. |
 | `clipboard`, `launcher` | *Clipboard history* and *App launcher* in the tray icon's menu, with the window in front as the one to hand back to. |
 | `calculator-history` | *Calculator History* in the launcher: the launcher on the calculator's history page. |
+| `snippets`, `new-snippet` | *Search Snippets* and *Create Snippet* in the launcher: the launcher on that page. |
+| `import-snippets`, `export-snippets` | The launcher's commands of those names. Each opens a file dialog. |
 | `emoji` | Alt+Shift+E: the launcher on its emoji page, when the Emoji picker kit is on (otherwise logged and ignored). |
 | `switcher [back]` | Alt+Tab, or Alt+Shift+Tab with `back`: opens the window switcher, or steps it if it is open, when its kit is on. On Linux the keys held as it opens choose on release; on Windows it then waits for Enter, Escape or a click. |
 | `magnify`, `spotless`, `camera`, `cutout` | *Magnify the screen*, *Wipe the keyboard*, *Camera* and *Remove background…* in the tray icon's menu, when their kits are on (otherwise logged and ignored). Magnify and Camera toggle; Spotless starts a lock for the chosen minutes; Remove background asks for pictures. |
 | `copy-text` | Alt+Shift+T: holds the displays still to drag over text on them, or lets them go if they are held, when the Copy text kit is on (otherwise logged and ignored). |
 | `quick-convert [file...]` | Quick convert's shortcut, or its ring for these files, when it is on (otherwise logged and ignored). On Linux the file managers' menu entries run it. |
-| `set <setting> on\|off` | The switch on the settings page. Settings: `black`, `frosted`, `live-glass`, `open-on-hover`, `autostart`, `send-to`, `clipboard`, `quick-convert`, `volume-hud`, `lock-hud`, `glance`, `updates`, `lock-screen` (Linux). |
+| `set <setting> on\|off` | The switch on the settings page. Settings: `black`, `frosted`, `live-glass`, `open-on-hover`, `autostart`, `send-to`, `clipboard`, `quick-convert`, `snippets`, `volume-hud`, `lock-hud`, `glance`, `updates`, `lock-screen` (Linux). |
 
 Files go on the ledge as Explorer's Send to puts them: `breve <path>...`. A new action a person can take gets a
 name here too (`src/command.rs`).

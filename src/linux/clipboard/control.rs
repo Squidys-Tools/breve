@@ -93,10 +93,8 @@ impl Offer {
             Self::Wlr(offer) => offer.receive(mime.to_owned(), into),
         }
     }
-}
 
-impl Drop for Offer {
-    fn drop(&mut self) {
+    pub fn destroy(&self) {
         match self {
             Self::Ext(offer) => offer.destroy(),
             Self::Wlr(offer) => offer.destroy(),
@@ -123,8 +121,10 @@ macro_rules! hear {
             ) {
                 match event {
                     $device_events::Event::Selection { id } => {
-                        super::hold(id.map(Offer::$name));
-                        state.changed = true;
+                        if let Some(old) = state.fresh.take() {
+                            old.destroy();
+                        }
+                        state.fresh = id.map(Offer::$name);
                     }
                     $device_events::Event::PrimarySelection { id: Some(offer) } => offer.destroy(),
                     _ => {}
