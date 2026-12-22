@@ -671,8 +671,12 @@ dependencies = [
  "swash",
  "tar",
  "tiny-skia",
+ "unicode-segmentation",
+ "uuid",
  "wayland-backend",
  "wayland-client",
+ "wayland-protocols",
+ "wayland-protocols-misc",
  "wayland-protocols-wlr",
  "windows 0.62.2",
  "windows-collections 0.3.2",
@@ -730,6 +734,7 @@ dependencies = [
  "serde",
  "serde_json",
  "toml 1.1.8+spec-1.1.0",
+ "unicode-segmentation",
 ]
 
 [[package]]

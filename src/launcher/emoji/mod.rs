@@ -159,14 +159,14 @@ impl Palette {
     pub(super) fn picker(&self) -> Option<&Picker> {
         match &self.page {
             Page::Emoji(picker) => Some(picker),
-            Page::List | Page::History(_) => None,
+            Page::List | Page::History(_) | Page::Snippets(_) => None,
         }
     }
 
     pub(super) fn picker_mut(&mut self) -> Option<&mut Picker> {
         match &mut self.page {
             Page::Emoji(picker) => Some(picker),
-            Page::List | Page::History(_) => None,
+            Page::List | Page::History(_) | Page::Snippets(_) => None,
         }
     }
 
@@ -191,7 +191,7 @@ impl Palette {
         };
         store::record_emoji(emoji.id, now());
         let glyph = emoji.glyph.to_owned();
-        if copy || !TYPES {
+        if copy || !paste::TYPES {
             cx.write_to_clipboard(ClipboardItem::new_string(glyph));
             self.fold(cx, true);
             return;
@@ -314,6 +314,3 @@ impl Palette {
         cx.notify();
     }
 }
-
-/// Whether Enter types the emoji into the app in front. Wayland lets no app send another keys.
-const TYPES: bool = cfg!(windows);

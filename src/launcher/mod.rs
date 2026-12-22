@@ -2,7 +2,7 @@
 //! and breve's own commands out of the top edge of the screen the cursor is on, the clipboard
 //! palette's sibling. It is part of breve, not a kit: it starts with the island. Its emoji page
 //! (`emoji`) is the Emoji picker kit's. The rules are in `model::launcher`; opening an app is
-//! `os::launch`.
+//! `os::launch`. Its snippet pages (`snippets`) are `crate::snippets`' library.
 
 mod actions;
 mod cache;
@@ -15,6 +15,7 @@ pub(crate) mod index;
 mod keys;
 mod list;
 pub(crate) mod palette;
+pub(crate) mod snippets;
 mod store;
 mod view;
 
@@ -29,9 +30,15 @@ pub(crate) static SHORTCUT: KitShortcut =
         SHORTCUT.press()
     });
 
+/// Whether the user's clock reads 17:00 rather than 5 PM.
+pub(crate) fn hour_24() -> bool {
+    calc::hour_24()
+}
+
 /// Start the launcher with the island: read its index so the first press isn't the one that
 /// waits for the system's app list, refresh it once, and answer the shortcut.
 pub(crate) fn start(cx: &mut App) {
+    crate::snippets::start(cx);
     index::load();
     let refreshed = index::refresh();
     cx.spawn(async move |_| while refreshed.recv().await.is_ok() {})

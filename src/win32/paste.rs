@@ -10,20 +10,15 @@ use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{GlobalFree, HANDLE, HWND};
 use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, SetClipboardData};
 use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
-use windows::Win32::UI::Input::KeyboardAndMouse::{
-    INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY,
-    KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, SendInput, VIRTUAL_KEY, VK_CONTROL, VK_INSERT, VK_SHIFT,
-};
 use windows::Win32::UI::WindowsAndMessaging::GetClassNameW;
 
 use super::clipboard::{WINDOW, open};
-use super::{foreground_window, restore_foreground};
+use super::{foreground_window, insert, restore_foreground};
 
 use crate::log::LogErr;
-use model::paste_keys::{PasteKeys, paste_keys};
 
 const CF_DIB: u32 = 8;
-const CF_UNICODETEXT: u32 = 13;
+pub(super) const CF_UNICODETEXT: u32 = 13;
 const CF_HDROP: u32 = 15;
 
 pub enum Data {
@@ -64,7 +59,7 @@ pub fn put_owned(data: &Data, fallback: HWND) -> bool {
 }
 
 /// Hand the global memory to the clipboard, which owns it once this succeeds.
-unsafe fn set(format: u32, bytes: &[u8]) -> bool {
+pub(super) unsafe fn set(format: u32, bytes: &[u8]) -> bool {
     unsafe {
         let Ok(global) = GlobalAlloc(GMEM_MOVEABLE, bytes.len()) else {
             return false;
@@ -97,7 +92,7 @@ unsafe fn set(format: u32, bytes: &[u8]) -> bool {
 }
 
 /// UTF-16 code units, then a terminating zero, as bytes.
-fn wide_bytes(units: impl Iterator<Item = u16>) -> Vec<u8> {
+pub(super) fn wide_bytes(units: impl Iterator<Item = u16>) -> Vec<u8> {
     units.chain([0]).flat_map(u16::to_le_bytes).collect()
 }
 
@@ -118,45 +113,17 @@ fn drop_files(files: &[PathBuf]) -> Vec<u8> {
 /// How long the app gets to come back to the front before the paste is given up.
 const FRONT_TIMEOUT: Duration = Duration::from_millis(500);
 
-/// Bring `previous` back to the front and press the keys that paste in it (Shift+Insert in a
-/// terminal that reads Ctrl+V as a control character, Ctrl+V elsewhere); whether the keys went.
+/// Whether text can be put into another app here.
+pub const TYPES: bool = true;
+
+/// Bring `previous` back to the front and press the keys that paste in it; whether the keys went.
 /// If it never comes to the front the keys would land somewhere else, so none are sent; the
 /// entry stays on the clipboard.
 pub fn paste_into(previous: HWND) -> bool {
     if !bring_back(previous) {
         return false;
     }
-    let key = |vk: VIRTUAL_KEY, extended: bool, up: bool| {
-        let mut flags = KEYBD_EVENT_FLAGS(0);
-        if extended {
-            flags |= KEYEVENTF_EXTENDEDKEY;
-        }
-        if up {
-            flags |= KEYEVENTF_KEYUP;
-        }
-        INPUT {
-            r#type: INPUT_KEYBOARD,
-            Anonymous: INPUT_0 {
-                ki: KEYBDINPUT {
-                    wVk: vk,
-                    dwFlags: flags,
-                    ..Default::default()
-                },
-            },
-        }
-    };
-    // Without the extended flag, Insert is the keypad's 0 key.
-    let (modifier, vk, extended) = match paste_keys(&class_name(previous)) {
-        PasteKeys::CtrlV => (VK_CONTROL, VIRTUAL_KEY(b'V' as u16), false),
-        PasteKeys::ShiftInsert => (VK_SHIFT, VK_INSERT, true),
-    };
-    let keys = [
-        key(modifier, false, false),
-        key(vk, extended, false),
-        key(vk, extended, true),
-        key(modifier, false, true),
-    ];
-    unsafe { SendInput(&keys, size_of::<INPUT>() as i32) == keys.len() as u32 }
+    insert::send(&insert::paste(&class_name(previous)))
 }
 
 /// Bring `previous` back to the front and type `text` into it as Unicode keystrokes, leaving
@@ -165,24 +132,13 @@ pub fn type_into(previous: HWND, text: &str) -> bool {
     if !bring_back(previous) {
         return false;
     }
-    let unit = |unit: u16, up: bool| INPUT {
-        r#type: INPUT_KEYBOARD,
-        Anonymous: INPUT_0 {
-            ki: KEYBDINPUT {
-                wScan: unit,
-                dwFlags: if up {
-                    KEYEVENTF_UNICODE | KEYEVENTF_KEYUP
-                } else {
-                    KEYEVENTF_UNICODE
-                },
-                ..Default::default()
-            },
-        },
-    };
-    let keys: Vec<INPUT> = (text.encode_utf16())
-        .flat_map(|code| [unit(code, false), unit(code, true)])
-        .collect();
-    unsafe { SendInput(&keys, size_of::<INPUT>() as i32) == keys.len() as u32 }
+    insert::send(&insert::typed(text))
+}
+
+/// Bring `previous` back to the front and put `text` into it as a snippet's (`insert`), stepping
+/// the caret back `back` characters; whether it went.
+pub fn insert_into(previous: HWND, text: &str, back: usize) -> bool {
+    bring_back(previous) && insert::insert(0, text, back)
 }
 
 /// Bring `previous` back to the front; whether it got there in time for keys to reach it.
@@ -200,7 +156,7 @@ fn bring_back(previous: HWND) -> bool {
     true
 }
 
-fn class_name(window: HWND) -> String {
+pub(super) fn class_name(window: HWND) -> String {
     let mut class = [0u16; 256];
     let len = unsafe { GetClassNameW(window, &mut class) } as usize;
     String::from_utf16_lossy(&class[..len.min(class.len())])

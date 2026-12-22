@@ -9,6 +9,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     TranslateMessage, WH_MOUSE_LL, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE,
 };
 
+use super::typing;
 use crate::log::LogErr;
 use model::edge::{EdgeWatch, EdgeZone};
 use model::jiggle::{JiggleConfig, JiggleDetector};
@@ -42,7 +43,10 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
         {
             // A full queue drops the event: the hook has no time to wait for the UI thread.
             match wparam.0 as u32 {
-                WM_LBUTTONDOWN => state.detector.button_down(now, info.pt.x),
+                WM_LBUTTONDOWN => {
+                    typing::clicked();
+                    state.detector.button_down(now, info.pt.x);
+                }
                 WM_LBUTTONUP => {
                     state.detector.button_up();
                     state.tx.try_send(HookEvent::ButtonUp).ok();

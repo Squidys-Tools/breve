@@ -14,11 +14,12 @@ use super::store::{self, Store};
 use crate::kits::{CATALOG, options};
 use crate::os::hotkey::Slot;
 use crate::settings::Setting;
-use crate::{Island, app_icon, clipboard, config, kits, sheen, update};
+use crate::{Island, app_icon, clipboard, config, kits, os, sheen, snippets, update};
 use model::glass::Material;
 use model::icon_choice::Choice;
 use model::kit_options::Values;
 use model::kits::Lineup;
+use model::snippets::expand::When;
 
 /// The page's least width; its height is the open notch's.
 pub const WIDTH: f32 = 620.0;
@@ -85,6 +86,7 @@ pub struct State {
     section: Section,
     on: [bool; Setting::ALL.len()],
     keep_days: u32,
+    expand: When,
     icon: Choice,
     pub(super) lineup: Lineup,
     /// Each kit's options, in the catalog's order.
@@ -101,6 +103,7 @@ impl Default for State {
             section: Section::Notch,
             on: [false; Setting::ALL.len()],
             keep_days: clipboard::DEFAULT_DAYS,
+            expand: When::default(),
             icon: Choice::Auto,
             lineup: Lineup::new([]),
             options: Vec::new(),
@@ -118,6 +121,7 @@ impl State {
     pub fn reload(&mut self) {
         self.on = Setting::ALL.map(Setting::is_on);
         self.keep_days = clipboard::keep_days();
+        self.expand = snippets::when();
         self.icon = app_icon::choice();
         self.lineup = kits::saved();
         self.options = CATALOG.iter().map(options::saved).collect();
@@ -174,6 +178,14 @@ impl State {
         match clipboard::set_keep_days(days) {
             Ok(()) => self.keep_days = days,
             Err(err) => eprintln!("breve: could not change how long history is kept: {err}"),
+        }
+        Some(Effect::Redraw)
+    }
+
+    fn expand_when(&mut self, when: When) -> Option<Effect> {
+        match snippets::set_when(when) {
+            Ok(()) => self.expand = when,
+            Err(err) => eprintln!("breve: could not change when snippets expand: {err}"),
         }
         Some(Effect::Redraw)
     }
@@ -289,6 +301,19 @@ impl State {
             }
         }
         if section == Section::General {
+            let choices = [
+                (When::AtOnce, "At once"),
+                (When::AfterDelimiter, "After a space"),
+            ]
+            .map(|(when, label)| (when, label.into()));
+            let when = segments(
+                "snippets-when",
+                choices,
+                self.expand,
+                cx,
+                State::expand_when,
+            );
+            rows.push(row("Snippets expand", "Or after punctuation", when));
             let choices = Choice::ALL.map(|icon| (icon, icon.label().into()));
             let icon = segments("app-icon", choices, self.icon, cx, State::choose_icon);
             let description = match update::STAMP {
@@ -376,9 +401,11 @@ impl Setting {
             | Setting::LockHud
             | Setting::Glance => Section::Notch,
             Setting::Clipboard => Section::Clipboard,
-            Setting::Autostart | Setting::SendTo | Setting::QuickConvert | Setting::Updates => {
-                Section::General
-            }
+            Setting::Autostart
+            | Setting::SendTo
+            | Setting::QuickConvert
+            | Setting::Snippets
+            | Setting::Updates => Section::General,
             Setting::LockScreen => Section::Lock,
         }
     }
@@ -398,6 +425,10 @@ impl Setting {
             Setting::Glance => "Downloads, Bluetooth audio and timers",
             Setting::Updates => "Newer nightlies, installed on restart",
             Setting::QuickConvert => "A ring of conversions for Explorer's files",
+            Setting::Snippets if !os::typing::works() => {
+                "Not on this desktop, only in the launcher"
+            }
+            Setting::Snippets => "Type a keyword, get its text",
             Setting::LockScreen => {
                 "Lock with Breve when the system asks to, as loginctl lock-session does"
             }

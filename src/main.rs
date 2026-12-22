@@ -57,6 +57,7 @@ mod reveal;
 mod ring;
 mod settings;
 mod sheen;
+mod snippets;
 mod stash;
 mod state;
 mod switcher;

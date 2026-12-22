@@ -67,11 +67,18 @@ pub fn put_owned(data: &Data, _fallback: HWND) -> bool {
     put(data)
 }
 
+/// Whether text can be put into another app here.
+pub const TYPES: bool = false;
+
 pub fn paste_into(_previous: HWND) -> bool {
     false
 }
 
 pub fn type_into(_previous: HWND, _text: &str) -> bool {
+    false
+}
+
+pub fn insert_into(_previous: HWND, _text: &str, _back: usize) -> bool {
     false
 }
 

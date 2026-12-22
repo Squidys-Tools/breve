@@ -80,6 +80,10 @@ pub struct Config {
     /// `%LOCALAPPDATA%\breve\clipboard`. A run with `BREVE_STATE` set is scripted and keeps
     /// none unless `BREVE_CLIPBOARD` says where, so a live check never writes the real history.
     pub clipboard: Option<PathBuf>,
+    /// Where snippets are kept: `BREVE_SNIPPETS` (empty: nowhere), else
+    /// `%LOCALAPPDATA%\breve\snippets.json`. As with the clipboard's, a run with `BREVE_STATE` set
+    /// keeps none unless this says where.
+    pub snippets: Option<PathBuf>,
     /// `BREVE_FAKE_DEVICE=slug[:power]`: show a headset connecting at startup, a catalog entry
     /// or a shape, with `80` or `L80,R75,C40` for its batteries.
     pub fake_device: Option<String>,
@@ -157,6 +161,11 @@ impl Config {
                 Some(dir) => (!dir.is_empty()).then(|| dir.into()),
                 None if var("BREVE_STATE").is_some() => None,
                 None => crate::os::data_home(&var).map(|d| d.join("breve").join("clipboard")),
+            },
+            snippets: match var("BREVE_SNIPPETS") {
+                Some(file) => (!file.is_empty()).then(|| file.into()),
+                None if var("BREVE_STATE").is_some() => None,
+                None => crate::os::data_home(&var).map(|d| d.join("breve").join("snippets.json")),
             },
             state: var("BREVE_STATE"),
             fake_device: text("BREVE_FAKE_DEVICE").filter(|v| !v.is_empty()),
@@ -244,7 +253,7 @@ mod tests {
     }
 
     #[test]
-    fn scripted_runs_keep_no_clipboard_history_unless_told_where() {
+    fn scripted_runs_keep_no_clipboard_history_or_snippets_unless_told_where() {
         #[cfg(windows)]
         let (home, data) = (
             ("LOCALAPPDATA", r"C:\Users\me\AppData\Local"),
@@ -257,6 +266,16 @@ mod tests {
             Some(PathBuf::from(data).join("breve").join("clipboard"))
         );
         assert_eq!(config(&[home, ("BREVE_STATE", "")]).clipboard, None);
+        let snippets = |vars: &[(&str, &str)]| config(vars).snippets;
+        assert_eq!(
+            snippets(&[home]),
+            Some(PathBuf::from(data).join("breve").join("snippets.json"))
+        );
+        assert_eq!(snippets(&[home, ("BREVE_STATE", "")]), None);
+        assert_eq!(
+            snippets(&[("BREVE_STATE", "x"), ("BREVE_SNIPPETS", "s.json")]),
+            Some("s.json".into())
+        );
         assert_eq!(config(&[home, ("BREVE_CLIPBOARD", "")]).clipboard, None);
         assert_eq!(
             config(&[home, ("BREVE_STATE", "x"), ("BREVE_CLIPBOARD", r"C:\t")]).clipboard,
