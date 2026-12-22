@@ -1,30 +1,27 @@
-//! Watching the clipboard through `wlr-data-control`, on a Wayland connection and thread of
-//! breve's own: the compositor tells of each copy, so nothing polls, and no window needs the
+//! Watching the clipboard through the compositor's data control ([`control`]), on a Wayland
+//! connection and thread of breve's own: the compositor tells of each copy, so nothing polls, and no window needs the
 //! focus. Each copy is read there, files before text before an image. The same connection
 //! owns what breve puts on the clipboard (`paste`), and serves it to whoever pastes.
 
 use std::fs::{File, OpenOptions};
-use std::io::{ErrorKind, PipeReader, Read, Write};
+use std::io::{ErrorKind, PipeReader, Read};
 use std::os::fd::{AsFd, AsRawFd};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, OnceLock, mpsc};
+use std::sync::{OnceLock, mpsc};
 
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::{wl_registry, wl_seat::WlSeat};
-use wayland_client::{Connection, Dispatch, EventQueue, Proxy, QueueHandle, event_created_child};
-use wayland_protocols_wlr::data_control::v1::client::{
-    zwlr_data_control_device_v1::{self, ZwlrDataControlDeviceV1},
-    zwlr_data_control_manager_v1::ZwlrDataControlManagerV1,
-    zwlr_data_control_offer_v1::{self, ZwlrDataControlOfferV1},
-    zwlr_data_control_source_v1::{self, ZwlrDataControlSourceV1},
-};
+use wayland_client::{Connection, Dispatch, EventQueue, Proxy, QueueHandle};
 
+use self::control::{Control, Offer};
 use super::file_path;
 use super::shortcuts::{self, Shortcut};
 use crate::log::LogErr;
 use model::clipboard::{Content, fingerprint};
 use model::dib;
+
+mod control;
 
 /// Offered beside what breve puts on the clipboard, so the watcher knows its own copies.
 pub(super) const OURS: &str = "application/x-breve";
@@ -61,20 +58,14 @@ pub static WATCHING: AtomicBool = AtomicBool::new(true);
 pub(super) struct Wayland {
     connection: Connection,
     queue: QueueHandle<State>,
-    manager: ZwlrDataControlManagerV1,
-    device: ZwlrDataControlDeviceV1,
+    control: Control,
 }
 
 impl Wayland {
     /// Make breve the clipboard's owner, offering `bytes` as each of `mimes`.
     pub(super) fn offer(&self, mimes: &[&str], bytes: Vec<u8>) -> bool {
-        let source = self
-            .manager
-            .create_data_source(&self.queue, Arc::new(bytes));
-        for mime in mimes.iter().chain([&OURS]) {
-            source.offer((*mime).to_owned());
-        }
-        self.device.set_selection(Some(&source));
+        let mimes = mimes.iter().chain([&OURS]).copied();
+        self.control.offer(&self.queue, mimes, bytes);
         self.connection.flush().log_err().is_some()
     }
 }
@@ -162,22 +153,34 @@ fn connect() -> Option<(Wayland, EventQueue<State>)> {
     let connection = Connection::connect_to_env().ok()?;
     let (globals, queue) = registry_queue_init::<State>(&connection).log_err()?;
     let handle = queue.handle();
-    let manager: ZwlrDataControlManagerV1 = globals.bind(&handle, 1..=2, ()).ok()?;
     let seat: WlSeat = globals.bind(&handle, 1..=1, ()).ok()?;
-    let device = manager.get_data_device(&seat, &handle, ());
     let wayland = Wayland {
         connection,
+        control: Control::bind(&globals, &seat, &handle)?,
         queue: handle,
-        manager,
-        device,
     };
     Some((wayland, queue))
+}
+
+/// The text on the clipboard now, private or not: for a snippet that asks for it. Asked on a
+/// connection of its own, since the watcher's may be off, or be what must answer.
+pub fn current_text() -> Option<String> {
+    let (wayland, mut queue) = connect()?;
+    let mut state = State::default();
+    queue.roundtrip(&mut state).log_err()?;
+    let offer = state.fresh.take()?;
+    let mimes = offer.mimes();
+    let mime = TEXT
+        .into_iter()
+        .find(|mime| mimes.iter().any(|m| m == mime))?;
+    let text = receive(&wayland.connection, &offer, mime)?;
+    Some(String::from_utf8_lossy(&text).into_owned())
 }
 
 #[derive(Default)]
 struct State {
     /// The clipboard's offer, when it changed since it was last read.
-    fresh: Option<ZwlrDataControlOfferV1>,
+    fresh: Option<Offer>,
 }
 
 fn run(connection: &Connection, mut queue: EventQueue<State>) {
@@ -196,8 +199,8 @@ fn run(connection: &Connection, mut queue: EventQueue<State>) {
     }
 }
 
-fn read(connection: &Connection, offer: &ZwlrDataControlOfferV1) -> Option<Copy> {
-    let mimes = offer.data::<Mimes>()?.list();
+fn read(connection: &Connection, offer: &Offer) -> Option<Copy> {
+    let mimes = offer.mimes();
     let has = |mime: &str| mimes.iter().any(|m| m == mime);
     if has(OURS) || (has(PASSWORD) && receive(connection, offer, PASSWORD)? == b"secret") {
         return None;
@@ -256,9 +259,9 @@ pub(super) fn files(list: &[u8]) -> Option<Vec<PathBuf>> {
 }
 
 /// Ask the copying app for `mime` and read all it sends.
-fn receive(connection: &Connection, offer: &ZwlrDataControlOfferV1, mime: &str) -> Option<Vec<u8>> {
+fn receive(connection: &Connection, offer: &Offer, mime: &str) -> Option<Vec<u8>> {
     let (reader, writer) = std::io::pipe().log_err()?;
-    offer.receive(mime.to_owned(), writer.as_fd());
+    offer.receive(mime, writer.as_fd());
     connection.flush().log_err()?;
     drop(writer);
     read_all(reader)
@@ -287,82 +290,6 @@ fn read_all(mut reader: PipeReader) -> Option<Vec<u8>> {
     }
 }
 
-/// The types an offer comes in, as the compositor announces them.
-#[derive(Default)]
-struct Mimes(Mutex<Vec<String>>);
-
-impl Mimes {
-    fn list(&self) -> Vec<String> {
-        self.0.lock().unwrap_or_else(|e| e.into_inner()).clone()
-    }
-}
-
-impl Dispatch<ZwlrDataControlDeviceV1, ()> for State {
-    fn event(
-        state: &mut Self,
-        _: &ZwlrDataControlDeviceV1,
-        event: zwlr_data_control_device_v1::Event,
-        _: &(),
-        _: &Connection,
-        _: &QueueHandle<Self>,
-    ) {
-        match event {
-            zwlr_data_control_device_v1::Event::Selection { id } => {
-                if let Some(old) = state.fresh.take() {
-                    old.destroy();
-                }
-                state.fresh = id;
-            }
-            zwlr_data_control_device_v1::Event::PrimarySelection { id: Some(offer) } => {
-                offer.destroy()
-            }
-            _ => {}
-        }
-    }
-
-    event_created_child!(State, ZwlrDataControlDeviceV1, [
-        zwlr_data_control_device_v1::EVT_DATA_OFFER_OPCODE => (ZwlrDataControlOfferV1, Mimes::default())
-    ]);
-}
-
-impl Dispatch<ZwlrDataControlOfferV1, Mimes> for State {
-    fn event(
-        _: &mut Self,
-        _: &ZwlrDataControlOfferV1,
-        event: zwlr_data_control_offer_v1::Event,
-        mimes: &Mimes,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-    ) {
-        if let zwlr_data_control_offer_v1::Event::Offer { mime_type } = event {
-            mimes
-                .0
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .push(mime_type);
-        }
-    }
-}
-
-impl Dispatch<ZwlrDataControlSourceV1, Arc<Vec<u8>>> for State {
-    fn event(
-        _: &mut Self,
-        source: &ZwlrDataControlSourceV1,
-        event: zwlr_data_control_source_v1::Event,
-        bytes: &Arc<Vec<u8>>,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-    ) {
-        match event {
-            zwlr_data_control_source_v1::Event::Send { fd, .. } => {
-                File::from(fd).write_all(bytes).log_err();
-            }
-            zwlr_data_control_source_v1::Event::Cancelled => source.destroy(),
-            _ => {}
-        }
-    }
-}
-
 impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for State {
     fn event(
         _: &mut Self,
@@ -380,18 +307,6 @@ impl Dispatch<WlSeat, ()> for State {
         _: &mut Self,
         _: &WlSeat,
         _: <WlSeat as Proxy>::Event,
-        _: &(),
-        _: &Connection,
-        _: &QueueHandle<Self>,
-    ) {
-    }
-}
-
-impl Dispatch<ZwlrDataControlManagerV1, ()> for State {
-    fn event(
-        _: &mut Self,
-        _: &ZwlrDataControlManagerV1,
-        _: <ZwlrDataControlManagerV1 as Proxy>::Event,
         _: &(),
         _: &Connection,
         _: &QueueHandle<Self>,

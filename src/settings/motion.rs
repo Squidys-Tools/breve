@@ -3,13 +3,13 @@
 
 use gpui::{Context, Div, div, prelude::*, px};
 
-use super::controls::{PAD_Y, button, row, segments};
+use super::controls::{LINE, PAD_Y, button, row, segments};
 use super::page::{Effect, State};
 use crate::Island;
 use crate::island::trial::{self, Capsule, Choice, Close, MILLIS_CHOICES, SLOWER_CHOICES, Show};
 
 /// Five of the page's rows.
-pub(super) const HEIGHT: f32 = 5.0 * 49.0 + 2.0 * PAD_Y;
+pub(super) const HEIGHT: f32 = 5.0 * LINE + 2.0 * PAD_Y;
 
 impl State {
     pub(super) fn motion(&self, cx: &mut Context<Island>) -> Div {

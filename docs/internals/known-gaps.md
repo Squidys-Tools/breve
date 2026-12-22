@@ -26,8 +26,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   refuses an app no agent vouches for, so on Sway and other desktops without one it reads *Location is off*, and
   clicking it opens nothing. The Audio kit lists every app's stream, not only those on the default output. These
   four, the downloads glance and the Focus chime were tested against stand-in logind, ScreenSaver, GeoClue and
-  notification services and a headless PulseAudio, not a real desktop. Clipboard history needs `wlr-data-control` (wlroots compositors and KDE 6.3;
-  not GNOME, nor newer KDE, which has only `ext-data-control`), gets its Ctrl+Alt+V only through the desktop's GlobalShortcuts portal (tested against a
+  notification services and a headless PulseAudio, not a real desktop. Clipboard history needs `ext-data-control` or `wlr-data-control` (wlroots compositors,
+  KDE; not GNOME), gets its Ctrl+Alt+V only through the desktop's GlobalShortcuts portal (tested against a
   stand-in portal, not KDE, GNOME or Hyprland) or a compositor binding of `breve --do clipboard`, and puts an
   entry back without pasting it. It never knows which app copied. Glass depends on the desktop
   ([Glass](glass.md)): none under XWayland (GNOME) or X11, and on Sway and labwc none
@@ -138,6 +138,15 @@ Keep this honest: remove a gap you close, add one you find and leave.
   and not over its buttons. Dragged to a monitor of another DPI, it relies on GPUI's DPI-change handling as the
   stash does; untested. The open notch's button shows whether it is out as of the open notch's last redraw. Dragging it
   back onto the notch doesn't put it away; its cross does.
+- **Snippets.** On Windows, expanding is checked on a GitHub runner (`e2e-snippets.ps1 -Apps`: Edge, a page with a
+  chat-like box, a console, Windows Terminal, Notepad), not in Office or a real chat app, nor with a keyboard layout
+  besides US. A long snippet borrows the clipboard,
+  and an app that takes over half a second to paste gets what was there before. Windows hides keys typed into an app
+  run as administrator, so nothing expands there, and password boxes aren't told apart. A keyword typed with an IME or a
+  dead key isn't seen. On Linux only compositors with `input-method-v2` expand (not GNOME, KDE or X11), and only in apps
+  that report the text around the caret (GTK does, terminals and Chromium don't; tested in GNOME Text Editor, foot and
+  Chromium 159 on a headless Sway). The import and export file dialogs were not run there. Raycast's `{selection}`, `{calculator}`, `{browser-tab}` and a
+  date's `locale` aren't known, dates are in English, and its snippets' tags and pins have no place here.
 - **Clipboard history.** If another app holds Ctrl+Alt+V the palette can't open (logged), and the hotkey can't be
   changed. Paste sends Shift+Insert to PuTTY and KiTTY and Ctrl+V to everything else, so a terminal that
   pastes only on Ctrl+Shift+V gets nothing (the entry is still on the clipboard). Rich text and HTML are kept as
