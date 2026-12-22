@@ -1,6 +1,6 @@
 //! Reading the screen, once, for Magnify and Copy text, and hiding the pointer over it. The screen
-//! is read the way the lens does (`glass::capture`), which an X server and the wlroots-style
-//! compositors allow. GNOME's and KDE's leave it to the Screenshot portal, which may ask the user:
+//! is read the way the lens does (`glass::capture`), which an X server, the wlroots-style
+//! compositors and KDE's allow. GNOME's leaves it to the Screenshot portal, which may ask the user:
 //! [`read_all`] waits for that, on a thread of its own, and [`read`] answers that it can't.
 
 use std::fs;

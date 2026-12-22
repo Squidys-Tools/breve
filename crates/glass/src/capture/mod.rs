@@ -28,7 +28,7 @@ pub struct Image {
 pub enum Backend {
     /// An X server: the root window is read directly.
     X11,
-    /// A Wayland compositor with `ext-image-copy-capture-v1` or `wlr-screencopy-unstable-v1`.
+    /// A Wayland compositor with `ext-image-copy-capture-v1` or `wlr-screencopy-unstable-v1`, or KWin.
     Wayland,
 }
 
@@ -47,8 +47,8 @@ pub fn displays() -> Result<Vec<Display>, Error> {
     wayland::displays()
 }
 
-/// The way to read the screen in this session, or why there is none. GNOME's and KDE's compositors
-/// offer no screen copy to a client without a portal prompt, so there the notch keeps a tinted fill.
+/// The way to read the screen in this session, or why there is none. GNOME's compositor
+/// offers no screen copy to a client without a portal prompt, so there the notch keeps a tinted fill.
 pub fn detect() -> Result<Backend, Error> {
     let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some_and(|name| !name.is_empty());
     let x11 = std::env::var_os("DISPLAY").is_some_and(|name| !name.is_empty());

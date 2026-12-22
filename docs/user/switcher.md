@@ -20,7 +20,7 @@ back to Windows. If you already used Breve before the switcher came, it is off u
 
 ## On Linux
 
-The switcher works on Sway, Hyprland, niri, river and labwc. The desktop owns the keys there, so give Breve Alt+Tab
+The switcher works on Sway, Hyprland, niri, river, labwc and KDE. The desktop owns the keys there, so give Breve Alt+Tab
 yourself. On Sway:
 
 ```
@@ -28,7 +28,13 @@ bindsym Alt+Tab exec breve --do switcher
 bindsym Alt+Shift+Tab exec breve --do switcher back
 ```
 
-On Hyprland, `bind = ALT, Tab, exec, breve --do switcher`. Any key held with another works, such as Super+Tab. From
+On Hyprland, `bind = ALT, Tab, exec, breve --do switcher`.
+
+On KDE, open *System Settings > Keyboard > Shortcuts*. Under *Window Management*, take Alt+Tab off *Walk Through
+Windows*, then add a command, `breve --do switcher`, and give it Alt+Tab. KDE lets only an installed app see other
+windows before Plasma 6.8, so there use the `.deb`, `.rpm` or Arch package, not the AppImage or the bare program.
+
+Any key held with another works, such as Super+Tab. From
 there it is the same: Tab steps, the arrows move, letting go switches. The pictures are live on Sway 1.12 or newer,
-labwc, Hyprland and COSMIC; niri and older versions show each window's app icon instead. GNOME and KDE don't let an app
+labwc, Hyprland, COSMIC and KDE; niri and older versions show each window's app icon instead. GNOME doesn't let an app
 see other windows, so the kit does nothing there; nor does it in an X11 session.

@@ -74,8 +74,8 @@ dies leaves no veil behind.
 - **Copy text copies before its veils close.** On Wayland only a client with the keyboard may set the clipboard, so
   the veils stay up while the text is read. Their drag is theirs alone: `os::pause_gestures` keeps the mouse hook from
   hearing it as a jiggle.
-- **GNOME and KDE give the screen through a portal.** `os::screen::read_all` asks it when the compositor offers no
-  copy. It may wait for the user, so it is never called on the UI thread, which is why Magnify, which reads there,
+- **GNOME gives the screen only through a portal.** `os::screen::read_all` asks it when the compositor offers no
+  copy, or KWin refuses one (an unpackaged breve before Plasma 6.8). It may wait for the user, so it is never called on the UI thread, which is why Magnify, which reads there,
   still can't use it. The portal's picture is deleted once read.
 - **Cleaner never deletes.** It moves to the Recycle Bin or the FreeDesktop Trash. `model::cleaner::removable`
   refuses short or relative paths, so a bad root can't send a whole drive there. `FOF_NOCONFIRMATION` alone

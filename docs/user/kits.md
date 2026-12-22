@@ -115,14 +115,14 @@ Some kits reach beyond the Kits page while they are on:
   workspace, still work, and it covers every screen.
 - **Magnify** shows a picture taken the moment you ask, so what moves on the screen stays still while the lens is
   up. On Wayland, the screen can only be read on compositors that allow it (Sway, Hyprland and other wlroots
-  ones, COSMIC; not GNOME or KDE), the lens starts at the top centre of the primary display until the pointer
+  ones, COSMIC, KDE; not GNOME), the lens starts at the top centre of the primary display until the pointer
   moves, and Alt+Shift+M needs the desktop's GlobalShortcuts portal; on Sway bind `breve --do magnify` instead.
   `breve --do spotless` does the same for Spotless.
 
 - **Copy text** reads on your PC and sends nothing anywhere. Windows does the reading, in the first of your
   Windows languages it can read; add a language in Settings › Time & language to read another. On Linux it needs
   [Tesseract](https://github.com/tesseract-ocr/tesseract), which your distribution packages as `tesseract` or
-  `tesseract-ocr`, and reads English and up to three more of the languages installed with it. GNOME and KDE may ask
+  `tesseract-ocr`, and reads English and up to three more of the languages installed with it. GNOME may ask
   whether Breve can take a screenshot. Where the desktop has no GlobalShortcuts portal (Sway), bind
   `breve --do copy-text`.
 - The cards only measure while you are looking at them: the stats are sampled once a second and the weather is

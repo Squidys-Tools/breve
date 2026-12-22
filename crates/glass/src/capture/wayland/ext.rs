@@ -1,5 +1,5 @@
 //! Reading one output with `ext-image-copy-capture-v1`, the protocol compositors are converging
-//! on (wlroots 0.19 and newer, COSMIC, recent KWin).
+//! on (wlroots 0.19 and newer, COSMIC).
 
 use wayland_client::protocol::wl_shm::Format;
 use wayland_client::{Connection, Dispatch, QueueHandle, WEnum};

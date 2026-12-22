@@ -106,10 +106,11 @@ window system: it reads the screen into an `Image`, draws it into an image (`Gpu
   snapshot on Linux, and *Live glass* gives the open notch the compositor's blur instead, where there is one.
 - **How the screen is read depends on the session.** X11 reads the root window (`GetImage`). Wayland uses
   `ext-image-copy-capture-v1` where offered, else `wlr-screencopy`: Sway, Hyprland, COSMIC and the other
-  wlroots-style compositors. GNOME's Mutter and KDE's KWin offer neither to a plain client (only a portal that
-  prompts), so `capture::detect` says so and the glass there is KWin's blur, or a darker fill.
-  Under XWayland the X root
-  shows only X clients, so a Wayland session never falls back to it.
+  wlroots-style compositors. KDE's KWin has neither, but takes pictures of an area over D-Bus
+  (`org.kde.KWin.ScreenShot2`), leaving breve's own windows out; before Plasma 6.8 only for an installed breve
+  ([Window switcher](switcher.md)). GNOME's Mutter offers a plain client nothing (only a portal that prompts), so
+  `capture::detect` says so and the glass there is a darker fill. Under XWayland the X root shows only X clients, so a
+  Wayland session never falls back to it.
 - **The blur is the shader's.** wgpu has no `GenerateMips`, so a small pipeline (`mips.wgsl`) downsamples the
   reading level by level; the blur's taps read from those levels exactly as on Windows.
 - **The surface wants premultiplied alpha.** The lens is translucent at its rim. A surface without
