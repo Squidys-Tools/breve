@@ -129,7 +129,7 @@ fn fetch_rates() -> Option<Rates> {
 
 /// Whether the user's clock reads 17:00 rather than 5 PM.
 #[cfg(windows)]
-fn hour_24() -> bool {
+pub(super) fn hour_24() -> bool {
     let mut format = [0u16; 80];
     let length = unsafe { GetLocaleInfoEx(PCWSTR::null(), LOCALE_STIMEFORMAT, Some(&mut format)) };
     let length = usize::try_from(length).unwrap_or(0).min(format.len());
@@ -139,7 +139,7 @@ fn hour_24() -> bool {
 /// Whether the user's clock reads 17:00 rather than 5 PM: from the locale, as glibc's own
 /// `%X` would say for the common ones.
 #[cfg(not(windows))]
-fn hour_24() -> bool {
+pub(super) fn hour_24() -> bool {
     let locale = ["LC_ALL", "LC_TIME", "LANG"]
         .iter()
         .filter_map(|name| std::env::var(name).ok())

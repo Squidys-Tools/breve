@@ -40,6 +40,8 @@ section) and links to the source and this help. *Quit Breve* is under General.
 - **Clipboard history** and how long it is kept; see [Clipboard history](clipboard-history.md).
 - **Quick convert** opens a ring of conversions for the files selected in Explorer when you press its shortcut,
   Alt+F unless you change it beside the switch; see [Quick convert](quick-convert.md). Off until you turn it on.
+- **Expand snippets** swaps a snippet's keyword for its text as you type it, *At once* or *After space*; see
+  [Snippets](snippets.md). On until you turn it off.
 - **Volume HUD** lets Breve take the volume keys; see [HUDs](huds.md).
 - **Caps Lock HUD** shows Caps Lock and Num Lock going on or off; see [HUDs](huds.md).
 - **Glance** shows downloads, Bluetooth audio and running timers in the notch; see [Glance](glance.md).

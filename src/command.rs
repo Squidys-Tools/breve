@@ -7,9 +7,10 @@ use std::ffi::OsString;
 use gpui::Context;
 
 use crate::kits::{camera, copy_text, cutout, magnify, spotless};
+use crate::launcher::palette::{Turn, turn_to};
 use crate::settings::Setting;
 use crate::tray::{self, TrayEvent};
-use crate::{Island, Mode, log, os};
+use crate::{Island, Mode, log, os, snippets};
 use model::open_cause::OpenCause;
 use model::pager::Page;
 
@@ -34,6 +35,14 @@ pub(crate) enum Command {
     Emoji,
     /// Open the launcher on the calculator's history.
     CalculatorHistory,
+    /// Open the launcher on the snippets.
+    Snippets,
+    /// Open the launcher on a new snippet's form.
+    NewSnippet,
+    /// Ask for a file of snippets to add.
+    ImportSnippets,
+    /// Ask where to write every snippet to.
+    ExportSnippets,
     /// Open the clipboard palette.
     Clipboard,
     /// Open the window switcher, or step it if it is open; `back` as Shift+Tab does.
@@ -57,12 +66,16 @@ impl Command {
             Command::Launcher
             | Command::Emoji
             | Command::CalculatorHistory
+            | Command::Snippets
+            | Command::NewSnippet
             | Command::Clipboard
             | Command::Magnify => true,
             Command::Open(_)
             | Command::Fold
             | Command::Set(_, _)
             | Command::Tray(_)
+            | Command::ImportSnippets
+            | Command::ExportSnippets
             | Command::Switcher { .. }
             // It gives the keyboard back itself, to the window in front as it starts.
             | Command::CopyText
@@ -92,6 +105,10 @@ impl Command {
             ["launcher"] => Command::Launcher,
             ["emoji"] => Command::Emoji,
             ["calculator-history"] => Command::CalculatorHistory,
+            ["snippets"] => Command::Snippets,
+            ["new-snippet"] => Command::NewSnippet,
+            ["import-snippets"] => Command::ImportSnippets,
+            ["export-snippets"] => Command::ExportSnippets,
             ["clipboard"] => Command::Clipboard,
             ["switcher"] => Command::Switcher { back: false },
             ["switcher", "back"] => Command::Switcher { back: true },
@@ -145,7 +162,21 @@ impl Command {
             Command::Emoji => log("emoji command ignored: its kit is off"),
             Command::CalculatorHistory => {
                 let previous = os::foreground_window().0 as usize;
-                cx.defer(move |cx| crate::launcher::palette::show_history(cx, previous));
+                cx.defer(move |cx| turn_to(cx, previous, Turn::History));
+            }
+            Command::Snippets => {
+                let previous = os::foreground_window().0 as usize;
+                cx.defer(move |cx| turn_to(cx, previous, Turn::Snippets(None)));
+            }
+            Command::NewSnippet => {
+                let previous = os::foreground_window().0 as usize;
+                cx.defer(move |cx| turn_to(cx, previous, Turn::NewSnippet));
+            }
+            Command::ImportSnippets => {
+                snippets::import(os::foreground_window().0 as usize, cx);
+            }
+            Command::ExportSnippets => {
+                snippets::export(os::foreground_window().0 as usize, cx);
             }
             Command::Clipboard if crate::clipboard::is_enabled() => {
                 let previous = os::foreground_window().0 as usize;
@@ -236,6 +267,8 @@ mod tests {
             parse("calculator-history"),
             Some(Command::CalculatorHistory)
         );
+        assert_eq!(parse("snippets"), Some(Command::Snippets));
+        assert_eq!(parse("new-snippet"), Some(Command::NewSnippet));
         assert_eq!(parse("clipboard"), Some(Command::Clipboard));
         assert_eq!(parse("switcher"), Some(Command::Switcher { back: false }));
         assert_eq!(

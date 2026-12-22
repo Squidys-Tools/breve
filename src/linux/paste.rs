@@ -1,5 +1,5 @@
-//! Putting things on the clipboard, through the clipboard watcher's own connection. Pasting or
-//! typing into another app isn't here yet: Wayland lets no app send keys to another.
+//! Putting things on the clipboard, through the clipboard watcher's own connection. Pasting
+//! and typing keys into another app aren't here: Wayland lets no app send keys to another.
 
 use std::path::PathBuf;
 
@@ -67,12 +67,20 @@ pub fn put_owned(data: &Data, _fallback: HWND) -> bool {
     put(data)
 }
 
+/// Whether keys can be typed into another app here.
+pub const TYPES: bool = false;
+
 pub fn paste_into(_previous: HWND) -> bool {
     false
 }
 
 pub fn type_into(_previous: HWND, _text: &str) -> bool {
     false
+}
+
+/// Wait for the app the launcher came from to have the caret again, for `typing::replace`.
+pub fn bring_back(_previous: HWND) -> bool {
+    super::typing::app_is_back()
 }
 
 fn copy(content: Content, pixels: Option<dib::Rgba>) -> Copy {
