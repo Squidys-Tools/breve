@@ -8,10 +8,16 @@ Keep this honest: remove a gap you close, add one you find and leave.
   still reveals over a fullscreen app on KDE, and on GNOME unless the app is an X11 one; elsewhere a focused
   fullscreen app keeps it away on every display, not only its own. The notch's right-click menu opens under the notch rather than at the pointer. The tray icon's native
   menu leaves out the kits' lines. A file dragged off the ledge stays on it, since Wayland never says whether
-  the target took it. Floating windows (the stash, the player) open where they are made and can't be moved yet.
+  the target took it. On Wayland the stash and the floating player can't be dragged to another display.
+  Escape folding the open notch, and typing in breve's menu and palettes, are tested on Sway, labwc and Xvfb with
+  Openbox, not on KDE, Hyprland or GNOME (where XWayland hears Escape only while an X11 app is in front). On Wayland
+  Escape folds nothing once another key has given the keyboard back. A palette opened over the open notch shows
+  under it, and closes when Sway's focus follows the mouse to another window.
   The settings page offers only what works there (`Setting::is_available`); each port turns its own setting back
-  on. Not there yet: the share sheet, Escape folding the open notch, Quick convert
-  and Send to (no file manager offers a selection or menu every desktop shares), and a package (a nightly is a bare binary that updates itself). The
+  on. Not there yet: the share sheet, Quick convert
+  and Send to (no file manager offers a selection or menu every desktop shares). The packages are for x86_64 and
+  glibc 2.39 or newer, unsigned, and in no repository, so an installed one is updated by hand; they were installed
+  on Ubuntu only (the `.rpm` and the Arch package into an empty root). The
   Notifications kit lists only what arrived while it was on, and hears ids only from the notification server that
   was running when it started (a server started later is heard as nothing); there is no Do not disturb, so a
   notification passes through the notch while the server keeps quiet. Stay Awake keeps the screen on only where
@@ -22,10 +28,12 @@ Keep this honest: remove a gap you close, add one you find and leave.
   notification services and a headless PulseAudio, not a real desktop. Clipboard history needs `wlr-data-control` (wlroots compositors,
   KDE; not GNOME), gets its Ctrl+Alt+V only through the desktop's GlobalShortcuts portal (tested against a
   stand-in portal, not KDE, GNOME or Hyprland) or a compositor binding of `breve --do clipboard`, and puts an
-  entry back without pasting it. It never knows which app copied. Only the open notch has glass: the lens, read
-  once as it opens and never live, at whole scales only, and only where the screen can be read (not GNOME or
-  KDE). The page capsule, the floating windows and a closing notch keep the tint. The Wayland read is tested
-  live on wlroots (`wlr-screencopy`) only, not the ext protocol, rotated outputs or COSMIC.
+  entry back without pasting it. It never knows which app copied. Glass depends on the desktop
+  ([Glass](glass.md)): none under XWayland (GNOME) or X11, a blur without the bend on KDE, and on Sway and labwc none
+  behind the stash, the floating player, the page capsule or a closing notch. The lens takes the notch to be at
+  the very top of its output, so under a bar it shows what is a bar's height higher. Tested on headless Sway 1.12 and
+  niri 26.04; KDE's, Hyprland's and COSMIC's blur, and rotated outputs, are not. The switcher's cards have pictures
+  only where the compositor copies single windows (not niri), tested on Sway and labwc.
   A launcher shortcut changed in breve's settings never reaches the portal, which keeps the keys it first
   offered, and the launcher reads the desktop's icon theme once, so a theme changed while breve runs shows
   after a restart (and app icons already cached keep their old look). The emoji picker copies rather than types, and shows emoji in
@@ -70,10 +78,11 @@ Keep this honest: remove a gap you close, add one you find and leave.
   ordinals, tested on build 26300 only: another build could accept them and draw nothing (one other project reports
   that), and nothing detects it; `BREVE_GLASS=host` is the way out. No luminosity layer. The lens (the open notch's
   refraction) shows what was behind the notch as it opened unless *Live glass* is on. A live lens skips frames
-  that report no change and slows to 5 a second once the screen holds still, but only where Windows reports
-  changes (Windows 11 24H2); elsewhere it costs a few percent of GPU for as long as the notch is open, and a
-  floating player left out about 2% of a core, even over a still desktop. For a moment after it opens the
-  player's lens shows the screen as it was. Whether the live copy reports only real changes is unmeasured.
+  that report no change and slows to 10 a second once the screen holds still, but only where Windows reports
+  changes (Windows 11 24H2); elsewhere it costs GPU for as long as the notch is open, and CPU and GPU for as
+  long as a floating player is out, even over a still desktop. For a moment after it opens the player's lens
+  shows the screen as it was. On a CI runner (build 26100) the capture starts and reports frames only as what is
+  behind changes; how the lens looks there, and what following at 30 a second costs, are unmeasured.
   *Frosted* adds no blur to the host backdrop (`BREVE_GLASS=host`), only its denser tint. The lenses are untested on a second monitor and at scales other
   than 100%. Not verified: Windows 10
   (falls back to acrylic with square corners), behaviour with "Transparency effects" turned off, and light

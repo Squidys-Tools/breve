@@ -6,28 +6,30 @@ use std::os::fd::AsFd;
 use std::os::unix::fs::FileExt;
 
 use rustix::fs::{MemfdFlags, memfd_create};
-use wayland_client::QueueHandle;
 use wayland_client::protocol::wl_buffer::WlBuffer;
 use wayland_client::protocol::wl_shm::{Format, WlShm};
 use wayland_client::protocol::wl_shm_pool::WlShmPool;
+use wayland_client::{Dispatch, QueueHandle};
 
-use super::State;
 use crate::Error;
 
-pub(super) struct Buffer {
+pub(crate) struct Buffer {
     file: File,
     pool: WlShmPool,
-    pub(super) buffer: WlBuffer,
+    pub(crate) buffer: WlBuffer,
     size: usize,
 }
 
 impl Buffer {
-    pub(super) fn new(
+    pub(crate) fn new<D>(
         shm: &WlShm,
         format: Format,
         (width, height, stride): (u32, u32, u32),
-        qh: &QueueHandle<State>,
-    ) -> Result<Self, Error> {
+        qh: &QueueHandle<D>,
+    ) -> Result<Self, Error>
+    where
+        D: Dispatch<WlShmPool, ()> + Dispatch<WlBuffer, ()> + 'static,
+    {
         let size = stride as usize * height as usize;
         let to_error = |what: &str, e: &dyn std::fmt::Display| {
             Error::Capture(format!("shared memory for the screen read: {what}: {e}"))
@@ -63,6 +65,11 @@ impl Buffer {
             .read_exact_at(&mut bytes, 0)
             .map_err(|e| Error::Capture(format!("reading the shared screen buffer: {e}")))?;
         Ok(bytes)
+    }
+
+    /// Fill `bytes` with what is `offset` bytes in.
+    pub(crate) fn read_at(&self, bytes: &mut [u8], offset: u64) -> std::io::Result<()> {
+        self.file.read_exact_at(bytes, offset)
     }
 }
 

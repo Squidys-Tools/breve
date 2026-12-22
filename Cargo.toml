@@ -54,12 +54,13 @@ zbus = { version = "5", default-features = false, features = ["async-io", "block
 smol = "2"
 # Clipboard history: wlr-data-control, on a connection of its own, as GPUI's own Wayland does.
 wayland-client = "0.31"
-wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 # Snippets: breve as an input method (input-method-v2) and a keyboard that presses only Left.
-wayland-protocols = { version = "0.32", features = ["client", "unstable"] }
 wayland-protocols-misc = { version = "0.3", features = ["client"] }
-# GPUI's own Linux platform, patched (vendor/README.md): Magnify hides the pointer through it.
+# GPUI's own Linux platform, patched (vendor/README.md): moving layer surfaces, and hiding the pointer.
 gpui_platform_linux = "0.3.0"
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+# The compositor's blur behind breve's windows, and the lens's viewport.
+wayland-protocols = { version = "0.32", features = ["client", "staging", "unstable"] }
 # The lens's subsurface is made on GPUI's own Wayland connection, which only libwayland can share.
 wayland-backend = { version = "0.3", features = ["client_system"] }
 glass = { package = "breve-glass", path = "crates/glass" }
@@ -111,3 +112,4 @@ strip = true
 [patch.crates-io]
 gpui_renderer_d3d11 = { path = "vendor/gpui_renderer_d3d11" }
 gpui_platform_linux = { path = "vendor/gpui_platform_linux" }
+gpui_renderer_wgpu = { path = "vendor/gpui_renderer_wgpu" }

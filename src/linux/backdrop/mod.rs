@@ -1,14 +1,23 @@
-//! The glass behind the notch on Linux: the lens alone (docs/internals/linux.md). No compositor
-//! here gives a client its blur, so only the island gets a [`Backdrop`], for its open notch's
-//! lens; elsewhere [`Backdrop::new`] refuses and the window keeps its tint, as Windows 10 falls
-//! back to acrylic.
+//! The glass behind breve's windows on Linux (docs/internals/glass.md): the compositor's blur
+//! where it has one ([`Blur`]), and the [`Lens`], which reads the screen once as a window opens,
+//! where it can be read. A window that gets neither is drawn denser instead.
 
+mod blur;
 mod lens;
+mod link;
 mod subsurface;
 
-use std::io;
+use std::cell::{Cell, RefCell};
+use std::convert::Infallible;
+use std::rc::{Rc, Weak};
 
+use model::float::Rect;
+
+use self::blur::Blur;
 use self::lens::Lens;
+use self::link::Link;
+use crate::log::log;
+use crate::look;
 use crate::os::{self, HWND};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -17,60 +26,189 @@ pub enum Kind {
     Host,
 }
 
+thread_local! {
+    /// Every window's glass, to let go of as the app quits.
+    static OPEN: RefCell<Vec<Weak<RefCell<Option<Panes>>>>> = const { RefCell::new(Vec::new()) };
+    static CLOSES: Cell<bool> = const { Cell::new(false) };
+}
+
+/// One window's glass; empty once the app quits.
 pub struct Backdrop {
-    lens: Lens,
+    hwnd: HWND,
+    panes: Rc<RefCell<Option<Panes>>>,
+}
+
+#[derive(Default)]
+struct Panes {
+    blur: Option<Blur>,
+    lens: Option<Lens>,
+    /// Where a window that stays put opens, and its scale.
+    still: Option<(Rect, f32)>,
+    /// The lens is the window's only glass, whether it asked for one or not.
+    stands_in: bool,
+    /// Follow the screen, which only the compositor's blur can.
+    live: bool,
+}
+
+impl Panes {
+    fn blurs(&self) -> bool {
+        self.blur.as_ref().is_some_and(Blur::works)
+    }
+
+    fn bends(&self) -> bool {
+        self.lens.is_some() && !(self.live && self.blurs())
+    }
+
+    fn lensed(&self, outline: Outline, open: bool) -> bool {
+        outline.height > 0.0 && (open || self.stands_in) && self.bends()
+    }
+
+    fn set_body(
+        &mut self,
+        origin: (i32, i32),
+        size: (i32, i32),
+        scale: f32,
+        outline: Outline,
+        open: bool,
+    ) {
+        let wanted = self.lensed(outline, open);
+        let lensed = self.lens.as_mut().is_some_and(|lens| {
+            let shown = wanted && lens.show(origin, size, scale, outline);
+            if !shown {
+                lens.hide();
+            }
+            shown
+        });
+        if let Some(blur) = &mut self.blur {
+            blur.set_body(if lensed { Outline::default() } else { outline }, scale);
+        }
+    }
+
+    fn set_capsule(&mut self, scale: f32, outline: Outline) {
+        if let Some(blur) = &mut self.blur {
+            blur.set_capsule(outline, scale);
+        }
+    }
 }
 
 impl Backdrop {
-    /// The island's lens, made now so a failure falls back to the tint at once.
-    pub fn new(hwnd: HWND, _kind: Kind, cx: &mut gpui::App) -> io::Result<Self> {
-        if !os::is_island(hwnd) {
-            return Err(io::Error::new(
-                io::ErrorKind::Unsupported,
-                "no compositor glass on Linux",
-            ));
+    /// `still` is where the window opens, in physical pixels, if it stays there until it closes:
+    /// with no blur to be had, it gets a lens over what is there now.
+    pub fn new(
+        hwnd: HWND,
+        _kind: Kind,
+        still: Option<(Rect, f32)>,
+        cx: &mut gpui::App,
+    ) -> Result<Self, Infallible> {
+        let blur = Link::shared().and_then(|link| Blur::new(link, hwnd));
+        let made = Self {
+            hwnd,
+            panes: Rc::new(RefCell::new(Some(Panes {
+                blur,
+                still,
+                ..Default::default()
+            }))),
+        };
+        OPEN.with_borrow_mut(|open| {
+            open.retain(|panes| panes.strong_count() > 0);
+            open.push(Rc::downgrade(&made.panes));
+        });
+        // The glass is on GPUI's Wayland connection, which closes as the app quits, before the
+        // windows are dropped.
+        if !CLOSES.replace(true) {
+            cx.on_app_quit(|_| {
+                let open = OPEN.take();
+                for panes in open.iter().filter_map(Weak::upgrade) {
+                    panes.borrow_mut().take();
+                }
+                async {}
+            })
+            .detach();
         }
-        let lens = Lens::new(hwnd)?;
-        let closing = lens.clone();
-        cx.on_app_quit(move |_| {
-            closing.close();
-            async {}
-        })
-        .detach();
-        Ok(Self { lens })
+        if still.is_some() && look::lens().is_some() && !made.blurs() {
+            made.add_lens();
+            made.with(|panes| panes.stands_in = true);
+        }
+        Ok(made)
     }
 
-    pub fn with_lens(self, _hwnd: HWND, _live: bool, _cx: &mut gpui::App) -> Self {
+    fn with<R>(&self, act: impl FnOnce(&mut Panes) -> R) -> Option<R> {
+        self.panes.borrow_mut().as_mut().map(act)
+    }
+
+    fn blurs(&self) -> bool {
+        self.with(|panes| panes.blurs()).unwrap_or(false)
+    }
+
+    fn add_lens(&self) {
+        self.with(|panes| {
+            if panes.lens.is_some() {
+                return;
+            }
+            let lens = Link::shared()
+                .ok_or_else(|| "not on Wayland".into())
+                .and_then(|link| Lens::new(link, self.hwnd))
+                .and_then(|mut lens| {
+                    // Before the window is first drawn, over what it is to show.
+                    if let Some((place, scale)) = panes.still {
+                        lens.read_ahead(place, scale)?;
+                    }
+                    Ok(lens)
+                });
+            panes.lens = (lens.inspect_err(|why| log(&format!("no lens glass ({why})")))).ok();
+        });
+    }
+
+    pub fn with_lens(self, _hwnd: HWND, live: bool, _cx: &mut gpui::App) -> Self {
+        self.add_lens();
+        self.set_live_lens(live);
         self
     }
 
+    /// A lens for a window that floats, if it stays put. Over one that moves a reading goes stale at
+    /// once, so its only glass is the compositor's blur.
     pub fn with_floating_lens(
         self,
         _hwnd: HWND,
         _reach: (f32, f32),
-        _live: bool,
+        live: bool,
         _cx: &mut gpui::App,
     ) -> Self {
+        self.set_live_lens(live);
+        if !live {
+            self.add_lens();
+        }
         self
     }
 
-    pub fn set_lens_active(&self, _active: bool) {}
-
     pub fn has_lens(&self) -> bool {
-        true
+        self.with(|panes| panes.bends()).unwrap_or(false)
     }
 
-    /// The lens reads the screen once as the notch opens; it can't follow it yet.
-    pub fn set_live_lens(&self, _live: bool) {}
+    /// Whether nothing softens what is behind the window, which is drawn denser then.
+    pub fn is_bare(&self, open: bool) -> bool {
+        (self.with(|panes| !panes.blurs() && !(panes.bends() && (open || panes.stands_in))))
+            .unwrap_or(true)
+    }
+
+    pub fn set_live_lens(&self, live: bool) {
+        self.with(|panes| panes.live = live);
+    }
 
     pub fn shape(&self) -> Shape {
         Shape {
-            lens: Some(self.lens.clone()),
+            hwnd: self.hwnd,
+            panes: self.panes.clone(),
+            pane: Pane::Body,
         }
     }
 
     pub fn capsule(&self) -> Shape {
-        Shape { lens: None }
+        Shape {
+            hwnd: self.hwnd,
+            panes: self.panes.clone(),
+            pane: Pane::Capsule,
+        }
     }
 }
 
@@ -84,30 +222,54 @@ pub struct Outline {
     pub radius: f32,
 }
 
+#[derive(Clone, Copy)]
+enum Pane {
+    Body,
+    Capsule,
+}
+
+/// The handle to reshape a window's glass from a task.
 #[derive(Clone)]
 pub struct Shape {
-    lens: Option<Lens>,
+    hwnd: HWND,
+    panes: Rc<RefCell<Option<Panes>>>,
+    pane: Pane,
 }
 
 impl Shape {
-    /// Shape the glass of a window of `size` (physical pixels) on a monitor of `scale`. Only the
-    /// open notch has any: the lens.
+    /// Shape the glass of a window of `size` at `origin` (physical pixels) on a monitor of
+    /// `scale`. The lens takes the glass from the blur while `open`.
+    ///
+    /// What is behind is read now, but the glass changes in the window's next frame, just before
+    /// it is drawn: both then reach the screen in one commit, at one size.
     pub fn set(
         &self,
-        _origin: (i32, i32),
+        origin: (i32, i32),
         size: (i32, i32),
         scale: f32,
         outline: Outline,
         open: bool,
     ) {
-        let Some(lens) = &self.lens else {
-            return;
-        };
-        if !(open && outline.height > 0.0 && lens.show(size, scale, outline)) {
-            lens.hide();
+        let (panes, pane) = (self.panes.clone(), self.pane);
+        if let (Pane::Body, Some(panes)) = (pane, panes.borrow_mut().as_mut())
+            && panes.lensed(outline, open)
+            && let Some(lens) = &mut panes.lens
+        {
+            lens.read_behind(scale, outline);
         }
+        os::later(self.hwnd, move |window, _| {
+            window.on_next_frame(move |window, _| {
+                if let Some(panes) = panes.borrow_mut().as_mut() {
+                    match pane {
+                        Pane::Body => panes.set_body(origin, size, scale, outline, open),
+                        Pane::Capsule => panes.set_capsule(scale, outline),
+                    }
+                    window.refresh();
+                }
+            });
+        });
     }
 
-    /// The subsurface stays under the island by itself.
+    /// The subsurface stays under its window by itself.
     pub fn restack(&self) {}
 }

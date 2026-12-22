@@ -1,6 +1,7 @@
 //! Handing a press that started in one window to Windows' move loop in another: the floating
 //! player, pulled out of the notch, goes on with the drag as if its own caption had been pressed.
 
+use gpui::{InteractiveElement, WindowControlArea};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, ReleaseCapture, VK_LBUTTON, VK_RBUTTON,
@@ -10,6 +11,12 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use crate::log::LogErr;
+
+/// `element` moves its window when pressed and dragged: a caption, since GPUI's
+/// `start_window_move` does nothing on Windows.
+pub fn handle<E: InteractiveElement>(element: E) -> E {
+    element.window_control_area(WindowControlArea::Drag)
+}
 
 /// If the primary button is still held, let `hwnd` be moved by it from where the pointer is.
 /// Posted, not sent: the move loop pumps messages, so it must start from GPUI's own loop rather

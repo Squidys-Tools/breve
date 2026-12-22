@@ -40,6 +40,7 @@ use wayland_protocols_wlr::screencopy::v1::client::zwlr_screencopy_manager_v1::Z
 
 use self::outputs::Output;
 use self::pixels::Canvas;
+pub(crate) use self::shm::Buffer;
 use super::Image;
 use crate::Error;
 

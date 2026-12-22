@@ -11,6 +11,9 @@ pub const EXE: &str = "breve.exe";
 pub const PORTABLE: &str = "breve-portable.exe";
 /// The Linux binary a nightly carries beside it.
 pub const LINUX: &str = "breve-linux-x86_64";
+/// The packages made of it (`scripts/package-linux.sh`), of which breve updates only the first.
+pub const APPIMAGE: &str = "breve-linux-x86_64.AppImage";
+pub const DEB: &str = "breve-linux-x86_64.deb";
 pub const SUMS: &str = "SHA256SUMS";
 
 /// Where a check for updates the user asked for stands, while it has no update to offer.

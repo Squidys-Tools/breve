@@ -10,6 +10,7 @@ use gpui::{
 use super::widgets::{ACCENT, DIM, FAINT, button, primary, tile};
 use super::{Panel, RADIUS, State, THUMB, TILE, WIDTH};
 use crate::icons::{Icon, icon};
+use crate::os;
 use model::transform::{Action, actions, size, summary};
 
 const PAD: f32 = 14.0;
@@ -63,13 +64,11 @@ fn badge() -> Div {
 impl Panel {
     fn header(&self, cx: &mut Context<Self>) -> Div {
         let bytes = self.files.iter().map(|f| f.bytes).sum();
-        div()
+        os::grab::handle(div())
             .flex()
             .items_center()
             .gap(px(10.0))
-            // GPUI's `start_window_move` does nothing on Windows; a caption area lets Windows move it.
             // Occluded, or the panel's focus-on-click marks the press handled and no move starts.
-            .window_control_area(gpui::WindowControlArea::Drag)
             .occlude()
             .child(badge())
             .child(

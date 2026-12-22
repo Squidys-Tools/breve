@@ -161,16 +161,14 @@ impl Stash {
             .left_0()
             .w_full()
             .h(px(HEADER))
-            // Between the buttons: a caption Windows moves the stash by (GPUI's
-            // `start_window_move` does nothing on Windows).
+            // Between the buttons: the handle the stash is moved by.
             .child(
-                div()
+                os::grab::handle(div())
                     .absolute()
                     .top_0()
                     .left(px(reach))
                     .right(px(reach))
                     .h(px(HEADER))
-                    .window_control_area(gpui::WindowControlArea::Drag)
                     .flex()
                     .justify_center()
                     .child(

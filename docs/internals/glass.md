@@ -56,21 +56,24 @@ floating player has a lens of its own (below).
   lens and bend its own drawing, and hiding breve from captures would hide the open notch from recordings too.
   Instead a second live copy (the live glass's shared visual) of just the region behind the notch, with the island
   and the lens left out, is shown in a window parked beside every screen and captured there with
-  Windows.Graphics.Capture. A live copy is new on every composition whether or not anything behind changed, so
-  frames never stop on their own; they are capped at 30 a second, and only while the notch is open. Where the
-  capture reports dirty regions (Windows 11 24H2), a frame with none is neither copied nor drawn, and after half
-  a second of those the capture slows to 5 a second until one changes (`model::glass::Pace`); one in five still
-  frames is drawn anyway, in case a change went unreported. It needs the live glass: over the host backdrop the
-  lens stays a snapshot.
+  Windows.Graphics.Capture. Windows refuses to capture a tool window, a disabled or non-activating one, or
+  one a tool window owns, so the parked window is owned by a plain window that never shows, which keeps it off
+  the taskbar, and sits at the bottom of the z-order. A live
+  copy can be new on every composition whether or not anything behind changed, so frames may not stop on their
+  own; they are capped at 30 a second, and only while the notch is open. Where the capture reports dirty regions
+  (Windows 11 24H2), a frame with none is neither copied nor drawn, and after half a second of those the capture
+  slows to 10 a second until one changes (`model::glass::Pace`); one in five still frames is drawn anyway, in
+  case a change went unreported. It needs the live glass: over the host backdrop the lens stays a snapshot.
 - **Starting and stopping the capture pumps messages** on the UI thread, so GPUI can run a frame mid-call and
   call back into the lens. Every call records what it wants, and only one applies it; one made meanwhile is taken
   up when the running one ends.
 - **The floating player's lens always follows the screen.** A reading goes stale as soon as a window moves, so
   the player's lens needs the live glass and is the compositor glass without it. It reads the screen once as it
   opens, then starts its capture from a task of its own: starting one takes about 40 ms and pumps messages, and a
-  player pulled out of the notch must reach Windows' move loop first. It follows at 24 frames a second while the
-  pointer is over it (so while it is dragged) and 5 otherwise. Over a still desktop that costs about 2% of a core
-  and 0.6% of the GPU at rest, and 6% and 3% under the pointer; *Live glass* is the open notch's alone.
+  player pulled out of the notch must reach Windows' move loop first. It follows at the open notch's rate,
+  hovered or not: glass a fifth of a second behind what moves under it looks broken. Should the capture be
+  refused, the compositor glass takes the player back for good, since a kept reading goes stale. *Live glass*
+  is the open notch's alone.
 - **It is a child window of the player.** A child's DirectComposition content shows above its parent's
   non-topmost tree (the compositor glass) and below the topmost one (GPUI's), so it needs no z-order of its own,
   and it moves with the player in the same step, where a window of its own would trail a drag by a frame. It
@@ -80,6 +83,8 @@ floating player has a lens of its own (below).
 - **Its cost is paid at startup.** Creating the device and compiling the shader takes about 100 ms (70 of it the
   compile), done when the notch is made so the first open doesn't stall. The device and the shader are shared
   by both lenses. The device stays: about 24 MB more private memory and two more threads at idle, and no idle CPU.
+- **A hidden lens keeps only its device and swapchain.** The reading is several megabytes and stale by the next
+  opening, so hiding drops it and has the driver free what it holds for the next draw (`Gpu::rest`).
 
 The window-wide alternative, `SetWindowCompositionAttribute` with `ACCENT_ENABLE_ACRYLICBLURBEHIND` (what
 GPUI's own `WindowBackgroundAppearance::Blurred` does), blurs the **whole window rectangle** and ignores
@@ -97,25 +102,43 @@ window system: it reads the screen into an `Image`, draws it into an image (`Gpu
 - **One read as the notch opens, as on Windows.** `capture::read` takes the rectangle `model::lens::source` makes.
   The read has to happen before the lens window shows: on Wayland a screen copy includes every layer surface,
   ours too, so a read taken with the lens up would bend its own picture. A live lens would need the compositor to
-  capture without our surfaces, which only Windows offers (the shared visual); it stays a snapshot on Linux.
+  capture without our surfaces, which only Windows offers (the shared visual); it stays a
+  snapshot on Linux, and *Live glass* gives the open notch the compositor's blur instead, where there is one.
 - **How the screen is read depends on the session.** X11 reads the root window (`GetImage`). Wayland uses
   `ext-image-copy-capture-v1` where offered, else `wlr-screencopy`: Sway, Hyprland, COSMIC and the other
   wlroots-style compositors. GNOME's Mutter and KDE's KWin offer neither to a plain client (only a portal that
-  prompts), so `capture::detect` says so and the notch keeps a tinted fill there. KWin's `org_kde_kwin_blur`
-  behind that fill would give a blurred notch without refraction; it isn't built. Under XWayland the X root
+  prompts), so `capture::detect` says so and the glass there is KWin's blur, or a darker fill.
+  Under XWayland the X root
   shows only X clients, so a Wayland session never falls back to it.
 - **The blur is the shader's.** wgpu has no `GenerateMips`, so a small pipeline (`mips.wgsl`) downsamples the
   reading level by level; the blur's taps read from those levels exactly as on Windows.
 - **The surface wants premultiplied alpha.** The lens is translucent at its rim. A surface without
   `CompositeAlphaMode::PreMultiplied` makes `Painter::new` fail, which is the cue to use the tinted fill.
-- **Wayland window.** The lens is a subsurface under the island's surface (a `wl_subsurface` placed below its
-  parent, synchronised, with no input region), so GPUI's tint and content draw over it as the lens window
-  does on Windows. Synchronised, a lens drawn for the spring's next size shows with the island's buffer of that
-  size, not a frame early over the old one. A subsurface must be on its parent's connection, so `src/linux/backdrop/subsurface.rs`
-  shares GPUI's `wl_display` through libwayland. Like the Windows swapchain, `Painter`'s surface only grows;
-  what lies past the notch's outline is transparent. Folding clears it with one empty frame rather than
-  unmapping it. Only whole scales are drawn: a fractional one would need a viewport sized to that growing
-  buffer, so there the open notch keeps its tint.
+- **Wayland window.** The lens is a subsurface under its window's surface (a `wl_subsurface` placed below its
+  parent, with no input region), so GPUI's tint and content draw over it as the lens window does on Windows. A
+  subsurface must be on its parent's connection, so `src/linux/backdrop/link.rs` shares GPUI's `wl_display` through
+  libwayland. Like the Windows swapchain, `Painter`'s surface only grows; a viewport shows the part the window
+  covers, which also makes a fractional scale work. Folding clears it with one empty frame rather than unmapping it.
+- **The lens is drawn in the window's own frame, just before it** (`Shape::set`). The subsurface is synchronised, so
+  what is drawn on it shows with the window's next commit, whichever that is. Drawn from the task that asks for a
+  resize it could show a frame early, over the old size; drawn after the last frame of a spring it would wait
+  unseen. It presents without waiting for a frame of its own (mailbox): a synchronised subsurface gets one only
+  after its parent commits, which the wait would hold up for good.
+
+## The compositor's blur on Linux
+
+`ext-background-effect` blurs what is behind a surface in any region, live, at a strength the compositor picks: KWin
+6.7, Hyprland 0.57, niri 26.04 and COSMIC have it. (So has GNOME 51, where breve is on XWayland and can't ask.) It is
+the counterpart of the live glass, behind every window, with the lens over it where that shows.
+
+- **Its region is whole rectangles, without anti-aliasing**, so `model::glass::rows` keeps it inside the drawn shape:
+  the last part of a pixel at a round corner goes unblurred, where a step of blur past it would show.
+- **It can stop.** The compositor says whether it blurs now (KWin's effect can be turned off), which is read again
+  before each use; without it a window is filled as if it never had any.
+- **Where there is no such blur (Sway, labwc), the lens stands in**, for windows that stay put until they close: the
+  switcher, the palettes and the menus. It has to read the screen before the window first shows, so it is given where
+  the window opens as its glass is made. The stash and the floating player move and stay up, where a reading would go
+  stale, so there they are only filled darker.
 
 ## Consequences, and the GPUI details that had to be got right
 

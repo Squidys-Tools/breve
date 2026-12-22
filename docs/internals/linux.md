@@ -7,9 +7,18 @@ Win32, and the decisions that follow from it.
 - **Every window is a layer surface.** Wayland lets no app place its own windows, except through
   `wlr-layer-shell`. `os::window_kind` makes each of breve's windows an overlay-layer surface. The island
   is anchored to the top edge only, so the compositor centres it, and `move_window` only resizes. Every
-  other window is anchored top-left with its position as the margin, which can't change after it opens.
+  other window is anchored top-left with its position as the margin, which `move_window` changes through
+  `gpui_platform_linux::layer_move` (GPUI has no call for it). It stays on the output it opened on.
   Only windows that take the keyboard ask for it, on demand. Without `WAYLAND_DISPLAY`, a plain popup is
   made instead.
+- **breve drags its own floating windows.** A compositor moves toplevels only, and an X11 window manager
+  leaves override-redirect windows alone, so our patched `start_window_move` moves them itself. On Wayland it
+  follows *relative* motion: surface coordinates shift as the surface moves, and a player pulled out of the
+  notch is dragged by a press the notch still holds. `os::grab::handle` starts it, a caption on Windows.
+- **A surface past the screen's edge may never draw again.** Compositors hold back its frame callbacks, and
+  only a frame of ours moves it back. The patch paces such a window by a timer (`may_be_out_of_sight`).
+- **A window learns its scale after it opens.** Every window starts at 1. `os::monitor_at` and `cursor_monitor`
+  ask the island's surface for its scale and output, since GPUI's displays know only whole scales.
 - **A menu is a popup of the island.** A window that takes the keyboard (the notch's menu, a palette that
   doesn't hang from the edge) is an `xdg_popup` of the island with a grab. A layer surface keeps keyboard
   focus to itself until it is clicked, so it could never lose focus and close the way a menu does. The
@@ -31,8 +40,8 @@ Win32, and the decisions that follow from it.
   start on GPUI's own connection, so `os::draggable` gives a chip or a stash grip a GPUI drag with a file
   payload, which GPUI hands to the compositor once it leaves the window. The compositor reports only that
   the drag ended, so `drag_files_out` answers `Cancelled` and nothing leaves the ledge.
-- **No primary display.** GPUI's Wayland backend has none, so the first output stands in. Its outputs
-  arrive after startup and are read again on each window change. With no pointer position either,
+- **No primary display.** GPUI's Wayland backend has none, so the island's output stands in, or the first one
+  before the island is up. The pointer's position is known only over one of breve's own surfaces; elsewhere
   `cursor_monitor` answers with the top centre, which is where the notch is.
 - **Now Playing follows MPRIS on its own thread.** `src/linux/now_playing/session.rs` matches the
   shared media session of Windows with the MPRIS players on the session bus. MPRIS names no current
@@ -49,9 +58,8 @@ Win32, and the decisions that follow from it.
   row as its input region, the width of the peek, so the pointer resting at the top of the screen enters
   it. Its paint reports that as the hook's `Edge` event (`note_edge`), and a file dragged there counts as
   pressed, so the notch opens to take it. A Win32 region hides the same row on Windows.
-- **The lens is the only glass.** No compositor blurs behind a client here, so `Backdrop::new` succeeds for
-  the island alone, whose open notch gets the lens on a subsurface ([Glass](glass.md)); every other window
-  keeps the tint, as on Windows 10.
+- **Two glasses, by what the compositor offers.** Its own blur (`ext-background-effect`) is the live one, and the lens
+  bends one reading of the screen; a window that can have neither is filled darker ([Glass](glass.md)).
 - **Keys come from the desktop.** Wayland gives no app a global hotkey. The clipboard palette's Ctrl+Alt+V is
   asked of the GlobalShortcuts portal, where the desktop picks the keys and may ask the user first. Sway has
   no such portal; there a binding of its own runs `breve --do clipboard`, which the inbox, a Unix socket per
@@ -69,6 +77,19 @@ Win32, and the decisions that follow from it.
   each window override-redirect there, so no window manager places or focuses it, and moves none and cuts no
   input region itself: `src/linux/x11.rs` does both over an X connection of its own, and gives a palette or menu
   the keyboard with `SetInputFocus`, since `_NET_ACTIVE_WINDOW` is ignored for an override-redirect window.
+- **Escape borrows the keyboard on Wayland.** X11 can grab the one key; Wayland gives a client every key or none.
+  So while a notch the user opened is up, breve holds the keyboard with an unseen surface (`src/linux/hold.rs`,
+  shared with the window switcher) and gives it back on any other key, which the app never sees, and when the
+  pointer leaves the notch. It is the one exception to the island taking no focus, so a notch opened by hover or a
+  drag never does it. The hold is exclusive: Sway takes the keyboard from an on-demand surface at once.
+- **Typing windows ask for the keyboard, then insist.** A palette's layer surface takes the keyboard on demand. Most
+  compositors focus such a surface as it appears; Sway never does before a click, so one still without focus on its
+  second frame is made exclusive (`take_keyboard`). Not from the start: a compositor may keep an exclusive surface
+  focused whatever is clicked, and a palette closes by losing the focus. A menu is a grabbing popup, and wlroots
+  leaves its keys with whatever had the focus before the grab, so the island takes them for it (`vendor/README.md`).
+- **`exe::path`, never `current_exe`.** An AppImage runs from a mount with a new name each time, and a package or
+  an update replaces the file under a running breve. The start-at-login entry, the inbox's address and a restart
+  all need the file the user starts, so they ask `src/exe.rs`.
 - **Notifications are overheard, not read.** No notification server keeps a list another client can read, so
   `src/linux/notifications.rs` makes a session-bus connection of its own a monitor (`BecomeMonitor`) of
   `Notify` calls, the server's replies (which carry the id) and `NotificationClosed`, and keeps the list itself.

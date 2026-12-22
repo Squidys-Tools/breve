@@ -50,7 +50,7 @@ pub struct Gpu {
     mips: wgpu::RenderPipeline,
     lens_layout: wgpu::BindGroupLayout,
     lens_shader: wgpu::ShaderModule,
-    /// For [`Gpu::render`], which draws into [`FORMAT`].
+    /// For a target of [`FORMAT`]: [`Gpu::render`]'s, and most surfaces.
     image_pipeline: wgpu::RenderPipeline,
 }
 
@@ -70,6 +70,8 @@ impl Gpu {
         .map_err(|why| failed("no Vulkan adapter", why))?;
         let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             label: Some("breve glass"),
+            // The default reserves video memory in blocks of 128 MB; a lens needs a few.
+            memory_hints: wgpu::MemoryHints::MemoryUsage,
             ..Default::default()
         }))
         .map_err(|why| failed("Vulkan device", why))?;
@@ -129,6 +131,10 @@ impl Gpu {
         if width > limit || height > limit {
             return Err(failed("reading", "larger than the GPU takes"));
         }
+        // wgpu frees the last reading only when polled; its room is this one's.
+        self.device
+            .poll(wgpu::PollType::Poll)
+            .map_err(|why| failed("reading", why))?;
         let texture = self.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("glass source"),
             size: wgpu::Extent3d {

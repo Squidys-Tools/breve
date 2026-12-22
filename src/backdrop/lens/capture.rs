@@ -22,10 +22,10 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::System::WinRT::Direct3D11::IDirect3DDxgiInterfaceAccess;
 use windows::Win32::System::WinRT::Graphics::Capture::IGraphicsCaptureItemInterop;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DestroyWindow, GetSystemMetrics, GetWindowRect, IsWindowVisible,
+    CreateWindowExW, DestroyWindow, GetSystemMetrics, GetWindowRect, HWND_BOTTOM, IsWindowVisible,
     SET_WINDOW_POS_FLAGS, SM_CXVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SW_HIDE,
-    SWP_NOACTIVATE, SWP_NOZORDER, SWP_SHOWWINDOW, SetWindowPos, ShowWindow, WS_EX_NOACTIVATE,
-    WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_POPUP,
+    SWP_NOACTIVATE, SWP_SHOWWINDOW, SetWindowPos, ShowWindow, WINDOW_EX_STYLE,
+    WS_EX_NOREDIRECTIONBITMAP, WS_EX_TRANSPARENT, WS_POPUP,
 };
 use windows::core::{Error, Interface, factory, w};
 
@@ -33,10 +33,11 @@ use super::super::live::{Shared, track_mirror, untrack_mirror};
 use crate::log::LogErr;
 use model::float::Rect;
 
-/// The time between frames at `fps` frames a second, in the capture's 100 ns units.
+/// The least time between frames at `fps` frames a second, in the capture's 100 ns units. A
+/// little short of a whole frame, so a composition landing a hair early isn't passed over.
 fn interval(fps: u32) -> TimeSpan {
     TimeSpan {
-        Duration: 10_000_000 / i64::from(fps.max(1)),
+        Duration: 9_000_000 / i64::from(fps.max(1)),
     }
 }
 
@@ -94,6 +95,8 @@ pub fn snapshot(rect: Rect) -> windows::core::Result<Vec<u8>> {
 /// need.
 pub struct Mirror {
     window: HWND,
+    /// Never shown: owning the window is what keeps it off the taskbar and Alt+Tab.
+    owner: HWND,
     target: IDCompositionTarget,
     copy: IDCompositionVisual2,
     thumbnail: isize,
@@ -103,20 +106,7 @@ pub struct Mirror {
 impl Mirror {
     pub fn new(shared: &Shared) -> windows::core::Result<Self> {
         unsafe {
-            let window = CreateWindowExW(
-                WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP | WS_EX_TRANSPARENT,
-                w!("STATIC"),
-                w!("breve mirror"),
-                WS_POPUP,
-                0,
-                0,
-                1,
-                1,
-                None,
-                None,
-                None,
-                None,
-            )?;
+            let (window, owner) = create_windows()?;
             let device = &shared.device;
             let mut raw = std::ptr::null_mut();
             let mut thumbnail = 0;
@@ -128,6 +118,7 @@ impl Mirror {
                 Ok(target) => target,
                 Err(e) => {
                     DestroyWindow(window).log_err();
+                    DestroyWindow(owner).log_err();
                     return Err(e);
                 }
             };
@@ -135,6 +126,7 @@ impl Mirror {
             track_mirror(window);
             let mirror = Self {
                 window,
+                owner,
                 target,
                 copy: IDCompositionVisual2::from_raw(raw),
                 thumbnail,
@@ -235,6 +227,42 @@ impl Mirror {
     }
 }
 
+/// A mirror's window and its owner. Windows refuses to capture a tool window, a disabled or
+/// `WS_EX_NOACTIVATE` one, or one owned by a tool window: so the mirror is owned by a plain
+/// window that never shows, and kept at the bottom, where Windows activates it last.
+fn create_windows() -> windows::core::Result<(HWND, HWND)> {
+    let create = |ex_style, style, title, owner| unsafe {
+        CreateWindowExW(
+            ex_style,
+            w!("STATIC"),
+            title,
+            style,
+            0,
+            0,
+            1,
+            1,
+            owner,
+            None,
+            None,
+            None,
+        )
+    };
+    let owner = create(WINDOW_EX_STYLE(0), WS_POPUP, w!("breve mirror owner"), None)?;
+    let window = create(
+        WS_EX_NOREDIRECTIONBITMAP | WS_EX_TRANSPARENT,
+        WS_POPUP,
+        w!("breve mirror"),
+        Some(owner),
+    );
+    match window {
+        Ok(window) => Ok((window, owner)),
+        Err(e) => {
+            unsafe { DestroyWindow(owner) }.log_err();
+            Err(e)
+        }
+    }
+}
+
 /// Put a mirror beside every screen: never seen, but composed, so it can be captured.
 fn beside_screens(
     window: HWND,
@@ -245,12 +273,12 @@ fn beside_screens(
     unsafe {
         SetWindowPos(
             window,
-            None,
+            Some(HWND_BOTTOM),
             GetSystemMetrics(SM_XVIRTUALSCREEN) + GetSystemMetrics(SM_CXVIRTUALSCREEN) + width,
             GetSystemMetrics(SM_YVIRTUALSCREEN),
             width,
             height,
-            SWP_NOACTIVATE | SWP_NOZORDER | flags,
+            SWP_NOACTIVATE | flags,
         )
     }
 }
@@ -277,6 +305,7 @@ impl Drop for Mirror {
         untrack_mirror(self.window);
         unsafe { DwmUnregisterThumbnail(self.thumbnail) }.log_err();
         unsafe { DestroyWindow(self.window) }.log_err();
+        unsafe { DestroyWindow(self.owner) }.log_err();
     }
 }
 

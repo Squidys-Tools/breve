@@ -11,6 +11,7 @@ mod lens;
 pub(crate) use lens::snapshot;
 mod live;
 
+use model::float::Rect;
 use windows::Win32::Foundation::HWND;
 
 use self::host::{Host, HostShape};
@@ -43,8 +44,14 @@ pub struct Backdrop {
 
 impl Backdrop {
     /// Put the glass behind `hwnd`'s content. Fails where neither kind can start (before
-    /// Windows 11), where the caller falls back to window-wide acrylic.
-    pub fn new(hwnd: HWND, kind: Kind, cx: &mut gpui::App) -> windows::core::Result<Self> {
+    /// Windows 11), where the caller falls back to window-wide acrylic. The compositor needn't be
+    /// told where a window stays put (`_still`).
+    pub fn new(
+        hwnd: HWND,
+        kind: Kind,
+        _still: Option<(Rect, f32)>,
+        cx: &mut gpui::App,
+    ) -> windows::core::Result<Self> {
         let compositor = match kind {
             Kind::Live => match Live::new(hwnd, cx) {
                 Ok(live) => Compositor::Live(live),
@@ -96,15 +103,13 @@ impl Backdrop {
         self
     }
 
-    /// Whether the pointer is over a floating window: its lens follows the screen faster.
-    pub fn set_lens_active(&self, active: bool) {
-        if let Some(lens) = &self.lens {
-            lens.set_active(active);
-        }
-    }
-
     pub fn has_lens(&self) -> bool {
         self.lens.is_some()
+    }
+
+    /// The compositor glass is behind every window that has a [`Backdrop`].
+    pub fn is_bare(&self, _open: bool) -> bool {
+        false
     }
 
     /// The *Live glass* setting.
@@ -155,6 +160,15 @@ enum CompositorShape {
     Host(HostShape),
 }
 
+impl CompositorShape {
+    fn set(&self, origin: (i32, i32), scale: f32, outline: Outline) {
+        match self {
+            CompositorShape::Live(live) => live.set(origin, scale, outline),
+            CompositorShape::Host(host) => host.set(outline),
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct Shape {
     compositor: CompositorShape,
@@ -182,7 +196,9 @@ impl Shape {
             lens.hide();
         }
         // The lens is under the island; the compositor glass would hide it.
-        let outline = if lensed {
+        let outline = if lensed && let Some(lens) = &self.lens {
+            let compositor = self.compositor.clone();
+            lens.stand_in(move || compositor.set(origin, scale, outline));
             Outline {
                 height: 0.0,
                 ..outline
@@ -190,10 +206,7 @@ impl Shape {
         } else {
             outline
         };
-        match &self.compositor {
-            CompositorShape::Live(live) => live.set(origin, scale, outline),
-            CompositorShape::Host(host) => host.set(outline),
-        }
+        self.compositor.set(origin, scale, outline);
     }
 
     /// The window has been raised: put the notch's lens back under it.

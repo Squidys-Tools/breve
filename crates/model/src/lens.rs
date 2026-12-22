@@ -21,6 +21,21 @@ pub fn source(center_x: i32, top: i32, scale: f32, monitor: Rect) -> Rect {
     }
 }
 
+/// How far past a window's edge its bevel bends in from and its blur gathers, logical pixels.
+const MARGIN: f32 = 64.0;
+
+/// The part of the screen the glass of a window that opens at `place` and stays there reads: the
+/// window and its margin, as far as `monitor` goes.
+pub fn behind(place: Rect, scale: f32, monitor: Rect) -> Rect {
+    let margin = (MARGIN * scale).round() as i32;
+    Rect {
+        left: (place.left - margin).max(monitor.left),
+        top: (place.top - margin).max(monitor.top),
+        right: (place.right + margin).min(monitor.right),
+        bottom: (place.bottom + margin).min(monitor.bottom),
+    }
+}
+
 /// The part of the screen a floating window's glass reads: `reach` (physical pixels) centred on
 /// `center`, moved whole onto `monitor` where it fits there. Its size never changes, so a move
 /// only points the live copy somewhere else.
@@ -81,6 +96,19 @@ mod tests {
         };
         let s = source(2170, 0, 1.0, second);
         assert_eq!(s, second);
+    }
+
+    #[test]
+    fn a_still_window_reads_a_margin_round_it_on_its_monitor() {
+        let place = Rect {
+            left: 100,
+            top: 20,
+            right: 700,
+            bottom: 1060,
+        };
+        let read = behind(place, 1.5, MONITOR);
+        assert_eq!((read.left, read.right), (4, 796));
+        assert_eq!((read.top, read.bottom), (0, 1080));
     }
 
     #[test]

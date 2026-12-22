@@ -5,8 +5,8 @@
 use std::time::Instant;
 
 use gpui::{
-    AnyElement, ClickEvent, Context, Div, FontWeight, ScrollEvent, Stateful, Window,
-    WindowControlArea, div, prelude::*, px, rgb, rgba,
+    AnyElement, ClickEvent, Context, Div, FontWeight, ScrollEvent, Stateful, Window, div,
+    prelude::*, px, rgb, rgba,
 };
 
 use super::Player;
@@ -89,7 +89,6 @@ impl Render for Player {
             .children(self.frame.draw(viewport, self.height.target, content, None))
             .on_hover(cx.listener(|this, hovered: &bool, _window, cx| {
                 this.hovered = *hovered;
-                this.frame.set_lens_active(*hovered);
                 if this.size != Size::Mini && this.now.hint().is_some() {
                     cx.notify();
                 }
@@ -147,13 +146,12 @@ impl Player {
             self.metering
                 .book(bars::FRAME, cx, |this, cx| this.meter_frame(cx));
         }
-        div()
+        os::grab::handle(div())
             .id("player-card")
             .w(px(w))
             .h(px(h))
             .flex_shrink_0()
             .relative()
-            .window_control_area(WindowControlArea::Drag)
             .child(body)
     }
 

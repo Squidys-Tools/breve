@@ -22,7 +22,7 @@ static LISTENING: AtomicBool = AtomicBool::new(false);
 
 /// Lock now: `breve --lock` as a process of its own, which outlives nothing it needs from this one.
 pub(crate) fn start() {
-    let started = std::env::current_exe().and_then(|exe| Command::new(exe).arg("--lock").spawn());
+    let started = crate::exe::path().and_then(|exe| Command::new(exe).arg("--lock").spawn());
     match started {
         // Waited for, so a locker that has ended is not left as a zombie.
         Ok(mut child) => {
