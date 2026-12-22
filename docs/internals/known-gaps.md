@@ -26,8 +26,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   refuses an app no agent vouches for, so on Sway and other desktops without one it reads *Location is off*, and
   clicking it opens nothing. The Audio kit lists every app's stream, not only those on the default output. These
   four, the downloads glance and the Focus chime were tested against stand-in logind, ScreenSaver, GeoClue and
-  notification services and a headless PulseAudio, not a real desktop. Clipboard history needs `wlr-data-control` (wlroots compositors and KDE 6.3;
-  not GNOME, nor newer KDE, which has only `ext-data-control`), gets its Ctrl+Alt+V only through the desktop's GlobalShortcuts portal (tested against a
+  notification services and a headless PulseAudio, not a real desktop. Clipboard history needs `ext-data-control` or `wlr-data-control` (wlroots compositors,
+  KDE; not GNOME), gets its Ctrl+Alt+V only through the desktop's GlobalShortcuts portal (tested against a
   stand-in portal, not KDE, GNOME or Hyprland) or a compositor binding of `breve --do clipboard`, and puts an
   entry back without pasting it. It never knows which app copied. Glass depends on the desktop
   ([Glass](glass.md)): none under XWayland (GNOME) or X11, and on Sway and labwc none
