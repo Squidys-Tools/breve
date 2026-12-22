@@ -7,9 +7,18 @@ Win32, and the decisions that follow from it.
 - **Every window is a layer surface.** Wayland lets no app place its own windows, except through
   `wlr-layer-shell`. `os::window_kind` makes each of breve's windows an overlay-layer surface. The island
   is anchored to the top edge only, so the compositor centres it, and `move_window` only resizes. Every
-  other window is anchored top-left with its position as the margin, which can't change after it opens.
+  other window is anchored top-left with its position as the margin, which `move_window` changes through
+  `gpui_platform_linux::layer_move` (GPUI has no call for it). It stays on the output it opened on.
   Only windows that take the keyboard ask for it, on demand. Without `WAYLAND_DISPLAY`, a plain popup is
   made instead.
+- **breve drags its own floating windows.** A compositor moves toplevels only, and an X11 window manager
+  leaves override-redirect windows alone, so our patched `start_window_move` moves them itself. On Wayland it
+  follows *relative* motion: surface coordinates shift as the surface moves, and a player pulled out of the
+  notch is dragged by a press the notch still holds. `os::grab::handle` starts it, a caption on Windows.
+- **A surface past the screen's edge may never draw again.** Compositors hold back its frame callbacks, and
+  only a frame of ours moves it back. The patch paces such a window by a timer (`may_be_out_of_sight`).
+- **A window learns its scale after it opens.** Every window starts at 1. `os::monitor_at` and `cursor_monitor`
+  ask the island's surface for its scale and output, since GPUI's displays know only whole scales.
 - **A menu is a popup of the island.** A window that takes the keyboard (the notch's menu, a palette that
   doesn't hang from the edge) is an `xdg_popup` of the island with a grab. A layer surface keeps keyboard
   focus to itself until it is clicked, so it could never lose focus and close the way a menu does. The
@@ -31,8 +40,8 @@ Win32, and the decisions that follow from it.
   start on GPUI's own connection, so `os::draggable` gives a chip or a stash grip a GPUI drag with a file
   payload, which GPUI hands to the compositor once it leaves the window. The compositor reports only that
   the drag ended, so `drag_files_out` answers `Cancelled` and nothing leaves the ledge.
-- **No primary display.** GPUI's Wayland backend has none, so the first output stands in. Its outputs
-  arrive after startup and are read again on each window change. With no pointer position either,
+- **No primary display.** GPUI's Wayland backend has none, so the island's output stands in, or the first one
+  before the island is up. The pointer's position is known only over one of breve's own surfaces; elsewhere
   `cursor_monitor` answers with the top centre, which is where the notch is.
 - **Now Playing follows MPRIS on its own thread.** `src/linux/now_playing/session.rs` matches the
   shared media session of Windows with the MPRIS players on the session bus. MPRIS names no current

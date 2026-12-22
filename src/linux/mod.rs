@@ -7,6 +7,7 @@ pub mod battery;
 pub mod brightness;
 pub mod camera;
 pub mod cleaner;
+mod clip;
 pub mod clipboard;
 pub mod clock;
 pub mod displays;
@@ -45,6 +46,7 @@ pub mod volume;
 mod window;
 pub mod x11;
 
+pub use clip::{Capsule, Clip, set_clip};
 pub use dragdrop::{DragOutcome, DropEvent, drag_files_out, draggable, watch_drop_refusals};
 pub use hook::{HookEvent, set_edge, spawn_mouse_hook};
 pub use process::window_exe;
@@ -54,12 +56,12 @@ pub use shell::{
     show_in_folder,
 };
 pub use window::{
-    Capsule, Clip, apply_focus_styles, apply_overlay_styles, attach, cursor_monitor, cursor_over,
+    apply_focus_styles, apply_overlay_styles, attach, cursor_monitor, cursor_over,
     foreground_window, fullscreen_over, hwnd_of, monitor_at, monitor_top_center, move_window,
     move_window_under, note_edge, note_hover, panel_kind, place_veil, restore_foreground,
-    round_corners, set_acrylic, set_clip, set_visible, veil_kind, window_kind, window_rect,
+    round_corners, set_acrylic, set_visible, veil_kind, window_kind, window_rect,
 };
-pub(crate) use window::{is_island, wayland_display};
+pub(crate) use window::{is_island, primary_monitor, wayland_display};
 
 use std::ffi::c_void;
 

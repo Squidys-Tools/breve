@@ -12,6 +12,7 @@ use gpui::popup::{PopupAnchor, PopupConstraintAdjustment, PopupGravity, PopupOpt
 use gpui::{
     AnyWindowHandle, App, AsyncApp, Bounds, Pixels, Point, Window, WindowKind, point, px, size,
 };
+use gpui_platform_linux::layer_move;
 use model::float::Rect;
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle};
 
@@ -26,14 +27,17 @@ thread_local! {
     static WINDOWS: RefCell<HashMap<HWND, AnyWindowHandle>> = RefCell::new(HashMap::new());
     // Wayland never says where the pointer is, only which surface it is over.
     static HOVERED: RefCell<HashSet<HWND>> = RefCell::new(HashSet::new());
-    // The primary display's work area, logical, and the scale breve's windows last drew at.
-    static WORK: Cell<Option<Bounds<Pixels>>> = const { Cell::new(None) };
+    // Each display's work area, logical, the primary one first, and the scale breve's windows
+    // last drew at.
+    static WORK: RefCell<Vec<Bounds<Pixels>>> = const { RefCell::new(Vec::new()) };
     static SCALE: Cell<f32> = const { Cell::new(1.0) };
     // The island, which a menu is a popup of, and its width, logical. It is the one hanging
     // window that never takes the keyboard, and opens alone before any other.
     static ISLAND_NEXT: Cell<bool> = const { Cell::new(false) };
     static ISLAND: Cell<Option<(HWND, AnyWindowHandle)>> = const { Cell::new(None) };
     static ISLAND_WIDTH: Cell<f32> = const { Cell::new(0.0) };
+    /// The size each window was last given, physical: a layer surface's own is whole logical pixels.
+    static SIZES: RefCell<HashMap<HWND, (i32, i32)>> = RefCell::new(HashMap::new());
     /// Whether the pointer (or a drag) was last seen on the folded island's top row.
     static AT_EDGE: Cell<bool> = const { Cell::new(false) };
     /// GPUI's `wl_display`, once a window on Wayland has been seen.
@@ -54,9 +58,15 @@ pub fn attach(cx: &App) {
 /// Wayland names no primary display; the first output stands in. Read again as windows change,
 /// since outputs arrive after startup.
 fn remember_display(cx: &App) {
-    if let Some(display) = cx.displays().first() {
-        WORK.set(Some(display.visible_bounds()));
+    let displays = cx.displays();
+    if !displays.is_empty() {
+        WORK.set((displays.iter().map(|display| display.visible_bounds())).collect());
     }
+}
+
+/// That of [`work_area`]: a layer surface is placed from its output's top left.
+fn work_origin() -> Point<Pixels> {
+    work_area().map(|work| work.origin).unwrap_or_default()
 }
 
 pub fn hwnd_of(window: &Window) -> Option<HWND> {
@@ -95,7 +105,7 @@ pub fn window_kind(hanging: bool, at: Point<Pixels>, activates: bool) -> WindowK
     if activates
         && !hanging
         && let Some((_, island)) = ISLAND.get()
-        && let Some(work) = WORK.get()
+        && let Some(work) = work_area()
     {
         let width = ISLAND_WIDTH.get();
         let left = work.origin.x + (work.size.width - px(width)) / 2.0;
@@ -111,6 +121,7 @@ pub fn window_kind(hanging: bool, at: Point<Pixels>, activates: bool) -> WindowK
             grab: true,
         });
     }
+    let at = at - work_origin();
     WindowKind::LayerShell(LayerShellOptions {
         namespace: "breve".into(),
         layer: Layer::Overlay,
@@ -130,7 +141,7 @@ pub fn window_kind(hanging: bool, at: Point<Pixels>, activates: bool) -> WindowK
 }
 
 /// Runs `change` on `hwnd`'s window on a later turn, so it never re-enters GPUI mid-update.
-fn later(hwnd: HWND, change: impl FnOnce(&mut Window, &mut App) + 'static) {
+pub(super) fn later(hwnd: HWND, change: impl FnOnce(&mut Window, &mut App) + 'static) {
     let Some(handle) = WINDOWS.with_borrow(|windows| windows.get(&hwnd).copied()) else {
         return;
     };
@@ -152,79 +163,89 @@ fn later(hwnd: HWND, change: impl FnOnce(&mut Window, &mut App) + 'static) {
     });
 }
 
-/// What part of a window takes drawing and clicks.
-#[expect(
-    dead_code,
-    reason = "an input region is rectangles; the rounding and ears are drawn see-through"
-)]
-pub enum Clip {
-    Nothing,
-    Everything,
-    Rounded {
-        width: i32,
-        height: i32,
-        radius: i32,
-    },
-    Column {
-        width: i32,
-        height: i32,
-        tops: Vec<i32>,
-        radius: i32,
-    },
-    Notch {
-        width: i32,
-        height: i32,
-        ear_slot: i32,
-        ear: i32,
-        radius: i32,
-        capsule: Option<Capsule>,
-    },
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Capsule {
-    pub left: i32,
-    pub top: i32,
-    pub width: i32,
-    pub height: i32,
-}
-
 /// The pointer, the work area of its monitor and that monitor's scale. Wayland doesn't tell an
-/// app where the pointer is outside its own windows, so it stands at the notch: the top centre
-/// of the primary display.
+/// app where the pointer is outside its own windows, so there it stands at the notch: the top
+/// centre of the primary display.
 pub fn cursor_monitor() -> Option<((i32, i32), Rect, f32)> {
-    let (work, scale) = monitor_at((0, 0))?;
-    Some((((work.left + work.right) / 2, work.top), work, scale))
+    let at = if x11::on() {
+        x11::pointer()
+    } else {
+        layer_move::pointer().map(|at| {
+            let at = at + work_origin();
+            (physical(at.x), physical(at.y))
+        })
+    };
+    let Some(at) = at else {
+        let (work, scale) = primary_monitor()?;
+        return Some((((work.left + work.right) / 2, work.top), work, scale));
+    };
+    let (work, scale) = monitor_at(at)?;
+    Some((at, work, scale))
 }
 
-/// The primary display: breve's surfaces open on the output the compositor picks for them.
-pub fn monitor_at(_at: (i32, i32)) -> Option<(Rect, f32)> {
-    let bounds = WORK.get()?;
-    let scale = SCALE.get();
-    let physical = |v: Pixels| (f32::from(v) * scale).round() as i32;
-    let work = Rect {
+/// The display `at` is on, on X11. A layer surface stays on the output the compositor picked for
+/// it and is placed from that output's corner, so on Wayland it is always the primary one.
+pub fn monitor_at(at: (i32, i32)) -> Option<(Rect, f32)> {
+    let on = x11::on().then(|| {
+        WORK.with_borrow(|work| {
+            (work.iter().copied().map(physical_rect)).find(|area| {
+                (area.left..area.right).contains(&at.0) && (area.top..area.bottom).contains(&at.1)
+            })
+        })
+    });
+    match on.flatten() {
+        Some(area) => Some((area, scale())),
+        None => primary_monitor(),
+    }
+}
+
+/// The display the notch hangs on.
+pub(crate) fn primary_monitor() -> Option<(Rect, f32)> {
+    Some((physical_rect(work_area()?), scale()))
+}
+
+/// That display's work area, logical. On Wayland it is the island's own output, whose real size
+/// GPUI's displays, which know whole scales only, don't give.
+fn work_area() -> Option<Bounds<Pixels>> {
+    match island_output() {
+        Some((output, _)) => Some(output),
+        None => WORK.with_borrow(|work| work.first().copied()),
+    }
+}
+
+fn island_output() -> Option<(Bounds<Pixels>, f32)> {
+    let (island, _) = ISLAND.get()?;
+    if x11::on() {
+        return None;
+    }
+    layer_move::output(island.0)
+}
+
+/// The scale breve's windows draw at. Wayland tells a window its own only once it is on screen.
+fn scale() -> f32 {
+    island_output().map_or(SCALE.get(), |(_, scale)| scale)
+}
+
+fn physical(v: Pixels) -> i32 {
+    (f32::from(v) * scale()).round() as i32
+}
+
+fn physical_rect(bounds: Bounds<Pixels>) -> Rect {
+    Rect {
         left: physical(bounds.origin.x),
         top: physical(bounds.origin.y),
         right: physical(bounds.origin.x + bounds.size.width),
         bottom: physical(bounds.origin.y + bounds.size.height),
-    };
-    Some((work, scale))
+    }
 }
 
 /// Every output GPUI knows, as the compositor names them, with its area in physical pixels and the
 /// scale breve's windows last drew at.
 pub fn all_displays(cx: &App) -> Vec<(Option<gpui::DisplayId>, Rect, f32)> {
-    let scale = SCALE.get();
-    let physical = |v: Pixels| (f32::from(v) * scale).round() as i32;
+    let scale = scale();
     (cx.displays().into_iter())
         .map(|display| {
-            let bounds = display.bounds();
-            let area = Rect {
-                left: physical(bounds.origin.x),
-                top: physical(bounds.origin.y),
-                right: physical(bounds.origin.x + bounds.size.width),
-                bottom: physical(bounds.origin.y + bounds.size.height),
-            };
+            let area = physical_rect(display.bounds());
             (Some(display.id()), area, scale)
         })
         .collect()
@@ -273,7 +294,7 @@ pub fn place_veil(_hwnd: HWND, _area: Rect, _focus: bool) {}
 /// Whether the app in front is fullscreen: on the island's display on X11, on any on Wayland.
 pub fn fullscreen_over(_island: HWND) -> bool {
     if x11::on() {
-        return monitor_at((0, 0)).is_some_and(|(work, _)| x11::fullscreen_over(work));
+        return primary_monitor().is_some_and(|(work, _)| x11::fullscreen_over(work));
     }
     super::toplevels::fullscreen()
 }
@@ -297,23 +318,28 @@ pub fn monitor_top_center(_hwnd: HWND) -> Option<(i32, i32)> {
     if !x11::on() {
         return Some((0, 0));
     }
-    let (work, _) = monitor_at((0, 0))?;
+    let (work, _) = primary_monitor()?;
     Some(((work.left + work.right) / 2, work.top))
 }
 
-/// Resizes to `w` by `h` physical pixels. On Wayland where it sits is the compositor's (see
-/// [`window_kind`]); on X11 it moves to `x`, `y`.
+/// Resizes to `w` by `h` physical pixels and moves to `x`, `y`. On Wayland a hanging or centred
+/// window's place is the compositor's (see [`window_kind`]), so there it only resizes.
 pub fn move_window(hwnd: HWND, x: i32, y: i32, w: i32, h: i32, raise: bool) {
     later(hwnd, move |window, cx| {
         let scale = window.scale_factor();
-        let width = w as f32 / scale;
+        // A layer surface is a whole logical pixel at least.
+        let least = if x11::on() { 0.0 } else { 1.0 };
+        let (width, height) = ((w as f32 / scale).max(least), (h as f32 / scale).max(least));
         if is_island(hwnd) {
             ISLAND_WIDTH.set(width);
         }
-        window.resize(size(px(width), px(h as f32 / scale)));
+        window.resize(size(px(width), px(height)));
         if x11::on() {
             x11::place(xid(hwnd), x, y, raise);
         } else {
+            SIZES.with_borrow_mut(|sizes| sizes.insert(hwnd, (w, h)));
+            let origin = point(px(x as f32 / scale), px(y as f32 / scale)) - work_origin();
+            layer_move::place(hwnd.0, origin);
             // A layer surface takes its new size at once (vendor/gpui_platform_linux) and can't
             // tell GPUI from inside this update.
             window.bounds_changed(cx);
@@ -321,7 +347,7 @@ pub fn move_window(hwnd: HWND, x: i32, y: i32, w: i32, h: i32, raise: bool) {
     });
 }
 
-fn xid(hwnd: HWND) -> u32 {
+pub(super) fn xid(hwnd: HWND) -> u32 {
     hwnd.0 as usize as u32
 }
 
@@ -329,56 +355,6 @@ fn xid(hwnd: HWND) -> u32 {
 /// override-redirect, above the managed ones.
 pub fn move_window_under(hwnd: HWND, x: i32, y: i32, w: i32, h: i32, _above: HWND) {
     move_window(hwnd, x, y, w, h, false);
-}
-
-/// The clip's shape as the window's input region, in rectangles: the notch's ears and rounded
-/// corners are drawn see-through by GPUI, so only clicks need cutting.
-pub fn set_clip(hwnd: HWND, clip: Clip) {
-    let region = input_region(hwnd, clip);
-    later(hwnd, move |window, _| {
-        if x11::on() {
-            return x11::set_input(xid(hwnd), region.as_deref());
-        }
-        let scale = window.scale_factor();
-        let logical = |v: i32| px(v as f32 / scale);
-        let rects = region.map(|region| {
-            (region.into_iter())
-                .map(|(left, top, width, height)| {
-                    Bounds::new(
-                        point(logical(left), logical(top)),
-                        size(logical(width), logical(height)),
-                    )
-                })
-                .collect::<Vec<_>>()
-        });
-        window.set_input_region(rects.as_deref());
-    });
-}
-
-/// The clip's input region, physical (left, top, width, height); `None` is the whole window.
-fn input_region(hwnd: HWND, clip: Clip) -> Option<Vec<(i32, i32, i32, i32)>> {
-    match clip {
-        // The folded island keeps its row at the top of the screen to catch the pointer.
-        Clip::Nothing if is_island(hwnd) => None,
-        Clip::Nothing => Some(Vec::new()),
-        Clip::Everything => None,
-        Clip::Rounded { width, height, .. } | Clip::Column { width, height, .. } => {
-            Some(vec![(0, 0, width, height)])
-        }
-        Clip::Notch {
-            width,
-            height,
-            ear_slot,
-            capsule,
-            ..
-        } => {
-            let mut region = vec![(ear_slot, 0, width - 2 * ear_slot, height)];
-            if let Some(capsule) = capsule {
-                region.push((capsule.left, capsule.top, capsule.width, capsule.height));
-            }
-            Some(region)
-        }
-    }
 }
 
 pub fn cursor_over(hwnd: HWND) -> bool {
@@ -413,11 +389,32 @@ pub(crate) fn is_island(hwnd: HWND) -> bool {
     ISLAND.get().is_some_and(|(island, _)| island == hwnd)
 }
 
-pub fn window_rect(_hwnd: HWND) -> Option<Rect> {
-    None
+/// Where a window is, in physical pixels. Not a menu's or an ordinary window's on Wayland, which
+/// only the compositor knows.
+pub fn window_rect(hwnd: HWND) -> Option<Rect> {
+    if x11::on() {
+        return x11::rect(xid(hwnd));
+    }
+    let bounds = layer_move::bounds(hwnd.0)?;
+    let origin = bounds.origin + work_origin();
+    let (left, top) = (physical(origin.x), physical(origin.y));
+    let (width, height) = SIZES
+        .with_borrow(|sizes| sizes.get(&hwnd).copied())
+        .unwrap_or((physical(bounds.size.width), physical(bounds.size.height)));
+    Some(Rect {
+        left,
+        top,
+        right: left + width,
+        bottom: top + height,
+    })
 }
 
-pub fn set_visible(_hwnd: HWND, _visible: bool) {}
+/// Only X11 lets a window step aside and come back.
+pub fn set_visible(hwnd: HWND, visible: bool) {
+    if x11::on() {
+        x11::set_visible(xid(hwnd), visible);
+    }
+}
 
 /// Wayland keeps which window is in front to itself; X11 says which has the keyboard.
 pub fn foreground_window() -> HWND {

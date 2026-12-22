@@ -101,6 +101,39 @@ pub(super) fn place(window: u32, x: i32, y: i32, raise: bool) {
         .log_err();
 }
 
+/// Where the pointer is, in physical pixels from the root's top left.
+pub(super) fn pointer() -> Option<(i32, i32)> {
+    let connection = connection()?;
+    let root = connection.setup().roots.first()?.root;
+    let reply = (connection.query_pointer(root).log_err()?.reply()).log_err()?;
+    Some((i32::from(reply.root_x), i32::from(reply.root_y)))
+}
+
+/// Where `window`, a child of the root, is.
+pub(super) fn rect(window: u32) -> Option<Rect> {
+    let reply = (connection()?.get_geometry(window).log_err()?.reply()).log_err()?;
+    let (left, top) = (i32::from(reply.x), i32::from(reply.y));
+    Some(Rect {
+        left,
+        top,
+        right: left + i32::from(reply.width),
+        bottom: top + i32::from(reply.height),
+    })
+}
+
+/// Take `window` off the screen, or put it back as it was.
+pub(super) fn set_visible(window: u32, visible: bool) {
+    let Some(connection) = connection() else {
+        return;
+    };
+    let sent = if visible {
+        connection.map_window(window)
+    } else {
+        connection.unmap_window(window)
+    };
+    sent.map(|_| ()).and_then(|()| connection.flush()).log_err();
+}
+
 /// Let only `region` (physical rectangles; `None` is the whole window) take the pointer.
 pub(super) fn set_input(window: u32, region: Option<&[(i32, i32, i32, i32)]>) {
     let Some(connection) = connection() else {
