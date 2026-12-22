@@ -9,8 +9,12 @@ Keep this honest: remove a gap you close, add one you find and leave.
   fullscreen app keeps it away on every display, not only its own. The notch's right-click menu opens under the notch rather than at the pointer. The tray icon's native
   menu leaves out the kits' lines. A file dragged off the ledge stays on it, since Wayland never says whether
   the target took it. On Wayland the stash and the floating player can't be dragged to another display.
+  Escape folding the open notch is tested on Sway and on Xvfb with Openbox, not on KDE, Hyprland or GNOME (where
+  XWayland hears it only while an X11 app is in front). On Wayland it folds nothing once another key has given the
+  keyboard back. On Sway the notch's menu, and a launcher or other palette opened by `breve --do`, don't get the
+  keyboard as they open, so Escape doesn't close them.
   The settings page offers only what works there (`Setting::is_available`); each port turns its own setting back
-  on. Not there yet: the share sheet, Escape folding the open notch, Quick convert
+  on. Not there yet: the share sheet, Quick convert
   and Send to (no file manager offers a selection or menu every desktop shares), and a package (a nightly is a bare binary that updates itself). The
   Notifications kit lists only what arrived while it was on, and hears ids only from the notification server that
   was running when it started (a server started later is heard as nothing); there is no Do not disturb, so a

@@ -6,7 +6,7 @@
 //! position.
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use wayland_client::globals::{BindError, GlobalList, GlobalListContents, registry_queue_init};
@@ -31,6 +31,7 @@ use wayland_protocols_wlr::foreign_toplevel::v1::client::{
 use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_shell_v1::ZwlrLayerShellV1;
 
 use super::apps;
+use super::hold::Owner;
 use crate::log::{LogErr, log};
 use model::switcher::Recent;
 
@@ -39,6 +40,7 @@ const ICON: u32 = 96;
 
 static WINDOWS: Mutex<Recent<Toplevel>> = Mutex::new(Recent::new());
 static SESSION: OnceLock<Session> = OnceLock::new();
+static LISTS: AtomicBool = AtomicBool::new(false);
 
 /// A window the compositor lists.
 pub(super) struct Toplevel {
@@ -62,7 +64,8 @@ impl Toplevel {
     }
 }
 
-/// What the switcher needs of the connection, to ask things of it from the UI thread.
+/// What holding the keyboard and switching windows need of the connection, to ask things of it from
+/// the UI thread.
 pub(super) struct Session {
     connection: Connection,
     pub queue: QueueHandle<State>,
@@ -91,11 +94,21 @@ impl Session {
     pub fn flush(&self) {
         self.connection.flush().log_err();
     }
+
+    /// Not from the connection's own thread, which it would wait for.
+    pub fn settle(&self) {
+        self.connection.roundtrip().log_err();
+    }
 }
 
-/// The connection, if the compositor lists windows on it.
+/// The connection, on a compositor with a layer shell.
 pub(super) fn session() -> Option<&'static Session> {
     SESSION.get()
+}
+
+/// Whether the compositor lists windows, and lets the switcher hold the keyboard.
+pub(super) fn lists_windows() -> bool {
+    LISTS.load(Ordering::Relaxed) && session().is_some()
 }
 
 fn known() -> MutexGuard<'static, Recent<Toplevel>> {
@@ -153,8 +166,9 @@ fn run() {
     };
     // Version 2 added the fullscreen state.
     let manager: Result<ZwlrForeignToplevelManagerV1, _> = globals.bind(&queue.handle(), 2..=3, ());
+    LISTS.store(manager.is_ok(), Ordering::Relaxed);
     if manager.is_err() {
-        return log(
+        log(
             "the compositor doesn't list windows: no window switcher, and fullscreen apps aren't noticed",
         );
     }
@@ -166,9 +180,13 @@ fn run() {
     known().clear();
 }
 
-/// The seat's keyboard, which hears only what a surface of this connection is given.
+/// The seat's keyboard, which hears only what a surface of this connection is given, and what the
+/// one that has it now is for.
 #[derive(Default)]
-pub(super) struct State(Option<WlKeyboard>);
+pub(super) struct State {
+    keyboard: Option<WlKeyboard>,
+    pub focus: Option<Owner>,
+}
 
 /// Whether a `state` array (native-endian `u32`s) has `wanted`.
 fn has(states: &[u8], wanted: handle::State) -> bool {
@@ -275,11 +293,11 @@ impl Dispatch<WlSeat, ()> for State {
             return;
         };
         if !capabilities.contains(wl_seat::Capability::Keyboard) {
-            if let Some(keyboard) = state.0.take() {
+            if let Some(keyboard) = state.keyboard.take() {
                 keyboard.release();
             }
-        } else if state.0.is_none() {
-            state.0 = Some(seat.get_keyboard(queue, ()));
+        } else if state.keyboard.is_none() {
+            state.keyboard = Some(seat.get_keyboard(queue, ()));
         }
     }
 }

@@ -21,7 +21,8 @@ from the app you are working in.
   [Tray icon and settings](settings.md)).
 
 The notch folds away shortly after the cursor leaves it. **Escape** folds the notch you opened with a click, or with *Settings…*,
-at once; one the cursor opened from the top edge leaves Escape to the app you are in.
+at once; one the cursor opened from the top edge leaves Escape to the app you are in. On Linux with Wayland,
+the first other key you press while a notch you opened is up only gives the keyboard back to your app, so press it again.
 
 Volume, brightness and battery changes also drop the notch down for a moment; see [HUDs](huds.md). The
 first time Breve starts, the notch drops down once by itself to show where it lives; click it to open the notch.

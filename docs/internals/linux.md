@@ -78,6 +78,11 @@ Win32, and the decisions that follow from it.
   each window override-redirect there, so no window manager places or focuses it, and moves none and cuts no
   input region itself: `src/linux/x11.rs` does both over an X connection of its own, and gives a palette or menu
   the keyboard with `SetInputFocus`, since `_NET_ACTIVE_WINDOW` is ignored for an override-redirect window.
+- **Escape borrows the keyboard on Wayland.** X11 can grab the one key; Wayland gives a client every key or none.
+  So while a notch the user opened is up, breve holds the keyboard with an unseen surface (`src/linux/hold.rs`,
+  shared with the window switcher) and gives it back on any other key, which the app never sees, and when the
+  pointer leaves the notch. It is the one exception to the island taking no focus, so a notch opened by hover or a
+  drag never does it. The hold is exclusive: Sway takes the keyboard from an on-demand surface at once.
 - **Notifications are overheard, not read.** No notification server keeps a list another client can read, so
   `src/linux/notifications.rs` makes a session-bus connection of its own a monitor (`BecomeMonitor`) of
   `Notify` calls, the server's replies (which carry the id) and `NotificationClosed`, and keeps the list itself.

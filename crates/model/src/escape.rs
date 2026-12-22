@@ -26,6 +26,44 @@ impl EscapeTake {
     }
 }
 
+/// What a key means while breve holds the whole keyboard only to hear Escape (Linux, on Wayland).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Borrowed {
+    /// Fold the notch.
+    Fold,
+    /// Let the keyboard go.
+    GiveBack,
+}
+
+/// The keyboard, borrowed for as long as the notch is open. Any other key gives it back, a
+/// modifier too, so of a shortcut only the modifier's press is missed. An Escape that was taken is
+/// heard to its release, or the app in front would find it held down.
+#[derive(Debug, Default)]
+pub struct Borrow {
+    escape_down: bool,
+}
+
+impl Borrow {
+    pub fn key(&mut self, escape: bool, down: bool) -> Option<Borrowed> {
+        match (escape, down) {
+            (true, true) if self.escape_down => None,
+            (true, true) => {
+                self.escape_down = true;
+                Some(Borrowed::Fold)
+            }
+            (true, false) => std::mem::take(&mut self.escape_down).then_some(Borrowed::GiveBack),
+            (false, true) if !self.escape_down => Some(Borrowed::GiveBack),
+            // A key held since before (the shortcut that opened the notch), let go.
+            (false, true | false) => None,
+        }
+    }
+
+    /// Whether the keyboard can go back now that the notch has folded.
+    pub fn can_end(&self) -> bool {
+        !self.escape_down
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -54,5 +92,26 @@ mod tests {
         assert!(escape.take(true, false));
         assert!(escape.take(true, true));
         assert!(escape.take(false, false));
+    }
+
+    #[test]
+    fn a_borrowed_escape_folds_once_and_is_heard_to_its_release() {
+        let mut borrow = Borrow::default();
+        assert_eq!(borrow.key(true, true), Some(Borrowed::Fold));
+        assert!(!borrow.can_end());
+        assert_eq!(borrow.key(true, true), None);
+        assert_eq!(borrow.key(false, true), None);
+        assert_eq!(borrow.key(true, false), Some(Borrowed::GiveBack));
+        assert!(borrow.can_end());
+    }
+
+    #[test]
+    fn any_other_press_gives_the_keyboard_back() {
+        let mut borrow = Borrow::default();
+        // The keys of the shortcut that opened the notch come up first, Escape's among them.
+        assert_eq!(borrow.key(false, false), None);
+        assert_eq!(borrow.key(true, false), None);
+        assert_eq!(borrow.key(false, true), Some(Borrowed::GiveBack));
+        assert!(borrow.can_end());
     }
 }

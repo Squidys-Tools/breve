@@ -102,6 +102,9 @@ pub fn window_kind(hanging: bool, at: Point<Pixels>, activates: bool) -> WindowK
     if x11::on() {
         return WindowKind::PopUp;
     }
+    if activates {
+        super::escape::step_aside();
+    }
     if activates
         && !hanging
         && let Some((_, island)) = ISLAND.get()
@@ -258,6 +261,9 @@ pub fn veil_kind(keyboard: bool) -> WindowKind {
     if std::env::var_os("WAYLAND_DISPLAY").is_none() {
         return WindowKind::PopUp;
     }
+    if keyboard {
+        super::escape::step_aside();
+    }
     WindowKind::LayerShell(LayerShellOptions {
         namespace: "breve-veil".into(),
         layer: Layer::Overlay,
@@ -304,6 +310,7 @@ pub fn apply_overlay_styles(_hwnd: HWND) {}
 /// A window that takes typing gets the keyboard once it is on screen.
 pub fn apply_focus_styles(hwnd: HWND) {
     if x11::on() {
+        super::escape::note_own(xid(hwnd));
         later(hwnd, move |_, _| x11::focus(xid(hwnd)));
     }
 }
@@ -363,13 +370,17 @@ pub fn cursor_over(hwnd: HWND) -> bool {
 
 /// Whether the pointer is over `hwnd`'s input region, as its last paint saw it.
 pub fn note_hover(hwnd: HWND, hovered: bool) {
-    HOVERED.with_borrow_mut(|set| {
+    let left = HOVERED.with_borrow_mut(|set| {
         if hovered {
             set.insert(hwnd);
+            false
         } else {
-            set.remove(&hwnd);
+            set.remove(&hwnd)
         }
     });
+    if left && is_island(hwnd) {
+        super::escape::let_go();
+    }
 }
 
 /// The folded island's paint saw the pointer, or a drag, arrive on its row or leave it: the
