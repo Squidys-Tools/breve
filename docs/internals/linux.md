@@ -83,6 +83,11 @@ Win32, and the decisions that follow from it.
   shared with the window switcher) and gives it back on any other key, which the app never sees, and when the
   pointer leaves the notch. It is the one exception to the island taking no focus, so a notch opened by hover or a
   drag never does it. The hold is exclusive: Sway takes the keyboard from an on-demand surface at once.
+- **Typing windows ask for the keyboard, then insist.** A palette's layer surface takes the keyboard on demand. Most
+  compositors focus such a surface as it appears; Sway never does before a click, so one still without focus on its
+  second frame is made exclusive (`take_keyboard`). Not from the start: a compositor may keep an exclusive surface
+  focused whatever is clicked, and a palette closes by losing the focus. A menu is a grabbing popup, and wlroots
+  leaves its keys with whatever had the focus before the grab, so the island takes them for it (`vendor/README.md`).
 - **Notifications are overheard, not read.** No notification server keeps a list another client can read, so
   `src/linux/notifications.rs` makes a session-bus connection of its own a monitor (`BecomeMonitor`) of
   `Notify` calls, the server's replies (which carry the id) and `NotificationClosed`, and keeps the list itself.

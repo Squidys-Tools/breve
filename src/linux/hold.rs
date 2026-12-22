@@ -51,6 +51,10 @@ pub(super) fn give_back(owner: Owner) {
     hold().take_if(|(holder, _)| *holder == owner);
 }
 
+pub(super) fn held_by_switcher() -> bool {
+    matches!(*hold(), Some((Owner::Switcher, _)))
+}
+
 /// Wait until the compositor has seen what [`give_back`] sent, so what GPUI asks for next, on a
 /// connection of its own, comes after it.
 pub(super) fn settle() {
