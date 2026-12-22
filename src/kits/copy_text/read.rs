@@ -114,7 +114,7 @@ mod tests {
     use super::*;
 
     /// Read by the system's own reader, so on a machine without one it is skipped, unless
-    /// `BREVE_LIVE_TESTS` is set (CI's Linux job).
+    /// `BREVE_LIVE_TESTS` is set (CI).
     #[test]
     fn code_on_a_dark_ground_is_read_as_it_stands() {
         let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/kits/copy_text/sample.png");

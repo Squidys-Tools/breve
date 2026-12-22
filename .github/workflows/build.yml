@@ -89,6 +89,9 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --release --workspace --all-targets --locked -- -D warnings
       - run: cargo test --release --workspace --locked
+        env:
+          # A runner that can't read text fails Copy text's test, not skips it.
+          BREVE_LIVE_TESTS: 1
       - run: cargo build --profile ${{ env.PROFILE }} --locked
       # After breve.exe, which it carries (crates/setup/build.rs).
       - run: cargo build --profile ${{ env.PROFILE }} --locked -p breve-setup
