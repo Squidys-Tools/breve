@@ -132,6 +132,7 @@ impl Island {
             }
             #[cfg(target_os = "linux")]
             Some(settings::Effect::PickFile) => settings::pick_file(cx),
+            Some(settings::Effect::Motion(choice)) => self.try_motion(choice, cx),
             Some(settings::Effect::Refit) if self.mode == Mode::Open => {
                 self.set_mode(Mode::Open, cx)
             }

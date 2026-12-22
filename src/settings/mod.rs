@@ -5,6 +5,7 @@
 mod about;
 mod controls;
 mod lock;
+mod motion;
 mod page;
 mod pane;
 mod shortcuts;

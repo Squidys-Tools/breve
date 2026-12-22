@@ -9,14 +9,16 @@ use super::controls::{PAD_Y, button, dot, grid, keep_press, pressable, row, segm
 use super::lock::HEIGHT as LOCK_HEIGHT;
 #[cfg(target_os = "linux")]
 use super::lock::LockPage;
+use super::motion;
 use super::shortcuts::Shortcuts;
 use super::store::{self, Store};
+use crate::island::trial::Choice;
 use crate::kits::{CATALOG, options};
 use crate::os::hotkey::Slot;
 use crate::settings::Setting;
 use crate::{Island, app_icon, clipboard, config, kits, sheen, update};
 use model::glass::Material;
-use model::icon_choice::Choice;
+use model::icon_choice::Choice as IconChoice;
 use model::kit_options::Values;
 use model::kits::Lineup;
 
@@ -33,25 +35,29 @@ pub enum Section {
     /// The lock screen's (Linux).
     Lock,
     General,
+    /// Trying the notch's close out.
+    Motion,
     About,
 }
 
 impl Section {
     #[cfg(target_os = "linux")]
-    const ALL: [Section; 6] = [
+    const ALL: [Section; 7] = [
         Section::Notch,
         Section::Store,
         Section::Clipboard,
         Section::Lock,
         Section::General,
+        Section::Motion,
         Section::About,
     ];
     #[cfg(not(target_os = "linux"))]
-    const ALL: [Section; 5] = [
+    const ALL: [Section; 6] = [
         Section::Notch,
         Section::Store,
         Section::Clipboard,
         Section::General,
+        Section::Motion,
         Section::About,
     ];
 
@@ -62,6 +68,7 @@ impl Section {
             Section::Clipboard => "Clipboard",
             Section::Lock => "Lock",
             Section::General => "General",
+            Section::Motion => "Motion",
             Section::About => "About",
         }
     }
@@ -76,6 +83,8 @@ pub enum Effect {
     /// The lock screen's file dialog should open (Linux).
     #[cfg(target_os = "linux")]
     PickFile,
+    /// The notch's close to try out, or to play.
+    Motion(Choice),
     /// The page wants another height: the open notch springs to it.
     Refit,
     Redraw,
@@ -85,7 +94,7 @@ pub struct State {
     section: Section,
     on: [bool; Setting::ALL.len()],
     keep_days: u32,
-    icon: Choice,
+    icon: IconChoice,
     pub(super) lineup: Lineup,
     /// Each kit's options, in the catalog's order.
     pub(super) options: Vec<Values>,
@@ -101,7 +110,7 @@ impl Default for State {
             section: Section::Notch,
             on: [false; Setting::ALL.len()],
             keep_days: clipboard::DEFAULT_DAYS,
-            icon: Choice::Auto,
+            icon: IconChoice::Auto,
             lineup: Lineup::new([]),
             options: Vec::new(),
             store: Store::default(),
@@ -178,7 +187,7 @@ impl State {
         Some(Effect::Redraw)
     }
 
-    fn choose_icon(&mut self, icon: Choice) -> Option<Effect> {
+    fn choose_icon(&mut self, icon: IconChoice) -> Option<Effect> {
         match app_icon::set_choice(icon) {
             Ok(()) => self.icon = icon,
             Err(err) => eprintln!("breve: could not change the app icon: {err}"),
@@ -208,6 +217,7 @@ impl State {
             Section::Store => self.store(cx),
             Section::Clipboard => self.clipboard(cx),
             Section::Lock => self.lock_page(cx),
+            Section::Motion => self.motion(cx),
             Section::About => about(cx),
         };
         div()
@@ -289,7 +299,7 @@ impl State {
             }
         }
         if section == Section::General {
-            let choices = Choice::ALL.map(|icon| (icon, icon.label().into()));
+            let choices = IconChoice::ALL.map(|icon| (icon, icon.label().into()));
             let icon = segments("app-icon", choices, self.icon, cx, State::choose_icon);
             let description = match update::STAMP {
                 Some(_) => "Auto follows the taskbar",
@@ -410,6 +420,7 @@ fn height_of(section: Section, tray: f32) -> f32 {
     match section {
         Section::Store => store::HEIGHT,
         Section::Lock => LOCK_HEIGHT,
+        Section::Motion => motion::HEIGHT.max(nav_height()),
         Section::Notch | Section::Clipboard | Section::General | Section::About => {
             tray.max(nav_height())
         }

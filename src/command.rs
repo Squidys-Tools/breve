@@ -6,6 +6,7 @@ use std::ffi::OsString;
 
 use gpui::Context;
 
+use crate::island::trial;
 use crate::kits::{camera, cutout, magnify, spotless};
 use crate::settings::Setting;
 use crate::tray::{self, TrayEvent};
@@ -46,6 +47,8 @@ pub(crate) enum Command {
     Camera,
     /// Ask for pictures to remove the background of.
     Cutout,
+    /// The notch's close to try out, or to play.
+    Motion(trial::Choice),
 }
 
 impl Command {
@@ -64,7 +67,8 @@ impl Command {
             | Command::Switcher { .. }
             | Command::Spotless
             | Command::Camera
-            | Command::Cutout => false,
+            | Command::Cutout
+            | Command::Motion(_) => false,
         }
     }
 
@@ -94,6 +98,7 @@ impl Command {
             ["spotless"] => Command::Spotless,
             ["camera"] => Command::Camera,
             ["cutout"] => Command::Cutout,
+            ["motion", words @ ..] => Command::Motion(trial::Choice::parse(words)?),
             ["set", setting, value] => {
                 let setting = Setting::ALL.into_iter().find(|s| s.id() == *setting)?;
                 let on = match *value {
@@ -170,6 +175,7 @@ impl Command {
             Command::Camera => log("camera command ignored: its kit is off"),
             Command::Cutout if island.kits.is_on("cutout") => cutout::State::pick(cx),
             Command::Cutout => log("cutout command ignored: its kit is off"),
+            Command::Motion(choice) => island.try_motion(choice, cx),
         }
     }
 }
