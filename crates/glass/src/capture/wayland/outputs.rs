@@ -35,6 +35,11 @@ impl Output {
 
     /// Its rectangle of the desktop in physical pixels, or `None` before its mode is known.
     pub(super) fn desktop_rect(&self) -> Option<Rect> {
+        self.rects().map(|(_, desktop)| desktop)
+    }
+
+    /// Its rectangle in logical pixels, and of the desktop.
+    pub(super) fn rects(&self) -> Option<(Rect, Rect)> {
         let (mode_width, mode_height) = self.mode?;
         let (width, height) = match self.transform {
             Some(
@@ -42,20 +47,30 @@ impl Output {
             ) => (mode_height, mode_width),
             _ => (mode_width, mode_height),
         };
+        let logical = self.logical_rect(width, height)?;
+        let left = ratio(logical.left, width, logical.right - logical.left);
+        let top = ratio(logical.top, height, logical.bottom - logical.top);
+        Some((
+            logical,
+            Rect {
+                left,
+                top,
+                right: left + width,
+                bottom: top + height,
+            },
+        ))
+    }
+
+    /// The same for one shown `width` by `height` pixels large, in logical ones.
+    fn logical_rect(&self, width: i32, height: i32) -> Option<Rect> {
         let scale = self.scale.max(1);
-        let (logical_x, logical_y) = self.logical_position.unwrap_or(self.position);
-        let (logical_width, logical_height) =
-            self.logical_size.unwrap_or((width / scale, height / scale));
-        if logical_width <= 0 || logical_height <= 0 {
-            return None;
-        }
-        let left = ratio(logical_x, width, logical_width);
-        let top = ratio(logical_y, height, logical_height);
-        Some(Rect {
+        let (left, top) = self.logical_position.unwrap_or(self.position);
+        let (across, down) = self.logical_size.unwrap_or((width / scale, height / scale));
+        (across > 0 && down > 0).then_some(Rect {
             left,
             top,
-            right: left + width,
-            bottom: top + height,
+            right: left + across,
+            bottom: top + down,
         })
     }
 }
