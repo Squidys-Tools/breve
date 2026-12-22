@@ -34,6 +34,8 @@ const SAVER: u32 = 0xffd60a;
 #[derive(Default)]
 pub struct State {
     shown: Option<Hud>,
+    /// The one shown has had its time; it stays only for the notch to leave with it.
+    over: bool,
     /// Bumped on every new HUD, so only the latest one's timer folds it away.
     generation: u64,
     battery: BatteryWatch,
@@ -41,12 +43,20 @@ pub struct State {
 
 impl State {
     pub fn is_shown(&self) -> bool {
-        self.shown.is_some()
+        self.shown.is_some() && !self.over
+    }
+
+    /// The notch has gone, or stays with something else: a HUD that is over is forgotten.
+    pub(crate) fn let_go(&mut self) {
+        if self.over {
+            self.shown = None;
+            self.over = false;
+        }
     }
 
     /// The update HUD is up: a click on the notch opens the settings, where the restart is.
     pub fn shows_update(&self) -> bool {
-        match self.shown {
+        match self.shown.filter(|_| !self.over) {
             Some(Hud::Update(_)) => true,
             Some(
                 Hud::UpdateCheck(_)
@@ -169,6 +179,7 @@ impl State {
         };
         log(&format!("hud {hud:?} (mode {mode:?})"));
         self.shown = Some(hud);
+        self.over = false;
         self.generation += 1;
         let generation = self.generation;
         cx.spawn(async move |this, cx| {
@@ -187,7 +198,7 @@ impl State {
         if self.generation != generation {
             return None;
         }
-        self.shown = None;
+        self.over = true;
         Some(Effect::Done)
     }
 
@@ -205,7 +216,7 @@ impl State {
 
     /// The HUD over the top of the open notch, if one is showing.
     pub(crate) fn over_tray(&self) -> Option<Div> {
-        let hud = self.shown?;
+        let hud = self.shown.filter(|_| !self.over)?;
         Some(
             div()
                 .absolute()

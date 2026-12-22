@@ -74,6 +74,7 @@ pub mod ring_menu;
 pub mod selection;
 pub mod sessions;
 pub mod size_search;
+pub mod slide;
 pub mod smooth_scroll;
 pub mod spotless;
 pub mod spring;

@@ -15,6 +15,7 @@ use super::detail;
 use super::motion::{enter, fade_in};
 use super::palette::Palette;
 use super::pictures::Want;
+use crate::frame::Hang;
 use crate::icons::{Icon, icon};
 use model::clip_kind::{self, Kind};
 use model::clip_list::{short_ago, title};
@@ -438,8 +439,14 @@ impl Render for Palette {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.step(window, cx);
         let height = self.height.value;
-        self.frame
-            .sync(WIDTH, height, 0.0, window.scale_factor(), false, cx);
+        self.frame.sync(
+            WIDTH,
+            height,
+            Hang::default(),
+            window.scale_factor(),
+            false,
+            cx,
+        );
         let viewport = window.viewport_size();
         // Laid out at its full height and revealed as the notch grows, fading in with it.
         let shown = (height / HEIGHT).clamp(0.0, 1.0);

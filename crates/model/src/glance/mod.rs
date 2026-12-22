@@ -181,7 +181,7 @@ impl Glance {
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct Entry {
     key: Key,
     glance: Glance,
@@ -241,7 +241,7 @@ impl Entry {
     }
 }
 
-#[derive(Default, Debug)]
+#[derive(Clone, Default, Debug)]
 pub struct Glances {
     /// Front first.
     entries: Vec<Entry>,

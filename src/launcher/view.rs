@@ -14,6 +14,7 @@ use super::commands;
 use super::palette::{Item, Page, Palette};
 use crate::clipboard::motion::{enter, fade_in};
 use crate::clipboard::view::{DIM, TEXT};
+use crate::frame::Hang;
 use crate::icons::{Icon, icon};
 use crate::log;
 use model::launcher::actions::{Action, primary};
@@ -70,8 +71,14 @@ impl Palette {
         self.log_first_render();
         self.step(window, cx);
         let height = self.height.value;
-        self.frame
-            .sync(WIDTH, height, 0.0, window.scale_factor(), false, cx);
+        self.frame.sync(
+            WIDTH,
+            height,
+            Hang::default(),
+            window.scale_factor(),
+            false,
+            cx,
+        );
         let viewport = window.viewport_size();
         // Laid out at its full height and revealed as the notch grows, fading in with it.
         let shown = (height / HEIGHT).clamp(0.0, 1.0);

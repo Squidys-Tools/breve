@@ -10,6 +10,7 @@ use gpui::{
 };
 
 use super::Player;
+use crate::frame::Hang;
 use crate::icons::{self, Icon};
 use crate::log;
 use crate::now_playing::bars;
@@ -65,8 +66,14 @@ impl Render for Player {
             window.request_animation_frame();
         }
         let (width, height) = stretched(&self.width, &self.height);
-        self.frame
-            .sync(width, height, 0.0, window.scale_factor(), true, cx);
+        self.frame.sync(
+            width,
+            height,
+            Hang::default(),
+            window.scale_factor(),
+            true,
+            cx,
+        );
         // After the move `sync` queued: the move loop must start from where the window now is.
         if std::mem::take(&mut self.grab)
             && let Some(hwnd) = self.hwnd

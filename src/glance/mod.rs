@@ -52,6 +52,8 @@ pub(crate) enum Effect {
 #[derive(Default)]
 pub struct State {
     list: Glances,
+    /// What showed before the last change, for the notch to leave with if that sends it away.
+    before: Option<Glances>,
     /// Bumped on every change, so only the latest timer expires the passing ones.
     generation: u64,
     /// A fullscreen app had the screen at the last change: stay out of its way.
@@ -194,10 +196,7 @@ impl State {
             self.list = Glances::default();
         }
         self.list.expire(now);
-        if self.list.card().is_none() {
-            self.card_since.set(None);
-            self.art.release(cx);
-        }
+        self.release_art(cx);
         self.generation += 1;
         if let Some(at) = self.list.next_expiry(now) {
             let generation = self.generation;
@@ -216,6 +215,31 @@ impl State {
         }
         if hidden_at_rest && self.list.showing() {
             self.held_back = fullscreen();
+        }
+    }
+
+    /// Keep what shows now: the change about to be made may send the notch away with it.
+    pub(crate) fn keep(&mut self) {
+        self.before = Some(self.list.clone());
+    }
+
+    /// The notch has gone, or stays to show what is there now.
+    pub(crate) fn let_go(&mut self, cx: &mut Context<Island>) {
+        if self.before.take().is_some() {
+            self.release_art(cx);
+        }
+    }
+
+    /// What the notch shows: the glances, or those it is leaving with.
+    fn on_screen(&self) -> &Glances {
+        self.before.as_ref().unwrap_or(&self.list)
+    }
+
+    /// The headsets' pictures go once no card needs them.
+    fn release_art(&mut self, cx: &mut Context<Island>) {
+        if self.on_screen().card().is_none() {
+            self.card_since.set(None);
+            self.art.release(cx);
         }
     }
 

@@ -16,7 +16,7 @@ use gpui::{
 use super::Program;
 use super::shape::{Outline, Shape, THUMB_RADIUS};
 use crate::config;
-use crate::frame::Frame;
+use crate::frame::{Frame, Hang};
 use crate::log::LogErr;
 use crate::os::HWND;
 use crate::os::switcher::{self as os_switcher, Thumbs, Window as Shown};
@@ -274,8 +274,14 @@ impl Render for View {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.step(window, cx);
         let (width, height) = self.motion.drawn();
-        self.frame
-            .sync(width, height, 0.0, window.scale_factor(), true, cx);
+        self.frame.sync(
+            width,
+            height,
+            Hang::default(),
+            window.scale_factor(),
+            true,
+            cx,
+        );
         // The window takes its new size a frame later (and opens at its whole size): draw the
         // panel no bigger than either, in the window's middle, with the grid held in the middle
         // too, dropping into place as it fades in.

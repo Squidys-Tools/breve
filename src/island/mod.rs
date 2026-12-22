@@ -5,6 +5,7 @@
 
 pub(crate) mod chip;
 mod content;
+mod leaving;
 mod ledge_keeping;
 mod open_view;
 pub(crate) mod pager;
@@ -26,7 +27,7 @@ use crate::os::{DropEvent, HookEvent};
 use crate::{config, glance, hud, kits, now_playing, os, settings, stash, state, tray};
 use model::ledge::Ledge;
 use model::open_cause::{HeldDrag, OpenCause};
-use model::spring::{Spring, SpringConfig, stretched};
+use model::spring::{Spring, SpringConfig};
 
 /// How long the cursor rests on the top edge before the notch comes down.
 pub(crate) const REVEAL_AFTER: Duration = Duration::from_millis(150);
@@ -44,6 +45,8 @@ pub(crate) struct Island {
     pub(crate) at_edge: bool,
     pub(crate) width: Spring,
     pub(crate) height: Spring,
+    /// Set while the notch slides out, or back in.
+    leaving: Option<leaving::Leaving>,
     pub(crate) last_frame: Option<Instant>,
     pub(crate) ledge: Ledge,
     pub(crate) hwnd: Option<HWND>,
@@ -87,6 +90,7 @@ impl Island {
             at_edge: false,
             width: Spring::new(rest.size().0, SpringConfig::ISLAND),
             height: Spring::new(rest.size().1, SpringConfig::ISLAND),
+            leaving: None,
             last_frame: None,
             ledge: persistence.ledge,
             hwnd,
@@ -111,10 +115,14 @@ impl Island {
     }
 
     pub(crate) fn set_mode(&mut self, mode: Mode, cx: &mut Context<Self>) {
-        if mode == Mode::Open && self.mode != Mode::Open {
+        let on_screen = self.on_screen();
+        // Caught on its way out, it comes back as it was.
+        let caught = on_screen == Mode::Open && self.pager.page() == self.open_cause.page();
+        if mode == Mode::Open && self.mode != Mode::Open && !caught {
             self.opened(cx);
         }
         self.mode = mode;
+        self.leave_or_return(on_screen, cx);
         os::escape::take(mode == Mode::Open && self.open_cause.escape_folds());
         self.retarget();
         if mode == Mode::Open {
@@ -195,22 +203,6 @@ impl Island {
             self.fold(cx);
         }
     }
-
-    pub(crate) fn on_hover(&mut self, hovered: bool, cx: &mut Context<Self>) {
-        if self.drag_out || self.chip_menu || self.mode == self.resting() {
-        } else if self.mode == Mode::Peek {
-            // The linger re-checks the cursor itself, so it needs no "leave", which a cursor
-            // flicked off the top edge doesn't always deliver.
-            if !hovered && !self.hud.is_shown() {
-                self.schedule_collapse(PEEK_LINGER, cx);
-            }
-        } else if hovered && self.hwnd.is_some_and(os::cursor_over) {
-            // Here: don't fold. Asked, as GPUI hit-tests a stale point after a Wayland leave.
-            self.collapse_generation += 1;
-        } else {
-            self.schedule_collapse(COLLAPSE_AFTER_LEAVE, cx);
-        }
-    }
 }
 
 impl Render for Island {
@@ -221,17 +213,17 @@ impl Render for Island {
             .last_frame
             .map(|t| now.duration_since(t).as_secs_f32() / config::get().slow_motion)
             .unwrap_or(1.0 / 120.0);
-        let moving = self.step_springs(dt);
+        let moving = self.step_springs(dt) | self.step_leaving(dt, cx);
         self.last_frame = moving.then_some(now);
         if moving {
             window.request_animation_frame();
         }
-        let ((width, height), strip) = (stretched(&self.width, &self.height), self.pager.strip());
-        let (scale, open) = (window.scale_factor(), self.mode == Mode::Open);
-        self.frame.sync(width, height, strip, scale, open, cx);
+        let drawn = self.drawn();
+        let (scale, (width, height)) = (window.scale_factor(), drawn.size);
+        (self.frame).sync(width, height, drawn.hang, scale, drawn.open, cx);
         // The window resizes asynchronously, a moment after this frame. Draw to the size it
         // really has, so the notch's edge always lines up with the window's (and the blur's).
-        let (viewport, target) = (window.viewport_size(), self.height.target);
+        let (viewport, reach) = (window.viewport_size(), drawn.reach);
         let (notch, _) = self.frame.outline(viewport);
         let content = self.body_content(&notch, window, cx);
 
@@ -241,7 +233,7 @@ impl Render for Island {
             .w(viewport.width)
             .h(viewport.height)
             .text_color(rgb(0xffffff))
-            .children(self.frame.draw(viewport, target, content, self.capsule(cx)))
+            .children(self.frame.draw(viewport, reach, content, self.capsule(cx)))
             .on_drop(cx.listener(|this, paths: &ExternalPaths, _window, cx| {
                 let names: Vec<String> = paths
                     .paths()

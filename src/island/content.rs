@@ -4,7 +4,7 @@
 use gpui::{AnyElement, Context, Div, ScrollEvent, Window, div, prelude::*, px};
 
 use crate::{Island, Mode};
-use model::notch::{Notch, SETTLE, page_shown, peek_shown};
+use model::notch::{Notch, SETTLE};
 use model::pager::Page;
 
 impl Island {
@@ -19,7 +19,7 @@ impl Island {
     ) -> AnyElement {
         if self.shows_tray(notch.body_width, notch.height) {
             self.open_content(notch.height, cx).into_any_element()
-        } else if self.mode == Mode::Peek && notch.height >= 20.0 {
+        } else if self.on_screen() == Mode::Peek && notch.height >= 20.0 {
             self.peek_content(notch.height, window, cx)
                 .into_any_element()
         } else {
@@ -31,8 +31,9 @@ impl Island {
     /// its art, or what is on the ledge.
     /// It comes back as the notch folds onto it from open.
     fn peek_content(&self, height: f32, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let shown = peek_shown(height, self.size_for(Mode::Peek).1);
-        div().opacity(shown).child(self.peek_line(window, cx))
+        div()
+            .opacity(self.line_share(height))
+            .child(self.peek_line(window, cx))
     }
 
     fn peek_line(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
@@ -87,7 +88,7 @@ impl Island {
         // Fixed size and held to the notch's top, so it is revealed (not squashed or carried down)
         // while the pill springs open. The body centres it, hence the offset.
         let (w, h) = self.size_for(Mode::Open);
-        let shown = page_shown(height, h.min(Mode::Open.size().1), self.mode == Mode::Open);
+        let shown = self.page_share(height, self.mode == Mode::Open);
         let top = (h - height) / 2.0 - SETTLE * (1.0 - shown);
         let slide = self.pager.slide();
         let page = match self.pager.page() {
@@ -114,6 +115,11 @@ impl Island {
                 this.on_scroll(event, window, cx);
             }))
             .child(page)
-            .children(self.hud.over_tray())
+            // One that came as the notch was leaving drops down after it.
+            .children(
+                (self.mode != Mode::Peek)
+                    .then(|| self.hud.over_tray())
+                    .flatten(),
+            )
     }
 }

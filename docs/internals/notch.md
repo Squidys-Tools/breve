@@ -34,12 +34,24 @@ and re-centred every frame as the spring moves (see [Glass](glass.md)). User-fac
   and a light rim along the bottom edge, fading out up the sides where the notch is black. The closed notch is
   black all the way down. The ears are GPUI paths with their handles halfway in (softer than a circle, as
   Droppy's are) and are part of the window region.
-- **It opens with a bounce and folds without one.** Opening springs a little looser than the rest of breve
-  (`SpringConfig::OPEN`, about 10% over, as macOS notch apps do); folding from open is critically damped
-  (`FOLD`), since a bounce against the top edge reads as a glitch. The page fades in over the second half of the
-  growth and is held to the notch's top, not centred, so it doesn't ride the overshoot; folding, it is gone in
-  the first quarter, before the shape shrinks under it. GPUI can't blur an element, so where those apps blur the
-  page into focus, breve fades it and lets it drop a few pixels into place. The peek's line shows only in the
-  peek: a notch folding away to hidden, or opening, passes through the peek's size empty rather than flashing
-  "3 on ledge" on its way. A late frame (the first draw of a page) pauses the motion rather than jumping it:
-  no frame moves a spring more than 1/30 s.
+- **It opens with a bounce and leaves by sliding up.** Opening springs a little looser than the rest of breve
+  (`SpringConfig::OPEN`, about 10% over, as macOS notch apps do). The page fades in over the second half of the
+  growth and is held to the notch's top, not centred, so it doesn't ride the overshoot. GPUI can't blur an
+  element, so where those apps blur the page into focus, breve fades it and lets it drop a few pixels into
+  place. A late frame (the first draw of a page) pauses the motion rather than jumping it: no frame moves a
+  spring more than 1/30 s. Closing, the notch keeps its size, its page and its glass and slides straight up
+  through the top edge (`model::slide`, `src/island/leaving.rs`), in 200 ms, or 140 ms for a small drop (the
+  peek, a HUD, a glance's row). It is critically damped and aimed at twice the way, so it starts soft and
+  crosses the edge at speed instead of creeping up to it. The capsule tucks in under it as it goes.
+- **Sliding, the window still never leaves the screen.** Moved up past the edge it would show on a monitor
+  above. It stays at the top edge instead and shrinks to what is left below, with everything in it (the body, the
+  ears, the rim, the glass) drawn as far up as the notch has slid (`frame::Hang`).
+- **Out of sight before it is at rest.** The island's mode changes at once, as for any close, but what is on
+  screen (`Island::on_screen`) stays the open notch or the peek until it has gone. The HUD and the glances keep
+  what they showed for it to leave with. A HUD or a glance that comes along meanwhile drops down after an open
+  notch has left, and catches a small drop on its way. Opened again on the page it is leaving with, the notch
+  comes back down as it was; its bounce stretches it, as moving it lower would leave a gap under the edge.
+- **Onto a glance it folds instead.** When the open notch closes onto a row that stays (a download), it shrinks to
+  it where it hangs, critically damped (`FOLD`), the page gone in the first quarter: slid away, it would show
+  the row through its glass. The peek's line shows only in the peek, so a notch opening passes through the
+  peek's size empty rather than flashing "3 on ledge" on its way.

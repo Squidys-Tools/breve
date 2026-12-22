@@ -11,6 +11,7 @@ use gpui::{
 
 use super::lines::{GAP, HEADER, HEADER_ICON, Item, Line, PAD, ROW, WIDTH, height};
 use super::menu::Menu;
+use crate::frame::Hang;
 use crate::icons::{self, Icon};
 use crate::update;
 use model::menu::shown;
@@ -205,8 +206,14 @@ impl Menu {
 impl Render for Menu {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tall = height(&self.lines);
-        self.frame
-            .sync(WIDTH, tall, 0.0, window.scale_factor(), false, cx);
+        self.frame.sync(
+            WIDTH,
+            tall,
+            Hang::default(),
+            window.scale_factor(),
+            false,
+            cx,
+        );
         let viewport = window.viewport_size();
         let lines: Vec<AnyElement> = (self.lines.clone().into_iter().enumerate())
             .map(|(at, line)| self.line(at, line, cx))
