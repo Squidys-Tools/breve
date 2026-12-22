@@ -56,21 +56,24 @@ floating player has a lens of its own (below).
   lens and bend its own drawing, and hiding breve from captures would hide the open notch from recordings too.
   Instead a second live copy (the live glass's shared visual) of just the region behind the notch, with the island
   and the lens left out, is shown in a window parked beside every screen and captured there with
-  Windows.Graphics.Capture. A live copy is new on every composition whether or not anything behind changed, so
-  frames never stop on their own; they are capped at 30 a second, and only while the notch is open. Where the
-  capture reports dirty regions (Windows 11 24H2), a frame with none is neither copied nor drawn, and after half
-  a second of those the capture slows to 5 a second until one changes (`model::glass::Pace`); one in five still
-  frames is drawn anyway, in case a change went unreported. It needs the live glass: over the host backdrop the
-  lens stays a snapshot.
+  Windows.Graphics.Capture. Windows refuses to capture a tool window, a disabled or non-activating one, or
+  one a tool window owns, so the parked window is owned by a plain window that never shows, which keeps it off
+  the taskbar, and sits at the bottom of the z-order. A live
+  copy can be new on every composition whether or not anything behind changed, so frames may not stop on their
+  own; they are capped at 30 a second, and only while the notch is open. Where the capture reports dirty regions
+  (Windows 11 24H2), a frame with none is neither copied nor drawn, and after half a second of those the capture
+  slows to 10 a second until one changes (`model::glass::Pace`); one in five still frames is drawn anyway, in
+  case a change went unreported. It needs the live glass: over the host backdrop the lens stays a snapshot.
 - **Starting and stopping the capture pumps messages** on the UI thread, so GPUI can run a frame mid-call and
   call back into the lens. Every call records what it wants, and only one applies it; one made meanwhile is taken
   up when the running one ends.
 - **The floating player's lens always follows the screen.** A reading goes stale as soon as a window moves, so
   the player's lens needs the live glass and is the compositor glass without it. It reads the screen once as it
   opens, then starts its capture from a task of its own: starting one takes about 40 ms and pumps messages, and a
-  player pulled out of the notch must reach Windows' move loop first. It follows at 24 frames a second while the
-  pointer is over it (so while it is dragged) and 5 otherwise. Over a still desktop that costs about 2% of a core
-  and 0.6% of the GPU at rest, and 6% and 3% under the pointer; *Live glass* is the open notch's alone.
+  player pulled out of the notch must reach Windows' move loop first. It follows at the open notch's rate,
+  hovered or not: glass a fifth of a second behind what moves under it looks broken. Should the capture be
+  refused, the compositor glass takes the player back for good, since a kept reading goes stale. *Live glass*
+  is the open notch's alone.
 - **It is a child window of the player.** A child's DirectComposition content shows above its parent's
   non-topmost tree (the compositor glass) and below the topmost one (GPUI's), so it needs no z-order of its own,
   and it moves with the player in the same step, where a window of its own would trail a drag by a frame. It

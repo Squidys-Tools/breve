@@ -74,10 +74,11 @@ Keep this honest: remove a gap you close, add one you find and leave.
   ordinals, tested on build 26300 only: another build could accept them and draw nothing (one other project reports
   that), and nothing detects it; `BREVE_GLASS=host` is the way out. No luminosity layer. The lens (the open notch's
   refraction) shows what was behind the notch as it opened unless *Live glass* is on. A live lens skips frames
-  that report no change and slows to 5 a second once the screen holds still, but only where Windows reports
-  changes (Windows 11 24H2); elsewhere it costs a few percent of GPU for as long as the notch is open, and a
-  floating player left out about 2% of a core, even over a still desktop. For a moment after it opens the
-  player's lens shows the screen as it was. Whether the live copy reports only real changes is unmeasured.
+  that report no change and slows to 10 a second once the screen holds still, but only where Windows reports
+  changes (Windows 11 24H2); elsewhere it costs GPU for as long as the notch is open, and CPU and GPU for as
+  long as a floating player is out, even over a still desktop. For a moment after it opens the player's lens
+  shows the screen as it was. On a CI runner (build 26100) the capture starts and reports frames only as what is
+  behind changes; how the lens looks there, and what following at 30 a second costs, are unmeasured.
   *Frosted* adds no blur to the host backdrop (`BREVE_GLASS=host`), only its denser tint. The lenses are untested on a second monitor and at scales other
   than 100%. Not verified: Windows 10
   (falls back to acrylic with square corners), behaviour with "Transparency effects" turned off, and light

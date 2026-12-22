@@ -243,13 +243,6 @@ impl Frame {
         }
     }
 
-    /// Whether the pointer is over a floating window, whose lens then follows the screen faster.
-    pub fn set_lens_active(&self, active: bool) {
-        if let Some(backdrop) = &self.backdrop {
-            backdrop.set_lens_active(active);
-        }
-    }
-
     /// The notch in a window of `viewport`'s size, and the capsule strip under it.
     pub fn outline(&self, viewport: Size<Pixels>) -> (Notch, f32) {
         let ears = !self.is_floating() && self.look().has_ears();

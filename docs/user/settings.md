@@ -27,8 +27,7 @@ section) and links to the source and this help. *Quit Breve* is under General.
   `HKCU\Software\breve\Glass`.
 - **Live glass** keeps what the open notch bends up to date as the screen behind it changes. Without it the glass
   shows what was there when the notch opened. It uses a little graphics power while the notch is open. The floating
-  player's glass always follows the screen, more slowly while the pointer is away from it. Saved in
-  `HKCU\Software\breve\Lens`.
+  player's glass always follows the screen. Saved in `HKCU\Software\breve\Lens`.
 - **Open on hover** opens the notch when the cursor rests on the top edge. Off, the edge brings down only the
   small peek, and a click on it opens the notch. On until you turn it off. Saved in `HKCU\Software\breve\Reveal`.
 - **Start with Windows** starts Breve when you sign in. It is off until you turn it on, needs no admin rights,
