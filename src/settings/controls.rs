@@ -71,6 +71,9 @@ pub(super) fn row(
         .child(control)
 }
 
+/// The height of a line of two rows.
+pub(super) const LINE: f32 = 49.5;
+
 /// `rows` two to a line.
 pub(super) fn grid(rows: Vec<Div>) -> Div {
     let mut lines = Vec::new();

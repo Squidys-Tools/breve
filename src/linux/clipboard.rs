@@ -162,6 +162,21 @@ fn connect() -> Option<(Wayland, EventQueue<State>)> {
     Some((wayland, queue))
 }
 
+/// The text on the clipboard now, private or not: for a snippet that asks for it. Asked on a
+/// connection of its own, since the watcher's may be off, or be what must answer.
+pub fn current_text() -> Option<String> {
+    let (wayland, mut queue) = connect()?;
+    let mut state = State::default();
+    queue.roundtrip(&mut state).log_err()?;
+    let offer = state.fresh.take()?;
+    let mimes = offer.mimes();
+    let mime = TEXT
+        .into_iter()
+        .find(|mime| mimes.iter().any(|m| m == mime))?;
+    let text = receive(&wayland.connection, &offer, mime)?;
+    Some(String::from_utf8_lossy(&text).into_owned())
+}
+
 #[derive(Default)]
 struct State {
     /// The clipboard's offer, when it changed since it was last read.

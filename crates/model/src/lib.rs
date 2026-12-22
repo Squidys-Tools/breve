@@ -77,6 +77,7 @@ pub mod selection;
 pub mod sessions;
 pub mod size_search;
 pub mod smooth_scroll;
+pub mod snippets;
 pub mod spotless;
 pub mod spring;
 pub mod stash;
@@ -85,6 +86,7 @@ pub mod stay_awake;
 pub mod switcher;
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_paths;
+pub mod text_field;
 pub mod transform;
 pub mod transform_card;
 pub mod update;
