@@ -7,6 +7,8 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use gpui::App;
+use image::RgbaImage;
+use image::imageops::{self, FilterType};
 use x11rb::connection::Connection;
 use x11rb::properties::{WmClass, WmSizeHints};
 use x11rb::protocol::randr::{ConnectionExt as _, MonitorInfo};
@@ -43,6 +45,18 @@ pub fn front() -> Option<Front> {
     Desktop::new()?.front().log_err()?
 }
 
+/// `front`'s icon, `size` pixels square: the window's own, else its app's.
+pub fn icon(front: &Front, size: i32) -> Option<RgbaImage> {
+    let own = Desktop::new().and_then(|desktop| {
+        let side = u32::try_from(size).ok()?;
+        desktop
+            .icon(front.window.id as u32, side)
+            .log_err()
+            .flatten()
+    });
+    own.or_else(|| os::thumbnail::file(front.exe.as_deref()?, size))
+}
+
 /// Every monitor. GPUI knows an X screen only as a whole, however many monitors it spans.
 pub fn displays(cx: &App) -> Vec<Display> {
     let whole = os::displays::all(cx);
@@ -53,6 +67,11 @@ pub fn displays(cx: &App) -> Vec<Display> {
         }
         _ => whole,
     }
+}
+
+/// Whether a see-through window is: without a compositor it is drawn black.
+pub fn sees_through() -> bool {
+    Desktop::new().is_some_and(|desktop| desktop.composited().log_err().unwrap_or_default())
 }
 
 /// The part of `area` the desktop's panels leave free.
@@ -111,6 +130,12 @@ impl Desktop {
         Ok(reply.value32().map(Iterator::collect).unwrap_or_default())
     }
 
+    fn composited(&self) -> Result<bool, Failed> {
+        let manager = self.atom("_NET_WM_CM_S0")?;
+        let owner = self.connection.get_selection_owner(manager)?.reply()?.owner;
+        Ok(owner != x11rb::NONE)
+    }
+
     fn monitors(&self) -> Result<Vec<Rect>, Failed> {
         let reply = (self.connection.randr_get_monitors(self.root, true)?).reply()?;
         let area = |monitor: &MonitorInfo| {
@@ -123,6 +148,41 @@ impl Desktop {
             }
         };
         Ok(reply.monitors.iter().map(area).collect())
+    }
+
+    /// The window's icon nearest above `side`, else its largest, as BGRA.
+    fn icon(&self, id: u32, side: u32) -> Result<Option<RgbaImage>, Failed> {
+        // In 32-bit units: a few pictures of up to 512 pixels square.
+        const MOST: u32 = 1 << 20;
+        let name = self.atom("_NET_WM_ICON")?;
+        let reply = (self.connection)
+            .get_property(false, id, name, AtomEnum::CARDINAL, 0, MOST)?
+            .reply()?;
+        let data: Vec<u32> = reply.value32().map(Iterator::collect).unwrap_or_default();
+        let mut rest = data.as_slice();
+        let mut best: Option<(u32, u32, &[u32])> = None;
+        while let [width, height, after @ ..] = rest {
+            let Some((pixels, next)) = usize::try_from(u64::from(*width) * u64::from(*height))
+                .ok()
+                .filter(|count| *count > 0)
+                .and_then(|count| after.split_at_checked(count))
+            else {
+                break;
+            };
+            let better = best.is_none_or(|(had, _, _)| match had >= side {
+                true => (side..had).contains(width),
+                false => *width > had,
+            });
+            if better {
+                best = Some((*width, *height, pixels));
+            }
+            rest = next;
+        }
+        Ok(best.and_then(|(width, height, pixels)| {
+            let bytes = pixels.iter().flat_map(|argb| argb.to_le_bytes()).collect();
+            let whole = RgbaImage::from_raw(width, height, bytes)?;
+            Some(imageops::resize(&whole, side, side, FilterType::Lanczos3))
+        }))
     }
 
     fn front(&self) -> Result<Option<Front>, Failed> {

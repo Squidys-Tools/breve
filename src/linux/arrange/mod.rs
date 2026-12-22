@@ -6,7 +6,7 @@ mod keys;
 mod place;
 
 pub use keys::{heard, listen};
-pub use place::{displays, front, place, work_area};
+pub use place::{Front, displays, front, icon, place, sees_through, work_area};
 
 /// No desktop is asked for its accent colour yet.
 pub fn accent() -> Option<u32> {

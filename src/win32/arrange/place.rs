@@ -4,6 +4,7 @@
 
 use std::path::PathBuf;
 
+use image::RgbaImage;
 use windows::Win32::Foundation::{HWND, POINT, RECT};
 use windows::Win32::Graphics::Dwm::{DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute};
 use windows::Win32::Graphics::Gdi::{
@@ -58,6 +59,11 @@ pub fn front() -> Option<Front> {
         },
         exe: os::window_exe(hwnd),
     })
+}
+
+/// `front`'s icon, `size` pixels square.
+pub fn icon(front: &Front, size: i32) -> Option<RgbaImage> {
+    os::with_mta(|| os::thumbnail::file(front.exe.as_deref()?, size))
 }
 
 /// The work area of the display that covers `area`.

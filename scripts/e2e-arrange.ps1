@@ -38,7 +38,7 @@ public static class ArrangeCheck {
 "@
 $CAPS = 0x14; $LEFT = 0x25; $UP = 0x26; $RIGHT = 0x27; $SPACE = 0x20; $BACK = 0x08; $ESC = 0x1B
 $TITLE = 'Breve arrange probe'
-$script:failed = @()
+$script:failed = @(); $script:report = @()
 
 function Down($vk) { [ArrangeCheck]::Key($vk, $true); Start-Sleep -Milliseconds 30 }
 function Up($vk) { [ArrangeCheck]::Key($vk, $false); Start-Sleep -Milliseconds 30 }
@@ -57,8 +57,27 @@ function Caps-On { [System.Windows.Forms.Control]::IsKeyLocked('CapsLock') }
 function Check($name, $ok, $detail) {
     $line = "$(if ($ok) { 'ok' } else { 'FAILED' }): $name ($detail)"
     $line
-    if ($env:GITHUB_ACTIONS) { "::$(if ($ok) { 'notice' } else { 'error' }) title=$name::$line" }
+    $script:report += $line
     if (-not $ok) { $script:failed += $name }
+}
+# What screenshot `name` shows, for a run nobody watches: the colour at each named point, and the
+# hardest step from one pixel to the next along the window's stripes. Glass over them blurs it.
+function Look($name, $points) {
+    $bitmap = New-Object System.Drawing.Bitmap "$Out\$name.png"
+    $colours = foreach ($point in $points.GetEnumerator()) {
+        $c = $bitmap.GetPixel($point.Value[0], $point.Value[1])
+        '{0} {1:x2}{2:x2}{3:x2}' -f $point.Key, $c.R, $c.G, $c.B
+    }
+    $step = 0; $last = $null
+    foreach ($along in ($first[0] + 40)..($first[0] + 200)) {
+        $now = $bitmap.GetPixel($along, $first[3] - 60).G
+        if ($null -ne $last) { $step = [math]::Max($step, [math]::Abs($now - $last)) }
+        $last = $now
+    }
+    $bitmap.Dispose()
+    $line = "look: $name`: $($colours -join ', '); stripes step $step"
+    $line
+    $script:report += $line
 }
 # The window comes to rest within a pixel or two of `want`: left, top, right, bottom.
 function Expect($name, $want) {
@@ -84,6 +103,9 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 `$form.Text = '$TITLE'; `$form.BackColor = [System.Drawing.Color]::WhiteSmoke
 `$form.StartPosition = 'Manual'; `$form.Location = New-Object System.Drawing.Point 260, 180
 `$form.Size = New-Object System.Drawing.Size 560, 380
+`$form.Add_Paint({ param(`$s, `$e)
+    for (`$x = 0; `$x -lt `$form.Width; `$x += 32) { `$e.Graphics.FillRectangle([System.Drawing.Brushes]::Black, `$x, 0, 16, `$form.Height) } })
+`$form.Add_Resize({ `$form.Invalidate() })
 `$form.Add_Shown({ `$form.Activate() })
 [System.Windows.Forms.Application]::Run(`$form)
 "@ | Set-Content -Path $fixture -Encoding UTF8
@@ -148,10 +170,19 @@ try {
     Check 'the ring takes no focus' ([ArrangeCheck]::GetForegroundWindow() -eq $probe) 'the window in front'
     Up $CAPS; Expect 'let go over the left half' @($l, $t, $halfway, $b)
     Start-Sleep -Milliseconds 600; Shot '6-placed'
+    $band = [int](48 * $scale); $edge = [int](9 * $scale)
+    $points = [ordered]@{
+        'ring disc' = @($x, ($y + [int](30 * $scale))); 'ring left' = @(($x - $band), $y)
+        'ring right' = @(($x + $band), $y); 'pane edge' = @(($l + $edge), $level)
+        'pane' = @(($l + 60), ($b - 60))
+    }
+    foreach ($name in '1-ring', '2-right-half', '4-fill', '5-left-half') { Look $name $points }
     if ($app.HasExited) { throw "breve exited ($($app.ExitCode))" }
     if ($script:failed) { throw "failed: $($script:failed -join '; ')" }
     'ok: every place, the ring and Caps Lock; read the screenshots in ' + $Out
 } finally {
+    # One notice for it all: a step shows only its first ten.
+    if ($env:GITHUB_ACTIONS) { "::notice title=arrange::$($script:report -join '%0A')" }
     foreach ($vk in $LEFT, $UP, $RIGHT, $SPACE, $BACK, $ESC, $CAPS) { [ArrangeCheck]::Key($vk, $false) }
     if ($window -and -not $window.HasExited) { Stop-Process -Id $window.Id -Force -ErrorAction SilentlyContinue }
     if ($app) { Stop-Breve $app }

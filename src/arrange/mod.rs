@@ -7,7 +7,6 @@
 mod paint;
 mod view;
 
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -15,7 +14,7 @@ use gpui::{App, Context, Entity, Global, RenderImage, Task, prelude::*};
 use image::Frame;
 
 use crate::log::LogErr;
-use crate::os::arrange as native;
+use crate::os::arrange::{self as native, Front};
 use crate::veil::Display;
 use crate::{log, os};
 use model::arrange::{HOLD, Heard, Past, Screen, Session};
@@ -119,7 +118,7 @@ fn begin(cx: &mut App) {
         // Opened later than the key goes down, so a tap or a quick chord flashes nothing.
         let opening = cx.spawn(async move |hold, cx| {
             cx.background_executor().timer(HOLD).await;
-            hold.update(cx, |hold: &mut Hold, cx| hold.open(front.exe, cx))
+            hold.update(cx, |hold: &mut Hold, cx| hold.open(front, cx))
                 .log_err();
         });
         Hold {
@@ -176,15 +175,13 @@ fn finish(commit: bool, cx: &mut App) {
 
 impl Hold {
     /// The key has been held long enough to mean it: show the ring.
-    fn open(&mut self, exe: Option<PathBuf>, cx: &mut Context<Self>) {
-        if self.over {
+    fn open(&mut self, front: Front, cx: &mut Context<Self>) {
+        if self.over || !native::sees_through() {
             return;
         }
         let (_, screen) = self.session.ring_screen();
         self.veil(self.session.ring_screen().0, cx);
-        if let Some(exe) = exe {
-            self.load_icon(exe, (ICON * screen.scale).round() as i32, cx);
-        }
+        self.load_icon(front, (ICON * screen.scale).round() as i32, cx);
         self.changed(cx);
     }
 
@@ -237,9 +234,9 @@ impl Hold {
         });
     }
 
-    fn load_icon(&self, exe: PathBuf, size: i32, cx: &mut Context<Self>) {
+    fn load_icon(&self, front: Front, size: i32, cx: &mut Context<Self>) {
         let read = cx.background_spawn(async move {
-            os::with_mta(|| os::thumbnail::file(&exe, size))
+            native::icon(&front, size)
                 .map(|pixels| Arc::new(RenderImage::new(vec![Frame::new(pixels)])))
         });
         cx.spawn(async move |hold, cx| {

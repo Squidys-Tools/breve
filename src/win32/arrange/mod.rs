@@ -7,7 +7,12 @@ mod place;
 pub use super::displays::all as displays;
 pub(in crate::os) use keys::keeps;
 pub use keys::{heard, listen};
-pub use place::{front, place, work_area};
+pub use place::{Front, front, icon, place, work_area};
+
+/// Whether a see-through window is: DWM always composes.
+pub fn sees_through() -> bool {
+    true
+}
 
 /// The user's accent colour, 0xRRGGBB. Windows saves it as 0xAABBGGRR.
 pub fn accent() -> Option<u32> {
