@@ -68,6 +68,11 @@ Keep this honest: remove a gap you close, add one you find and leave.
   by choice: a jiggled text or link drag still opens the stash (the hook can't tell what is being dragged), the
   drop target refuses the payload at once, the stash closes itself, and further jiggles of that drag are ignored
   until the button is released.
+- **Arrange windows.** On Linux only on X11: Wayland lets no app move another's windows, and the ways round that
+  (a KWin script, Sway's and Hyprland's own sockets) aren't built. Under XWayland (GNOME) it reaches X11 apps only. X11
+  tells one work area for all monitors, so a panel between two may be covered, and no desktop's accent colour is
+  read there. A desktop with no compositor gets no ring, since the veil would be black; the keys still work. Tested on Xfwm with monitors split by
+  RandR, and on a 100% Windows display; not between Windows monitors of different scales.
 - **Displays.** Multi-monitor and non-100% DPI are handled in code (scale factor, the notch anchors to the monitor
   it opens on, the stash opens on the pointer's monitor at its scale) but only tested on one 100% display. A
   stash on a monitor of another DPI relies on GPUI's DPI-change handling, then is put back to its own size and
