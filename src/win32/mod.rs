@@ -36,6 +36,7 @@ mod picker;
 pub mod power;
 pub mod process;
 pub mod registry;
+pub mod running;
 pub mod screen;
 pub mod sendto;
 pub mod share;

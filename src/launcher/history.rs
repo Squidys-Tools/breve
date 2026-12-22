@@ -237,7 +237,7 @@ fn footer(any: bool, cx: &mut Context<Palette>) -> Div {
             .when(!any, |action| action.opacity(0.4))
             .hover(|action| action.bg(rgba(KEYCAP)))
             .child(label)
-            .children(keys.iter().map(|key| keycap(key)))
+            .children(keys.iter().map(|key| keycap(*key)))
     };
     let selected = |this: &Palette| this.shelf().map_or(0, |shelf| shelf.selected);
     let copy = action("history-copy", "Copy Answer", &["\u{21b5}"])

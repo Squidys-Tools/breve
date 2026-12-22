@@ -131,6 +131,11 @@ impl Hotkey {
         Ok(Hotkey { mods, key })
     }
 
+    /// What was typed into a window of breve's own, by the key's name there ("f", "f5", "space").
+    pub fn typed(mods: Mods, key: &str) -> Result<Hotkey, Refused> {
+        Hotkey::pressed(mods, key_named(key).ok_or(Refused::Key)?)
+    }
+
     /// Back from its text, as [`fmt::Display`] writes it; any case, modifiers in any order.
     pub fn parse(text: &str) -> Option<Hotkey> {
         let mut mods = Mods::default();
@@ -278,6 +283,11 @@ impl Recorder {
         heard
     }
 
+    /// What it recorded can't be used: record another. The keys still down stay as they are.
+    pub fn again(&mut self) {
+        self.done = false;
+    }
+
     /// Recorded, and every key it kept is up: the hook can go.
     pub fn finished(&self) -> bool {
         self.done && self.kept.is_empty()
@@ -299,6 +309,10 @@ mod tests {
             shift,
             win,
         }
+    }
+
+    fn keys(text: &str) -> Hotkey {
+        Hotkey::parse(text).unwrap()
     }
 
     #[test]
@@ -397,6 +411,33 @@ mod tests {
         assert!(!recorder.finished());
         assert!(recorder.key(CTRL, false).keep);
         assert!(recorder.finished());
+    }
+
+    #[test]
+    fn recording_again_goes_on_with_the_modifiers_still_down() {
+        let mut recorder = Recorder::default();
+        recorder.key(CTRL, true);
+        recorder.key(u32::from(b'K'), true);
+        recorder.again();
+        recorder.key(u32::from(b'K'), false);
+        assert!(!recorder.finished());
+        assert_eq!(
+            recorder.key(u32::from(b'J'), true).recorded,
+            Some(Recorded::Hotkey(Hotkey::parse("Ctrl+J").unwrap()))
+        );
+    }
+
+    #[test]
+    fn keys_typed_into_a_window_are_a_shortcut_by_name() {
+        let ctrl = mods(true, false, false, false);
+        assert_eq!(Hotkey::typed(ctrl, "k"), Ok(keys("Ctrl+K")));
+        assert_eq!(Hotkey::typed(ctrl, "f5"), Ok(keys("Ctrl+F5")));
+        assert_eq!(Hotkey::typed(ctrl, "space"), Ok(keys("Ctrl+Space")));
+        assert_eq!(Hotkey::typed(ctrl, "tab"), Err(Refused::Key));
+        assert_eq!(
+            Hotkey::typed(Mods::default(), "k"),
+            Err(Refused::NeedsModifier)
+        );
     }
 
     #[test]

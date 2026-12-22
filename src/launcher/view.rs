@@ -10,6 +10,7 @@ use gpui::{
     SharedString, Window, div, img, prelude::*, px, rgba,
 };
 
+use super::assign::{badge, keycaps};
 use super::commands;
 use super::palette::{Item, Page, Palette};
 use crate::clipboard::motion::{enter, fade_in};
@@ -35,7 +36,10 @@ const ROW_WIDTH: f32 = WIDTH - 2.0 * INSET;
 const ROW_PAD: f32 = 10.0;
 const GAP: f32 = 12.0;
 const KIND: f32 = 82.0;
-const NAME: f32 = ROW_WIDTH - 2.0 * ROW_PAD - ICON - 2.0 * GAP - KIND;
+const NAME: f32 = ROW_WIDTH - 2.0 * ROW_PAD - ICON - 3.0 * GAP - KIND;
+/// The room beside a name for an entry's alias and its shortcut's keys.
+const ALIAS: f32 = 170.0;
+const SHORTCUT: f32 = 180.0;
 /// White at 8%, for selected rows and the footer's controls.
 pub(super) const SOFT: u32 = 0xffffff14;
 /// White at 12%, for keycaps and the panel's search field.
@@ -50,7 +54,7 @@ const HAIRLINE: u32 = 0xffffff14;
 const ROW_DELAY: Duration = Duration::from_millis(60);
 
 /// A key, as a small rounded cap.
-pub(super) fn keycap(label: &'static str) -> Div {
+pub(super) fn keycap(label: impl Into<SharedString>) -> Div {
     div()
         .h(px(20.0))
         .min_w(px(20.0))
@@ -62,7 +66,7 @@ pub(super) fn keycap(label: &'static str) -> Div {
         .bg(rgba(KEYCAP))
         .text_size(px(11.0))
         .text_color(rgba(TEXT))
-        .child(label)
+        .child(label.into())
 }
 
 impl Palette {
@@ -86,7 +90,8 @@ impl Palette {
             .text_color(rgba(TEXT))
             .text_size(px(13.0))
             .children(self.page(cx))
-            .children(self.panel_layer(cx));
+            .children(self.panel_layer(cx))
+            .children(self.assign_layer(cx));
         let content = div()
             .size_full()
             .overflow_hidden()
@@ -201,6 +206,11 @@ impl Palette {
             return div().into_any_element();
         };
         let selected = at == self.selected;
+        let alias = self.bindings.alias(&entry.id);
+        let shortcut = self.shortcuts.get(&entry.id);
+        // Dimmed while another app has its keys.
+        let refused = shortcut.is_some() && Self::shortcut_refused(&entry.id);
+        let beside = alias.map_or(0.0, |_| ALIAS) + shortcut.map_or(0.0, |_| SHORTCUT);
         let row = div()
             .id(("row", at))
             .size_full()
@@ -222,11 +232,20 @@ impl Palette {
             .child(
                 // One wrapped line at a set width: GPUI's no-wrap measure predates the row's.
                 div()
-                    .w(px(NAME))
+                    .w(px(NAME - beside))
                     .line_clamp(1)
                     .text_ellipsis()
                     .text_size(px(15.0))
                     .child(SharedString::from(entry.name.clone())),
+            )
+            .child(
+                (div().w(px(beside)).flex_none().flex().items_center())
+                    .justify_end()
+                    .gap(px(8.0))
+                    .children(alias.map(badge))
+                    .children(shortcut.map(|shortcut| {
+                        keycaps(*shortcut).when(refused, |keys| keys.opacity(0.4))
+                    })),
             )
             .child(
                 div()

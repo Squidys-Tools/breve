@@ -115,11 +115,11 @@ pub fn spawn(
         });
     spawned.log_err();
     let shortcut = Shortcut {
-        id: "clipboard",
-        description: "Clipboard history",
+        id: "clipboard".into(),
+        description: "Clipboard history".into(),
         keys: "CTRL+ALT+v".into(),
     };
-    shortcuts::bind(vec![shortcut], move |id| {
+    shortcuts::bind("clipboard", vec![shortcut], move |id| {
         if id == "clipboard" {
             on_hotkey(0);
         }

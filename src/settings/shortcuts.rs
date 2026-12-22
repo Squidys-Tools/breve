@@ -2,47 +2,34 @@
 //! (the launcher's, the emoji picker's, Magnify's). One recorder listens at a time; a combination
 //! another feature already has is refused rather than saved.
 
-use gpui::{Context, Div, Stateful};
+use gpui::{Context, Div, SharedString, Stateful};
 
 use super::controls::{button, pressable};
 use super::page::{Effect, State};
+use crate::kit_shortcut::{self, SLOTS, has_it};
 use crate::os::hotkey::Slot;
-use crate::{Island, kit_shortcut, os, quick_convert};
+use crate::{Island, launcher, os, quick_convert};
 use model::hotkey::{
     DEFAULT, EMOJI_DEFAULT, Heard, Hotkey, LAUNCHER_DEFAULT, MAGNIFY_DEFAULT, Recorded, Refused,
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 enum Problem {
     Refused(Refused),
     Conflict(Slot),
+    /// The launcher's entry of this name has it.
+    Entry(String),
 }
 
 impl Problem {
-    fn message(self) -> &'static str {
+    fn message(&self) -> SharedString {
         match self {
-            Problem::Refused(refused) => refused.message(),
-            Problem::Conflict(slot) => has_it(slot),
+            Problem::Refused(refused) => refused.message().into(),
+            Problem::Conflict(slot) => has_it(*slot).into(),
+            Problem::Entry(name) => format!("{name} has this shortcut").into(),
         }
     }
 }
-
-/// What is said of the feature that already has a shortcut.
-fn has_it(slot: Slot) -> &'static str {
-    match slot {
-        Slot::QuickConvert => "Quick convert has this shortcut",
-        Slot::Launcher => "The app launcher has this shortcut",
-        Slot::Emoji => "The emoji picker has this shortcut",
-        Slot::Magnify => "Magnify has this shortcut",
-    }
-}
-
-const SLOTS: [Slot; 4] = [
-    Slot::QuickConvert,
-    Slot::Launcher,
-    Slot::Emoji,
-    Slot::Magnify,
-];
 
 fn at(slot: Slot) -> usize {
     match slot {
@@ -135,6 +122,10 @@ impl Shortcuts {
             self.problem = Some((slot, Problem::Conflict(holder)));
             return;
         }
+        if let Some(name) = launcher::shortcuts::entry_with(hotkey) {
+            self.problem = Some((slot, Problem::Entry(name)));
+            return;
+        }
         if let Err(err) = self.set(slot, hotkey) {
             let feature = match slot {
                 Slot::QuickConvert => "Quick convert's",
@@ -146,22 +137,23 @@ impl Shortcuts {
         }
     }
 
-    fn line(&self, slot: Slot, on: bool) -> &'static str {
+    fn line(&self, slot: Slot, on: bool) -> SharedString {
+        let problem = (self.problem.as_ref())
+            .filter(|(at, _)| *at == slot)
+            .map(|(_, problem)| problem);
         if self.recording(slot) {
-            return match self.problem {
-                Some((at, problem)) if at == slot => problem.message(),
-                Some(_) | None => "Press the new shortcut, or Esc",
+            return match problem {
+                Some(problem) => problem.message(),
+                None => "Press the new shortcut, or Esc".into(),
             };
         }
-        if let Some((at, Problem::Conflict(holder))) = self.problem
-            && at == slot
-        {
-            return has_it(holder);
+        if let Some(problem @ (Problem::Conflict(_) | Problem::Entry(_))) = problem {
+            return problem.message();
         }
         if on && taken(slot) {
-            return "Another app has this shortcut";
+            return "Another app has this shortcut".into();
         }
-        match slot {
+        let line = match slot {
             Slot::QuickConvert => "A ring of conversions for Explorer's files",
             Slot::Launcher if cfg!(not(windows)) => "Change its keys in your desktop's settings",
             Slot::Launcher => "Open apps and Breve's commands",
@@ -169,7 +161,8 @@ impl Shortcuts {
             Slot::Emoji => "Search emoji and type one where you were",
             Slot::Magnify if cfg!(not(windows)) => "Change its keys in your desktop's settings",
             Slot::Magnify => "A glass that magnifies what is under the pointer",
-        }
+        };
+        line.into()
     }
 }
 
@@ -181,8 +174,12 @@ fn taken(slot: Slot) -> bool {
 }
 
 impl State {
-    /// What the recording heard: a press it refused, or how it ended.
-    pub fn heard(&mut self, heard: Heard) -> Option<Effect> {
+    /// What the recording heard: a press it refused, or how it ended. The launcher records with it
+    /// too, and hears its own.
+    pub fn heard(&mut self, heard: Heard, cx: &mut Context<Island>) -> Option<Effect> {
+        if launcher::heard(heard, cx) {
+            return None;
+        }
         self.shortcuts.heard(heard);
         Some(Effect::Redraw)
     }
@@ -219,7 +216,7 @@ impl State {
         })
     }
 
-    pub(super) fn shortcut_line(&self, slot: Slot, on: bool) -> &'static str {
+    pub(super) fn shortcut_line(&self, slot: Slot, on: bool) -> SharedString {
         self.shortcuts.line(slot, on)
     }
 

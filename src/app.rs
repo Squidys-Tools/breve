@@ -125,10 +125,10 @@ impl Island {
                     (glances.sync_countdowns(live, now)).or(Some(glance::Effect::Changed(now)))
                 })
             }
+            Setting::Clipboard => cx.defer(|cx| crate::launcher::shortcuts::arm(cx)),
             Setting::OpenOnHover
             | Setting::Autostart
             | Setting::SendTo
-            | Setting::Clipboard
             | Setting::VolumeHud
             | Setting::LockHud
             | Setting::Updates
@@ -435,7 +435,7 @@ pub fn run() {
                 #[cfg(target_os = "linux")]
                 crate::lock::listen_if_enabled();
                 forward(cx, &island, os::hotkey::heard(), |island, heard, cx| {
-                    island.update_settings(cx, |state, _| state.heard(heard));
+                    island.update_settings(cx, |state, cx| state.heard(heard, cx));
                 });
                 crate::welcome::start(cx, &island);
                 if let Some(files) = config.transform.clone() {

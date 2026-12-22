@@ -105,6 +105,19 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      # Types and opens windows, so only on a run someone started, after the upload: a failure still
+      # leaves the exe to try.
+      - name: Launcher shortcuts on a live desktop
+        if: github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        run: ./scripts/e2e-shortcuts.ps1 -Out shots/shortcuts
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'workflow_dispatch'
+        with:
+          name: breve-shortcuts-check
+          path: shots
+          retention-days: 7
+
   # The Linux port's gate: the workspace builds and its tests pass on Linux. fmt and
   # check-structure run on Windows alone. Uploads the binary as the Windows job does its exe.
   linux:

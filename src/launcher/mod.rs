@@ -1,10 +1,12 @@
 //! The app launcher: a hotkey (Alt+Space unless changed) drops a search over the installed apps
 //! and breve's own commands out of the top edge of the screen the cursor is on, the clipboard
 //! palette's sibling. It is part of breve, not a kit: it starts with the island. Its emoji page
-//! (`emoji`) is the Emoji picker kit's. The rules are in `model::launcher`; opening an app is
+//! (`emoji`) is the Emoji picker kit's. Any entry can be given an alias and a global shortcut of
+//! its own (`assign`, `shortcuts`). The rules are in `model::launcher`; opening an app is
 //! `os::launch`.
 
 mod actions;
+mod assign;
 mod cache;
 mod calc;
 pub(crate) mod commands;
@@ -15,9 +17,11 @@ pub(crate) mod index;
 mod keys;
 mod list;
 pub(crate) mod palette;
+pub(crate) mod shortcuts;
 mod store;
 mod view;
 
+pub(crate) use assign::heard;
 use gpui::App;
 
 use crate::kit_shortcut::KitShortcut;
@@ -34,8 +38,13 @@ pub(crate) static SHORTCUT: KitShortcut =
 pub(crate) fn start(cx: &mut App) {
     index::load();
     let refreshed = index::refresh();
-    cx.spawn(async move |_| while refreshed.recv().await.is_ok() {})
-        .detach();
+    shortcuts::start(cx);
+    cx.spawn(async move |cx| {
+        while refreshed.recv().await.is_ok() {
+            cx.update(|cx| shortcuts::arm(cx));
+        }
+    })
+    .detach();
     let presses = SHORTCUT.activate();
     cx.spawn(async move |cx| {
         while let Ok(previous) = presses.recv().await {

@@ -6,8 +6,9 @@
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use super::shortcuts::{self, Shortcut};
+use super::shortcuts::{self, Binding, Shortcut};
 use model::hotkey::{Heard, Hotkey};
+use model::launcher::bindings::Bound as Entry;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Slot {
@@ -81,16 +82,54 @@ pub fn arm(slot: Slot, hotkey: Option<Hotkey>, pressed: fn()) {
         return;
     }
     let shortcut = Shortcut {
-        id: slot.id(),
-        description: slot.description(),
+        id: slot.id().into(),
+        description: slot.description().into(),
         keys: hotkey.portal_trigger(),
     };
-    shortcuts::bind(vec![shortcut], move |_| {
+    shortcuts::bind(slot.id(), vec![shortcut], move |_| {
         let pressed = *bound.pressed.lock().unwrap_or_else(|err| err.into_inner());
         if let Some(pressed) = pressed {
             pressed();
         }
     });
+}
+
+/// The launcher entries' shortcuts, bound together.
+static ENTRIES: Mutex<Option<Binding>> = Mutex::new(None);
+
+/// Whether the desktop gives apps shortcuts at all. The launcher asks for its own as breve starts,
+/// which finds out.
+pub fn offered() -> bool {
+    shortcuts::offered()
+}
+
+/// Ask for a shortcut for each of the launcher's `entries`, in place of those asked for before,
+/// calling `pressed` with an entry's id on each press. None is known to be refused.
+pub fn arm_entries(entries: &[Entry], pressed: impl Fn(&str) + Send + 'static) -> Vec<String> {
+    let mut bound = ENTRIES.lock().unwrap_or_else(|err| err.into_inner());
+    if let Some(bound) = bound.take() {
+        bound.close();
+    }
+    if entries.is_empty() {
+        return Vec::new();
+    }
+    // The desktop keeps the keys it first gave an id, so new keys are a new id.
+    let shortcuts = (entries.iter())
+        .map(|entry| {
+            let keys = entry.hotkey.portal_trigger();
+            Shortcut {
+                id: format!("{keys} {}", entry.id),
+                description: entry.name.clone(),
+                keys,
+            }
+        })
+        .collect();
+    *bound = Some(shortcuts::bind("entries", shortcuts, move |id| {
+        if let Some((_, entry)) = id.split_once(' ') {
+            pressed(entry);
+        }
+    }));
+    Vec::new()
 }
 
 pub fn heard() -> async_channel::Receiver<Heard> {

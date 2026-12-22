@@ -12,6 +12,22 @@ Breve's commands include those of the kits you have on, such as *Magnify*, *Spot
 *Lock Screen*. Apps you use most can be favorites; they are listed first before you type. Opening an app or command also teaches
 the launcher to put it higher the next time.
 
+## Aliases and shortcuts
+
+Give the apps and commands you use most a way of their own to be reached. Choose the row, press **Ctrl+K**, and pick
+one:
+
+- **Set Alias** (Ctrl+Shift+A) names it for the search: with `gh` as GitHub's alias, typing `gh` always lists it
+  first.
+- **Set Shortcut** (Ctrl+Shift+K) opens it from anywhere: press the keys, and they are saved. An app that is open
+  comes to the front instead of opening again; press again to go round its windows.
+
+Both show on the row, and *Remove Alias* and *Remove Shortcut* take them away. An alias or a shortcut belongs to one
+row at a time: set one that another row has and Breve names that row before moving it. *Emojis* and *Magnify* have a
+shortcut of their own already, so setting theirs changes that one.
+
+A kit's command keeps its shortcut while the kit is off, but doesn't answer to it.
+
 ## Calculator
 
 Type a calculation into the launcher and its answer shows above the results, as Raycast's does. It works out
@@ -65,3 +81,7 @@ Private Window*. The desktop owns the shortcut:
 KDE, GNOME and Hyprland ask once whether Breve may have Alt+Space, and their keyboard settings change it; the
 settings page only shows it. On Sway, bind it yourself: `bindsym Alt+space exec breve --do launcher`. There is
 no Run as administrator.
+
+An app's or command's own shortcut is asked of the desktop the same way: KDE, GNOME and Hyprland may ask you to agree
+to it. Breve brings an open app forward where the desktop tells apps about windows, which GNOME doesn't. Sway gives
+apps no shortcuts, so *Set Shortcut* isn't listed there; bind the app in Sway's own config.

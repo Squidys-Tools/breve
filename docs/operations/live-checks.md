@@ -42,6 +42,10 @@ footprint on a release build (see [Building](building.md)). Each script states i
   and how much of each probe's colour shows, so it runs headless too (a GitHub Windows runner). The minimized
   probe's blue still shows through its kept picture, and neither hidden probe is offered. Needs the Window
   switcher kit on, as a new lineup has it.
+- `e2e-shortcuts.ps1`: gives Notepad a shortcut and an alias in the launcher with real keystrokes, then checks the
+  shortcut opens it, brings it forward from behind another window without opening a second, and opens the Settings app
+  and brings that forward too; that keys another program holds are refused; and that a removed shortcut does nothing.
+  Uses a data folder of its own, so your own aliases and shortcuts stay as they are.
 - `check-overlay.ps1`: the notch starts hidden (nothing hit-testable), comes down when the cursor rests on the
   top edge, then only the notch is hit-testable, and it folds once the cursor leaves; neither launching nor the
   reveal changes the foreground window. Last, it puts a borderless fullscreen window in front (`fullscreen.ps1`)
