@@ -19,7 +19,7 @@ use crate::glance::STALL;
 
 const PARTIAL: [&str; 4] = [".crdownload", ".part", ".partial", ".opdownload"];
 /// How often a growing download is sized and reported.
-pub const PROGRESS: Duration = Duration::from_secs(1);
+pub const PROGRESS: Duration = Duration::from_millis(250);
 
 /// A change in the folder, by file name.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -249,7 +249,7 @@ mod tests {
     }
 
     #[test]
-    fn growth_is_reported_once_a_second_and_a_running_one_is_picked_up() {
+    fn growth_is_reported_once_a_progress_and_a_running_one_is_picked_up() {
         let t = Instant::now();
         let mut d = Downloads::default();
         let grew = || Change::Modified(s("big.iso.part"));
@@ -265,7 +265,7 @@ mod tests {
     }
 
     #[test]
-    fn a_running_one_is_sized_each_second_without_changes_and_reported_only_when_it_grew() {
+    fn a_running_one_is_sized_each_progress_without_changes_and_reported_only_when_it_grew() {
         let t = Instant::now();
         let mut d = Downloads::default();
         assert!(d.is_idle(t));

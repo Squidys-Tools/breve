@@ -1,12 +1,15 @@
 # Glance
 
-Decisions behind [Glance](../user/glance.md). Nothing polls.
+Decisions behind [Glance](../user/glance.md). Nothing polls but a growing download's size.
 
-- **Downloads** are told apart from the Downloads folder's changes alone (`ReadDirectoryChangesW` on a thread
-  that blocks in it): browsers write to a partial file (`.crdownload` for Chrome and Edge, `.part` for Firefox)
-  and rename it when it's done, or delete it if cancelled. Nothing says how big a download will be, so there's no
-  ring filling up, only the size so far, read at most once a second while it grows. A paused or failed download
-  keeps its partial file, so it never visibly ends; it goes a minute after it last grew.
+- **Downloads** are told apart from the Downloads folder's changes alone (`ReadDirectoryChangesW` on Windows,
+  inotify on Linux, each on a thread that blocks in it): browsers write to a partial file (`.crdownload` for
+  Chrome and Edge, `.part` for Firefox) and rename it when it's done, or delete it if cancelled. Nothing says how
+  big a download will be, so there's no ring filling up, only the size so far, every 250 ms while it grows.
+  Windows reports a file's new size only when a handle on it closes, and the browser keeps its own open, so a
+  thread of the glance's own sizes the running downloads every 250 ms, on both systems alike; it sleeps while
+  none runs. A paused or failed download keeps its partial file, so it never visibly ends; it goes a minute after
+  it last grew, and from then on nothing sizes it until the folder reports a change to it.
 - **Bluetooth audio** comes from `IMMNotificationClient`: an output endpoint turning active or going away. Its
   device container is looked up in Configuration Manager to tell Bluetooth from a monitor's speakers, and for
   the name and battery; a device's several endpoints count once. While it stays connected, a `DeviceWatcher` on
