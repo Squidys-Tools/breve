@@ -81,6 +81,9 @@ there quits first, and the new one starts in its place. A nightly puts itself in
 runs, so Start's search and launchers such as Raycast find it. Starting it again while it runs opens the ledge. If you move `breve.exe`, both follow it the next time you
 start it.
 
+Installed with Scoop, Breve lives in Scoop's folder and updates itself the same way. `scoop update breve` skips it while it
+runs. Remove it with `scoop uninstall breve`, not from Installed apps, which would leave Scoop thinking it is still there.
+
 *Uninstall* in Installed apps quits Breve, removes it from Start, startup and *Send to*, and deletes `breve.exe`.
 Your ledge, clipboard history and settings stay in `%LOCALAPPDATA%\breve` and `HKCU\Software\breve`; delete
 them by hand if you want them gone. Breve was first called topsy: a topsy install, its settings and its state

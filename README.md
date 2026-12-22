@@ -52,7 +52,14 @@ Breve has no stable release yet. A nightly build of `main` comes out every 8 hou
 3. Breve is not code-signed, so Windows SmartScreen warns the first time: choose **More info**, then **Run
    anyway**.
 
-Breve adds itself to Start and to *Installed apps*, where *Uninstall* removes it. Turn on *Start with Windows*
+Or install it with [Scoop](https://scoop.sh):
+
+```powershell
+scoop install https://github.com/Squidys-Tools/breve/releases/download/scoop/breve.json
+```
+
+Breve adds itself to Start and to *Installed apps*, where *Uninstall* removes it (with Scoop, use
+`scoop uninstall breve` instead). Turn on *Start with Windows*
 from the tray icon's menu to keep it running. Breve keeps itself up to date: when a
 newer nightly is downloaded, the notch says so and *Restart to update* installs it
 ([Updates](./docs/user/settings.md#updates)). The settings window shows which build you run.
@@ -73,20 +80,8 @@ glass.
    | Ubuntu 24.04, Debian 13 or newer | `breve-linux-x86_64.deb` | `sudo apt install ./breve-linux-x86_64.deb` |
    | Fedora | `breve-linux-x86_64.rpm` | `sudo dnf install ./breve-linux-x86_64.rpm` |
    | openSUSE Tumbleweed | `breve-linux-x86_64.rpm` | `sudo zypper install --allow-unsigned-rpm ./breve-linux-x86_64.rpm` |
-   | Arch | From Breve's repository | See below |
+   | Arch | None | Use [Breve's pacman repository](#arch-linux) |
    | Anything else | `breve-linux-x86_64.AppImage` | `chmod +x breve-linux-x86_64.AppImage`, then run it |
-
-   On Arch, add Breve's repository once, then install it as any package. `pacman -Syu` updates it from then on:
-
-   ```sh
-   sudo tee -a /etc/pacman.conf <<'EOF'
-
-   [breve]
-   SigLevel = Optional TrustAll
-   Server = https://github.com/Squidys-Tools/breve/releases/download/pacman
-   EOF
-   sudo pacman -Syu breve
-   ```
 
 2. Start Breve from your apps. It needs a Vulkan driver.
 3. Turn on *Start at login* in its settings to keep it running.
@@ -95,6 +90,27 @@ Breve updates itself, as on Windows; an installed package asks for your password
 ([Updates](./docs/user/settings.md#updates)). Breve needs glibc 2.39 or newer,
 so older distributions can't run it, the AppImage included.
 [Known gaps](./docs/internals/known-gaps.md) lists what the Windows version has that Linux doesn't yet.
+
+#### Arch Linux
+
+Breve has a pacman repository of its own. Add it to the end of `/etc/pacman.conf` once:
+
+```sh
+sudo tee -a /etc/pacman.conf <<'EOF'
+
+[breve]
+SigLevel = Optional TrustAll
+Server = https://github.com/Squidys-Tools/breve/releases/download/pacman
+EOF
+```
+
+Then install it as any package. `sudo pacman -Syu` updates it with the rest of your system:
+
+```sh
+sudo pacman -Syu breve
+```
+
+`TrustAll` is needed because Breve's packages aren't signed yet.
 
 ## Build from source
 

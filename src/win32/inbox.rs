@@ -56,7 +56,7 @@ fn find(class: PCWSTR, exe: Option<&Path>) -> Option<(HWND, u32)> {
         let mut pid = 0;
         unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
         let matches = exe.is_none_or(|exe| {
-            process::exe_of(pid).is_some_and(|running| super::same_path(&running, exe))
+            process::exe_of(pid).is_some_and(|running| super::same_file(&running, exe))
         });
         if matches {
             return Some((hwnd, pid));
