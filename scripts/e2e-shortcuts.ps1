@@ -85,12 +85,12 @@ function Show-Form { $form.Activate(); Click ($form.Left + 200) ($form.Top + 100
 $SETTINGS = 'windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel'
 $PROBE = 'Qzxprobe'; $HOSTED = 'ApplicationFrameWindow'
 $data = Join-Path ([IO.Path]::GetTempPath()) "breve-shortcuts-$PID"
-$bindings = "$data\breve\launcher\bindings.json"
-New-Item -ItemType Directory -Force (Split-Path $bindings) | Out-Null
+$bindings = "$data\bindings.json"
+New-Item -ItemType Directory -Force $data | Out-Null
 [IO.File]::WriteAllText($bindings, "{`"$SETTINGS`":{`"name`":`"Settings`",`"shortcut`":`"Ctrl+Alt+F8`"}}")
 
 # Windows PowerShell's compiler makes an exe; PowerShell 7's doesn't.
-$target = "$Out\probe.exe"
+$target = "$data\probe.exe"
 $code = "using System.Windows.Forms; static class $PROBE { static void Main() { Application.Run(new Form { Text = typeof($PROBE).Name, Width = 500, Height = 240 }); } }"
 powershell.exe -NoProfile -Command "Add-Type -OutputType WindowsApplication -OutputAssembly '$target' -ReferencedAssemblies System.Windows.Forms -TypeDefinition '$code'"
 if (-not (Test-Path $target)) { throw 'the probe app did not build' }
@@ -99,38 +99,19 @@ $link = (New-Object -ComObject WScript.Shell).CreateShortcut($entry)
 $link.TargetPath = $target; $link.Save()
 if (-not (Wait-Until { Get-StartApps $PROBE } 20000)) { Remove-Item $entry; throw 'the Start menu never listed the probe app' }
 
-# TEMP: how the shell lists a link to the temp folder, with and without the other LOCALAPPDATA.
-Copy-Item $target "$data\second.exe"
-$second = Join-Path ([Environment]::GetFolderPath('Programs')) 'Qzxsecond.lnk'
-$link = (New-Object -ComObject WScript.Shell).CreateShortcut($second)
-$link.TargetPath = "$data\second.exe"; $link.Save()
-[void](Wait-Until { Get-StartApps Qzxsecond } 20000)
-$listing = "$data\listing.ps1"
-[IO.File]::WriteAllText($listing, @'
-$items = @((New-Object -ComObject Shell.Application).NameSpace('shell:AppsFolder').Items())
-"DIAG LOCALAPPDATA=$env:LOCALAPPDATA count=$($items.Count)"
-foreach ($item in $items) { "DIAG   $($item.Name) | $($item.Path) | $($item.ExtendedProperty('System.Link.TargetParsingPath'))" }
-'@)
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $listing | Write-Host
-$before = $env:LOCALAPPDATA; $env:LOCALAPPDATA = $data
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $listing | Write-Host
-$env:LOCALAPPDATA = $before
-
 $log = "$Out\breve.log"
-$form = $null; $realData = $env:LOCALAPPDATA
+$form = $null
 $app = Start-Breve $Exe @{
-    BREVE_LOG = '1'; BREVE_WELCOME = '0'; BREVE_NO_MEDIA = '1'; LOCALAPPDATA = $data
+    BREVE_LOG = '1'; BREVE_WELCOME = '0'; BREVE_NO_MEDIA = '1'; BREVE_STATE = "$data\shelf.txt"; BREVE_LAUNCHER = $data
 } $log
 try {
-    # Start-Breve's own cleanup would remove it from this shell for good.
-    $app.BreveEnv = @($app.BreveEnv | Where-Object { $_ -ne 'LOCALAPPDATA' })
     $form = New-Object System.Windows.Forms.Form
     $form.Text = 'Shortcuts check'; $form.StartPosition = 'Manual'; $form.TopMost = $true
     $form.Location = New-Object System.Drawing.Point 60, 560
     $form.Size = New-Object System.Drawing.Size 400, 180
     $form.Show(); Pump 300
     if (-not [ShortcutsCheck]::RegisterHotKey($form.Handle, 1, 3, 0x76)) { throw 'Ctrl+Alt+F7 is taken' }
-    Check 'the app list is read' { Test-Path "$data\breve\launcher\index.json" } 20000
+    Check 'the app list is read' { Test-Path "$data\index.json" } 20000
 
     Show-Form; Find-App; Pump 400; Shot 'found'
     Press $CTRL, $SHIFT, 0x4B; Pump 600; Shot 'card'
@@ -185,8 +166,6 @@ try {
     foreach ($window in [ShortcutsCheck]::Titled($PROBE)) { [void][ShortcutsCheck]::PostMessageW($window, $WM_CLOSE, 0, 0) }
     if ($form) { [void][ShortcutsCheck]::UnregisterHotKey($form.Handle, 1); $form.Dispose() }
     Stop-Breve $app
-    Write-Host "DIAG index: $([IO.File]::ReadAllText("$data\breve\launcher\index.json"))"
-    Remove-Item $second -ErrorAction SilentlyContinue
     if ($failures) { Write-Host "breve said:"; Get-Content $log | Where-Object { $_ -ne 'breve: render' } | Select-Object -Last 60 | Write-Host }
     foreach ($shot in 'found', 'card', 'another-app-has-it', 'row', 'alias', 'actions') {
         if (-not (Test-Path "$Out\$shot.png")) { continue }
@@ -195,7 +174,6 @@ try {
         $stream = New-Object IO.MemoryStream; $small.Save($stream, [System.Drawing.Imaging.ImageFormat]::Jpeg)
         Write-Host "SHOT $shot $([Convert]::ToBase64String($stream.ToArray()))"
     }
-    $env:LOCALAPPDATA = $realData
     Remove-Item $entry -ErrorAction SilentlyContinue
     Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
 }

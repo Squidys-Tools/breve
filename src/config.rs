@@ -81,6 +81,9 @@ pub struct Config {
     /// `%LOCALAPPDATA%\breve\clipboard`. A run with `BREVE_STATE` set is scripted and keeps
     /// none unless `BREVE_CLIPBOARD` says where, so a live check never writes the real history.
     pub clipboard: Option<PathBuf>,
+    /// Where the launcher keeps its app list, icons, favorites, aliases and shortcuts:
+    /// `BREVE_LAUNCHER`, else `%LOCALAPPDATA%\breve\launcher`, by the same rules.
+    pub launcher: Option<PathBuf>,
     /// `BREVE_FAKE_DEVICE=slug[:power]`: show a headset connecting at startup, a catalog entry
     /// or a shape, with `80` or `L80,R75,C40` for its batteries.
     pub fake_device: Option<String>,
@@ -111,6 +114,11 @@ impl Config {
     fn parse(var: impl Fn(&str) -> Option<OsString>) -> Self {
         let text = |name| var(name).and_then(|v| v.into_string().ok());
         let no_hook = var("BREVE_NO_HOOK").is_some();
+        let kept = |switch, folder| match var(switch) {
+            Some(dir) => (!dir.is_empty()).then(|| dir.into()),
+            None if var("BREVE_STATE").is_some() => None,
+            None => crate::os::data_home(&var).map(|d| d.join("breve").join(folder)),
+        };
         Self {
             log: var("BREVE_LOG").is_some(),
             glass: text("BREVE_GLASS").map(|v| match v.as_str() {
@@ -154,11 +162,8 @@ impl Config {
             exit_after: text("BREVE_EXIT_AFTER_MS")
                 .and_then(|v| v.parse().ok())
                 .map(Duration::from_millis),
-            clipboard: match var("BREVE_CLIPBOARD") {
-                Some(dir) => (!dir.is_empty()).then(|| dir.into()),
-                None if var("BREVE_STATE").is_some() => None,
-                None => crate::os::data_home(&var).map(|d| d.join("breve").join("clipboard")),
-            },
+            clipboard: kept("BREVE_CLIPBOARD", "clipboard"),
+            launcher: kept("BREVE_LAUNCHER", "launcher"),
             state: var("BREVE_STATE"),
             fake_device: text("BREVE_FAKE_DEVICE").filter(|v| !v.is_empty()),
             fake_camera: var("BREVE_FAKE_CAMERA")
@@ -245,7 +250,7 @@ mod tests {
     }
 
     #[test]
-    fn scripted_runs_keep_no_clipboard_history_unless_told_where() {
+    fn scripted_runs_keep_no_history_or_launcher_data_unless_told_where() {
         #[cfg(windows)]
         let (home, data) = (
             ("LOCALAPPDATA", r"C:\Users\me\AppData\Local"),
@@ -261,6 +266,15 @@ mod tests {
         assert_eq!(config(&[home, ("BREVE_CLIPBOARD", "")]).clipboard, None);
         assert_eq!(
             config(&[home, ("BREVE_STATE", "x"), ("BREVE_CLIPBOARD", r"C:\t")]).clipboard,
+            Some(PathBuf::from(r"C:\t"))
+        );
+        assert_eq!(
+            config(&[home]).launcher,
+            Some(PathBuf::from(data).join("breve").join("launcher"))
+        );
+        assert_eq!(config(&[home, ("BREVE_STATE", "")]).launcher, None);
+        assert_eq!(
+            config(&[home, ("BREVE_STATE", "x"), ("BREVE_LAUNCHER", r"C:\t")]).launcher,
             Some(PathBuf::from(r"C:\t"))
         );
     }
