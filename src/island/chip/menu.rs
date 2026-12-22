@@ -27,9 +27,10 @@ pub(crate) enum Action {
     Rename,
     Extract,
     NewFolder,
+    LocalSend,
 }
 
-pub(crate) const ACTIONS: [Action; 9] = [
+pub(crate) const ACTIONS: [Action; 10] = [
     Action::ShowInFolder,
     Action::CopyPath,
     Action::Compress,
@@ -39,6 +40,7 @@ pub(crate) const ACTIONS: [Action; 9] = [
     Action::Rename,
     Action::Extract,
     Action::NewFolder,
+    Action::LocalSend,
 ];
 
 /// The menu ids of the kits' actions start here, one after another in the order offered.
@@ -60,7 +62,10 @@ fn entries(items: &[Item], kits: &[(usize, LedgeAction)]) -> Vec<MenuEntry> {
     if items.iter().all(|i| i.kind == Kind::File) {
         menu.push(item(Action::Transform, "&Transform…"));
     }
-    menu.push(item(Action::Share, "&Share…"));
+    if os::share::SHEET {
+        menu.push(item(Action::Share, "&Share…"));
+    }
+    menu.push(item(Action::LocalSend, "Send with &LocalSend…"));
     match items {
         [one] => {
             menu.push(item(Action::ShowInFolder, "Show in &folder"));
@@ -180,6 +185,7 @@ impl Island {
                 crate::transform::open(cx, &island, paths);
             }
             Action::Share => share(self.hwnd, paths, cx),
+            Action::LocalSend => crate::localsend::open(cx, paths),
             Action::Remove => {
                 let mut removed = false;
                 for path in &paths {
