@@ -42,6 +42,10 @@ footprint on a release build (see [Building](building.md)). Each script states i
   and how much of each probe's colour shows, so it runs headless too (a GitHub Windows runner). The minimized
   probe's blue still shows through its kept picture, and neither hidden probe is offered. Needs the Window
   switcher kit on, as a new lineup has it.
+- `e2e-snippets.ps1`: types keywords into a text box of its own and reads what lands: a short snippet, one behind a
+  letter (left alone), Shift still down, keys typed straight after, lines with `{cursor}`, a long one, one that asks a
+  question, and one chosen in the launcher; the clipboard keeps what it held. It runs on a GitHub Windows runner too,
+  in builds started by hand.
 - `check-overlay.ps1`: the notch starts hidden (nothing hit-testable), comes down when the cursor rests on the
   top edge, then only the notch is hit-testable, and it folds once the cursor leaves; neither launching nor the
   reveal changes the foreground window. Last, it puts a borderless fullscreen window in front (`fullscreen.ps1`)
