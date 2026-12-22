@@ -46,7 +46,7 @@ fn is_bytes(kind: u32) -> bool {
 
 /// Run `f` with the clipboard open for a window of this thread's: it takes data only from one.
 /// The window is gone after, so an app that copies next never waits on it.
-unsafe fn with_clipboard<T>(f: impl FnOnce() -> T) -> Option<T> {
+pub(super) unsafe fn with_clipboard<T>(f: impl FnOnce() -> T) -> Option<T> {
     unsafe {
         let window: HWND = CreateWindowExW(
             WINDOW_EX_STYLE(0),
