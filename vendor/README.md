@@ -28,6 +28,8 @@ once an upstream release makes its change unnecessary.
   `layer_keyboard` changes whether a layer surface may have the keyboard once it is up. A layer surface that takes no
   keys takes them while a grabbing popup of its own is open, and passes them to it; before that Sway sent a menu's
   keys to the app behind. It lets go only after the popup is destroyed, since no focus moves while a grab lasts.
+  One that has the keyboard already passes the keys on too, and has them back after. A grab lets clicks through to
+  the app's own windows, so a press on one of them closes the popup.
   The same crate also takes `hide_pointer`, which Magnify uses to hide the pointer over its veil: GPUI's
   `CursorStyle` has no hidden style, so with the flag set a pointer entering a window gets no cursor image and the
   window's style is ignored, on Wayland and X11. `layer_move::display_names` tells which output each display is, since
