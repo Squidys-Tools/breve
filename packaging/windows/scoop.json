@@ -1,0 +1,24 @@
+{
+    "version": "",
+    "description": "A glass island at the top of the screen that holds files, shows what is playing and keeps the clipboard (nightly build)",
+    "homepage": "https://github.com/Squidys-Tools/breve",
+    "license": "MIT",
+    "notes": [
+        "Rest the cursor on the top edge of the screen to open Breve.",
+        "It updates itself: choose 'Restart to update' when it says an update is ready. 'scoop update' skips it while it runs."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "",
+            "hash": ""
+        }
+    },
+    "bin": "breve.exe",
+    "post_install": "if ($cmd -eq 'install') { Start-Process \"$dir\\breve.exe\" }",
+    "pre_uninstall": [
+        "if ($cmd -eq 'uninstall') {",
+        "    $exe = \"$(currentdir $app $global)\\breve.exe\"",
+        "    if (Test-Path $exe) { Start-Process $exe -ArgumentList '--uninstall' -Wait }",
+        "}"
+    ]
+}

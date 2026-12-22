@@ -166,3 +166,38 @@ jobs:
             [.assets[] | select(.name | startswith("breve-bin-"))]
             | sort_by(.createdAt) | reverse | .[2:][].name' |
             while read -r old; do gh release delete-asset pacman "$old" --yes; done
+
+  # Scoop's manifest, breve.json, on the release tagged `scoop`: Scoop reads the address it installed
+  # from again on `scoop update`.
+  scoop:
+    needs: [plan, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: packaging/windows
+
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          file=breve-portable.exe
+          gh release download "v$VERSION" -p SHA256SUMS
+          hash=$(awk -v file="$file" '$2 == file || $2 == "*" file { print $1 }' SHA256SUMS)
+          [[ $hash =~ ^[0-9a-f]{64}$ ]]
+          # `#/breve.exe` is the name Scoop saves the download under.
+          url="https://github.com/$GH_REPO/releases/download/v$VERSION/$file#/breve.exe"
+          jq --indent 4 --arg version "$VERSION" --arg url "$url" --arg hash "$hash" \
+            '.version = $version | .architecture."64bit" = { url: $url, hash: $hash }' \
+            packaging/windows/scoop.json > breve.json
+          if ! gh release view scoop > /dev/null 2>&1; then
+            gh release create scoop --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "Breve for Scoop" \
+              --notes "The file Scoop installs Breve from on Windows. The README says how: there is nothing to download by hand here."
+          fi
+          gh release upload scoop breve.json --clobber

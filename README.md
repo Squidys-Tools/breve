@@ -55,8 +55,7 @@ Breve has no stable release yet. A nightly build of `main` comes out every 8 hou
 Or install it with [Scoop](https://scoop.sh):
 
 ```powershell
-scoop bucket add squidys-tools https://github.com/Squidys-Tools/scoop-bucket
-scoop install breve
+scoop install https://github.com/Squidys-Tools/breve/releases/download/scoop/breve.json
 ```
 
 Breve adds itself to Start and to *Installed apps*, where *Uninstall* removes it (with Scoop, use
