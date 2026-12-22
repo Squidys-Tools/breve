@@ -13,7 +13,7 @@ use crate::settings::Setting;
 use crate::stash::Stash;
 use crate::tray::{self, TrayEvent};
 use crate::{
-    Island, Mode, app_icon, autostart, command, config, glance, headset, hud, install, log, look,
+    Island, Mode, app_icon, autostart, command, config, glance, headset, install, log, look,
     migrate, os, state, update,
 };
 
@@ -67,8 +67,7 @@ impl Island {
             }),
             TrayEvent::CheckUpdates => {
                 if update::check_now() {
-                    let checking = hud::Event::UpdateCheck(Check::Checking);
-                    self.update_hud(cx, |hud, mode, cx| hud.show(checking, mode, cx));
+                    update::show(self, Check::Checking, cx);
                 }
             }
             TrayEvent::Update => self.restart_into_update(cx),

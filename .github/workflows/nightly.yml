@@ -116,7 +116,7 @@ jobs:
 
           On Linux, download the package for your system: \`.deb\` (Ubuntu 24.04, Debian 13 or newer),
           \`.rpm\` (Fedora, openSUSE Tumbleweed), \`.pkg.tar.zst\` (Arch), or the \`.AppImage\` for anything
-          else, which updates itself. It is new, and has only been tested on simulated desktops."
+          else. Each updates itself from then on. It is new, and has only been tested on simulated desktops."
           start_tag=()
           if [[ -n $PREVIOUS_TAG ]]; then start_tag=(--notes-start-tag "$PREVIOUS_TAG"); fi
           gh release create "v$VERSION" "${files[@]}" SHA256SUMS \

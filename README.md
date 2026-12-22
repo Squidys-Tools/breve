@@ -75,8 +75,8 @@ glass.
 2. Start Breve from your apps. It needs a Vulkan driver.
 3. Turn on *Start at login* in its settings to keep it running.
 
-The AppImage updates itself, like Breve on Windows. An installed package tells you when a newer nightly is out
-and opens its page to download ([Updates](./docs/user/settings.md#updates)). Breve needs glibc 2.39 or newer,
+Breve updates itself, as on Windows; an installed package asks for your password first
+([Updates](./docs/user/settings.md#updates)). Breve needs glibc 2.39 or newer,
 so older distributions can't run it, the AppImage included.
 [Known gaps](./docs/internals/known-gaps.md) lists what the Windows version has that Linux doesn't yet.
 

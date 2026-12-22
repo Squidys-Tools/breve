@@ -41,7 +41,7 @@ It calls `build.yml`, so a nightly passes the same gates as every PR. The tag is
 `v<next patch>-nightly.<UTC date>.<run number>`, as T3 Code's nightlies are. The release carries
 `breve-setup.exe`, which people download; `breve-portable.exe`, the bare app, which a nightly downloads and puts in
 place of its own `breve.exe` (so *Start with Windows* keeps pointing at it); `breve-linux-x86_64`, the bare app on Linux,
-which updates itself the same way; the Linux packages; and their `SHA256SUMS`. A
+which updates itself the same way; the Linux packages, which an installed one downloads its own format of; and their `SHA256SUMS`. A
 nightly is never marked latest, so a stable release later takes `releases/latest` without a change here.
 
 `scripts/package-linux.sh` makes the packages. [nfpm](https://nfpm.goreleaser.com) writes the `.deb`, `.rpm` and Arch
