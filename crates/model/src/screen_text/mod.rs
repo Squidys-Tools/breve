@@ -244,7 +244,7 @@ const EVEN: f32 = 0.045;
 /// From one letter to the next where they are all as wide; `None` in any other font.
 fn letter_width(rows: &[Row]) -> Option<f32> {
     let widths: Vec<f32> = (rows.iter().flat_map(|row| &row.words))
-        .filter(|word| word.letters() >= 4)
+        .filter(|word| word.letters() >= 3)
         .map(|word| word.width / word.letters() as f32)
         .collect();
     if widths.len() < 5 {

@@ -62,6 +62,20 @@ fn code_keeps_its_indentation_its_gaps_and_its_blank_lines() {
 }
 
 #[test]
+fn a_few_short_words_are_enough_to_know_code() {
+    let code = [
+        "if done {",
+        "    let sum = add(one, two);",
+        "    return sum;",
+        "}",
+    ];
+    let lines = (code.iter().enumerate())
+        .map(|(row, text)| even(text, row as f32 * 30.0, 12.0))
+        .collect();
+    assert_eq!(compose(lines, true), code.join("\n"));
+}
+
+#[test]
 fn a_narrow_letters_sides_are_no_second_space() {
     let mut line = even("let next = first.max(count) -> done", 0.0, 12.0);
     // The ink of the bracket ends early and that of the arrow begins late.

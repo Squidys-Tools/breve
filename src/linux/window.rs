@@ -448,7 +448,7 @@ pub fn foreground_window() -> HWND {
 pub fn restore_foreground(previous: HWND) {
     if x11::on() {
         if !previous.0.is_null() {
-            x11::focus(xid(previous));
+            x11::give_back(xid(previous));
         }
         return;
     }

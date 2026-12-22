@@ -1,5 +1,5 @@
-//! Reading the screen, once, for Magnify and Copy text: GDI's copy of a monitor, which has every window on it.
-//! And hiding the pointer over it.
+//! Reading the screen, once, for Magnify and Copy text: GDI's copy of a monitor, which has every
+//! window on it. And hiding the pointer over it.
 
 use std::io;
 use std::sync::atomic::{AtomicI32, Ordering};
@@ -15,7 +15,11 @@ static HIDDEN_BY: AtomicI32 = AtomicI32::new(0);
 /// The pixels of `area` (physical screen pixels), as top-down BGRA rows, and their width and
 /// height.
 pub fn read(area: Rect) -> io::Result<(u32, u32, Vec<u8>)> {
-    let bgra = snapshot(area).map_err(io::Error::other)?;
+    let mut bgra = snapshot(area).map_err(io::Error::other)?;
+    // GDI promises nothing about alpha, and a picture drawn with 0 there shows what is behind it.
+    for pixel in bgra.as_chunks_mut::<4>().0 {
+        pixel[3] = 255;
+    }
     let size = |far: i32, near: i32| u32::try_from(far - near).unwrap_or(0);
     Ok((
         size(area.right, area.left),

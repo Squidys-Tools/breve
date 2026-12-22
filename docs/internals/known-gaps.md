@@ -65,8 +65,9 @@ Keep this honest: remove a gap you close, add one you find and leave.
   it opens at the top centre of the primary display, and its picture and zoom are untested with scroll and pointer
   input there. Wayland capture is tested on wlroots only.
 - **Copy text.** On Windows the reading is tested on a CI runner; the held screen, the drag and the focus going back
-  are not yet tried on a desktop. On Linux it was used on headless Sway (two displays, one at 150%) and X11; GNOME's
-  portal only as a stand-in, with the drag not tried there, and not on KDE. A picture's *Copy text* waits for Linux to
+  are not yet tried on a desktop. On Linux it was used on headless Sway (two displays, one at 150%), labwc, X11,
+  GNOME Shell 46 with its own portal, and KWin 6.6 with a stand-in for the picture, which KWin takes only with a
+  graphics card. A picture's *Copy text* waits for Linux to
   have the ledge's right-click menu. No PDFs, QR codes or picking the language, and text at an angle comes out poorly.
   Windows' reader leaves out what stands alone: braces and numbers get a second try beside a word
   (`screen_text/alone.rs`), but a lone letter, or a drag over one number and nothing else, is still missed.
