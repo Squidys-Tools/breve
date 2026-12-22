@@ -67,7 +67,7 @@ fn remember_display(cx: &App) {
 }
 
 /// That of [`work_area`]: a layer surface is placed from its output's top left.
-fn work_origin() -> Point<Pixels> {
+pub(super) fn work_origin() -> Point<Pixels> {
     work_area().map(|work| work.origin).unwrap_or_default()
 }
 
@@ -172,10 +172,15 @@ pub(crate) fn later(hwnd: HWND, change: impl FnOnce(&mut Window, &mut App) + 'st
 /// app where the pointer is outside its own windows, so there it stands at the notch: the top
 /// centre of the primary display.
 pub fn cursor_monitor() -> Option<((i32, i32), Rect, f32)> {
+    monitor_under(None)
+}
+
+/// As [`cursor_monitor`], for a pointer [`pointer::locate`](super::pointer::locate) found.
+pub fn monitor_under(found: Option<Point<Pixels>>) -> Option<((i32, i32), Rect, f32)> {
     let at = if x11::on() {
         x11::pointer()
     } else {
-        layer_move::pointer().map(|at| {
+        found.or_else(layer_move::pointer).map(|at| {
             let at = at + work_origin();
             (physical(at.x), physical(at.y))
         })
@@ -241,67 +246,6 @@ pub(super) fn physical_rect(bounds: Bounds<Pixels>) -> Rect {
         top: physical(bounds.origin.y),
         right: physical(bounds.origin.x + bounds.size.width),
         bottom: physical(bounds.origin.y + bounds.size.height),
-    }
-}
-
-/// How a window that covers a whole output is made: a layer surface over everything, panels
-/// included, that takes the keyboard from every other app for as long as it is up if `keyboard`.
-/// Without a layer shell, a plain popup.
-pub fn veil_kind(keyboard: bool) -> WindowKind {
-    if x11::on() {
-        return WindowKind::PopUp;
-    }
-    if keyboard {
-        super::escape::step_aside();
-    }
-    WindowKind::LayerShell(LayerShellOptions {
-        namespace: "breve-veil".into(),
-        layer: Layer::Overlay,
-        anchor: Anchor::TOP | Anchor::BOTTOM | Anchor::LEFT | Anchor::RIGHT,
-        // -1: reach the edges whatever other surfaces have claimed.
-        exclusive_zone: Some(px(-1.0)),
-        keyboard_interactivity: if keyboard {
-            KeyboardInteractivity::Exclusive
-        } else {
-            KeyboardInteractivity::None
-        },
-        ..Default::default()
-    })
-}
-
-/// A panel in the middle of the screen (the window switcher), which never takes the keyboard. With
-/// no anchor the compositor centres it, and keeps it centred as it grows.
-pub fn panel_kind(at: Point<Pixels>) -> WindowKind {
-    if x11::on() {
-        return window_kind(false, at, false);
-    }
-    WindowKind::LayerShell(LayerShellOptions {
-        namespace: "breve".into(),
-        layer: Layer::Overlay,
-        anchor: Anchor::empty(),
-        // -1: centred on the whole output, whatever bars it has, which is where its lens reads.
-        exclusive_zone: Some(px(-1.0)),
-        keyboard_interactivity: KeyboardInteractivity::None,
-        ..Default::default()
-    })
-}
-
-/// Give a veil its place and the keyboard on X11, where no window manager does; on Wayland the
-/// compositor sizes it to its output.
-pub fn place_veil(hwnd: HWND, area: Rect, focus: bool) {
-    if !x11::on() {
-        return;
-    }
-    move_window(
-        hwnd,
-        area.left,
-        area.top,
-        area.right - area.left,
-        area.bottom - area.top,
-        true,
-    );
-    if focus {
-        apply_focus_styles(hwnd);
     }
 }
 

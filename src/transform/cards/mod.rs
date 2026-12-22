@@ -14,7 +14,7 @@ use crate::os::HWND;
 use gpui::{
     Animation, AnimationExt, AnyElement, AnyWindowHandle, AsyncApp, Bounds, ClickEvent, Context,
     FontWeight, ObjectFit, Render, RenderImage, Stateful, TitlebarOptions, Window,
-    WindowBackgroundAppearance, WindowBounds, WindowHandle, WindowKind, WindowOptions, div, img,
+    WindowBackgroundAppearance, WindowBounds, WindowHandle, WindowOptions, div, img,
     linear_color_stop, linear_gradient, point, prelude::*, px, rgb, rgba, size,
 };
 
@@ -104,7 +104,7 @@ pub async fn open(
         }),
         focus: false,
         show: true,
-        kind: WindowKind::PopUp,
+        kind: os::window_kind(false, point(logical(x), logical(y)), false),
         is_movable: true,
         is_resizable: false,
         is_minimizable: false,

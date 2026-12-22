@@ -10,6 +10,11 @@ pub fn veil_kind(_keyboard: bool) -> gpui::WindowKind {
     gpui::WindowKind::PopUp
 }
 
+/// A window that takes the keyboard (Quick convert's ring, the Transform panel) is a popup.
+pub fn free_kind(_at: gpui::Point<gpui::Pixels>) -> gpui::WindowKind {
+    gpui::WindowKind::PopUp
+}
+
 /// A panel in the middle of the screen (the window switcher) is a popup, placed where it opens.
 pub fn panel_kind(_at: gpui::Point<gpui::Pixels>) -> gpui::WindowKind {
     gpui::WindowKind::PopUp
