@@ -167,13 +167,6 @@ try {
     if ($form) { [void][ShortcutsCheck]::UnregisterHotKey($form.Handle, 1); $form.Dispose() }
     Stop-Breve $app
     if ($failures) { Write-Host "breve said:"; Get-Content $log | Where-Object { $_ -ne 'breve: render' } | Select-Object -Last 60 | Write-Host }
-    foreach ($shot in 'found', 'card', 'another-app-has-it', 'row', 'alias', 'actions') {
-        if (-not (Test-Path "$Out\$shot.png")) { continue }
-        $image = [System.Drawing.Image]::FromFile("$Out\$shot.png")
-        $small = New-Object System.Drawing.Bitmap $image, 800, ([int](800 * $image.Height / $image.Width))
-        $stream = New-Object IO.MemoryStream; $small.Save($stream, [System.Drawing.Imaging.ImageFormat]::Jpeg)
-        Write-Host "SHOT $shot $([Convert]::ToBase64String($stream.ToArray()))"
-    }
     Remove-Item $entry -ErrorAction SilentlyContinue
     Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
 }
