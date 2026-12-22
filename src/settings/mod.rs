@@ -25,7 +25,7 @@ pub enum Setting {
     /// The cursor resting on the top edge opens the notch, not just the peek (`reveal`).
     OpenOnHover,
     Autostart,
-    /// "Send to > Breve" in Explorer's right-click menu.
+    /// "Send to > Breve" in Explorer's right-click menu, "Send to Breve" in a Linux file manager's.
     SendTo,
     /// Keep what is copied (`clipboard`).
     Clipboard,
@@ -76,7 +76,8 @@ impl Setting {
             Setting::OpenOnHover => "Open on hover",
             Setting::Autostart if cfg!(windows) => "Start with Windows",
             Setting::Autostart => "Start at login",
-            Setting::SendTo => "Show in Send to",
+            Setting::SendTo if cfg!(windows) => "Show in Send to",
+            Setting::SendTo => "Send to Breve",
             Setting::Clipboard => "Clipboard history",
             Setting::VolumeHud => "Volume HUD",
             Setting::LockHud => "Caps Lock HUD",
@@ -95,6 +96,7 @@ impl Setting {
             | Setting::Frosted
             | Setting::OpenOnHover
             | Setting::Autostart
+            | Setting::SendTo
             | Setting::Clipboard
             | Setting::VolumeHud
             | Setting::Glance
@@ -102,7 +104,7 @@ impl Setting {
             | Setting::Updates
             | Setting::QuickConvert => true,
             Setting::LockScreen => cfg!(target_os = "linux"),
-            Setting::LiveGlass | Setting::SendTo | Setting::LockHud => cfg!(windows),
+            Setting::LiveGlass | Setting::LockHud => cfg!(windows),
         }
     }
 

@@ -16,8 +16,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   under it, and closes when Sway's focus follows the mouse to another window; on Sway a click elsewhere closes neither
   a palette nor Quick convert's ring, only Escape does.
   The settings page offers only what works there (`Setting::is_available`); each port turns its own setting back
-  on. Not there yet: the share sheet and Send to. Quick convert's shortcut can't read a file manager's selection, so it takes
-  the copied files, which GNOME hides too; its ring opens at the top of the screen when the pointer is on another
+  on. Not there yet: the share sheet. Quick convert's shortcut can't read a file manager's selection, so it takes the
+  copied files, which GNOME hides too; its ring opens at the top of the screen when the pointer is on another
   display than the one the compositor opens windows on, and on GNOME where XWayland last saw the pointer. Its menu
   entries were tested in Dolphin, GNOME Files, Nemo, Thunar and PCManFM-Qt on a headless Sway, its shortcut only as
   `breve --do quick-convert`.

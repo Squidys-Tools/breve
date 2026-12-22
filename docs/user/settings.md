@@ -36,7 +36,9 @@ section) and links to the source and this help. *Quit Breve* is under General.
   follows it the next time you start it.
 - **Show in Send to** adds Breve to Explorer's *Send to* menu (a `Breve.lnk` in
   `%APPDATA%\Microsoft\Windows\SendTo`). Sending files to Breve parks them on the [ledge](ledge.md) and opens
-  the notch, whether Breve is running or not. Off until you turn it on.
+  the notch, whether Breve is running or not. On Linux the switch is *Send to Breve*, and puts that entry in the
+  right-click menu of Dolphin, Nemo and PCManFM, under *Send To* in Thunar, and under *Scripts* in GNOME Files and
+  Caja. Off until you turn it on.
 - **Clipboard history** and how long it is kept; see [Clipboard history](clipboard-history.md).
 - **Quick convert** opens a ring of conversions for the files selected in Explorer when you press its shortcut,
   Alt+F unless you change it beside the switch; see [Quick convert](quick-convert.md). On Linux it is in the file
