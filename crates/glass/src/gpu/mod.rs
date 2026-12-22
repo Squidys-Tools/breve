@@ -70,6 +70,8 @@ impl Gpu {
         .map_err(|why| failed("no Vulkan adapter", why))?;
         let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             label: Some("breve glass"),
+            // The default reserves video memory in blocks of 128 MB; a lens needs a few.
+            memory_hints: wgpu::MemoryHints::MemoryUsage,
             ..Default::default()
         }))
         .map_err(|why| failed("Vulkan device", why))?;
