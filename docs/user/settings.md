@@ -28,7 +28,8 @@ pick there lasts until Breve restarts. *Quit Breve* is under General.
   `HKCU\Software\breve\Glass`.
 - **Live glass** keeps what the open notch bends up to date as the screen behind it changes. Without it the glass
   shows what was there when the notch opened. It uses a little graphics power while the notch is open. The floating
-  player's glass always follows the screen. Saved in `HKCU\Software\breve\Lens`.
+  player's glass always follows the screen. On Linux the desktop has to blur behind windows for this (Hyprland,
+  niri, KDE, COSMIC); its blur then stands in for the bend. Saved in `HKCU\Software\breve\Lens`.
 - **Open on hover** opens the notch when the cursor rests on the top edge. Off, the edge brings down only the
   small peek, and a click on it opens the notch. On until you turn it off. Saved in `HKCU\Software\breve\Reveal`.
 - **Start with Windows** starts Breve when you sign in. It is off until you turn it on, needs no admin rights,
@@ -59,8 +60,10 @@ the settings page's About, then *Restart to update*. The tray icon's menu has *R
 its own `breve.exe` and starts again; *Start with Windows* keeps working. An update you don't restart into is
 installed the next time Breve starts.
 
-On Linux it is the same, with the download in `~/.local/share/breve/update`; the folder Breve is in has to be
-yours to write to.
+On Linux the AppImage does the same, with the download in `~/.local/share/breve/update-appimage`; the folder it is
+in has to be yours to write to. A Breve installed from a package can't replace itself: the notch says *Update
+available*, and *Download update* opens the nightly's page. Install the new package over the old one, then quit
+Breve and start it again.
 
 Only nightlies update. A build from source or from CI never does.
 

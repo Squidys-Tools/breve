@@ -5,11 +5,13 @@
 //! A crate of its own, with no GPUI and no window code, so it builds and tests without either and
 //! the platform layer plugs it in: [`capture`] reads the screen as the notch opens, [`Gpu`] draws
 //! the lens from that reading into an image ([`Gpu::render`]) or onto a window ([`Painter`]).
+//! [`windows`] reads other apps' windows the same way, for the switcher's cards.
 
 #![cfg(target_os = "linux")]
 
 pub mod capture;
 mod gpu;
+pub mod windows;
 
 pub use self::capture::{Backend, Image};
 pub use self::gpu::{Gpu, Outline, Painter, Placed, Source};

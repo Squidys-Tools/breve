@@ -29,6 +29,6 @@ bindsym Alt+Shift+Tab exec breve --do switcher back
 ```
 
 On Hyprland, `bind = ALT, Tab, exec, breve --do switcher`. Any key held with another works, such as Super+Tab. From
-there it is the same: Tab steps, the arrows move, letting go switches. Each window shows its app's icon rather than
-a live picture. GNOME and KDE don't let an app see other windows, so the kit does nothing there; nor does it in an X11
-session.
+there it is the same: Tab steps, the arrows move, letting go switches. The pictures are live on Sway 1.12 or newer,
+labwc, Hyprland and COSMIC; niri and older versions show each window's app icon instead. GNOME and KDE don't let an app
+see other windows, so the kit does nothing there; nor does it in an X11 session.

@@ -20,7 +20,7 @@ use windows::Win32::Graphics::Dxgi::Common::{
 };
 use windows::Win32::Graphics::Dxgi::{
     DXGI_PRESENT, DXGI_SWAP_CHAIN_DESC1, DXGI_SWAP_CHAIN_FLAG, DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL,
-    DXGI_USAGE_RENDER_TARGET_OUTPUT, IDXGIDevice, IDXGIFactory2, IDXGISwapChain1,
+    DXGI_USAGE_RENDER_TARGET_OUTPUT, IDXGIDevice, IDXGIDevice3, IDXGIFactory2, IDXGISwapChain1,
 };
 use windows::Win32::System::WinRT::Direct3D11::CreateDirect3D11DeviceFromDXGIDevice;
 use windows::core::{Interface, PCSTR, s};
@@ -28,7 +28,7 @@ use windows::core::{Interface, PCSTR, s};
 use super::Placed;
 use super::capture::failed;
 use crate::backdrop::Outline;
-use crate::log::log;
+use crate::log::{LogErr, log};
 use model::float::Rect;
 
 const SHADER: &str = include_str!("lens.hlsl");
@@ -240,6 +240,15 @@ impl Gpu {
     /// `source`'s top level has changed: blur it down its mips.
     pub fn filled(&self, source: &Source) {
         unsafe { self.context.GenerateMips(&source.view) };
+    }
+
+    /// A lens has gone: let go of what the last draw bound, which would keep its reading alive,
+    /// and have the driver free the memory it keeps for the next draw. Each draw binds all it uses.
+    pub fn rest(&self) {
+        unsafe { self.context.ClearState() };
+        if let Some(dxgi) = self.device.cast::<IDXGIDevice3>().log_err() {
+            unsafe { dxgi.Trim() };
+        }
     }
 }
 

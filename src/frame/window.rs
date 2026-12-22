@@ -13,6 +13,7 @@ use super::{ACRYLIC_TINT, Frame, Glass};
 use crate::backdrop::Backdrop;
 use crate::os::DropEvent;
 use crate::{config, log, look, os};
+use model::float::Rect;
 
 /// How an [`open_window`] sits and is glazed.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -108,7 +109,14 @@ pub(crate) fn open_window<V: 'static + Render>(
                 os::apply_overlay_styles(hwnd);
             }
             if let Some(kind) = glass.backdrop() {
-                match Backdrop::new(hwnd, kind, cx) {
+                let to_px = |v: f32| (v * scale).round() as i32;
+                let place = Rect {
+                    left: origin.0,
+                    top: origin.1,
+                    right: origin.0 + to_px(size_px.0),
+                    bottom: origin.1 + to_px(size_px.1),
+                };
+                match Backdrop::new(hwnd, kind, Some((place, scale)), cx) {
                     Ok(made) => backdrop = Some(made),
                     Err(err) => {
                         log(&format!("{title} glass unavailable ({err}); acrylic"));
@@ -201,7 +209,7 @@ pub(crate) fn open_glass<V: 'static + Render>(
             if let Some(hwnd) = hwnd {
                 os::apply_overlay_styles(hwnd);
                 if let Some(kind) = glass.backdrop() {
-                    match Backdrop::new(hwnd, kind, cx) {
+                    match Backdrop::new(hwnd, kind, None, cx) {
                         Ok(b) => backdrop = Some(b),
                         Err(e) => {
                             log(&format!("compositor glass unavailable ({e}); acrylic"));

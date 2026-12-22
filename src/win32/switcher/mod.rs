@@ -10,5 +10,5 @@ mod thumbs;
 
 pub use keys::{asked, closed, heard, listen};
 pub use list::{Window, activate, close, windows};
-pub use snaps::{Snap, refresh, snap};
+pub use snaps::{Snap, follow, snap};
 pub use thumbs::Thumbs;

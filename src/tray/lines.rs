@@ -1,6 +1,6 @@
 //! What the tray icon's menu lists, top to bottom, and how tall each line is.
 
-use crate::update;
+use crate::update::{self, Way};
 use model::update::Nightly;
 
 /// The menu's width, in logical pixels.
@@ -44,7 +44,10 @@ impl Item {
             Item::Settings => "Se&ttings…",
             Item::Kit(_) => "",
             Item::CheckUpdates => "Check for &updates",
-            Item::Update(_) => "&Restart to update",
+            Item::Update(_) => match update::way() {
+                Way::Swap(_) => "&Restart to update",
+                Way::Package => "&Download update",
+            },
             Item::Quit => "&Quit Breve",
         }
     }

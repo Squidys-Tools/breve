@@ -179,6 +179,8 @@ pub struct Frame {
     hangs: Vec<(i32, Hang)>,
     /// The lens glass is behind the open notch or the floating window.
     lensed: bool,
+    /// Nothing blurs what is behind the window, so it is filled darker.
+    bare: bool,
     /// The glass's outline when it was last shaped, physical pixels: a move by Windows moves
     /// the glass's view of what is behind without reshaping it.
     glass_outline: Option<Outline>,
@@ -209,6 +211,7 @@ impl Frame {
             floor: GLASS_FLOOR,
             hangs: Vec::new(),
             lensed: false,
+            bare: false,
             glass_outline: None,
             radius: FLOAT_RADIUS,
             even: false,
@@ -397,6 +400,7 @@ impl Frame {
         // No blur shows as a glass of no height.
         let blur = !hidden && self.look().backdrop().is_some();
         self.lensed = blur && open && self.backdrop.as_ref().is_some_and(Backdrop::has_lens);
+        self.bare = blur && (self.backdrop.as_ref()).is_some_and(|backdrop| backdrop.is_bare(open));
         let tall = |h: f32| if blur { h } else { 0.0 };
         // The notch's rounded top corners sit above the window, which squares them off.
         let glass = if floating {

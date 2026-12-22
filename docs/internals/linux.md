@@ -58,9 +58,8 @@ Win32, and the decisions that follow from it.
   row as its input region, the width of the peek, so the pointer resting at the top of the screen enters
   it. Its paint reports that as the hook's `Edge` event (`note_edge`), and a file dragged there counts as
   pressed, so the notch opens to take it. A Win32 region hides the same row on Windows.
-- **The lens is the only glass.** No compositor blurs behind a client here, so `Backdrop::new` succeeds for
-  the island alone, whose open notch gets the lens on a subsurface ([Glass](glass.md)); every other window
-  keeps the tint, as on Windows 10.
+- **Two glasses, by what the compositor offers.** Its own blur (`ext-background-effect`) is the live one, and the lens
+  bends one reading of the screen; a window that can have neither is filled darker ([Glass](glass.md)).
 - **Keys come from the desktop.** Wayland gives no app a global hotkey. The clipboard palette's Ctrl+Alt+V is
   asked of the GlobalShortcuts portal, where the desktop picks the keys and may ask the user first. Sway has
   no such portal; there a binding of its own runs `breve --do clipboard`, which the inbox, a Unix socket per
@@ -88,6 +87,9 @@ Win32, and the decisions that follow from it.
   second frame is made exclusive (`take_keyboard`). Not from the start: a compositor may keep an exclusive surface
   focused whatever is clicked, and a palette closes by losing the focus. A menu is a grabbing popup, and wlroots
   leaves its keys with whatever had the focus before the grab, so the island takes them for it (`vendor/README.md`).
+- **`exe::path`, never `current_exe`.** An AppImage runs from a mount with a new name each time, and a package or
+  an update replaces the file under a running breve. The start-at-login entry, the inbox's address and a restart
+  all need the file the user starts, so they ask `src/exe.rs`.
 - **Notifications are overheard, not read.** No notification server keeps a list another client can read, so
   `src/linux/notifications.rs` makes a session-bus connection of its own a monitor (`BecomeMonitor`) of
   `Notify` calls, the server's replies (which carry the id) and `NotificationClosed`, and keeps the list itself.
