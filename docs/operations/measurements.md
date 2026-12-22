@@ -29,5 +29,11 @@ where the open notch's live lens measured 5.5% of a core, 1.9% of the GPU and 10
 (within the noise) and 0.6% of the GPU, with DWM unchanged; with the pointer over it about 6% and 2.8%. It adds
 about 7 MB to the lens device's 24 MB.
 
+Memory grows with use, since each window has texture atlases of its own. On CI's Windows runner, which draws in
+software and so counts graphics memory as private, a release build measured (medians of three runs, which vary by
+2 or 3 MB): 14 MB at launch, 28 MB with the notch opened and folded, 54 MB with the launcher open and 42 MB once it
+had opened and closed four times. With 1024-pixel atlases and a lens that kept its reading, those were 14, 32, 65
+and 50 MB.
+
 While music plays and its level bars are on screen, the meter reads add about 2.5–3% of a core; see
 [Now Playing](../internals/now-playing.md).
