@@ -62,7 +62,7 @@ pub use window::{
     move_window_under, note_edge, note_hover, panel_kind, place_veil, restore_foreground,
     round_corners, set_acrylic, set_visible, veil_kind, window_kind, window_rect,
 };
-pub(crate) use window::{is_island, primary_monitor, wayland_display};
+pub(crate) use window::{later, primary_monitor, wayland_display};
 
 use std::ffi::c_void;
 

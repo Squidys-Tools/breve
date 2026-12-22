@@ -7,6 +7,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
+use super::pictures;
 use crate::log::{LogErr, log};
 use crate::os::hold::{self, Owner};
 use crate::os::toplevels;
@@ -40,6 +41,7 @@ pub fn listen(on: bool) {
     ON.store(on, Ordering::Relaxed);
     if !on {
         closed();
+        pictures::forget();
     }
 }
 
@@ -61,6 +63,7 @@ pub fn asked(back: bool) {
 /// The switcher closed: let go of the keyboard.
 pub fn closed() {
     keys().closed();
+    pictures::stop();
     hold::give_back(Owner::Switcher);
 }
 

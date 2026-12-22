@@ -1,12 +1,12 @@
 //! The window switcher's Linux side: the windows are the compositor's list (`toplevels`), and its
 //! keys come from a surface of breve's own that holds the keyboard while it is up ([`keys`]). The
-//! compositor's own key binding opens it, by running `breve --do switcher`. No window has a live
-//! picture, so each card shows its app's icon.
+//! compositor's own key binding opens it, by running `breve --do switcher`. Each card's picture is a
+//! copy the compositor makes ([`pictures`]), where it does, else its app's icon.
 
 mod keys;
+mod pictures;
 
 use std::path::PathBuf;
-use std::sync::Arc;
 
 use super::toplevels;
 use crate::os::HWND;
@@ -14,6 +14,7 @@ use model::float::Rect;
 
 pub use keys::{asked, closed, heard, listen};
 pub(super) use keys::{key, lost, modifiers};
+pub use pictures::{Snap, follow, snap};
 pub use toplevels::close;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -43,18 +44,7 @@ pub fn activate(id: usize) {
     toplevels::activate(id);
 }
 
-pub struct Snap {
-    pub width: u32,
-    pub height: u32,
-    pub bgra: Vec<u8>,
-}
-
-pub fn snap(_id: usize) -> Option<Arc<Snap>> {
-    None
-}
-
-pub fn refresh(_ids: Vec<usize>) {}
-
+/// Nothing on Linux draws a window's picture into another's surface.
 pub struct Thumbs;
 
 impl Thumbs {

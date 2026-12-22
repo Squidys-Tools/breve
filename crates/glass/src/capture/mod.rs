@@ -9,6 +9,8 @@ mod x11;
 
 use model::float::Rect;
 
+pub(crate) use wayland::Buffer;
+
 use crate::Error;
 
 /// Pixels: top-down, tightly packed, 4 a pixel in B, G, R, A order. A reading of the screen has A

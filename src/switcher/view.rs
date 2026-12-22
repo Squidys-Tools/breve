@@ -5,16 +5,15 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::time::Instant;
 
 use gpui::{
     AnyElement, Context, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, Render,
-    RenderImage, ScrollEvent, Window, canvas, div, point, prelude::*, px, rgba,
+    ScrollEvent, Window, canvas, div, point, prelude::*, px, rgba,
 };
 
-use super::Program;
 use super::shape::{Outline, Shape, THUMB_RADIUS};
+use super::{Pictures, Program};
 use crate::config;
 use crate::frame::Frame;
 use crate::log::LogErr;
@@ -45,8 +44,8 @@ pub(crate) struct View {
     /// Where each thumbnail was last put and how opaque, so DWM is told only of changes.
     placed: HashMap<usize, (Rect, u8)>,
     programs: HashMap<PathBuf, Program>,
-    /// Pictures kept of the minimized windows, and their sizes.
-    snaps: HashMap<usize, (Arc<RenderImage>, (i32, i32))>,
+    /// Pictures of the windows DWM draws none of: the minimized ones, and on Linux all.
+    snaps: Pictures,
     /// Where the pointer was first seen: it chooses a card only once it moves, so a panel
     /// opening under a still pointer keeps the window Alt+Tab chose.
     pointer: Option<Point<Pixels>>,
@@ -76,7 +75,7 @@ impl View {
             HashMap<PathBuf, Program>,
             async_channel::Receiver<(PathBuf, Program)>,
         ),
-        snaps: HashMap<usize, (Arc<RenderImage>, (i32, i32))>,
+        (snaps, pictured): (Pictures, async_channel::Receiver<usize>),
         cx: &mut Context<Self>,
     ) -> Self {
         cx.spawn(async move |view, cx| {
@@ -87,6 +86,14 @@ impl View {
                     cx.notify();
                 });
                 if alive.is_err() {
+                    return;
+                }
+            }
+        })
+        .detach();
+        cx.spawn(async move |view, cx| {
+            while let Ok(id) = pictured.recv().await {
+                if view.update(cx, |view, cx| view.pictured(id, cx)).is_err() {
                     return;
                 }
             }
@@ -111,6 +118,20 @@ impl View {
             closing: false,
             removing: false,
         }
+    }
+
+    /// Window `id` has a new picture.
+    fn pictured(&mut self, id: usize, cx: &mut Context<Self>) {
+        if !self.windows.iter().any(|shown| shown.id == id) {
+            return;
+        }
+        let picture = os_switcher::snap(id).and_then(|snap| super::picture(&snap));
+        if let Some(picture) = picture
+            && let Some((old, _)) = self.snaps.insert(id, picture)
+        {
+            cx.drop_image(old, None);
+        }
+        cx.notify();
     }
 
     pub(super) fn heard(&mut self, heard: Heard, cx: &mut Context<Self>) {

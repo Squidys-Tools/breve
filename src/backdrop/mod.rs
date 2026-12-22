@@ -11,6 +11,7 @@ mod lens;
 pub(crate) use lens::snapshot;
 mod live;
 
+use model::float::Rect;
 use windows::Win32::Foundation::HWND;
 
 use self::host::{Host, HostShape};
@@ -43,8 +44,14 @@ pub struct Backdrop {
 
 impl Backdrop {
     /// Put the glass behind `hwnd`'s content. Fails where neither kind can start (before
-    /// Windows 11), where the caller falls back to window-wide acrylic.
-    pub fn new(hwnd: HWND, kind: Kind, cx: &mut gpui::App) -> windows::core::Result<Self> {
+    /// Windows 11), where the caller falls back to window-wide acrylic. The compositor needn't be
+    /// told where a window stays put (`_still`).
+    pub fn new(
+        hwnd: HWND,
+        kind: Kind,
+        _still: Option<(Rect, f32)>,
+        cx: &mut gpui::App,
+    ) -> windows::core::Result<Self> {
         let compositor = match kind {
             Kind::Live => match Live::new(hwnd, cx) {
                 Ok(live) => Compositor::Live(live),
@@ -98,6 +105,11 @@ impl Backdrop {
 
     pub fn has_lens(&self) -> bool {
         self.lens.is_some()
+    }
+
+    /// The compositor glass is behind every window that has a [`Backdrop`].
+    pub fn is_bare(&self, _open: bool) -> bool {
+        false
     }
 
     /// The *Live glass* setting.

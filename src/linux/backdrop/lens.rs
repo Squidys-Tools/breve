@@ -1,17 +1,17 @@
-//! The open notch's lens on Linux: the screen behind it read once as it opens
-//! (`glass::capture`), then bent and blurred by `glass`'s shader onto a subsurface under the
-//! island on each frame of its spring that moves it. It doesn't follow the screen after that.
+//! The lens on Linux: the screen behind a window read once (`glass::capture`), then bent and
+//! blurred by `glass`'s shader onto a subsurface under the window, on each frame of its spring
+//! that moves it. It doesn't follow the screen after that.
 
-use std::cell::{OnceCell, RefCell};
-use std::io;
+use std::cell::OnceCell;
 use std::rc::Rc;
 
 use glass::capture::{self, Backend};
 use glass::{Gpu, Painter, Placed, Source};
 use model::float::Rect;
-use model::lens::source;
+use model::lens::{behind, source};
 
 use super::Outline;
+use super::link::Link;
 use super::subsurface::Subsurface;
 use crate::log::log;
 use crate::look;
@@ -22,106 +22,105 @@ thread_local! {
     static GPU: OnceCell<Option<Gpu>> = const { OnceCell::new() };
 }
 
-/// Empty once [`Lens::close`]d.
-#[derive(Clone)]
-pub(super) struct Lens(Rc<RefCell<Option<State>>>);
-
-struct State {
+pub(super) struct Lens {
     gpu: Gpu,
     /// Before the subsurface, which it draws on: dropped first.
     painter: Painter,
     subsurface: Subsurface,
     backend: Backend,
-    /// The screen as it was when the notch last opened, while it is open, and where that is on
-    /// the screen in physical pixels.
+    /// The screen as last read, while the lens is up, and where that is on the screen in physical
+    /// pixels.
     source: Option<(Source, Rect)>,
     /// What was last drawn from that reading: a frame that changes nothing draws nothing.
     drawn: Option<Placed>,
 }
 
 impl Lens {
-    pub(super) fn new(island: HWND) -> io::Result<Self> {
-        let unsupported = |why: String| io::Error::new(io::ErrorKind::Unsupported, why);
-        let backend = capture::detect().map_err(|why| unsupported(why.to_string()))?;
+    pub fn new(link: Rc<Link>, hwnd: HWND) -> Result<Self, String> {
+        let backend = capture::detect().map_err(|why| why.to_string())?;
         let gpu = GPU.with(|gpu| {
             gpu.get_or_init(|| Gpu::new().inspect_err(|why| log(&format!("{why}"))).ok())
                 .clone()
         });
-        let gpu = gpu.ok_or_else(|| unsupported("no Vulkan".into()))?;
-        let (display, parent) = (os::wayland_display(), std::ptr::NonNull::new(island.0));
-        let subsurface = display
-            .zip(parent)
-            .and_then(|(display, parent)| Subsurface::new(display, parent))
-            .ok_or_else(|| unsupported("no subsurface under the island".into()))?;
-        let target = subsurface
-            .target()
-            .ok_or_else(|| unsupported("no subsurface handle".into()))?;
-        let painter = Painter::new(&gpu, target).map_err(|why| unsupported(why.to_string()))?;
-        Ok(Self(Rc::new(RefCell::new(Some(State {
+        let gpu = gpu.ok_or("no Vulkan")?;
+        let subsurface = Subsurface::new(link, hwnd).ok_or("no subsurface under the window")?;
+        let target = subsurface.target().ok_or("no subsurface handle")?;
+        let painter = Painter::new(&gpu, target).map_err(|why| why.to_string())?;
+        Ok(Self {
             gpu,
             painter,
             subsurface,
             backend,
             source: None,
             drawn: None,
-        })))))
+        })
     }
 
-    /// Draw for a window of `size` on a monitor of `scale`, shaped to `outline`. False where it
-    /// can't, where the notch keeps its tint.
-    pub(super) fn show(&self, size: (i32, i32), scale: f32, outline: Outline) -> bool {
-        let Ok(mut state) = self.0.try_borrow_mut() else {
-            return false;
+    /// Read the screen where a window is about to open at `place`, before it covers it.
+    pub fn read_ahead(&mut self, place: Rect, scale: f32) -> Result<(), String> {
+        let middle = ((place.left + place.right) / 2, place.top);
+        let (monitor, _) = os::monitor_at(middle).ok_or("no output")?;
+        self.read(behind(place, scale, monitor))
+    }
+
+    /// Read the screen where a window hanging from the top edge is about to open, unless it has
+    /// been: before it grows over it, with only the peek's black there.
+    pub fn read_behind(&mut self, scale: f32, outline: Outline) {
+        if self.source.is_some() || !hangs(outline) {
+            return;
+        }
+        let read =
+            (os::monitor_at((0, 0)).ok_or_else(|| "no output".into())).and_then(|(monitor, _)| {
+                let center = (monitor.left + monitor.right) / 2;
+                self.read(source(center, monitor.top, scale, monitor))
+            });
+        if let Err(why) = read {
+            log(&format!("no lens glass ({why})"));
+        }
+    }
+
+    fn read(&mut self, rect: Rect) -> Result<(), String> {
+        let image = capture::read(self.backend, rect).map_err(|why| why.to_string())?;
+        let read = self.gpu.source(&image).map_err(|why| why.to_string())?;
+        self.source = Some((read, rect));
+        Ok(())
+    }
+
+    /// Draw for a window of `size` at `origin` on a monitor of `scale`, shaped to `outline`. False
+    /// where it can't.
+    pub fn show(
+        &mut self,
+        origin: (i32, i32),
+        size: (i32, i32),
+        scale: f32,
+        outline: Outline,
+    ) -> bool {
+        let drawn = self.draw(origin, size, scale, outline);
+        if let Err(why) = &drawn {
+            log(&format!("lens glass failed ({why})"));
+            self.hide();
+            self.source = None;
+        }
+        drawn.is_ok()
+    }
+
+    fn draw(
+        &mut self,
+        origin: (i32, i32),
+        size: (i32, i32),
+        scale: f32,
+        outline: Outline,
+    ) -> Result<(), String> {
+        let origin = if hangs(outline) {
+            // Hanging from the top edge, where the compositor centres it itself.
+            let (monitor, _) = os::monitor_at((0, 0)).ok_or("no output")?;
+            ((monitor.left + monitor.right) / 2 - size.0 / 2, monitor.top)
+        } else {
+            origin
         };
-        let Some(state) = state.as_mut() else {
-            return false;
-        };
-        match state.show(size, scale, outline) {
-            Ok(()) => true,
-            Err(why) => {
-                log(&format!("lens glass failed ({why}); tint"));
-                state.hide();
-                false
-            }
-        }
-    }
-
-    pub(super) fn hide(&self) {
-        if let Ok(mut state) = self.0.try_borrow_mut()
-            && let Some(state) = state.as_mut()
-        {
-            state.hide();
-        }
-    }
-
-    /// Let go of the subsurface and its swapchain. They use GPUI's Wayland connection, which
-    /// closes as the app quits, before the island and its lens are dropped.
-    pub(super) fn close(&self) {
-        self.0.borrow_mut().take();
-    }
-}
-
-impl State {
-    fn show(&mut self, size: (i32, i32), scale: f32, outline: Outline) -> Result<(), String> {
-        // A buffer scale is whole; a fractional one would need a viewport sized to the painter's
-        // buffer, which grows on its own.
-        if scale.fract() != 0.0 {
-            return Err(format!("fractional scale {scale}"));
-        }
-        // The island is centred on the first output's top edge (see `os::window_kind`).
-        let (monitor, _) = os::monitor_at((0, 0)).ok_or("no output")?;
-        let left = (monitor.left + monitor.right) / 2 - size.0 / 2;
-        if self.source.is_none() {
-            // Before the notch grows over it: what is behind, with only the peek's black over it.
-            let rect = source(left + size.0 / 2, monitor.top, scale, monitor);
-            let image = capture::read(self.backend, rect).map_err(|why| why.to_string())?;
-            let read = self.gpu.source(&image).map_err(|why| why.to_string())?;
-            self.source = Some((read, rect));
-        }
         let (read, reading) = self.source.as_ref().ok_or("no reading")?;
-        self.subsurface.set_scale(scale as i32);
         let placed = Placed {
-            origin: (left - reading.left, monitor.top - reading.top),
+            origin: (origin.0 - reading.left, origin.1 - reading.top),
             size: (size.0.max(1) as u32, size.1.max(1) as u32),
             scale,
             outline: glass::Outline {
@@ -136,16 +135,18 @@ impl State {
         if self.drawn == Some(placed) {
             return Ok(());
         }
-        self.painter
-            .draw(read, placed)
-            .map_err(|why| why.to_string())?;
-        self.drawn = Some(placed);
+        self.subsurface.show(placed.size, scale);
+        let drawn = (self.painter.draw(read, placed)).map_err(|why| why.to_string())?;
+        self.drawn = drawn.then_some(placed);
         Ok(())
     }
 
     /// Clear the subsurface and forget the reading, so the next opening reads the screen again.
-    fn hide(&mut self) {
-        self.drawn = None;
+    pub fn hide(&mut self) {
+        // Not drawn yet, a reading is for the opening to come.
+        if self.drawn.take().is_none() {
+            return;
+        }
         let Some((read, _)) = self.source.take() else {
             return;
         };
@@ -156,8 +157,14 @@ impl State {
             outline: glass::Outline::default(),
             blur: 0.0,
         };
+        self.subsurface.show(clear.size, clear.scale);
         if let Err(why) = self.painter.draw(&read, clear) {
             log(&format!("lens glass not cleared ({why})"));
         }
     }
+}
+
+/// Whether `outline` is a notch's, whose top corners are above its window.
+fn hangs(outline: Outline) -> bool {
+    outline.y < 0.0
 }

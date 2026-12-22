@@ -6,11 +6,13 @@
 mod keys;
 mod layout;
 mod motion;
+mod pair;
 mod recent;
 
 pub use keys::{Heard, Key, Keys, Verdict};
 pub use layout::{Sizes, fit};
 pub use motion::Motion;
+pub use pair::pair;
 pub use recent::Recent;
 
 use std::ops::Range;
