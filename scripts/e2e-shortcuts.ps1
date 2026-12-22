@@ -90,7 +90,7 @@ New-Item -ItemType Directory -Force (Split-Path $bindings) | Out-Null
 [IO.File]::WriteAllText($bindings, "{`"$SETTINGS`":{`"name`":`"Settings`",`"shortcut`":`"Ctrl+Alt+F8`"}}")
 
 # Windows PowerShell's compiler makes an exe; PowerShell 7's doesn't.
-$target = "$data\probe.exe"
+$target = "$Out\probe.exe"
 $code = "using System.Windows.Forms; static class $PROBE { static void Main() { Application.Run(new Form { Text = typeof($PROBE).Name, Width = 500, Height = 240 }); } }"
 powershell.exe -NoProfile -Command "Add-Type -OutputType WindowsApplication -OutputAssembly '$target' -ReferencedAssemblies System.Windows.Forms -TypeDefinition '$code'"
 if (-not (Test-Path $target)) { throw 'the probe app did not build' }
@@ -98,6 +98,23 @@ $entry = Join-Path ([Environment]::GetFolderPath('Programs')) "$PROBE.lnk"
 $link = (New-Object -ComObject WScript.Shell).CreateShortcut($entry)
 $link.TargetPath = $target; $link.Save()
 if (-not (Wait-Until { Get-StartApps $PROBE } 20000)) { Remove-Item $entry; throw 'the Start menu never listed the probe app' }
+
+# TEMP: how the shell lists a link to the temp folder, with and without the other LOCALAPPDATA.
+Copy-Item $target "$data\second.exe"
+$second = Join-Path ([Environment]::GetFolderPath('Programs')) 'Qzxsecond.lnk'
+$link = (New-Object -ComObject WScript.Shell).CreateShortcut($second)
+$link.TargetPath = "$data\second.exe"; $link.Save()
+[void](Wait-Until { Get-StartApps Qzxsecond } 20000)
+$listing = "$data\listing.ps1"
+[IO.File]::WriteAllText($listing, @'
+$items = @((New-Object -ComObject Shell.Application).NameSpace('shell:AppsFolder').Items())
+"DIAG LOCALAPPDATA=$env:LOCALAPPDATA count=$($items.Count)"
+foreach ($item in $items) { "DIAG   $($item.Name) | $($item.Path) | $($item.ExtendedProperty('System.Link.TargetParsingPath'))" }
+'@)
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $listing | Write-Host
+$before = $env:LOCALAPPDATA; $env:LOCALAPPDATA = $data
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $listing | Write-Host
+$env:LOCALAPPDATA = $before
 
 $log = "$Out\breve.log"
 $form = $null; $realData = $env:LOCALAPPDATA
@@ -168,6 +185,8 @@ try {
     foreach ($window in [ShortcutsCheck]::Titled($PROBE)) { [void][ShortcutsCheck]::PostMessageW($window, $WM_CLOSE, 0, 0) }
     if ($form) { [void][ShortcutsCheck]::UnregisterHotKey($form.Handle, 1); $form.Dispose() }
     Stop-Breve $app
+    Write-Host "DIAG index: $([IO.File]::ReadAllText("$data\breve\launcher\index.json"))"
+    Remove-Item $second -ErrorAction SilentlyContinue
     if ($failures) { Write-Host "breve said:"; Get-Content $log | Where-Object { $_ -ne 'breve: render' } | Select-Object -Last 60 | Write-Host }
     foreach ($shot in 'found', 'card', 'another-app-has-it', 'row', 'alias', 'actions') {
         if (-not (Test-Path "$Out\$shot.png")) { continue }
