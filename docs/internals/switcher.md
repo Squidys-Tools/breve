@@ -43,7 +43,7 @@ Decisions behind the [window switcher](../user/switcher.md).
   named.
 - **On Linux a surface of its own holds the keyboard, not the panel.** Wayland gives keys only to the focused
   surface, and GPUI can't let go of a layer surface's keyboard while its window is up, so a panel that took it
-  would swallow what is typed as it folds away. An unseen one-pixel surface (`src/linux/switcher/keys.rs`) takes
+  would swallow what is typed as it folds away. An unseen one-pixel surface (`src/linux/hold.rs`) takes
   the keyboard exclusively instead, and is dropped before the switch: a compositor focuses no window while a
   surface holds the keyboard. The compositor sends the held modifiers as that surface gets the keyboard, so a tap
   let go before then still switches.

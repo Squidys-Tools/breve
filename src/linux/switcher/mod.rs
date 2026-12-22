@@ -13,6 +13,7 @@ use crate::os::HWND;
 use model::float::Rect;
 
 pub use keys::{asked, closed, heard, listen};
+pub(super) use keys::{key, lost, modifiers};
 pub use toplevels::close;
 
 #[derive(Clone, Debug, PartialEq, Eq)]

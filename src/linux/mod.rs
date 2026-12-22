@@ -18,6 +18,7 @@ pub mod escape;
 pub mod explorer;
 pub mod folder;
 pub mod grab;
+mod hold;
 mod hook;
 pub mod hotkey;
 pub mod http;
