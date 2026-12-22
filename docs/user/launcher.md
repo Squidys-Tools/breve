@@ -8,7 +8,7 @@ and a search drops from the top edge of the screen you are on. Type part of an a
 - **Ctrl+Enter** opens the app as administrator when Windows can elevate it.
 - **Ctrl+K** opens the row's actions, such as opening an app's file location or copying its path.
 
-Breve's commands include those of the kits you have on, such as *Magnify*, *Spotless* and *Camera*, and on Linux
+Breve's commands include those of the kits you have on, such as *Magnify*, *Copy Text from Screen*, *Spotless* and *Camera*, and on Linux
 *Lock Screen*. Apps you use most can be favorites; they are listed first before you type. Opening an app or command also teaches
 the launcher to put it higher the next time.
 
@@ -23,8 +23,8 @@ one:
   comes to the front instead of opening again; press again to go round its windows.
 
 Both show on the row, and *Remove Alias* and *Remove Shortcut* take them away. An alias or a shortcut belongs to one
-row at a time: set one that another row has and Breve names that row before moving it. *Emojis* and *Magnify* have a
-shortcut of their own already, so setting theirs changes that one.
+row at a time: set one that another row has and Breve names that row before moving it. *Emojis*, *Magnify* and
+*Copy Text from Screen* have a shortcut of their own already, so setting theirs changes that one.
 
 A kit's command keeps its shortcut while the kit is off, but doesn't answer to it.
 

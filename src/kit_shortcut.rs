@@ -13,11 +13,12 @@ use crate::os::{self, hotkey};
 use crate::quick_convert;
 use model::hotkey::Hotkey;
 
-pub(crate) const SLOTS: [Slot; 4] = [
+pub(crate) const SLOTS: [Slot; 5] = [
     Slot::QuickConvert,
     Slot::Launcher,
     Slot::Emoji,
     Slot::Magnify,
+    Slot::CopyText,
 ];
 
 pub(crate) struct KitShortcut {
@@ -113,6 +114,7 @@ pub(crate) fn of(slot: Slot) -> Option<&'static KitShortcut> {
         Slot::Launcher => Some(&crate::launcher::SHORTCUT),
         Slot::Emoji => Some(&crate::launcher::emoji::SHORTCUT),
         Slot::Magnify => Some(&crate::kits::magnify::SHORTCUT),
+        Slot::CopyText => Some(&crate::kits::copy_text::SHORTCUT),
     }
 }
 
@@ -131,5 +133,6 @@ pub(crate) fn has_it(slot: Slot) -> &'static str {
         Slot::Launcher => "The app launcher has this shortcut",
         Slot::Emoji => "The emoji picker has this shortcut",
         Slot::Magnify => "Magnify has this shortcut",
+        Slot::CopyText => "Copy text has this shortcut",
     }
 }

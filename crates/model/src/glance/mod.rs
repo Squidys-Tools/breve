@@ -2,7 +2,7 @@
 //! stays while it grows, or [`STALL`] after it stops (paused or failed); a finished one, or earbuds
 //! coming and going, or a Focus mode phase running out, passes after [`LINGER`]. Earbuds connecting
 //! first show as a card for [`CARD`], then shrink to the row. A zip or an extraction shows while it
-//! runs, and a failed one for [`FAILED`]. A kit's countdown (a Focus mode phase, a stay awake)
+//! runs, and a failed one for [`FAILED`]; text copied off the screen passes, or why there was none. A kit's countdown (a Focus mode phase, a stay awake)
 //! lasts while the kit says it runs ([`Glances::sync_countdowns`]).
 //! One that runs on (a download, a zip, a countdown) shows for [`GLIMPSE`], then tucks away. A
 //! countdown comes back for its last [`FINALE`]; one with no known end comes back for [`FINALE`]
@@ -49,6 +49,8 @@ pub enum Key {
     Timer,
     /// The latest notification: a new one takes the last one's place.
     Notification,
+    /// The last text copied off the screen.
+    Text,
     /// A kit's countdown, by the kit's id.
     Countdown(&'static str),
 }
@@ -98,6 +100,14 @@ pub enum Glance {
         app: String,
         title: String,
     },
+    /// Text was read off the screen or a picture and copied; `line` is its first.
+    TextCopied {
+        line: String,
+    },
+    /// There was no text to copy, or it couldn't be read.
+    NoText {
+        why: String,
+    },
     /// Running until `ends`, or until stopped.
     Countdown {
         what: Countdown,
@@ -123,14 +133,15 @@ impl Glance {
         match self {
             Glance::Downloading { .. } => STALL,
             Glance::Archiving { .. } => JOB,
-            Glance::ArchiveFailed { .. } => FAILED,
+            Glance::ArchiveFailed { .. } | Glance::NoText { .. } => FAILED,
             Glance::Notified { .. } => NOTICE,
             Glance::Countdown { .. } => HELD,
             Glance::Ended(_) => FINALE,
             Glance::Downloaded { .. }
             | Glance::Connected { .. }
             | Glance::Disconnected { .. }
-            | Glance::PhaseOver { .. } => LINGER,
+            | Glance::PhaseOver { .. }
+            | Glance::TextCopied { .. } => LINGER,
         }
     }
 
@@ -145,6 +156,8 @@ impl Glance {
             | Glance::Archiving { .. }
             | Glance::ArchiveFailed { .. }
             | Glance::Notified { .. }
+            | Glance::TextCopied { .. }
+            | Glance::NoText { .. }
             | Glance::Countdown { .. }
             | Glance::Ended(_) => false,
         }
@@ -154,7 +167,10 @@ impl Glance {
     /// A countdown changes only when it is started, resumed or moves to its next phase.
     fn is_news(&self) -> bool {
         match self {
-            Glance::Notified { .. } | Glance::Countdown { .. } => true,
+            Glance::Notified { .. }
+            | Glance::TextCopied { .. }
+            | Glance::NoText { .. }
+            | Glance::Countdown { .. } => true,
             Glance::Downloading { .. }
             | Glance::Downloaded { .. }
             | Glance::Connected { .. }
@@ -176,6 +192,8 @@ impl Glance {
             | Glance::PhaseOver { .. }
             | Glance::ArchiveFailed { .. }
             | Glance::Notified { .. }
+            | Glance::TextCopied { .. }
+            | Glance::NoText { .. }
             | Glance::Ended(_) => Runs::Passing,
         }
     }
@@ -333,6 +351,8 @@ impl Glances {
             | Glance::Archiving { .. }
             | Glance::ArchiveFailed { .. }
             | Glance::Notified { .. }
+            | Glance::TextCopied { .. }
+            | Glance::NoText { .. }
             | Glance::Ended(_) => false,
         }) {
             self.take(at, now);

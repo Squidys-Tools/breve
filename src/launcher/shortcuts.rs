@@ -1,6 +1,6 @@
 //! The global shortcuts of the launcher's entries: which are registered, which another app has, and
 //! what a press does. A command's runs it; an app's opens it, or brings its window forward if it
-//! has one. The emoji picker and Magnify have a shortcut of their own already (`KitShortcut`),
+//! has one. The emoji picker, Magnify and Copy text have a shortcut of their own already (`KitShortcut`),
 //! which is the one their rows show and change.
 
 use std::sync::{Mutex, MutexGuard, OnceLock};
@@ -11,6 +11,7 @@ use gpui::App;
 use super::palette::now;
 use super::{commands, emoji, index, palette, store};
 use crate::kit_shortcut::{self, KitShortcut};
+use crate::kits::{copy_text, magnify};
 use crate::log::{LogErr, log};
 use crate::os::{self, hotkey};
 use model::hotkey::Hotkey;
@@ -85,7 +86,8 @@ pub(crate) fn entry_with(hotkey: Hotkey) -> Option<String> {
 pub(super) fn own(id: &str) -> Option<&'static KitShortcut> {
     match id {
         emoji::ID => Some(&emoji::SHORTCUT),
-        "breve:magnify" => Some(&crate::kits::magnify::SHORTCUT),
+        "breve:magnify" => Some(&magnify::SHORTCUT),
+        "breve:copy-text" => Some(&copy_text::SHORTCUT),
         _ => None,
     }
 }

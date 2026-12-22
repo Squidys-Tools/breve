@@ -66,6 +66,14 @@ Keep this honest: remove a gap you close, add one you find and leave.
   Magnify is a frozen picture, not live, with no pass-through mode that keeps clicks for the app below; on Wayland
   it opens at the top centre of the primary display, and its picture and zoom are untested with scroll and pointer
   input there. Wayland capture is tested on wlroots only.
+- **Copy text.** On Windows the reading is tested on a CI runner; the held screen, the drag and the focus going back
+  are not yet tried on a desktop. On Linux it was used on headless Sway (two displays, one at 150%), labwc, X11,
+  GNOME Shell 46 with its own portal, and KWin 6.6 with a stand-in for the picture, which KWin takes only with a
+  graphics card. A picture's *Copy text* waits for Linux to
+  have the ledge's right-click menu. No PDFs, QR codes or picking the language, and text at an angle comes out poorly.
+  Windows' reader leaves out what stands alone: braces and numbers get a second try beside a word
+  (`screen_text/alone.rs`), but a lone letter, or a drag over one number and nothing else, is still missed.
+  Tesseract sometimes reads an underscore in code as a space. With *Glance* off, nothing says that it copied or why it couldn't.
 - **Jiggle.** Real jiggle thresholds are untuned (tested only with synthetic input). The ledge takes files only,
   by choice: a jiggled text or link drag still opens the stash (the hook can't tell what is being dragged), the
   drop target refuses the payload at once, the stash closes itself, and further jiggles of that drag are ignored

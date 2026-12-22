@@ -14,8 +14,8 @@ use zbus::{MatchRule, Message};
 
 use crate::log::{LogErr, log};
 
-const DESTINATION: &str = "org.freedesktop.portal.Desktop";
-const PATH: &str = "/org/freedesktop/portal/desktop";
+pub(super) const DESTINATION: &str = "org.freedesktop.portal.Desktop";
+pub(super) const PATH: &str = "/org/freedesktop/portal/desktop";
 const INTERFACE: &str = "org.freedesktop.portal.GlobalShortcuts";
 
 /// A shortcut to ask for: its id, what the desktop shows the user, and the keys it suggests in
@@ -188,7 +188,7 @@ fn bind_shortcuts(
 /// Make a portal request and wait for its answer: the call returns a request object, whose
 /// `Response` signal carries the result. Listening starts first, on the path the portal will
 /// use, so a quick answer is not missed.
-fn request(
+pub(super) fn request(
     connection: &Connection,
     token: &str,
     call: impl FnOnce(HashMap<&str, Value<'_>>) -> zbus::Result<Message>,

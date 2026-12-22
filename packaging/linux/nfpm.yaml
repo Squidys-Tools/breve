@@ -62,6 +62,7 @@ overrides:
       - mesa-vulkan-drivers
       - fontconfig
       - pulseaudio-utils
+      - tesseract-ocr
       - xdg-utils
   # Library names rather than package names, which Fedora and openSUSE don't share.
   rpm:
@@ -78,6 +79,7 @@ overrides:
     recommends:
       - fontconfig
       - pulseaudio-utils
+      - tesseract
       - xdg-utils
   archlinux:
     depends:

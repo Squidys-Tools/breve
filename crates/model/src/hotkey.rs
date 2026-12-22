@@ -57,6 +57,17 @@ pub const EMOJI_DEFAULT: Hotkey = Hotkey {
     key: b'E' as u32,
 };
 
+/// Copy text's shortcut: Alt+Shift+T, beside Magnify's.
+pub const COPY_TEXT_DEFAULT: Hotkey = Hotkey {
+    mods: Mods {
+        ctrl: false,
+        alt: true,
+        shift: true,
+        win: false,
+    },
+    key: b'T' as u32,
+};
+
 /// The launcher's shortcut until the user changes it.
 pub const LAUNCHER_DEFAULT: Hotkey = Hotkey {
     mods: Mods {

@@ -129,7 +129,7 @@ fn unsupported(err: image::ImageError) -> io::Error {
 }
 
 /// Decodes `src` upright, applying its EXIF orientation.
-fn decode(src: &Path) -> io::Result<DynamicImage> {
+pub(crate) fn decode(src: &Path) -> io::Result<DynamicImage> {
     let reader = ImageReader::open(src)?.with_guessed_format()?;
     let mut decoder = reader.into_decoder().map_err(unsupported)?;
     let orientation = decoder.orientation().map_err(unsupported)?;

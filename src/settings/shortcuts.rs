@@ -1,5 +1,5 @@
 //! The shortcuts the settings page records: Quick convert's, and those of the kits that have one
-//! (the launcher's, the emoji picker's, Magnify's). One recorder listens at a time; a combination
+//! (the launcher's, the emoji picker's, Magnify's, Copy text's). One recorder listens at a time; a combination
 //! another feature already has is refused rather than saved.
 
 use gpui::{Context, Div, SharedString, Stateful};
@@ -10,7 +10,8 @@ use crate::kit_shortcut::{self, SLOTS, has_it};
 use crate::os::hotkey::Slot;
 use crate::{Island, launcher, os, quick_convert};
 use model::hotkey::{
-    DEFAULT, EMOJI_DEFAULT, Heard, Hotkey, LAUNCHER_DEFAULT, MAGNIFY_DEFAULT, Recorded, Refused,
+    COPY_TEXT_DEFAULT, DEFAULT, EMOJI_DEFAULT, Heard, Hotkey, LAUNCHER_DEFAULT, MAGNIFY_DEFAULT,
+    Recorded, Refused,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -37,12 +38,13 @@ fn at(slot: Slot) -> usize {
         Slot::Launcher => 1,
         Slot::Emoji => 2,
         Slot::Magnify => 3,
+        Slot::CopyText => 4,
     }
 }
 
 pub(super) struct Shortcuts {
     /// Each slot's shortcut, in [`SLOTS`] order.
-    keys: [Hotkey; 4],
+    keys: [Hotkey; 5],
     recording: Option<Slot>,
     problem: Option<(Slot, Problem)>,
 }
@@ -50,7 +52,13 @@ pub(super) struct Shortcuts {
 impl Default for Shortcuts {
     fn default() -> Self {
         Self {
-            keys: [DEFAULT, LAUNCHER_DEFAULT, EMOJI_DEFAULT, MAGNIFY_DEFAULT],
+            keys: [
+                DEFAULT,
+                LAUNCHER_DEFAULT,
+                EMOJI_DEFAULT,
+                MAGNIFY_DEFAULT,
+                COPY_TEXT_DEFAULT,
+            ],
             recording: None,
             problem: None,
         }
@@ -132,6 +140,7 @@ impl Shortcuts {
                 Slot::Launcher => "the launcher's",
                 Slot::Emoji => "the emoji picker's",
                 Slot::Magnify => "Magnify's",
+                Slot::CopyText => "Copy text's",
             };
             eprintln!("breve: could not change {feature} shortcut: {err}");
         }
@@ -161,6 +170,8 @@ impl Shortcuts {
             Slot::Emoji => "Search emoji and type one where you were",
             Slot::Magnify if cfg!(not(windows)) => "Change its keys in your desktop's settings",
             Slot::Magnify => "A glass that magnifies what is under the pointer",
+            Slot::CopyText if cfg!(not(windows)) => "Change its keys in your desktop's settings",
+            Slot::CopyText => "Drag over the screen to copy its text",
         };
         line.into()
     }
@@ -205,6 +216,7 @@ impl State {
             Slot::Launcher => "launcher-shortcut",
             Slot::Emoji => "emoji-shortcut",
             Slot::Magnify => "magnify-shortcut",
+            Slot::CopyText => "copy-text-shortcut",
         };
         // Wayland gives no app the keys to record: the desktop's own settings change them.
         if cfg!(not(windows)) {
