@@ -56,8 +56,9 @@ Keep this honest: remove a gap you close, add one you find and leave.
   HUD. The brightness HUD follows the kernel's backlight, so not an external monitor's, and hasn't been run on a
   machine with one. Battery, power-saver and Bluetooth glances are tested against stand-in UPower,
   power-profiles-daemon and BlueZ services, not real hardware.
-- **LocalSend.** Only sends. Tried on Linux against a stand-in receiver written from the protocol, not LocalSend itself, a
-  phone or a sender on Windows. Devices with encryption off, on another port or outside our /24 aren't found.
+- **LocalSend.** Only sends. Tried on Linux against LocalSend's command-line app (1.19.2), its PIN against a stand-in
+  written from the protocol; not against the app on a phone, nor from Windows. When the other side cancels, breve learns
+  it only at the end of the file being sent. Devices with encryption off, on another port or outside our /24 aren't found.
 - **Lock screen** (Linux, `breve --lock`). Compositors with `ext-session-lock-v1` only (Sway, Hyprland, niri,
   river, labwc, COSMIC); not GNOME or KDE. Tested live on a headless Sway with one and two outputs, one of them
   scaled, and a fake MPRIS player; not on real hardware, other compositors, a laptop lid, fingerprint or other
