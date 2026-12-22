@@ -1,4 +1,4 @@
-//! What breve shows the devices it sends to: this computer's name, and a certificate of its own.
+//! What breve shows other devices: this computer's name, and a certificate of its own.
 //! A device knows a sender again by its certificate, so breve keeps one for good.
 
 use std::fs;
@@ -75,6 +75,9 @@ fn keep(file: &Path, pem: &str) -> io::Result<()> {
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
     options.open(file)?.write_all(pem.as_bytes())
 }
+
+/// What kind of computer this is, as the other device shows it.
+pub const SYSTEM: &str = if cfg!(windows) { "Windows" } else { "Linux" };
 
 /// This computer's name, as the other device shows it.
 pub fn computer_name() -> String {

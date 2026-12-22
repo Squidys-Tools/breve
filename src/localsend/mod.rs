@@ -2,10 +2,11 @@
 //! chip's menu, the stash's, or `breve --do localsend` opens a panel that lists the devices
 //! nearby and sends to the one picked. It takes the focus and stands in Transform's corner, as
 //! that panel does. `model::localsend` knows the protocol; here `search` finds the devices,
-//! `send` hands the files over and `connection` is the TLS under both.
+//! `send` hands the files over and `connection` is the TLS under both. `receive` is the other way.
 
 mod connection;
 mod identity;
+pub(crate) mod receive;
 mod search;
 mod send;
 mod view;
@@ -349,8 +350,7 @@ impl Panel {
         }
     }
 
-    /// Keep the window as tall as its content, measured after layout (see `view`), from a
-    /// foreground task: a resize from `render` or a GPUI callback would re-enter GPUI.
+    /// Keep the window as tall as its content, measured after layout (see `view`).
     fn fit_height(&mut self, wanted: f32, window: &mut Window, cx: &mut Context<Self>) {
         if (wanted - self.height).abs() < 0.5 {
             return;
@@ -359,20 +359,25 @@ impl Panel {
         let Some(hwnd) = os::hwnd_of(window) else {
             return;
         };
-        let scale = window.scale_factor();
-        let (w, h) = (
-            (WIDTH * scale).round() as i32,
-            (wanted * scale).round() as i32,
-        );
-        let raw = hwnd.0 as usize;
-        cx.spawn(async move |_, _: &mut AsyncApp| {
-            let hwnd = HWND(raw as *mut _);
-            let Some(r) = os::window_rect(hwnd) else {
-                return;
-            };
-            os::move_window(hwnd, r.left, r.bottom - h, w, h, false);
-            os::set_clip(hwnd, rounded(w, h, scale));
-        })
-        .detach();
+        fit(hwnd, wanted, window.scale_factor(), cx);
     }
+}
+
+/// Make the window at `hwnd` as tall as its content, its bottom where it was, from a foreground
+/// task: a resize from `render` or a GPUI callback would re-enter GPUI.
+fn fit(hwnd: HWND, wanted: f32, scale: f32, cx: &App) {
+    let (w, h) = (
+        (WIDTH * scale).round() as i32,
+        (wanted * scale).round() as i32,
+    );
+    let raw = hwnd.0 as usize;
+    cx.spawn(async move |_: &mut AsyncApp| {
+        let hwnd = HWND(raw as *mut _);
+        let Some(r) = os::window_rect(hwnd) else {
+            return;
+        };
+        os::move_window(hwnd, r.left, r.bottom - h, w, h, false);
+        os::set_clip(hwnd, rounded(w, h, scale));
+    })
+    .detach();
 }

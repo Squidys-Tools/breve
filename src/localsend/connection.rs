@@ -59,7 +59,7 @@ impl Stop {
     deprecated,
     reason = "its successor builds a large C library, for a post-quantum exchange no LocalSend offers"
 )]
-fn provider() -> Arc<CryptoProvider> {
+pub fn provider() -> Arc<CryptoProvider> {
     Arc::new(ring::default_provider())
 }
 

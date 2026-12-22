@@ -34,7 +34,7 @@ pub fn new_folder_paths(parent: &Path) -> impl Iterator<Item = PathBuf> {
 }
 
 /// `stem`, then `stem (2)`, `stem (3)` .., each followed by `ext`, in `parent`.
-fn numbered(parent: &Path, stem: &OsStr, ext: &str) -> impl Iterator<Item = PathBuf> {
+pub(crate) fn numbered(parent: &Path, stem: &OsStr, ext: &str) -> impl Iterator<Item = PathBuf> {
     let (parent, stem, ext) = (parent.to_path_buf(), stem.to_os_string(), ext.to_owned());
     (1..=MAX_TRIES).map(move |n| {
         let mut name = stem.clone();

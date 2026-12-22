@@ -130,6 +130,7 @@ impl Island {
             | Setting::Updates
             | Setting::QuickConvert
             | Setting::Snippets
+            | Setting::Receive
             | Setting::LockScreen => {}
         }
     }
@@ -360,11 +361,12 @@ pub fn run() {
                 stash.update(cx, |stash, cx| stash.settle_restored(cx));
 
                 // However the app ends, the writer threads land the queued ledge and stash saves first,
-                // and a zip or extraction underway is cancelled and cleaned up.
+                // and a zip, extraction or file coming in is cancelled and cleaned up.
                 {
                     let island = island.clone();
                     cx.on_app_quit(move |cx| {
                         crate::archive::job::stop_all();
+                        crate::localsend::receive::stop();
                         let stash = island.update(cx, |island, _| {
                             if let Some(writer) = island.writer.take() {
                                 writer.drain();
@@ -429,6 +431,7 @@ pub fn run() {
                 });
                 update::start(cx, &island);
                 crate::quick_convert::start(cx, &island);
+                crate::localsend::receive::start(cx, &island);
                 #[cfg(target_os = "linux")]
                 crate::lock::listen_if_enabled();
                 forward(cx, &island, os::hotkey::heard(), |island, heard, cx| {

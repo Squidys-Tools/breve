@@ -11,21 +11,21 @@ use super::{Panel, RADIUS, State, WIDTH};
 use crate::icons::{Icon, icon};
 use crate::os;
 use crate::transform::widgets::{ACCENT, BLUE, DIM, FAINT, button, note, primary};
-use model::localsend::Kind;
+use model::localsend::{Device, Kind};
 
-const PAD: f32 = 14.0;
+pub(super) const PAD: f32 = 14.0;
 /// About five devices; more scroll.
 const LIST: f32 = 270.0;
 
-fn glyph(found: &Found) -> Icon {
-    match found.device.kind {
+pub(super) fn glyph(device: &Device) -> Icon {
+    match device.kind {
         Kind::Mobile => Icon::Phone,
         Kind::Computer => Icon::Display,
     }
 }
 
 /// A round button's worth of picture before a line of text.
-fn badge(picture: Icon) -> Div {
+pub(super) fn badge(picture: Icon) -> Div {
     div()
         .flex_none()
         .size(px(36.0))
@@ -37,7 +37,7 @@ fn badge(picture: Icon) -> Div {
         .child(icon(picture, 20.0, rgb(0xffffff)))
 }
 
-fn lines(title: impl Into<SharedString>, under: impl Into<SharedString>) -> Div {
+pub(super) fn lines(title: impl Into<SharedString>, under: impl Into<SharedString>) -> Div {
     div()
         .flex_1()
         .min_w(px(0.0))
@@ -56,6 +56,30 @@ fn lines(title: impl Into<SharedString>, under: impl Into<SharedString>) -> Div 
                 .text_color(rgba(DIM))
                 .child(under.into()),
         )
+}
+
+/// How far a transfer is, from 0 to 1.
+pub(super) fn bar(done: f32) -> Div {
+    div().h(px(6.0)).rounded_full().bg(rgba(0xffffff1f)).child(
+        div()
+            .h_full()
+            .w(px((WIDTH - 2.0 * PAD) * done.clamp(0.0, 1.0)))
+            .rounded_full()
+            .bg(rgb(ACCENT)),
+    )
+}
+
+/// The panel itself, around its content.
+pub(super) fn shell(content: Div) -> Div {
+    div()
+        .size_full()
+        .rounded(px(RADIUS))
+        .bg(rgb(0x0c0c0e))
+        .border_1()
+        .border_color(rgba(0xffffff1f))
+        .text_color(rgb(0xffffff))
+        .text_sm()
+        .child(content)
 }
 
 impl Panel {
@@ -110,7 +134,7 @@ impl Panel {
                 .cursor_pointer()
                 .when(at == self.at, |s| s.bg(rgba(FAINT)))
                 .hover(|s| s.bg(rgba(0xffffff24)))
-                .child(badge(glyph(found)))
+                .child(badge(glyph(&found.device)))
                 .child(lines(
                     found.device.name.clone(),
                     model.unwrap_or_else(|| found.host.to_string()),
@@ -146,7 +170,7 @@ impl Panel {
             .flex()
             .items_center()
             .gap(px(10.0))
-            .child(badge(glyph(to)))
+            .child(badge(glyph(&to.device)))
             .child(lines(to.device.name.clone(), says))
     }
 
@@ -161,18 +185,9 @@ impl Panel {
                 };
                 let stop = button("stop", "Cancel")
                     .on_click(cx.listener(|panel, _: &ClickEvent, _, _| panel.stop()));
-                let done = progress.unwrap_or(0.0).clamp(0.0, 1.0);
                 column
                     .child(Self::about(to, says).child(stop))
-                    .child(
-                        div().h(px(6.0)).rounded_full().bg(rgba(0xffffff1f)).child(
-                            div()
-                                .h_full()
-                                .w(px((WIDTH - 2.0 * PAD) * done))
-                                .rounded_full()
-                                .bg(rgb(ACCENT)),
-                        ),
-                    )
+                    .child(bar(progress.unwrap_or(0.0)))
                     .into_any_element()
             }
             State::Pin { to, typed, wrong } => {
@@ -255,17 +270,9 @@ impl Render for Panel {
             .child(measure)
             .child(self.header(cx))
             .child(self.body(cx));
-        div()
+        shell(content)
             .id("panel")
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::on_key))
-            .size_full()
-            .rounded(px(RADIUS))
-            .bg(rgb(0x0c0c0e))
-            .border_1()
-            .border_color(rgba(0xffffff1f))
-            .text_color(rgb(0xffffff))
-            .text_sm()
-            .child(content)
     }
 }
