@@ -47,6 +47,7 @@ on your computer.
 
 ## On Linux
 
-Keywords expand on Sway, Hyprland, niri, river and labwc, in apps that work with input methods, such as GTK ones. A
-terminal takes a snippet from the launcher, but not by its keyword. On GNOME, KDE and X11, and beside Fcitx or IBus,
+Keywords expand on Sway, Hyprland, niri, river and labwc, in apps that tell the
+desktop what is typed in them, such as GTK ones. Terminals and Chromium (so Chrome and most chat apps) don't: there,
+put a snippet in from the launcher. On GNOME, KDE and X11, and beside Fcitx or IBus,
 nothing expands and Enter in the launcher copies the snippet, ready for Ctrl+V.

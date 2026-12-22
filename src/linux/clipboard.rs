@@ -169,7 +169,7 @@ pub fn current_text() -> Option<String> {
     let mut state = State::default();
     queue.roundtrip(&mut state).log_err()?;
     let offer = state.fresh.take()?;
-    let mimes = offer.data::<Mimes>()?.list();
+    let mimes = offer.mimes();
     let mime = TEXT
         .into_iter()
         .find(|mime| mimes.iter().any(|m| m == mime))?;

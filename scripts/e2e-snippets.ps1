@@ -41,11 +41,11 @@ public static class SnippetsCheck {
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   public static string Title(IntPtr h) { var s = new StringBuilder(16384); GetWindowText(h, s, s.Capacity); return s.ToString(); }
   public static string Class(IntPtr h) { var s = new StringBuilder(256); GetClassName(h, s, s.Capacity); return s.ToString(); }
-  // The visible top-level window whose title starts with, or whose class is, what is asked.
+  // The visible top-level window whose title has, or whose class is, what is asked.
   public static IntPtr Find(string title, string cls) {
     IntPtr found = IntPtr.Zero;
     EnumWindows((h, l) => {
-      if (!IsWindowVisible(h) || (title != null && !Title(h).StartsWith(title)) || (cls != null && Class(h) != cls)) return true;
+      if (!IsWindowVisible(h) || (title != null && !Title(h).Contains(title)) || (cls != null && Class(h) != cls)) return true;
       found = h; return false; }, IntPtr.Zero);
     return found;
   }
@@ -93,7 +93,12 @@ function Report($name, $ok, $detail) {
     $line = "$name`: $(if ($ok) { "ok$detail" } else { "FAILED$detail" })"
     $line
     if ($env:GITHUB_ACTIONS) { "::$(if ($ok) { 'notice' } else { 'error' }) title=snippets::$line" }
-    if (-not $ok) { Shot ($name -replace '\W+', '-'); $script:failures += $name }
+    if (-not $ok) {
+        Shot ($name -replace '\W+', '-'); $script:failures += $name
+        $front = [SnippetsCheck]::GetForegroundWindow()
+        "  in front: $([SnippetsCheck]::Class($front)) '$([SnippetsCheck]::Title($front))'"
+        Get-Content $log | Where-Object { $_ -notmatch 'render' } | Select-Object -Last 6 | ForEach-Object { "  $_" }
+    }
 }
 # As Expect, for what $read returns from another program, and leaves clearing to the caller.
 function Expect-From($name, [scriptblock]$read, [string]$want, [switch]$Quiet) {

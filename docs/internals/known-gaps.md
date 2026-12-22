@@ -143,8 +143,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   and an app that takes over half a second to paste gets what was there before. Windows hides keys typed into an app
   run as administrator, so nothing expands there, and password boxes aren't told apart. A keyword typed with an IME or a
   dead key isn't seen. On Linux only compositors with `input-method-v2` expand (not GNOME, KDE or X11), and only in apps
-  that report the text around the caret (GTK does, terminals don't; tested in GNOME Text Editor and foot on a headless
-  Sway). The import and export file dialogs were not run. Raycast's `{selection}`, `{calculator}`, `{browser-tab}` and a
+  that report the text around the caret (GTK does, terminals and Chromium don't; tested in GNOME Text Editor, foot and
+  Chromium 159 on a headless Sway). The import and export file dialogs were not run. Raycast's `{selection}`, `{calculator}`, `{browser-tab}` and a
   date's `locale` aren't known, dates are in English, and its snippets' tags and pins have no place here.
 - **Clipboard history.** If another app holds Ctrl+Alt+V the palette can't open (logged), and the hotkey can't be
   changed. Paste sends Shift+Insert to PuTTY and KiTTY and Ctrl+V to everything else, so a terminal that
