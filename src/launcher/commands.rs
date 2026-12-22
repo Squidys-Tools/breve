@@ -191,6 +191,7 @@ pub(crate) fn run(id: &str, previous: usize, cx: &mut App) {
         }
         Command::Open(_)
         | Command::Fold
+        | Command::Motion(_)
         | Command::Set(_, _)
         | Command::Tray(_)
         | Command::Launcher
@@ -206,7 +207,7 @@ pub(crate) fn run(id: &str, previous: usize, cx: &mut App) {
         | Command::Spotless
         | Command::Camera
         | Command::Cutout
-        | Command::Motion(_) => {
+        | Command::QuickConvert(_) => {
             let Some(island) = cx
                 .try_global::<IslandHandle>()
                 .and_then(|handle| handle.0.upgrade())

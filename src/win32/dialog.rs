@@ -6,6 +6,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
     IsIconic, SW_RESTORE, SetForegroundWindow, ShowWindow,
 };
 
+/// Raise a window that may stay open beside the others.
+pub fn raise(hwnd: HWND) {
+    bring_to_front(hwnd);
+}
+
 /// Restore and raise the window. Called right after the menu that asked for it closes, while
 /// the app still holds the foreground, so Windows lets it through. GPUI's own `activate_window`
 /// injects a synthetic Alt press to get the same right, which is not ours to send.

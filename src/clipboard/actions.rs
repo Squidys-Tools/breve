@@ -17,6 +17,7 @@ const LOOK: Look = Look {
     width: 300.0,
     footer: FOOTER,
     radius: 20.0,
+    rows: 8,
     pills: true,
     lit: SELECT,
     title: FAINT,
@@ -118,7 +119,7 @@ impl Palette {
             |this: &mut Palette, _: &MouseDownEvent, _: &mut Window, cx: &mut Context<Palette>| {
                 this.close_panel(cx);
             };
-        let layer = action_panel::layer(&LOOK, heading, panel.query(), rows)
+        let layer = action_panel::layer(&LOOK, heading, panel, rows)
             .on_mouse_down(MouseButton::Left, cx.listener(close))
             .on_mouse_down(MouseButton::Right, cx.listener(close));
         Some(layer.into_any_element())

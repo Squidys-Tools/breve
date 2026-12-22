@@ -43,6 +43,14 @@ Win32, and the decisions that follow from it.
 - **No primary display.** GPUI's Wayland backend has none, so the island's output stands in, or the first one
   before the island is up. The pointer's position is known only over one of breve's own surfaces; elsewhere
   `cursor_monitor` answers with the top centre, which is where the notch is.
+- **The pointer is asked for by covering the screen.** Quick convert's ring opens at the pointer, from a key or
+  another app's menu. `src/linux/pointer.rs` puts unseen surfaces over the whole display until the compositor says
+  the pointer entered one, a few milliseconds, off the UI thread. A window with no click of breve's behind it can't
+  be a grabbing popup either, so the ring and the Transform panel are layer surfaces (`free_kind`).
+- **Quick convert is offered by the file managers.** None tells another program what is selected in it, so
+  `src/linux/file_menus.rs` writes each one's own kind of menu entry into the user's folders, which runs
+  `breve --do quick-convert` with the files. Not an *Open with* entry: a desktop with no default app for a type
+  would pick breve to open it.
 - **Now Playing follows MPRIS on its own thread.** `src/linux/now_playing/session.rs` matches the
   shared media session of Windows with the MPRIS players on the session bus. MPRIS names no current
   player, so the same rules that pick among Windows sessions pick one playing, then paused. Players
@@ -66,7 +74,9 @@ Win32, and the decisions that follow from it.
   exe in the runtime folder, hands to the running breve. The same socket makes a second launch show the
   first instead of starting another. The launcher's Alt+Space is asked for the same way, in a portal session of its own,
   the first time breve starts; a kit's shortcut the first time the kit turns on, and turning the kit off only
-  stops answering, since the portal can't unbind.
+  stops answering, since the portal can't unbind. The launcher entries' shortcuts are bound together: a session binds
+  only once, so a change closes theirs, connection and all, and opens another. The desktop keeps the keys it first gave
+  an id, so theirs carry the keys, and changed ones are asked for anew.
 - **The HUDs follow the system, not the keys.** Wayland gives no app the keyboard outside its windows, so the
   volume HUD shows each change of the default output that `pactl subscribe` reports, whatever made it, and the
   lock keys show nothing. Battery, power profile and Bluetooth come from UPower, power-profiles-daemon and
@@ -108,6 +118,13 @@ Win32, and the decisions that follow from it.
   position (0, 0). On X11 it is `_NET_ACTIVE_WINDOW`'s state and place, asked at the gesture.
 - **An update restarts by a remembered path.** Linux's `current_exe` follows a renamed file, so once the old
   binary steps aside it names the old one. `update::exe` keeps the path as it was before.
+- **A package is updated by its package manager.** Replacing `/usr/bin/breve` alone would leave dpkg, rpm or pacman
+  naming a version that isn't there, so `src/linux/update.rs` runs the one that installed breve on the downloaded
+  package, as root through `pkexec`. The desktop's polkit agent asks for the password; breve ships no polkit rule to
+  skip it, since the packages are unsigned and any program of the user's could then install one as root. For the same
+  reason nothing that asks for a password is installed at launch. The Arch package is named `breve-bin`, the name the
+  AUR gives a ready-made program: one installed from the AUR takes the release's package as an upgrade, and an AUR
+  helper then sees it as up to date.
 - **https goes through `curl`.** WinHTTP is the system's own client on Windows; on Linux the system's `curl`
   plays that part, run without following redirects (`src/linux/http.rs`), so no TLS stack is compiled in.
   Transform's tools are Linux builds pinned beside the Windows ones: FFmpeg's only pinnable static build comes

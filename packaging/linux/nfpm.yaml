@@ -1,6 +1,6 @@
 # The .deb, .rpm and Arch package, made by scripts/package-linux.sh, which sets the variables.
 # The libraries breve loads by name (Wayland, Vulkan) are listed by hand: no linker knows them.
-name: breve
+name: ${NAME}
 arch: amd64
 version: ${VERSION}
 version_schema: none
@@ -41,7 +41,7 @@ contents:
       mode: 0644
     packager: rpm
   - src: LICENSE
-    dst: /usr/share/licenses/breve/LICENSE
+    dst: /usr/share/licenses/breve-bin/LICENSE
     file_info:
       mode: 0644
     packager: archlinux
@@ -61,6 +61,7 @@ overrides:
     recommends:
       - mesa-vulkan-drivers
       - fontconfig
+      - pkexec
       - pulseaudio-utils
       - tesseract-ocr
       - xdg-utils
@@ -77,11 +78,16 @@ overrides:
       - libvulkan.so.1()(64bit)
       - curl
     recommends:
+      - /usr/bin/pkexec
       - fontconfig
       - pulseaudio-utils
       - tesseract
       - xdg-utils
   archlinux:
+    provides:
+      - breve=${VERSION}
+    conflicts:
+      - breve
     depends:
       - glibc>=${GLIBC}
       - gcc-libs
@@ -94,4 +100,5 @@ overrides:
       - curl
       - fontconfig
       - libpulse
+      - polkit
       - xdg-utils

@@ -176,6 +176,10 @@ impl Palette {
             })
             .detach();
         }
+        // An alias the user gave is what they mean by it, even one that works out.
+        if self.bindings.is_alias(&self.query) {
+            self.calc.answer = None;
+        }
         if self.calc.answer.is_some() {
             self.rows.insert(
                 0,
@@ -252,6 +256,10 @@ impl Palette {
             | Action::RemoveFavorite
             | Action::MoveUpFavorite
             | Action::MoveDownFavorite
+            | Action::SetAlias
+            | Action::RemoveAlias
+            | Action::SetShortcut
+            | Action::RemoveShortcut
             | Action::CopyPath => {}
         }
     }

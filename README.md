@@ -32,8 +32,8 @@ this one.
   in the peek, the tray icon's menu and a file's right-click menu.
 - **[Transform.](./docs/user/transform.md)** Compress, convert, resize, trim, turn into a GIF or a PDF, strip
   metadata or cut out the background, all on your PC.
-- **[Quick convert.](./docs/user/quick-convert.md)** Select files in Explorer, press Alt+F, and pick what they
-  become from a ring at the pointer.
+- **[Quick convert.](./docs/user/quick-convert.md)** Select files in Explorer, press Alt+F (on Linux,
+  right-click them), and pick what they become from a ring at the pointer.
 - **[Arrange windows.](./docs/user/arrange.md)** Hold Caps Lock and flick the window in front into a half, a third
   or a corner of the screen.
 - **[Tray icon and settings.](./docs/user/settings.md)** Start with Windows, a *Send to* entry in Explorer, and
@@ -71,14 +71,26 @@ glass.
    | Ubuntu 24.04, Debian 13 or newer | `breve-linux-x86_64.deb` | `sudo apt install ./breve-linux-x86_64.deb` |
    | Fedora | `breve-linux-x86_64.rpm` | `sudo dnf install ./breve-linux-x86_64.rpm` |
    | openSUSE Tumbleweed | `breve-linux-x86_64.rpm` | `sudo zypper install --allow-unsigned-rpm ./breve-linux-x86_64.rpm` |
-   | Arch | `breve-linux-x86_64.pkg.tar.zst` | `sudo pacman -U breve-linux-x86_64.pkg.tar.zst` |
+   | Arch | From Breve's repository | See below |
    | Anything else | `breve-linux-x86_64.AppImage` | `chmod +x breve-linux-x86_64.AppImage`, then run it |
+
+   On Arch, add Breve's repository once, then install it as any package. `pacman -Syu` updates it from then on:
+
+   ```sh
+   sudo tee -a /etc/pacman.conf <<'EOF'
+
+   [breve]
+   SigLevel = Optional TrustAll
+   Server = https://github.com/Squidys-Tools/breve/releases/download/pacman
+   EOF
+   sudo pacman -Syu breve
+   ```
 
 2. Start Breve from your apps. It needs a Vulkan driver.
 3. Turn on *Start at login* in its settings to keep it running.
 
-The AppImage updates itself, like Breve on Windows. An installed package tells you when a newer nightly is out
-and opens its page to download ([Updates](./docs/user/settings.md#updates)). Breve needs glibc 2.39 or newer,
+Breve updates itself, as on Windows; an installed package asks for your password first
+([Updates](./docs/user/settings.md#updates)). Breve needs glibc 2.39 or newer,
 so older distributions can't run it, the AppImage included.
 [Known gaps](./docs/internals/known-gaps.md) lists what the Windows version has that Linux doesn't yet.
 

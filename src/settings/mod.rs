@@ -100,11 +100,10 @@ impl Setting {
             | Setting::VolumeHud
             | Setting::Glance
             | Setting::Snippets
-            | Setting::Updates => true,
+            | Setting::Updates
+            | Setting::QuickConvert => true,
             Setting::LockScreen => cfg!(target_os = "linux"),
-            Setting::LiveGlass | Setting::SendTo | Setting::LockHud | Setting::QuickConvert => {
-                cfg!(windows)
-            }
+            Setting::LiveGlass | Setting::SendTo | Setting::LockHud => cfg!(windows),
         }
     }
 

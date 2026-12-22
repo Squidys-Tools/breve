@@ -13,12 +13,19 @@ Keep this honest: remove a gap you close, add one you find and leave.
   Escape folding the open notch, and typing in breve's menu and palettes, are tested on Sway, labwc and Xvfb with
   Openbox, not on KDE, Hyprland or GNOME (where XWayland hears Escape only while an X11 app is in front). On Wayland
   Escape folds nothing once another key has given the keyboard back. A palette opened over the open notch shows
-  under it, and closes when Sway's focus follows the mouse to another window.
+  under it, and closes when Sway's focus follows the mouse to another window; on Sway a click elsewhere closes neither
+  a palette nor Quick convert's ring, only Escape does.
   The settings page offers only what works there (`Setting::is_available`); each port turns its own setting back
-  on. Not there yet: the share sheet, Quick convert
-  and Send to (no file manager offers a selection or menu every desktop shares). The packages are for x86_64 and
-  glibc 2.39 or newer, unsigned, and in no repository, so an installed one is updated by hand; they were installed
-  on Ubuntu only (the `.rpm` and the Arch package into an empty root). The
+  on. Not there yet: the share sheet and Send to. Quick convert's shortcut can't read a file manager's selection, so it takes
+  the copied files, which GNOME hides too; its ring opens at the top of the screen when the pointer is on another
+  display than the one the compositor opens windows on, and on GNOME where XWayland last saw the pointer. Its menu
+  entries were tested in Dolphin, GNOME Files, Nemo, Thunar and PCManFM-Qt on a headless Sway, its shortcut only as
+  `breve --do quick-convert`.
+  The packages are for x86_64 and
+  glibc 2.39 or newer, and unsigned: breve's own pacman repository asks pacman to trust it as it is. apt, dnf and zypper have no
+  repository to find a newer one in; only breve's own check does. They were
+  installed and updated for real on Ubuntu only: on Fedora, openSUSE and Arch the update's command was tried on a
+  small stand-in package in containers, and the password prompt on no desktop. The
   Notifications kit lists only what arrived while it was on, and hears ids only from the notification server that
   was running when it started (a server started later is heard as nothing); there is no Do not disturb, so a
   notification passes through the notch while the server keeps quiet. Stay Awake keeps the screen on only where
@@ -39,7 +46,9 @@ Keep this honest: remove a gap you close, add one you find and leave.
   the cards' and the lens's were tested against a stand-in for its screenshots. The Alt+Tab binding in KDE's own
   settings wasn't.
   A launcher shortcut changed in breve's settings never reaches the portal, which keeps the keys it first
-  offered, and the launcher reads the desktop's icon theme once, so a theme changed while breve runs shows
+  offered. An app's or command's own shortcut was tested against the same stand-in portal; if you pick other keys for
+  it in the desktop's dialog, the launcher still shows the ones breve asked for. An app whose windows go by another id
+  than its `.desktop` file's name is opened again rather than brought forward. The launcher reads the desktop's icon theme once, so a theme changed while breve runs shows
   after a restart (and app icons already cached keep their old look). The emoji picker copies rather than types, and shows emoji in
   colour only where Noto Color Emoji is installed.
   The volume HUD needs `pactl`
@@ -105,8 +114,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   (falls back to acrylic with square corners), behaviour with "Transparency effects" turned off, and light
   backdrops.
 - **Commands.** `breve --do` reaches the tray icon's menu, the notch's pages and the settings, not yet a kit's own
-  menu lines and cards, a chip's right-click menu, the stash's tiles or putting it away, Transform or
-  *Restart to update*. It says only whether the command was taken, not what the island shows.
+  menu lines and cards, a chip's right-click menu, the stash's tiles or putting it away, or Transform.
+  It says only whether the command was taken, not what the island shows.
 - **Motion.** Resizing a window every frame is not profiled, and the window trails the spring by a frame. No
   tearing showed in sampled frames, but it was not measured at speed.
 - **Chips.** A chip's picture is fetched once, when it is parked; a file edited while on the ledge keeps its old

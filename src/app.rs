@@ -13,7 +13,7 @@ use crate::settings::Setting;
 use crate::stash::Stash;
 use crate::tray::{self, TrayEvent};
 use crate::{
-    Island, Mode, app_icon, autostart, command, config, glance, headset, hud, install, log, look,
+    Island, Mode, app_icon, autostart, command, config, glance, headset, install, log, look,
     migrate, os, state, update,
 };
 
@@ -64,8 +64,7 @@ impl Island {
             }),
             TrayEvent::CheckUpdates => {
                 if update::check_now() {
-                    let checking = hud::Event::UpdateCheck(Check::Checking);
-                    self.update_hud(cx, |hud, mode, cx| hud.show(checking, mode, cx));
+                    update::show(self, Check::Checking, cx);
                 }
             }
             TrayEvent::Update => self.restart_into_update(cx),
@@ -122,10 +121,10 @@ impl Island {
                     (glances.sync_countdowns(live, now)).or(Some(glance::Effect::Changed(now)))
                 })
             }
+            Setting::Clipboard => cx.defer(|cx| crate::launcher::shortcuts::arm(cx)),
             Setting::OpenOnHover
             | Setting::Autostart
             | Setting::SendTo
-            | Setting::Clipboard
             | Setting::VolumeHud
             | Setting::LockHud
             | Setting::Updates
@@ -433,7 +432,7 @@ pub fn run() {
                 #[cfg(target_os = "linux")]
                 crate::lock::listen_if_enabled();
                 forward(cx, &island, os::hotkey::heard(), |island, heard, cx| {
-                    island.update_settings(cx, |state, _| state.heard(heard));
+                    island.update_settings(cx, |state, cx| state.heard(heard, cx));
                 });
                 crate::welcome::start(cx, &island);
                 if let Some(files) = config.transform.clone() {

@@ -40,7 +40,8 @@ pick there lasts until Breve restarts. *Quit Breve* is under General.
   the notch, whether Breve is running or not. Off until you turn it on.
 - **Clipboard history** and how long it is kept; see [Clipboard history](clipboard-history.md).
 - **Quick convert** opens a ring of conversions for the files selected in Explorer when you press its shortcut,
-  Alt+F unless you change it beside the switch; see [Quick convert](quick-convert.md). Off until you turn it on.
+  Alt+F unless you change it beside the switch; see [Quick convert](quick-convert.md). On Linux it is in the file
+  manager's right-click menu. Off until you turn it on.
 - **Expand snippets** swaps a snippet's keyword for its text as you type it, *At once* or *After space*; see
   [Snippets](snippets.md). On until you turn it off.
 - **Volume HUD** lets Breve take the volume keys; see [HUDs](huds.md).
@@ -62,10 +63,12 @@ the settings page's About, then *Restart to update*. The tray icon's menu has *R
 its own `breve.exe` and starts again; *Start with Windows* keeps working. An update you don't restart into is
 installed the next time Breve starts.
 
-On Linux the AppImage does the same, with the download in `~/.local/share/breve/update-appimage`; the folder it is
-in has to be yours to write to. A Breve installed from a package can't replace itself: the notch says *Update
-available*, and *Download update* opens the nightly's page. Install the new package over the old one, then quit
-Breve and start it again.
+On Linux every format does the same, with the download beside Breve's data in `~/.local/share/breve`. A Breve
+installed from a `.deb`, an `.rpm` or the Arch package asks for your password on *Restart to update*, as any install
+does, then has your package manager put the new package over the old one. So does an AppImage or a plain program in a
+folder that isn't yours to write to. An update that needs a password never installs by itself: it waits until you
+choose *Restart to update*. If it can't be installed, the notch says so and the nightly's page opens. On an
+image-based system such as Fedora Silverblue, *Download update* opens that page instead.
 
 Only nightlies update. A build from source or from CI never does.
 

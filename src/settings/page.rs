@@ -399,7 +399,7 @@ impl State {
                 self.shortcut_line(Slot::QuickConvert, on),
                 Some(self.shortcut_button(Slot::QuickConvert, cx)),
             ),
-            _ => (setting.description(), None),
+            _ => (setting.description().into(), None),
         };
         let control = (div().flex().items_center().gap(px(8.0)))
             .children(shortcut)

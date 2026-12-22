@@ -86,11 +86,7 @@ struct Hold {
 impl Hold {
     fn new(session: &'static Session) -> io::Result<Self> {
         let queue = &session.queue;
-        let pixel = File::from(memory()?);
-        pixel.set_len(4)?;
-        let pool = session.shm.create_pool(pixel.as_fd(), 4, queue, ());
-        let buffer = pool.create_buffer(0, 1, 1, 4, Format::Argb8888, queue, ());
-        pool.destroy();
+        let buffer = pixel(session)?;
         let surface = session.compositor.create_surface(queue, ());
         // Clicks fall through it.
         let nowhere = session.compositor.create_region(queue, ());
@@ -126,6 +122,16 @@ impl Drop for Hold {
         self.buffer.destroy();
         self.session.flush();
     }
+}
+
+/// One transparent pixel, for a surface nobody sees.
+pub(super) fn pixel(session: &Session) -> io::Result<WlBuffer> {
+    let pixel = File::from(memory()?);
+    pixel.set_len(4)?;
+    let pool = (session.shm).create_pool(pixel.as_fd(), 4, &session.queue, ());
+    let buffer = pool.create_buffer(0, 1, 1, 4, Format::Argb8888, &session.queue, ());
+    pool.destroy();
+    Ok(buffer)
 }
 
 fn memory() -> io::Result<OwnedFd> {

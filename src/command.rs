@@ -3,15 +3,17 @@
 //! running breve through its inbox (`os::inbox`), which does what the same click does.
 
 use std::ffi::OsString;
+use std::path::PathBuf;
 
 use gpui::Context;
 
 use crate::island::trial;
 use crate::kits::{camera, copy_text, cutout, magnify, spotless};
 use crate::launcher::palette::{Turn, turn_to};
+use crate::log::LogErr;
 use crate::settings::Setting;
 use crate::tray::{self, TrayEvent};
-use crate::{Island, Mode, log, os, snippets};
+use crate::{Island, Mode, log, os, quick_convert, snippets};
 use model::open_cause::OpenCause;
 use model::pager::Page;
 
@@ -20,12 +22,16 @@ const DONE: i32 = 0;
 const NOT_RUNNING: i32 = 1;
 const UNKNOWN: i32 = 2;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+const QUICK_CONVERT: &str = "quick-convert";
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Command {
     /// Open the notch, as a click on it does, and turn to `page` if there is one.
     Open(Option<Page>),
     /// Fold the open notch away, as Escape does.
     Fold,
+    /// The notch's close to try out, or to play.
+    Motion(trial::Choice),
     /// Save the setting as `on`, then tell the island, as the settings page does.
     Set(Setting, bool),
     /// A line of the tray icon's menu, or a click on the icon.
@@ -58,13 +64,13 @@ pub(crate) enum Command {
     Camera,
     /// Ask for pictures to remove the background of.
     Cutout,
-    /// The notch's close to try out, or to play.
-    Motion(trial::Choice),
+    /// Open Quick convert's ring for these files, or for what its shortcut takes if there are none.
+    QuickConvert(Vec<PathBuf>),
 }
 
 impl Command {
     /// Whether applying it opens a window meant to take the foreground itself.
-    pub(crate) fn opens_focused_window(self) -> bool {
+    pub(crate) fn opens_focused_window(&self) -> bool {
         match self {
             Command::Launcher
             | Command::Emoji
@@ -72,9 +78,11 @@ impl Command {
             | Command::Snippets
             | Command::NewSnippet
             | Command::Clipboard
-            | Command::Magnify => true,
+            | Command::Magnify
+            | Command::QuickConvert(_) => true,
             Command::Open(_)
             | Command::Fold
+            | Command::Motion(_)
             | Command::Set(_, _)
             | Command::Tray(_)
             | Command::ImportSnippets
@@ -84,8 +92,7 @@ impl Command {
             | Command::CopyText
             | Command::Spotless
             | Command::Camera
-            | Command::Cutout
-            | Command::Motion(_) => false,
+            | Command::Cutout => false,
         }
     }
 
@@ -96,6 +103,7 @@ impl Command {
             ["open"] => Command::Open(None),
             ["open", page] => Command::Open(Some(page_named(page)?)),
             ["fold"] => Command::Fold,
+            ["motion", words @ ..] => Command::Motion(trial::Choice::parse(words)?),
             ["toggle"] => Command::Tray(TrayEvent::Toggle),
             ["clear-ledge"] => Command::Tray(TrayEvent::ClearLedge),
             ["stash"] => Command::Tray(TrayEvent::ShowStash),
@@ -104,6 +112,7 @@ impl Command {
             ["add-headset"] => Command::Tray(TrayEvent::AddHeadset),
             ["quit"] => Command::Tray(TrayEvent::Quit),
             ["check-updates"] => Command::Tray(TrayEvent::CheckUpdates),
+            ["update"] => Command::Tray(TrayEvent::Update),
             ["lock"] => Command::Tray(TrayEvent::Lock),
             ["launcher"] => Command::Launcher,
             ["emoji"] => Command::Emoji,
@@ -120,7 +129,9 @@ impl Command {
             ["spotless"] => Command::Spotless,
             ["camera"] => Command::Camera,
             ["cutout"] => Command::Cutout,
-            ["motion", words @ ..] => Command::Motion(trial::Choice::parse(words)?),
+            [QUICK_CONVERT, files @ ..] => {
+                Command::QuickConvert(files.iter().map(PathBuf::from).collect())
+            }
             ["set", setting, value] => {
                 let setting = Setting::ALL.into_iter().find(|s| s.id() == *setting)?;
                 let on = match *value {
@@ -148,6 +159,7 @@ impl Command {
             }
             Command::Fold if island.mode == Mode::Open => island.fold(cx),
             Command::Fold => {}
+            Command::Motion(choice) => island.try_motion(choice, cx),
             Command::Set(setting, on) => match setting.set(on) {
                 Ok(()) => island.on_tray(TrayEvent::Setting(setting, on), cx),
                 Err(err) => log(&format!("could not change {}: {err}", setting.label())),
@@ -218,7 +230,10 @@ impl Command {
             Command::Camera => log("camera command ignored: its kit is off"),
             Command::Cutout if island.kits.is_on("cutout") => cutout::State::pick(cx),
             Command::Cutout => log("cutout command ignored: its kit is off"),
-            Command::Motion(choice) => island.try_motion(choice, cx),
+            Command::QuickConvert(files) if quick_convert::is_enabled() => {
+                quick_convert::ask(files);
+            }
+            Command::QuickConvert(_) => log("quick-convert command ignored: it is off"),
         }
     }
 }
@@ -239,7 +254,17 @@ fn page_name(page: Page) -> &'static str {
 /// `breve --do <command>`: hand the command in `args` to the breve running this exe. The exit
 /// code says whether it was taken.
 pub(crate) fn run(args: impl Iterator<Item = OsString>) -> i32 {
-    let words: Vec<String> = args.map(|arg| arg.to_string_lossy().into_owned()).collect();
+    let mut words: Vec<String> = args.map(|arg| arg.to_string_lossy().into_owned()).collect();
+    if let [name, files @ ..] = words.as_mut_slice()
+        && name == QUICK_CONVERT
+    {
+        // The running breve is in another folder.
+        for file in files {
+            if let Some(path) = std::path::absolute(&*file).log_err() {
+                *file = path.to_string_lossy().into_owned();
+            }
+        }
+    }
     if Command::parse(&words).is_none() {
         eprintln!("breve: no such command: {}", words.join(" "));
         return UNKNOWN;
@@ -285,6 +310,17 @@ mod tests {
         assert_eq!(parse("spotless"), Some(Command::Spotless));
         assert_eq!(parse("camera"), Some(Command::Camera));
         assert_eq!(parse("cutout"), Some(Command::Cutout));
+        assert_eq!(
+            parse("quick-convert"),
+            Some(Command::QuickConvert(Vec::new()))
+        );
+        assert_eq!(
+            parse("quick-convert /a.png /b.png"),
+            Some(Command::QuickConvert(vec![
+                "/a.png".into(),
+                "/b.png".into()
+            ]))
+        );
         assert_eq!(
             parse("clear-ledge"),
             Some(Command::Tray(TrayEvent::ClearLedge))

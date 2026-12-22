@@ -1,7 +1,9 @@
 //! The app launcher's rules: what it lists, how a query matches and ranks it, which entries are
-//! favorites and how often each was launched. The index itself is read by `src/launcher`.
+//! favorites, how often each was launched, and the alias and shortcut the user gave it. The index
+//! itself is read by `src/launcher`.
 
 pub mod actions;
+pub mod bindings;
 pub mod cache;
 pub mod desktop;
 pub mod favorites;
@@ -9,6 +11,7 @@ pub mod frecency;
 pub mod icon_theme;
 pub mod list;
 pub mod matcher;
+pub mod running;
 
 use std::path::PathBuf;
 

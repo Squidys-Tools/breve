@@ -14,6 +14,7 @@ use wayland_client::protocol::{
     wl_buffer::WlBuffer,
     wl_compositor::WlCompositor,
     wl_keyboard::WlKeyboard,
+    wl_pointer::WlPointer,
     wl_region::WlRegion,
     wl_registry::{self, WlRegistry},
     wl_seat::{self, WlSeat},
@@ -23,6 +24,7 @@ use wayland_client::protocol::{
 };
 use wayland_client::{Connection, Dispatch, QueueHandle, WEnum, delegate_noop};
 use wayland_protocols::ext::foreign_toplevel_list::v1::client::ext_foreign_toplevel_list_v1::ExtForeignToplevelListV1;
+use wayland_protocols::wp::viewporter::client::wp_viewporter::WpViewporter;
 use wayland_protocols_plasma::plasma_window_management::client::org_kde_plasma_window_management::OrgKdePlasmaWindowManagement;
 use wayland_protocols_wlr::foreign_toplevel::v1::client::{
     zwlr_foreign_toplevel_handle_v1::ZwlrForeignToplevelHandleV1,
@@ -84,6 +86,10 @@ impl Toplevel {
         }
     }
 
+    pub fn app_id(&self) -> &str {
+        &self.app_id
+    }
+
     pub fn title(&self) -> &str {
         if self.title.is_empty() {
             &self.app_id
@@ -93,14 +99,15 @@ impl Toplevel {
     }
 }
 
-/// What holding the keyboard and switching windows need of the connection, to ask things of it from
-/// the UI thread.
+/// What holding the keyboard, finding the pointer and switching windows need of the connection, to
+/// ask things of it from other threads.
 pub(super) struct Session {
     connection: Connection,
     pub queue: QueueHandle<State>,
     pub compositor: WlCompositor,
     pub shm: WlShm,
     pub layer_shell: ZwlrLayerShellV1,
+    pub viewporter: Option<WpViewporter>,
     seat: WlSeat,
 }
 
@@ -116,6 +123,7 @@ impl Session {
             compositor: globals.bind(queue, 1..=4, ())?,
             shm: globals.bind(queue, 1..=1, ())?,
             layer_shell: globals.bind(queue, 1..=4, ())?,
+            viewporter: globals.bind(queue, 1..=1, ()).ok(),
             seat: globals.bind(queue, 3..=5, ())?,
         })
     }
@@ -252,11 +260,12 @@ fn run() {
     names::clear();
 }
 
-/// The seat's keyboard, which hears only what a surface of this connection is given, and what the
-/// one that has it now is for.
+/// The seat's keyboard and pointer, which hear only what a surface of this connection is given, and
+/// what the one that has the keyboard now is for.
 #[derive(Default)]
 pub(super) struct State {
     keyboard: Option<WlKeyboard>,
+    pointer: Option<WlPointer>,
     pub focus: Option<Owner>,
 }
 
@@ -308,6 +317,13 @@ impl Dispatch<WlSeat, ()> for State {
             }
         } else if state.keyboard.is_none() {
             state.keyboard = Some(seat.get_keyboard(queue, ()));
+        }
+        if !capabilities.contains(wl_seat::Capability::Pointer) {
+            if let Some(pointer) = state.pointer.take() {
+                pointer.release();
+            }
+        } else if state.pointer.is_none() {
+            state.pointer = Some(seat.get_pointer(queue, ()));
         }
     }
 }

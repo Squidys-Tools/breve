@@ -1,5 +1,6 @@
 //! The launcher's keys: typing searches, the arrows and page keys choose a row, Enter opens it,
-//! Ctrl+K opens its actions. The actions panel and the emoji page have keys of their own.
+//! Ctrl+K opens its actions. The actions panel, the alias and shortcut card and the pages have keys
+//! of their own.
 
 use gpui::{Context, KeyDownEvent, Window};
 
@@ -21,6 +22,9 @@ impl Palette {
             Page::History(_) => return self.on_history_key(event, window, cx),
             Page::Snippets(_) => return self.on_snippets_key(event, window, cx),
         }
+        if self.assign.is_some() {
+            return self.on_assign_key(event, cx);
+        }
         if self.panel.is_some() {
             return self.on_panel_key(event, window, cx);
         }
@@ -37,6 +41,8 @@ impl Palette {
             }
             "enter" if self.is_answer(self.selected) => return self.answer_key(ctrl, shift, cx),
             "enter" => return self.activate(self.selected, ctrl, window, cx),
+            "a" if ctrl && shift => return self.assign_alias(self.selected, cx),
+            "k" if ctrl && shift => return self.assign_shortcut(self.selected, cx),
             "k" if ctrl => {
                 return match self.panel {
                     Some(_) => self.close_panel(cx),
