@@ -16,7 +16,7 @@ use crate::update;
 use model::menu::shown;
 use model::update::Nightly;
 
-const TEXT: u32 = 0xffffffff;
+pub(crate) const TEXT: u32 = 0xffffffff;
 const DIM: u32 = 0xffffff73;
 /// A frosted highlight rather than an accent colour, so the row lifts out of the glass.
 const SELECT: u32 = 0xffffff26;
@@ -24,9 +24,14 @@ const RULE: u32 = 0xffffff1a;
 const GREEN: u32 = 0x34c759;
 const ON_GREEN: u32 = 0x04210c;
 const GUTTER: f32 = 15.0;
+/// The labels' size.
+pub(crate) const LABEL: f32 = 12.5;
+/// What a row has beside its label.
+#[cfg(target_os = "linux")]
+pub(crate) const BESIDE: f32 = GUTTER + 9.0 + 8.0 + 10.0;
 
 /// One row: the gutter, the label, and what sits at its right end.
-fn row(
+pub(crate) fn row(
     id: SharedString,
     highlighted: bool,
     enabled: bool,
@@ -71,7 +76,7 @@ fn detail(text: String, highlighted: bool) -> AnyElement {
         .into_any_element()
 }
 
-fn glyph(icon: Icon, color: impl Into<Hsla>) -> AnyElement {
+pub(crate) fn glyph(icon: Icon, color: impl Into<Hsla>) -> AnyElement {
     icons::icon(icon, 15.0, color).into_any_element()
 }
 
@@ -140,7 +145,7 @@ fn header(icon: Option<Arc<RenderImage>>, cx: &mut Context<Menu>) -> impl IntoEl
         .children(pill)
 }
 
-fn gap() -> Div {
+pub(crate) fn gap() -> Div {
     div()
         .h(px(GAP))
         .flex_none()
@@ -224,7 +229,7 @@ impl Render for Menu {
             .w(viewport.width)
             .h(viewport.height)
             .text_color(rgba(TEXT))
-            .text_size(px(12.5))
+            .text_size(px(LABEL))
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Menu::on_key))
             .children(self.frame.draw(viewport, tall, content, None))

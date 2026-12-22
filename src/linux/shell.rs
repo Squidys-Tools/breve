@@ -130,24 +130,6 @@ pub fn pick_files() -> Vec<PathBuf> {
     Vec::new()
 }
 
-#[derive(Clone, Copy)]
-#[expect(dead_code, reason = "no native menu reads them on Linux yet")]
-pub enum MenuEntry {
-    Item(usize, &'static str),
-    Choice {
-        id: usize,
-        label: &'static str,
-        checked: bool,
-        enabled: bool,
-    },
-    Separator,
-}
-
-/// No native popup menu on Linux yet: nothing is chosen.
-pub fn popup_menu(_entries: &[MenuEntry]) -> Option<usize> {
-    None
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

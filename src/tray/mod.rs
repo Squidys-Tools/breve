@@ -10,9 +10,9 @@ mod icon;
 #[cfg(target_os = "linux")]
 #[path = "../linux/tray_icon.rs"]
 mod icon;
-mod lines;
+pub(crate) mod lines;
 pub(crate) mod menu;
-mod menu_view;
+pub(crate) mod menu_view;
 
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};

@@ -5,6 +5,7 @@
 - [The notch](./user/notch.md): bringing it down, the peek and the open notch
 - [The ledge](./user/ledge.md): parking files on the notch
 - [The stash](./user/stash.md): jiggle a drag for a floating file tray
+- [LocalSend](./user/localsend.md): send files to phones and other computers nearby
 - [Now Playing](./user/now-playing.md)
 - [Clipboard history](./user/clipboard-history.md)
 - [HUDs](./user/huds.md): volume, brightness and battery
@@ -38,6 +39,7 @@ not explain. Most code changes need no internal doc change. Follow the
 - [Drag and drop](./internals/drag-and-drop.md)
 - [Ledge, tray icon and settings](./internals/ledge-and-tray-icon.md)
 - [Stash](./internals/stash.md)
+- [LocalSend](./internals/localsend.md): finding devices, and why it has its own TLS
 - [Now Playing](./internals/now-playing.md)
 - [Clipboard history](./internals/clipboard-history.md)
 - [HUDs](./internals/huds.md)
