@@ -1,5 +1,5 @@
 name: build
-# Temporary: runs a breve already built on a Windows runner and records its close.
+# Temporary: measures recordings of breve's close made on a Windows runner.
 on:
   workflow_dispatch:
     inputs:
@@ -10,23 +10,21 @@ permissions:
   contents: read
   actions: read
 jobs:
-  record:
+  measure:
     runs-on: windows-latest
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: breve-windows-gnu
+          name: recordings
           run-id: ${{ inputs.run }}
           github-token: ${{ github.token }}
-          path: app
+          path: out
       - shell: pwsh
         run: |
-          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress | Select-Object -Last 2 }
-          ./probe.ps1
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: recordings
-          path: out
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress | Select-Object -Last 1 }
+          python -m pip install -q numpy
+          Get-Content out/info.txt
+          Get-Content out/breve.log | Where-Object { $_ -notmatch 'render' } | Select-Object -First 40
+          python measure.py out
