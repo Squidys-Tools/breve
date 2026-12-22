@@ -66,7 +66,7 @@ $failures = @()
 function Check($name, [scriptblock]$cond, $ms = 4000) {
     $sw = [Diagnostics.Stopwatch]::StartNew()
     while (-not ($ok = [bool](& $cond)) -and $sw.ElapsedMilliseconds -lt $ms) { Pump 50 }
-    $line = "$name`: $(if ($ok) { "ok, $($sw.ElapsedMilliseconds) ms" } else { "failed; $(Front) "$(Title)" is in front, saved $(Saved)" })"
+    $line = "$name`: $(if ($ok) { "ok, $($sw.ElapsedMilliseconds) ms" } else { "failed; $(Front) '$(Title)' is in front, saved $(Saved)" })"
     Write-Host $line
     if ($env:GITHUB_ACTIONS) { Write-Host "::$(if ($ok) { 'notice' } else { 'error' }) title=shortcuts::$line" }
     if (-not $ok) { Shot ($name -replace '\W+', '-'); $script:failures += $name }
@@ -108,7 +108,7 @@ try {
     # Start-Breve's own cleanup would remove it from this shell for good.
     $app.BreveEnv = @($app.BreveEnv | Where-Object { $_ -ne 'LOCALAPPDATA' })
     $form = New-Object System.Windows.Forms.Form
-    $form.Text = 'Shortcuts check'; $form.StartPosition = 'Manual'
+    $form.Text = 'Shortcuts check'; $form.StartPosition = 'Manual'; $form.TopMost = $true
     $form.Location = New-Object System.Drawing.Point 60, 560
     $form.Size = New-Object System.Drawing.Size 400, 180
     $form.Show(); Pump 300
