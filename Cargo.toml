@@ -53,6 +53,8 @@ smol = "2"
 # Clipboard history: wlr-data-control, on a connection of its own, as GPUI's own Wayland does.
 wayland-client = "0.31"
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+# GPUI's own Linux platform, patched (vendor/README.md): Magnify hides the pointer through it.
+gpui_platform_linux = "0.3.0"
 # The lens's subsurface is made on GPUI's own Wayland connection, which only libwayland can share.
 wayland-backend = { version = "0.3", features = ["client_system"] }
 glass = { package = "breve-glass", path = "crates/glass" }

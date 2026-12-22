@@ -17,3 +17,6 @@ once an upstream release makes its change unnecessary.
   When a display goes away the compositor closes the layer surfaces on it, and the release closes their windows
   too, so unplugging the notch's display ended breve. The patch gives the surface a new layer role instead
   (`show_layer_again`), on whichever output the compositor picks, or once there is one again (`outputs_changed`).
+  The same crate also takes `hide_pointer`, which Magnify uses to hide the pointer over its veil: GPUI's
+  `CursorStyle` has no hidden style, so with the flag set a pointer entering a window gets no cursor image and the
+  window's style is ignored, on Wayland and X11.
