@@ -17,7 +17,7 @@ this one.
 - **[A stash that comes to you.](./docs/user/stash.md)** Jiggle a drag anywhere on screen and a floating file
   tray flies in under the pointer to catch it. Rename, share or hand over everything at once.
 - **[LocalSend.](./docs/user/localsend.md)** Send files from the ledge or the stash straight to a phone or another
-  computer nearby that has [LocalSend](https://localsend.org).
+  computer nearby that has [LocalSend](https://localsend.org), and receive theirs on the ledge.
 - **[Now Playing.](./docs/user/now-playing.md)** The art, title, progress and controls of whatever Windows is
   playing, with level bars that move with the music. Pull it out of the notch into a floating player that stays
   on screen, in liquid glass.

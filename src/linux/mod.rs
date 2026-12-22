@@ -32,6 +32,7 @@ pub mod location;
 mod menu;
 pub mod meter;
 pub mod mixer;
+pub mod network;
 pub mod notifications;
 pub mod ocr;
 pub mod paste;

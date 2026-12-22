@@ -16,7 +16,8 @@ pub(crate) use page::{Effect, Section, State, WIDTH};
 
 use crate::os::sendto;
 use crate::{
-    autostart, clipboard, exe, glance, hud, look, quick_convert, reveal, snippets, update,
+    autostart, clipboard, exe, glance, hud, localsend, look, quick_convert, reveal, snippets,
+    update,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -45,19 +46,22 @@ pub enum Setting {
     QuickConvert,
     /// A snippet's keyword gives way to it in any app (`snippets`).
     Snippets,
+    /// Phones and computers nearby can send files here (`localsend::receive`).
+    Receive,
     /// The system's lock request starts `breve --lock` (`lock`, Linux).
     LockScreen,
 }
 
 impl Setting {
     /// In the order the page shows them.
-    pub const ALL: [Setting; 14] = [
+    pub const ALL: [Setting; 15] = [
         Setting::Black,
         Setting::Frosted,
         Setting::LiveGlass,
         Setting::OpenOnHover,
         Setting::Autostart,
         Setting::SendTo,
+        Setting::Receive,
         Setting::Clipboard,
         Setting::QuickConvert,
         Setting::Snippets,
@@ -85,6 +89,7 @@ impl Setting {
             Setting::Updates => "Check for updates",
             Setting::QuickConvert => "Quick convert",
             Setting::Snippets => "Expand snippets",
+            Setting::Receive => "Receive files",
             Setting::LockScreen => "Lock screen",
         }
     }
@@ -102,6 +107,7 @@ impl Setting {
             | Setting::Glance
             | Setting::Snippets
             | Setting::Updates
+            | Setting::Receive
             | Setting::QuickConvert => true,
             Setting::LockScreen => cfg!(target_os = "linux"),
             Setting::LiveGlass | Setting::LockHud => cfg!(windows),
@@ -124,6 +130,7 @@ impl Setting {
             Setting::Updates => "updates",
             Setting::QuickConvert => "quick-convert",
             Setting::Snippets => "snippets",
+            Setting::Receive => "receive",
             Setting::LockScreen => "lock-screen",
         }
     }
@@ -144,6 +151,7 @@ impl Setting {
             Setting::Updates => update::is_enabled(),
             Setting::QuickConvert => quick_convert::is_enabled(),
             Setting::Snippets => snippets::is_enabled(),
+            Setting::Receive => localsend::receive::is_enabled(),
             #[cfg(target_os = "linux")]
             Setting::LockScreen => crate::lock::is_enabled(),
             #[cfg(not(target_os = "linux"))]
@@ -168,6 +176,7 @@ impl Setting {
             Setting::Updates => update::set_enabled(on),
             Setting::QuickConvert => quick_convert::set_enabled(on),
             Setting::Snippets => snippets::set_enabled(on),
+            Setting::Receive => localsend::receive::set_enabled(on),
             #[cfg(target_os = "linux")]
             Setting::LockScreen => crate::lock::set_enabled(on),
             #[cfg(not(target_os = "linux"))]

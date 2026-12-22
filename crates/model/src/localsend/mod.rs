@@ -1,19 +1,24 @@
-//! LocalSend's protocol (v2, <https://github.com/localsend/protocol>), the sending half: whom to ask, what
-//! to say and what the answers mean. The connections are the app's.
+//! LocalSend's protocol (v2, <https://github.com/localsend/protocol>). Here, the sending half: whom to ask, what
+//! to say and what the answers mean; `receive` has the other one and `http` what both are carried
+//! by. The connections are the app's.
+
+mod http;
+pub mod receive;
 
 use std::collections::BTreeMap;
-use std::io::{self, BufRead, Read};
+use std::io;
 use std::net::Ipv4Addr;
 
 use serde::{Deserialize, Serialize};
+
+use http::escaped;
+pub use http::{Body, Head, Reply, reply, request, response};
 
 /// Where every LocalSend listens unless told otherwise.
 pub const PORT: u16 = 53317;
 const VERSION: &str = "2.1";
 /// A machine can be on many networks, most of them virtual: the first few are looked at.
 const MAX_NETWORKS: usize = 4;
-/// The most of an answer that is read; the real ones are a few hundred bytes, plus a token a file.
-const MAX_ANSWER: u64 = 16 * 1024 * 1024;
 
 /// Every other address in the /24 around each of `own`, whatever the network's real size: a
 /// virtual switch's /20 would take minutes.
@@ -59,14 +64,20 @@ pub const INFO: &str = "/api/localsend/v2/info";
 /// The device behind an answer to [`INFO`].
 pub fn device(body: &[u8]) -> Option<Device> {
     let info: Info = serde_json::from_slice(body).ok()?;
-    Some(Device {
-        name: info.alias,
-        model: info.device_model.filter(|model| !model.is_empty()),
-        kind: match info.device_type.as_deref() {
-            Some("mobile") => Kind::Mobile,
-            Some(_) | None => Kind::Computer,
-        },
-    })
+    Some(info.into())
+}
+
+impl From<Info> for Device {
+    fn from(info: Info) -> Device {
+        Device {
+            name: info.alias,
+            model: info.device_model.filter(|model| !model.is_empty()),
+            kind: match info.device_type.as_deref() {
+                Some("mobile") => Kind::Mobile,
+                Some(_) | None => Kind::Computer,
+            },
+        }
+    }
 }
 
 /// A file to send: its name there, with the folders it was sent in, and its size.
@@ -79,13 +90,14 @@ pub struct Offered {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Offer<'a> {
-    info: Sender<'a>,
+    info: Me<'a>,
     files: BTreeMap<String, FileInfo<'a>>,
 }
 
+/// What this computer says of itself.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Sender<'a> {
+pub struct Me<'a> {
     alias: &'a str,
     version: &'a str,
     device_model: &'a str,
@@ -94,6 +106,38 @@ struct Sender<'a> {
     port: u16,
     protocol: &'a str,
     download: bool,
+    /// Asks the others to make themselves known in return.
+    announce: bool,
+}
+
+impl<'a> Me<'a> {
+    /// `name` is this computer's, `system` its kind, and `fingerprint` its certificate's.
+    pub fn new(name: &'a str, system: &'a str, fingerprint: &'a str) -> Me<'a> {
+        Me {
+            alias: name,
+            version: VERSION,
+            device_model: system,
+            device_type: "desktop",
+            fingerprint,
+            port: PORT,
+            protocol: "https",
+            download: false,
+            announce: false,
+        }
+    }
+
+    pub fn said(&self) -> io::Result<Vec<u8>> {
+        Ok(serde_json::to_vec(self)?)
+    }
+
+    /// What is told to everyone at once.
+    pub fn announced(self) -> io::Result<Vec<u8>> {
+        Me {
+            announce: true,
+            ..self
+        }
+        .said()
+    }
 }
 
 #[derive(Serialize)]
@@ -105,20 +149,10 @@ struct FileInfo<'a> {
     file_type: &'a str,
 }
 
-/// The request that asks a device to take `files`, each known by its place in the list. `me` is
-/// this computer's name, `system` its kind, and `fingerprint` its certificate's.
-pub fn offer(me: &str, system: &str, fingerprint: &str, files: &[Offered]) -> io::Result<Vec<u8>> {
+/// The request that asks a device to take `files`, each known by its place in the list.
+pub fn offer(me: Me, files: &[Offered]) -> io::Result<Vec<u8>> {
     let offer = Offer {
-        info: Sender {
-            alias: me,
-            version: VERSION,
-            device_model: system,
-            device_type: "desktop",
-            fingerprint,
-            port: PORT,
-            protocol: "https",
-            download: false,
-        },
+        info: me,
         files: (files.iter().enumerate())
             .map(|(at, file)| {
                 let info = FileInfo {
@@ -242,96 +276,6 @@ impl Session {
     }
 }
 
-/// `text` as a query's value.
-fn escaped(text: &str) -> String {
-    let mut escaped = String::with_capacity(text.len());
-    for byte in text.bytes() {
-        match byte {
-            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
-                escaped.push(char::from(byte));
-            }
-            _ => escaped.push_str(&format!("%{byte:02X}")),
-        }
-    }
-    escaped
-}
-
-/// The head of an HTTP request to `host` with a body of `length` bytes, on a connection of its own.
-pub fn request(method: &str, host: Ipv4Addr, path: &str, kind: &str, length: u64) -> String {
-    format!(
-        "{method} {path} HTTP/1.1\r\nHost: {host}:{PORT}\r\nConnection: close\r\n\
-         Content-Type: {kind}\r\nContent-Length: {length}\r\n\r\n"
-    )
-}
-
-#[derive(Debug, PartialEq, Eq)]
-pub struct Reply {
-    pub status: u16,
-    pub body: Vec<u8>,
-}
-
-/// Read a whole HTTP answer.
-pub fn reply(from: &mut impl BufRead) -> io::Result<Reply> {
-    let mut from = from.take(MAX_ANSWER);
-    let odd = || io::Error::new(io::ErrorKind::InvalidData, "not an HTTP answer");
-    let line = header(&mut from)?;
-    let status = (line.split(' ').nth(1))
-        .filter(|_| line.starts_with("HTTP/"))
-        .and_then(|status| status.parse().ok())
-        .ok_or_else(odd)?;
-    let (mut length, mut chunked) = (None, false);
-    loop {
-        let line = header(&mut from)?;
-        if line.is_empty() {
-            break;
-        }
-        let Some((name, value)) = line.split_once(':') else {
-            continue;
-        };
-        let value = value.trim();
-        if name.eq_ignore_ascii_case("content-length") {
-            length = Some(value.parse::<u64>().map_err(|_| odd())?);
-        } else if name.eq_ignore_ascii_case("transfer-encoding") {
-            chunked = value.eq_ignore_ascii_case("chunked");
-        }
-    }
-    let mut body = Vec::new();
-    if chunked {
-        loop {
-            let line = header(&mut from)?;
-            let size = line.split(';').next().unwrap_or_default().trim();
-            let size = u64::from_str_radix(size, 16).map_err(|_| odd())?;
-            if size == 0 {
-                break;
-            }
-            exactly(&mut from, size, &mut body)?;
-            header(&mut from)?;
-        }
-    } else if let Some(length) = length {
-        exactly(&mut from, length, &mut body)?;
-    } else if status != 204 {
-        from.read_to_end(&mut body)?;
-    }
-    Ok(Reply { status, body })
-}
-
-/// One line, without its end.
-fn header(from: &mut impl BufRead) -> io::Result<String> {
-    let mut line = String::new();
-    if from.read_line(&mut line)? == 0 {
-        return Err(io::ErrorKind::UnexpectedEof.into());
-    }
-    Ok(line.trim_end_matches(['\r', '\n']).to_owned())
-}
-
-fn exactly(from: &mut impl Read, size: u64, body: &mut Vec<u8>) -> io::Result<()> {
-    if from.take(size).read_to_end(body)? as u64 == size {
-        Ok(())
-    } else {
-        Err(io::ErrorKind::UnexpectedEof.into())
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -378,7 +322,7 @@ mod tests {
                 size: 4,
             },
         ];
-        let offer = offer("desk", "Linux", "AB", &files).unwrap();
+        let offer = offer(Me::new("desk", "Linux", "AB"), &files).unwrap();
         let offer: serde_json::Value = serde_json::from_slice(&offer).unwrap();
         assert_eq!(offer["info"]["alias"], "desk");
         assert_eq!(offer["info"]["deviceType"], "desktop");
@@ -412,19 +356,5 @@ mod tests {
         assert_eq!(said(401), Answer::Pin);
         assert_eq!(said(403), Answer::Refused("They said no"));
         assert!(matches!(said(200), Answer::Refused(_)));
-    }
-
-    #[test]
-    fn answers_are_read_however_their_length_is_told() {
-        let read = |text: &str| reply(&mut text.as_bytes());
-        let sized = read("HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\nhi and more").unwrap();
-        assert_eq!((sized.status, sized.body.as_slice()), (200, &b"hi"[..]));
-        let chunked = "HTTP/1.1 403 No\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n2;x\r\nde\r\n0\r\n\r\n";
-        assert_eq!(read(chunked).unwrap().body, b"abcde");
-        assert_eq!(read("HTTP/1.1 200 OK\r\n\r\nall").unwrap().body, b"all");
-        assert_eq!(read("HTTP/1.1 204 No Content\r\n\r\n").unwrap().body, b"");
-        assert!(read("HTTP/1.1 200 OK\r\ncontent-length: 9\r\n\r\nhi").is_err());
-        assert!(read("SSH-2.0 200\r\n\r\n").is_err());
-        assert!(read("").is_err());
     }
 }

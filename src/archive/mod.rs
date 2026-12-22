@@ -179,9 +179,9 @@ fn unique_name(name: &str, taken: &[String]) -> String {
         .unwrap_or_else(|| name.to_owned())
 }
 
-/// Create the first free name. `create_new` claims it atomically, so a file that appears there
-/// meanwhile is never overwritten.
-fn reserve(candidates: impl Iterator<Item = PathBuf>) -> io::Result<(PathBuf, File)> {
+/// Create the first free name of `candidates`. `create_new` claims it atomically, so a file that
+/// appears there meanwhile is never overwritten.
+pub(crate) fn reserve(candidates: impl Iterator<Item = PathBuf>) -> io::Result<(PathBuf, File)> {
     for path in candidates {
         match OpenOptions::new().write(true).create_new(true).open(&path) {
             Ok(file) => return Ok((path, file)),
@@ -191,7 +191,7 @@ fn reserve(candidates: impl Iterator<Item = PathBuf>) -> io::Result<(PathBuf, Fi
     }
     Err(io::Error::new(
         io::ErrorKind::AlreadyExists,
-        "no free name for the zip",
+        "no free name for the file",
     ))
 }
 

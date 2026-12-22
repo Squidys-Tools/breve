@@ -14,6 +14,7 @@ use super::lock::LockPage;
 use super::shortcuts::Shortcuts;
 use super::store::{self, Store};
 use crate::kits::{CATALOG, options};
+use crate::localsend::receive;
 use crate::os::hotkey::Slot;
 use crate::settings::Setting;
 use crate::{Island, app_icon, clipboard, config, kits, os, sheen, snippets, update};
@@ -436,6 +437,7 @@ impl Setting {
             | Setting::SendTo
             | Setting::QuickConvert
             | Setting::Snippets
+            | Setting::Receive
             | Setting::Updates => Section::General,
             Setting::LockScreen => Section::Lock,
         }
@@ -461,6 +463,8 @@ impl Setting {
                 "Not on this desktop, only in the launcher"
             }
             Setting::Snippets => "Type a keyword, get its text",
+            Setting::Receive if receive::is_blocked() => "Not now: LocalSend itself is open",
+            Setting::Receive => "From phones, with LocalSend",
             Setting::LockScreen => {
                 "Lock with Breve when the system asks to, as loginctl lock-session does"
             }

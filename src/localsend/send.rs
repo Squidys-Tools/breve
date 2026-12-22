@@ -10,12 +10,12 @@ use std::time::Duration;
 use async_channel::{Receiver, Sender};
 
 use super::connection::{Client, Stop, Wait, tell};
-use super::identity::{Identity, computer_name};
+use super::identity::{Identity, SYSTEM, computer_name};
 use super::search::Found;
 use crate::log;
 use crate::log::LogErr;
 use model::download::Ticker;
-use model::localsend::{Answer, Offered, Session, WITHDRAW, answer, offer, offer_path};
+use model::localsend::{Answer, Me, Offered, Session, WITHDRAW, answer, offer, offer_path};
 
 const CONNECT: Duration = Duration::from_secs(5);
 /// The other person may take their time to look at their phone.
@@ -92,9 +92,9 @@ fn run(
     }
     let identity = Identity::load()?;
     let client = Client::new(&identity, Some(to.fingerprint.clone())).map_err(io::Error::other)?;
-    let system = if cfg!(windows) { "Windows" } else { "Linux" };
     let offered: Vec<Offered> = files.iter().map(|file| file.offered.clone()).collect();
-    let body = offer(&computer_name(), system, &identity.fingerprint(), &offered)?;
+    let (name, fingerprint) = (computer_name(), identity.fingerprint());
+    let body = offer(Me::new(&name, SYSTEM, &fingerprint), &offered)?;
     let unreachable = |_| io::Error::other("Couldn't reach it. Is LocalSend still open there?");
     let reply = (client.connect(to.host, ASK, Some(stop)))
         .map_err(unreachable)?

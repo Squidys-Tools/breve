@@ -95,7 +95,7 @@ fn look(found: &Sender<Found>, over: &AtomicBool) {
     }
 }
 
-fn own_addresses() -> Vec<Ipv4Addr> {
+pub fn own_addresses() -> Vec<Ipv4Addr> {
     (if_addrs::get_if_addrs().log_err().into_iter().flatten())
         .filter_map(|interface| match interface.ip() {
             IpAddr::V4(address) if !address.is_loopback() && !address.is_link_local() => {
