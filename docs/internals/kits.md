@@ -40,7 +40,7 @@ the Kits page are the first kits; their own decisions are in [The Kits page](kit
 
 ## Kits that take the whole screen
 
-Spotless and Magnify cover every display with a transparent window of their own (`src/veil.rs`), because a kit
+Spotless, Magnify and Copy text cover displays with a transparent window of their own (`src/veil.rs`), because a kit
 has no other surface that big. A veil is not the island: it takes the keyboard (Wayland's exclusive layer-shell
 keyboard, a foreground popup on Windows) and is closed by dropping the sender its task holds, so a kit that
 dies leaves no veil behind.
@@ -64,6 +64,19 @@ dies leaves no veil behind.
   haze, and fades into it with no edge. The shape started from how Droppy's lens bends a straight page edge, then
   was tuned by eye. Where the edge squeezes more than a screen pixel into one of the glass's, `render` averages
   across it (`BLEND` samples at most). The picture is `margin` wider than the glass on every side, for the spill.
+- **Copy text uses the system's reader.** Windows has one built in (`Windows.Media.Ocr`), and Tesseract is packaged
+  everywhere on Linux; either is a process or a call that is gone once the text is copied, so the kit costs nothing
+  while it waits. `ocrs`, a reader in Rust that would have been the same on both, was tried on the same screenshots:
+  slower, and it reads English letters only. Both readers answer with words and boxes, and everything after that is
+  shared (`model::screen_text`), so a fix to the layout reaches both.
+- **Tesseract runs on one thread.** Its OpenMP threads spin while they wait for each other, and on a busy machine a
+  line of text took minutes; on one thread it takes a fifth of a second.
+- **Copy text copies before its veils close.** On Wayland only a client with the keyboard may set the clipboard, so
+  the veils stay up while the text is read. Their drag is theirs alone: `os::pause_gestures` keeps the mouse hook from
+  hearing it as a jiggle.
+- **GNOME gives the screen only through a portal.** `os::screen::read_all` asks it when the compositor offers no
+  copy, or KWin refuses one (an unpackaged breve before Plasma 6.8). It may wait for the user, so it is never called on the UI thread, which is why Magnify, which reads there,
+  still can't use it. The portal's picture is deleted once read.
 - **Cleaner never deletes.** It moves to the Recycle Bin or the FreeDesktop Trash. `model::cleaner::removable`
   refuses short or relative paths, so a bad root can't send a whole drive there. `FOF_NOCONFIRMATION` alone
   deletes for good what is too big for the Recycle Bin; `FOF_WANTNUKEWARNING` makes the shell ask first.

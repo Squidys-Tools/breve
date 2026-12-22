@@ -1,5 +1,6 @@
 //! The global low-level mouse hook that watches for the jiggle gesture and the top edge.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::Instant;
 
@@ -32,6 +33,8 @@ struct HookState {
 
 static HOOK_STATE: Mutex<Option<HookState>> = Mutex::new(None);
 static STARTED: OnceLock<()> = OnceLock::new();
+/// A window of breve's covers the screen and has the mouse: see [`pause_gestures`].
+static PAUSED: AtomicBool = AtomicBool::new(false);
 
 unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if code >= 0 {
@@ -42,6 +45,7 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
         {
             // A full queue drops the event: the hook has no time to wait for the UI thread.
             match wparam.0 as u32 {
+                WM_LBUTTONDOWN | WM_MOUSEMOVE if PAUSED.load(Ordering::Relaxed) => {}
                 WM_LBUTTONDOWN => state.detector.button_down(now, info.pt.x),
                 WM_LBUTTONUP => {
                     state.detector.button_up();
@@ -65,6 +69,12 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
         }
     }
     unsafe { CallNextHookEx(None, code, wparam, lparam) }
+}
+
+/// Stop hearing the jiggle and the top edge, or hear them again: a drag over a window that covers
+/// the screen is that window's own.
+pub fn pause_gestures(paused: bool) {
+    PAUSED.store(paused, Ordering::Relaxed);
 }
 
 /// Reveal the notch from `zone` from now on; nothing without the hook.

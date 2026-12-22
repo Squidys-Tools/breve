@@ -23,6 +23,9 @@ static EVENTS: OnceLock<async_channel::Sender<HookEvent>> = OnceLock::new();
 /// The edge is wherever the island's surface is: nothing to move.
 pub fn set_edge(_zone: EdgeZone) {}
 
+/// Nothing listens to the mouse over other windows here, so there is nothing to stop.
+pub fn pause_gestures(_paused: bool) {}
+
 /// The channel the island's surface reports the top edge on.
 pub fn spawn_mouse_hook(
     _config: JiggleConfig,

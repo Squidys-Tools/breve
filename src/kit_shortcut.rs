@@ -105,5 +105,6 @@ pub(crate) fn of(slot: Slot) -> Option<&'static KitShortcut> {
         Slot::Launcher => Some(&crate::launcher::SHORTCUT),
         Slot::Emoji => Some(&crate::launcher::emoji::SHORTCUT),
         Slot::Magnify => Some(&crate::kits::magnify::SHORTCUT),
+        Slot::CopyText => Some(&crate::kits::copy_text::SHORTCUT),
     }
 }

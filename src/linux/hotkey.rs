@@ -15,6 +15,7 @@ pub enum Slot {
     Launcher,
     Emoji,
     Magnify,
+    CopyText,
 }
 
 /// A slot's state: whether it was offered to the portal, and what its press runs while on.
@@ -27,6 +28,7 @@ static QUICK_CONVERT: Bound = Bound::new();
 static LAUNCHER: Bound = Bound::new();
 static EMOJI: Bound = Bound::new();
 static MAGNIFY: Bound = Bound::new();
+static COPY_TEXT: Bound = Bound::new();
 
 impl Bound {
     const fn new() -> Bound {
@@ -44,6 +46,7 @@ impl Slot {
             Slot::Launcher => &LAUNCHER,
             Slot::Emoji => &EMOJI,
             Slot::Magnify => &MAGNIFY,
+            Slot::CopyText => &COPY_TEXT,
         }
     }
 
@@ -53,6 +56,7 @@ impl Slot {
             Slot::Launcher => "launcher",
             Slot::Emoji => "emoji",
             Slot::Magnify => "magnify",
+            Slot::CopyText => "copy_text",
         }
     }
 
@@ -62,6 +66,7 @@ impl Slot {
             Slot::Launcher => "App launcher",
             Slot::Emoji => "Emoji picker",
             Slot::Magnify => "Magnify",
+            Slot::CopyText => "Copy text",
         }
     }
 }

@@ -42,7 +42,7 @@ use wayland_protocols_wlr::screencopy::v1::client::zwlr_screencopy_manager_v1::Z
 use self::outputs::Output;
 use self::pixels::Canvas;
 pub(crate) use self::shm::Buffer;
-use super::Image;
+use super::{Display, Image};
 use crate::Error;
 use crate::kwin::KWin;
 
@@ -139,9 +139,26 @@ pub(super) fn supported() -> Result<(), Error> {
     way(&connect()?).map(|_| ())
 }
 
+/// Every output with a name and a mode.
+pub(super) fn displays() -> Result<Vec<Display>, Error> {
+    let mut connected = connect()?;
+    let qh = connected.queue.handle();
+    bind_outputs(&mut connected, &qh);
+    sync(&mut connected)?;
+    let displays = connected.state.outputs.iter().filter_map(|output| {
+        Some(Display {
+            name: output.name.clone()?,
+            area: output.desktop_rect()?,
+            scale: output.ratio()?,
+        })
+    });
+    Ok(displays.collect())
+}
+
 /// Read `rect`, in physical desktop pixels, from the outputs it overlaps. Where it overlaps
 /// none, or an output refuses, it is an error; where it is partly off every output, that part
-/// is black.
+/// is black. One output's own rectangle is read from it alone, since those of outputs with
+/// different scales can overlap.
 pub(super) fn read(rect: Rect) -> Result<Image, Error> {
     let mut connected = connect()?;
     let protocol = way(&connected)?;
@@ -157,7 +174,7 @@ pub(super) fn read(rect: Rect) -> Result<Image, Error> {
 
     let mut canvas = Canvas::new(rect);
     let mut read_any = false;
-    let reached: Vec<(usize, Rect)> = connected
+    let mut reached: Vec<(usize, Rect)> = connected
         .state
         .outputs
         .iter()
@@ -170,6 +187,9 @@ pub(super) fn read(rect: Rect) -> Result<Image, Error> {
                 && at.bottom > rect.top
         })
         .collect();
+    if let Some(exact) = reached.iter().copied().find(|(_, at)| *at == rect) {
+        reached = vec![exact];
+    }
     let bound = |e| Error::Capture(format!("binding the screen-copy protocol: {e}"));
     match protocol {
         Protocol::Ext => {

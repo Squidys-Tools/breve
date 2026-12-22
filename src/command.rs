@@ -6,7 +6,7 @@ use std::ffi::OsString;
 
 use gpui::Context;
 
-use crate::kits::{camera, cutout, magnify, spotless};
+use crate::kits::{camera, copy_text, cutout, magnify, spotless};
 use crate::settings::Setting;
 use crate::tray::{self, TrayEvent};
 use crate::{Island, Mode, log, os};
@@ -40,6 +40,8 @@ pub(crate) enum Command {
     Switcher { back: bool },
     /// Put Magnify's glass up, or away if it is up.
     Magnify,
+    /// Hold the screen still to copy text from it, or let it go if it is held.
+    CopyText,
     /// Lock the keyboard with Spotless, for the minutes it is set to.
     Spotless,
     /// Put the Camera kit's picture up in the open notch, or away if it is up.
@@ -62,6 +64,8 @@ impl Command {
             | Command::Set(_, _)
             | Command::Tray(_)
             | Command::Switcher { .. }
+            // It gives the keyboard back itself, to the window in front as it starts.
+            | Command::CopyText
             | Command::Spotless
             | Command::Camera
             | Command::Cutout => false,
@@ -91,6 +95,7 @@ impl Command {
             ["switcher"] => Command::Switcher { back: false },
             ["switcher", "back"] => Command::Switcher { back: true },
             ["magnify"] => Command::Magnify,
+            ["copy-text"] => Command::CopyText,
             ["spotless"] => Command::Spotless,
             ["camera"] => Command::Camera,
             ["cutout"] => Command::Cutout,
@@ -157,6 +162,13 @@ impl Command {
                 });
             }
             Command::Magnify => log("magnify command ignored: its kit is off"),
+            Command::CopyText if island.kits.is_on("copytext") => {
+                island.update_kit(cx, |copy: &mut copy_text::State, _, cx| {
+                    copy.ask(cx);
+                    None
+                });
+            }
+            Command::CopyText => log("copy-text command ignored: its kit is off"),
             Command::Spotless if island.kits.is_on("spotless") => {
                 island.update_kit(cx, |spotless: &mut spotless::State, _, cx| {
                     spotless.start(cx);
@@ -230,6 +242,7 @@ mod tests {
             Some(Command::Switcher { back: true })
         );
         assert_eq!(parse("magnify"), Some(Command::Magnify));
+        assert_eq!(parse("copy-text"), Some(Command::CopyText));
         assert_eq!(parse("spotless"), Some(Command::Spotless));
         assert_eq!(parse("camera"), Some(Command::Camera));
         assert_eq!(parse("cutout"), Some(Command::Cutout));

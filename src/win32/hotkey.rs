@@ -29,6 +29,7 @@ pub enum Slot {
     Launcher,
     Emoji,
     Magnify,
+    CopyText,
 }
 
 impl Slot {
@@ -38,6 +39,7 @@ impl Slot {
             Slot::Launcher => 1,
             Slot::Magnify => 2,
             Slot::Emoji => 3,
+            Slot::CopyText => 4,
         }
     }
 
@@ -47,6 +49,7 @@ impl Slot {
             Slot::Launcher => "launcher",
             Slot::Emoji => "emoji picker",
             Slot::Magnify => "Magnify",
+            Slot::CopyText => "Copy text",
         }
     }
 
@@ -56,14 +59,15 @@ impl Slot {
             Slot::Launcher => "breve-launcher-hotkey",
             Slot::Emoji => "breve-emoji-hotkey",
             Slot::Magnify => "breve-magnify-hotkey",
+            Slot::CopyText => "breve-copy-text-hotkey",
         }
     }
 }
 
 /// Each slot's registering thread's id, while there is one.
-static ARMED: Mutex<[Option<u32>; 4]> = Mutex::new([None; 4]);
+static ARMED: Mutex<[Option<u32>; 5]> = Mutex::new([None; 5]);
 /// Each slot's last registration was refused: another app has the keys.
-static TAKEN: [AtomicBool; 4] = [const { AtomicBool::new(false) }; 4];
+static TAKEN: [AtomicBool; 5] = [const { AtomicBool::new(false) }; 5];
 /// The recording hook's thread, its recorder, and where what it hears goes.
 static RECORDING: Mutex<Option<u32>> = Mutex::new(None);
 static RECORDER: Mutex<Option<Recorder>> = Mutex::new(None);
