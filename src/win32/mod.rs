@@ -34,6 +34,7 @@ mod menu;
 pub mod meter;
 pub mod mixer;
 pub mod notifications;
+pub mod ocr;
 pub mod paste;
 mod picker;
 pub mod power;
@@ -55,7 +56,7 @@ mod window;
 
 pub use dialog::bring_to_front;
 pub use dragdrop::{DragOutcome, DropEvent, drag_files_out, draggable, watch_drop_refusals};
-pub use hook::{HookEvent, set_edge, spawn_mouse_hook};
+pub use hook::{HookEvent, pause_gestures, set_edge, spawn_mouse_hook};
 pub use menu::{Entry as MenuEntry, popup as popup_menu};
 pub use picker::pick_files;
 pub use process::window_exe;

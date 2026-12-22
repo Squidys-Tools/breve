@@ -289,6 +289,7 @@ impl State {
             (Slot::Launcher, None, "App launcher"),
             (Slot::Emoji, Some("emoji"), "Emoji picker"),
             (Slot::Magnify, Some("magnify"), "Magnify"),
+            (Slot::CopyText, Some("copytext"), "Copy text"),
         ]
         .into_iter()
         .filter(|(_, kit, _)| kit.is_none_or(|kit| self.lineup.contains(kit)))

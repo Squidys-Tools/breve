@@ -8,7 +8,7 @@ and a search drops from the top edge of the screen you are on. Type part of an a
 - **Ctrl+Enter** opens the app as administrator when Windows can elevate it.
 - **Ctrl+K** opens the row's actions, such as opening an app's file location or copying its path.
 
-Breve's commands include those of the kits you have on, such as *Magnify*, *Spotless* and *Camera*, and on Linux
+Breve's commands include those of the kits you have on, such as *Magnify*, *Copy Text from Screen*, *Spotless* and *Camera*, and on Linux
 *Lock Screen*. Apps you use most can be favorites; they are listed first before you type. Opening an app or command also teaches
 the launcher to put it higher the next time.
 

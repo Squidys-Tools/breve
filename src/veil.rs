@@ -28,7 +28,8 @@ pub(crate) fn open<V: 'static + Render>(
     build: impl FnOnce(&mut Window, &mut Context<V>) -> V + 'static,
 ) -> Task<gpui::Result<WindowHandle<V>>> {
     let (id, area, scale) = display;
-    let logical = |v: i32| px(v as f32 / scale);
+    // To a 64th: a compositor cuts a size a hair under a whole pixel down to the one before.
+    let logical = |v: i32| px((v as f32 / scale * 64.0).round() / 64.0);
     let bounds = Bounds::new(
         point(logical(area.left), logical(area.top)),
         size(

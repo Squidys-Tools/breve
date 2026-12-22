@@ -30,4 +30,5 @@ once an upstream release makes its change unnecessary.
   keys to the app behind. It lets go only after the popup is destroyed, since no focus moves while a grab lasts.
   The same crate also takes `hide_pointer`, which Magnify uses to hide the pointer over its veil: GPUI's
   `CursorStyle` has no hidden style, so with the flag set a pointer entering a window gets no cursor image and the
-  window's style is ignored, on Wayland and X11.
+  window's style is ignored, on Wayland and X11. `layer_move::display_names` tells which output each display is, since
+  GPUI's own bounds know only whole scales.
