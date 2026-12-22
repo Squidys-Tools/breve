@@ -62,11 +62,6 @@ pub fn put(data: &Data) -> bool {
     put
 }
 
-/// As [`put`]: the watcher's connection owns the clipboard, history on or off.
-pub fn put_owned(data: &Data, _fallback: HWND) -> bool {
-    put(data)
-}
-
 /// Whether keys can be typed into another app here.
 pub const TYPES: bool = false;
 

@@ -1,6 +1,8 @@
-//! Freedesktop icon themes, for an app's icon in the desktop's own theme: a theme's
+//! Freedesktop icon themes, for an app's or a file's icon in the desktop's own theme: a theme's
 //! `index.theme` (which folders hold which sizes, and the themes it falls back to) and where each
 //! desktop names its theme.
+
+const THINGS: [&str; 3] = ["Applications", "MimeTypes", "Places"];
 
 /// One theme's folders and fallbacks, as its `index.theme` lists them.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -16,7 +18,8 @@ struct Folder {
     size: u32,
     min: u32,
     max: u32,
-    apps: bool,
+    /// Of apps, of kinds of files, or of folders, rather than of a toolbar's buttons.
+    is_of_things: bool,
 }
 
 impl Theme {
@@ -87,16 +90,20 @@ impl Theme {
                 size: size * scale,
                 min: min * scale,
                 max: max * scale,
-                apps: get("Context").is_none_or(|context| context == "Applications"),
+                is_of_things: get("Context").is_none_or(|context| THINGS.contains(&context)),
             });
         }
         theme
     }
 
-    /// The folders that may hold an app's icon, the best for `size` pixels first: those whose
+    /// The folders that may hold the icon of an app or a kind of file, the best for `size` pixels first: those whose
     /// range takes it, then the nearest larger, and only then the smaller, which would be blurred.
     pub fn folders_for(&self, size: u32) -> Vec<&str> {
-        let mut folders: Vec<&Folder> = self.folders.iter().filter(|folder| folder.apps).collect();
+        let mut folders: Vec<&Folder> = self
+            .folders
+            .iter()
+            .filter(|folder| folder.is_of_things)
+            .collect();
         folders.sort_by_key(|folder| {
             let distance = (folder.min.saturating_sub(size)).max(size.saturating_sub(folder.max));
             (folder.max < size, distance, folder.size.abs_diff(size))
@@ -150,16 +157,17 @@ mod tests {
     use super::*;
 
     const INDEX: &str = "[Icon Theme]\nName=Papirus\nInherits=breeze,hicolor\n\
-        Directories=16x16/apps,48x48/apps,48x48@2/apps,64x64/apps,scalable/apps,48x48/actions\n\n\
+        Directories=16x16/apps,48x48/apps,48x48@2/apps,64x64/apps,scalable/apps,48x48/actions,8x8/places\n\n\
         [16x16/apps]\nSize=16\nContext=Applications\nType=Fixed\n\n\
         [48x48/apps]\nSize=48\nContext=Applications\nType=Fixed\n\n\
         [48x48@2/apps]\nSize=48\nScale=2\nContext=Applications\nType=Fixed\n\n\
         [64x64/apps]\nSize=64\nContext=Applications\n\n\
         [scalable/apps]\nSize=16\nMinSize=16\nMaxSize=512\nContext=Applications\nType=Scalable\n\n\
-        [48x48/actions]\nSize=48\nContext=Actions\nType=Fixed\n";
+        [48x48/actions]\nSize=48\nContext=Actions\nType=Fixed\n\n\
+        [8x8/places]\nSize=8\nContext=Places\nType=Fixed\n";
 
     #[test]
-    fn a_themes_fallbacks_and_app_folders_are_read() {
+    fn a_themes_fallbacks_and_folders_are_read() {
         let theme = Theme::parse(INDEX);
         assert_eq!(theme.inherits, ["breeze", "hicolor"]);
         assert!(!theme.folders_for(48).contains(&"48x48/actions"));
@@ -175,7 +183,8 @@ mod tests {
                 "scalable/apps",
                 "64x64/apps",
                 "48x48@2/apps",
-                "16x16/apps"
+                "16x16/apps",
+                "8x8/places"
             ]
         );
         assert_eq!(

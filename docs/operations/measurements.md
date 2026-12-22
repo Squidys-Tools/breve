@@ -42,3 +42,56 @@ launcher open, against 20 MB. Private memory there is mostly the software render
 
 While music plays and its level bars are on screen, the meter reads add about 2.5–3% of a core; see
 [Now Playing](../internals/now-playing.md).
+
+File search, over 3.1 million made-up files and folders in a home folder's shape on a 4-core Linux machine, against the
+engine of [SearchForm](https://github.com/rockenrooster/SearchForm), the fastest tool found that could be timed on the
+same files. Medians for one search; the machine is shared, so they vary by a third from run to run.
+
+| Search | breve | SearchForm |
+|---|---|---|
+| `report` | 0.02–0.04 ms | 4.5 ms |
+| `readme` | 0.01 ms | 2.2 ms |
+| `a` | 0.10–0.11 ms | 15.5 ms |
+| `ext:pdf` | 0.02 ms | 9.5 ms |
+| `config.json` | 0.04–0.06 ms | 1.9 ms |
+| `img_0042` | 0.04–0.05 ms | 1.6 ms |
+| nothing by that name | 0.7–0.8 ms | 1.9 ms |
+| `src main` | 0.6–0.8 ms | 2.7 ms |
+| `invoice 2024` | 0.9–1.0 ms | 2.7 ms |
+| `wedding photo` | 1.1–1.2 ms | 2.4 ms |
+| `the quick brown` | 1.8–2.1 ms | 5.8 ms |
+| `chrome browser main` | 1.4–1.7 ms | 2.7 ms |
+
+With several words breve also looks for them in the folders above, which SearchForm doesn't. The index is 70 bytes a
+file (218 MB there), opens in 0.13 ms and catches up with 370,000 unchanged folders in 0.4 s. The first reading takes 11
+to 19 s and peaks at 367 MB of private memory. After reading 3.3 million files breve's private memory under Sway was 60
+to 86 MB, and 47 MB at the next launch. Idle CPU with the index open: 10 ms in 20 s.
+
+On Windows, over the 1.46 million files and folders of a GitHub runner's two NTFS drives (4 cores), against
+[Everything](https://www.voidtools.com) asked through its SDK for the first 100 results. Medians of 25, with another
+search before each so nothing is answered from the last one:
+
+| Search | breve | Everything 1.5.0.1424b | Everything 1.4.1.1032 |
+|---|---|---|---|
+| `report` | 0.03 ms | 24.7 ms | 39.6 ms |
+| `readme` | 0.02–0.03 ms | 24.8 ms | 39.0 ms |
+| `a` | 0.15 ms | 19.2 ms | 23.6 ms |
+| `ext:pdf` | 0.05 ms | 6.2 ms | 6.6 ms |
+| `ext:dll` | 0.04 ms | 6.8 ms | 7.6 ms |
+| `config.json` | 0.05 ms | 20.8 ms | 33.1 ms |
+| nothing by that name | 0.2 ms | 22.9 ms | 36.0 ms |
+| `src main` | 0.5 ms | 28.6 ms | 44.1 ms |
+| `invoice 2024` | 0.5 ms | 24.7 ms | 38.5 ms |
+| `python test` | 0.7 ms | 25.2 ms | 39.4 ms |
+| `windows system32 driver` | 1.7 ms | 24.7 ms | 38.9 ms |
+| `wedding photo` | 2.3 ms | 23.2 ms | 37.3 ms |
+| `chrome browser main` | 4.8 ms | 25.5 ms | 40.2 ms |
+
+Everything counts every match and passes its answer between processes, which breve has no need to; its empty search,
+3 to 7 ms, is about what that costs.
+
+The first index of those files takes breve 6 to 12 s when Windows has the folders in memory, against 6 s for
+Everything 1.5, which reads the drive's file table as an administrator. Straight after the runner starts, nothing is in
+memory and its disk is slow: 7 to 11 minutes, as long with 4 threads as with 32, against 1.5 to 1.7 minutes for
+Everything 1.4. Catching up takes 25 to 100 ms. The index is 56 bytes a file (81 MB), and building it peaks at 192 to
+198 MB of private memory.

@@ -16,9 +16,10 @@ visible.
 The settings live in the notch, on the open notch's last page: click the gear in the capsule under the open notch, or
 choose *Settings…* in the menu. Its sections run down the left: **Notch** and **General** hold the switches below,
 **Store** the [Kit Store](kits.md#the-kit-store), **Clipboard** how long
-[clipboard history](clipboard-history.md) is kept, and **About** the version, an update waiting (a dot marks the
-section) and links to the source and this help. **Motion** tries the notch's close out at several speeds; what you
-pick there lasts until Breve restarts. *Quit Breve* is under General.
+[clipboard history](clipboard-history.md) is kept, **Files** what the launcher's
+[file search](launcher.md#files) reads, and **About** the version, an update waiting (a dot marks the
+section) and links to the source and this help. **Motion** tries
+the notch's close out at several speeds; what you pick there lasts until Breve restarts. *Quit Breve* is under General.
 
 ## Settings
 
@@ -37,8 +38,16 @@ pick there lasts until Breve restarts. *Quit Breve* is under General.
   follows it the next time you start it.
 - **Show in Send to** adds Breve to Explorer's *Send to* menu (a `Breve.lnk` in
   `%APPDATA%\Microsoft\Windows\SendTo`). Sending files to Breve parks them on the [ledge](ledge.md) and opens
-  the notch, whether Breve is running or not. Off until you turn it on.
+  the notch, whether Breve is running or not. On Linux the switch is *Send to Breve*, and puts that entry in the
+  right-click menu of Dolphin, Nemo and PCManFM, under *Send To* in Thunar, and under *Scripts* in GNOME Files and
+  Caja. Off until you turn it on.
+- **Receive files** lets phones and computers nearby send files to this one with LocalSend; see
+  [LocalSend](localsend.md#receive). Off until you turn it on.
 - **Clipboard history** and how long it is kept; see [Clipboard history](clipboard-history.md).
+- **Files** has a switch for your home folder and for each drive, *Add folder…* for any other folder, a network share
+  included, and *Hidden files*. Home and the drives inside the computer are on until you turn them off; USB, memory card
+  and network drives are off until you turn them on. Folders you left out from the launcher are listed there too, to be searched again. Names
+  are read once and then kept up to date each time the launcher opens; *Read again* does it now.
 - **Quick convert** opens a ring of conversions for the files selected in Explorer when you press its shortcut,
   Alt+F unless you change it beside the switch; see [Quick convert](quick-convert.md). On Linux it is in the file
   manager's right-click menu. Off until you turn it on.
@@ -79,6 +88,9 @@ there quits first, and the new one starts in its place. A nightly puts itself in
 `%APPDATA%\Microsoft\Windows\Start Menu\Programs`) and in *Settings > Apps > Installed apps* the first time it
 runs, so Start's search and launchers such as Raycast find it. Starting it again while it runs opens the ledge. If you move `breve.exe`, both follow it the next time you
 start it.
+
+Installed with Scoop, Breve lives in Scoop's folder and updates itself the same way. `scoop update breve` skips it while it
+runs. Remove it with `scoop uninstall breve`, not from Installed apps, which would leave Scoop thinking it is still there.
 
 *Uninstall* in Installed apps quits Breve, removes it from Start, startup and *Send to*, and deletes `breve.exe`.
 Your ledge, clipboard history and settings stay in `%LOCALAPPDATA%\breve` and `HKCU\Software\breve`; delete

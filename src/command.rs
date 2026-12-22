@@ -13,7 +13,7 @@ use crate::launcher::palette::{Turn, turn_to};
 use crate::log::LogErr;
 use crate::settings::Setting;
 use crate::tray::{self, TrayEvent};
-use crate::{Island, Mode, log, os, quick_convert, snippets};
+use crate::{Island, Mode, localsend, log, os, quick_convert, snippets};
 use model::open_cause::OpenCause;
 use model::pager::Page;
 
@@ -23,6 +23,7 @@ const NOT_RUNNING: i32 = 1;
 const UNKNOWN: i32 = 2;
 
 const QUICK_CONVERT: &str = "quick-convert";
+const LOCALSEND: &str = "localsend";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Command {
@@ -44,6 +45,8 @@ pub(crate) enum Command {
     CalculatorHistory,
     /// Open the launcher on the snippets.
     Snippets,
+    /// Open the launcher on the files.
+    Files,
     /// Open the launcher on a new snippet's form.
     NewSnippet,
     /// Ask for a file of snippets to add.
@@ -66,6 +69,8 @@ pub(crate) enum Command {
     Cutout,
     /// Open Quick convert's ring for these files, or for what its shortcut takes if there are none.
     QuickConvert(Vec<PathBuf>),
+    /// Open the LocalSend panel to send these files.
+    LocalSend(Vec<PathBuf>),
 }
 
 impl Command {
@@ -76,10 +81,12 @@ impl Command {
             | Command::Emoji
             | Command::CalculatorHistory
             | Command::Snippets
+            | Command::Files
             | Command::NewSnippet
             | Command::Clipboard
             | Command::Magnify
-            | Command::QuickConvert(_) => true,
+            | Command::QuickConvert(_)
+            | Command::LocalSend(_) => true,
             Command::Open(_)
             | Command::Fold
             | Command::Motion(_)
@@ -118,6 +125,7 @@ impl Command {
             ["emoji"] => Command::Emoji,
             ["calculator-history"] => Command::CalculatorHistory,
             ["snippets"] => Command::Snippets,
+            ["files"] => Command::Files,
             ["new-snippet"] => Command::NewSnippet,
             ["import-snippets"] => Command::ImportSnippets,
             ["export-snippets"] => Command::ExportSnippets,
@@ -131,6 +139,9 @@ impl Command {
             ["cutout"] => Command::Cutout,
             [QUICK_CONVERT, files @ ..] => {
                 Command::QuickConvert(files.iter().map(PathBuf::from).collect())
+            }
+            [LOCALSEND, files @ ..] if !files.is_empty() => {
+                Command::LocalSend(files.iter().map(PathBuf::from).collect())
             }
             ["set", setting, value] => {
                 let setting = Setting::ALL.into_iter().find(|s| s.id() == *setting)?;
@@ -184,6 +195,10 @@ impl Command {
                 let previous = os::foreground_window().0 as usize;
                 cx.defer(move |cx| turn_to(cx, previous, Turn::Snippets(None)));
             }
+            Command::Files => {
+                let previous = os::foreground_window().0 as usize;
+                cx.defer(move |cx| turn_to(cx, previous, Turn::Files(String::new())));
+            }
             Command::NewSnippet => {
                 let previous = os::foreground_window().0 as usize;
                 cx.defer(move |cx| turn_to(cx, previous, Turn::NewSnippet));
@@ -234,6 +249,7 @@ impl Command {
                 quick_convert::ask(files);
             }
             Command::QuickConvert(_) => log("quick-convert command ignored: it is off"),
+            Command::LocalSend(files) => cx.defer(move |cx| localsend::open(cx, files)),
         }
     }
 }
@@ -256,7 +272,7 @@ fn page_name(page: Page) -> &'static str {
 pub(crate) fn run(args: impl Iterator<Item = OsString>) -> i32 {
     let mut words: Vec<String> = args.map(|arg| arg.to_string_lossy().into_owned()).collect();
     if let [name, files @ ..] = words.as_mut_slice()
-        && name == QUICK_CONVERT
+        && [QUICK_CONVERT, LOCALSEND].contains(&name.as_str())
     {
         // The running breve is in another folder.
         for file in files {
@@ -298,6 +314,7 @@ mod tests {
             Some(Command::CalculatorHistory)
         );
         assert_eq!(parse("snippets"), Some(Command::Snippets));
+        assert_eq!(parse("files"), Some(Command::Files));
         assert_eq!(parse("new-snippet"), Some(Command::NewSnippet));
         assert_eq!(parse("clipboard"), Some(Command::Clipboard));
         assert_eq!(parse("switcher"), Some(Command::Switcher { back: false }));
@@ -322,6 +339,10 @@ mod tests {
             ]))
         );
         assert_eq!(
+            parse("localsend /a.png"),
+            Some(Command::LocalSend(vec!["/a.png".into()]))
+        );
+        assert_eq!(
             parse("clear-ledge"),
             Some(Command::Tray(TrayEvent::ClearLedge))
         );
@@ -344,6 +365,7 @@ mod tests {
             "set black",
             "set black maybe",
             "fold now",
+            "localsend",
         ] {
             assert_eq!(parse(bad), None, "{bad:?}");
         }

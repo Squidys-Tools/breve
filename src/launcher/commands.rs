@@ -53,7 +53,7 @@ const fn listed(words: &'static str, name: &'static str, icon: Icon, shown: Show
 
 /// Every command the launcher can list. Each kit's own command is here beside breve's, so the
 /// launcher reaches everything a click in the notch or the tray does.
-const COMMANDS: [Listed; 20] = [
+const COMMANDS: [Listed; 21] = [
     listed("open ledge", "Show Ledge", Icon::Inbox, Shown::Always),
     listed("clear-ledge", "Clear Ledge", Icon::Delete, Shown::Always),
     listed("stash", "Show Stash", Icon::Stash, Shown::Always),
@@ -77,6 +77,10 @@ const COMMANDS: [Listed; 20] = [
         Icon::Copy,
         Shown::Clipboard,
     ),
+    Listed {
+        kind: Kind::Page,
+        ..listed("files", "Search Files", Icon::Folder, Shown::Always)
+    },
     Listed {
         kind: Kind::Page,
         ..listed("emoji", "Emojis", Icon::Smile, Shown::Kit("emoji"))
@@ -198,6 +202,7 @@ pub(crate) fn run(id: &str, previous: usize, cx: &mut App) {
         | Command::Emoji
         | Command::CalculatorHistory
         | Command::Snippets
+        | Command::Files
         | Command::NewSnippet
         | Command::ImportSnippets
         | Command::ExportSnippets
@@ -207,7 +212,8 @@ pub(crate) fn run(id: &str, previous: usize, cx: &mut App) {
         | Command::Spotless
         | Command::Camera
         | Command::Cutout
-        | Command::QuickConvert(_) => {
+        | Command::QuickConvert(_)
+        | Command::LocalSend(_) => {
             let Some(island) = cx
                 .try_global::<IslandHandle>()
                 .and_then(|handle| handle.0.upgrade())

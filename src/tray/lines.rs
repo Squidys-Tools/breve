@@ -6,11 +6,11 @@ use model::update::Nightly;
 /// The menu's width, in logical pixels.
 pub(super) const WIDTH: f32 = 250.0;
 /// Room round the rows, and each kind of line's height.
-pub(super) const PAD: f32 = 6.0;
+pub(crate) const PAD: f32 = 6.0;
 pub(super) const HEADER: f32 = 34.0;
 pub(super) const HEADER_ICON: f32 = 24.0;
-pub(super) const GAP: f32 = 11.0;
-pub(super) const ROW: f32 = 26.0;
+pub(crate) const GAP: f32 = 11.0;
+pub(crate) const ROW: f32 = 26.0;
 
 /// A command in the menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

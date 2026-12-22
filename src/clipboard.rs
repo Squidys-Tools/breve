@@ -7,7 +7,7 @@
 //! rules are in `model::clipboard`.
 
 mod actions;
-mod detail;
+pub(crate) mod detail;
 mod favicon;
 mod link;
 pub(crate) mod motion;

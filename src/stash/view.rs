@@ -13,7 +13,6 @@ use gpui::{
 
 use super::rename::Rename;
 use super::{CARD, Grip, LIST, Stash, THUMB};
-use crate::frame::Hang;
 use crate::icons::{Icon, icon};
 use crate::island::chip::DRAG_OUT_THRESHOLD;
 use crate::os;
@@ -51,14 +50,8 @@ impl Render for Stash {
             window.request_animation_frame();
         }
         let (width, height) = stretched(&self.width, &self.height);
-        self.frame.sync(
-            width,
-            height,
-            Hang::default(),
-            window.scale_factor(),
-            false,
-            cx,
-        );
+        self.frame
+            .sync(width, height, 0.0, window.scale_factor(), false, cx);
         let viewport = window.viewport_size();
         let content = if self.open {
             self.card(cx).into_any_element()

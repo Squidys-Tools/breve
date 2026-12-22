@@ -33,6 +33,7 @@ pub mod location;
 mod menu;
 pub mod meter;
 pub mod mixer;
+pub mod network;
 pub mod notifications;
 pub mod ocr;
 pub mod paste;
@@ -72,7 +73,11 @@ pub use window::{
 };
 
 use std::ffi::c_void;
+use std::os::windows::fs::MetadataExt;
 
+use windows::Win32::Storage::FileSystem::{
+    FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS,
+};
 use windows::Win32::System::Com::{
     COINIT, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, COINIT_MULTITHREADED, CoInitializeEx,
     CoUninitialize,
@@ -97,6 +102,14 @@ pub fn hwnd_of(window: &gpui::Window) -> Option<HWND> {
 /// Whether two paths name the same file, as Windows compares them: without regard to case.
 pub fn same_path(a: &std::path::Path, b: &std::path::Path) -> bool {
     a.as_os_str().eq_ignore_ascii_case(b.as_os_str())
+}
+
+/// Whether two paths lead to the same file, through any links: Scoop starts an app through a link to
+/// its version's folder, and Windows names a running exe by the folder itself.
+pub fn same_file(a: &std::path::Path, b: &std::path::Path) -> bool {
+    same_path(a, b)
+        || a.canonicalize()
+            .is_ok_and(|a| b.canonicalize().is_ok_and(|b| same_path(&a, &b)))
 }
 
 /// `s` as the NUL-terminated UTF-16 the Windows APIs take.
@@ -126,6 +139,13 @@ pub fn with_com<T>(apartment: COINIT, f: impl FnOnce() -> T) -> T {
         unsafe { CoUninitialize() };
     }
     result
+}
+
+/// Whether reading the file reads a disk of this machine: one only in OneDrive's cloud, or
+/// another's, is downloaded whole by the first byte read.
+pub fn is_here(facts: &std::fs::Metadata) -> bool {
+    let away = FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS;
+    facts.file_attributes() & away.0 == 0
 }
 
 /// Where an app keeps its data for this user, `%LOCALAPPDATA%`, read through `var`.
@@ -172,5 +192,34 @@ pub fn held_keys() -> HeldKeys {
     HeldKeys {
         ctrl: down(VK_CONTROL),
         shift: down(VK_SHIFT),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use std::process::Command;
+
+    #[test]
+    fn a_file_is_the_same_through_a_link_to_its_folder() {
+        let root = std::env::temp_dir().join(format!("breve-test-{}-link", std::process::id()));
+        let (version, current) = (root.join("0.1.1"), root.join("current"));
+        fs::create_dir_all(&version).unwrap();
+        fs::write(version.join("breve.exe"), "").unwrap();
+        fs::write(version.join("other.exe"), "").unwrap();
+        // A junction, as Scoop makes: unlike a symbolic link it takes no admin rights.
+        let made = Command::new("cmd")
+            .args(["/d", "/c", "mklink", "/J"])
+            .args([&current, &version])
+            .output()
+            .unwrap();
+        assert!(made.status.success(), "{made:?}");
+        let (real, linked) = (version.join("breve.exe"), current.join("breve.exe"));
+        assert!(!same_path(&real, &linked));
+        assert!(same_file(&real, &linked));
+        assert!(!same_file(&version.join("other.exe"), &linked));
+        fs::remove_dir(&current).unwrap();
+        fs::remove_dir_all(&root).unwrap();
     }
 }

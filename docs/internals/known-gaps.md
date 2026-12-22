@@ -16,8 +16,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   under it, and closes when Sway's focus follows the mouse to another window; on Sway a click elsewhere closes neither
   a palette nor Quick convert's ring, only Escape does.
   The settings page offers only what works there (`Setting::is_available`); each port turns its own setting back
-  on. Not there yet: the share sheet and Send to. Quick convert's shortcut can't read a file manager's selection, so it takes
-  the copied files, which GNOME hides too; its ring opens at the top of the screen when the pointer is on another
+  on. There is no share sheet to call; LocalSend stands in. Quick convert's shortcut can't read a file manager's selection, so it takes the
+  copied files, which GNOME hides too; its ring opens at the top of the screen when the pointer is on another
   display than the one the compositor opens windows on, and on GNOME where XWayland last saw the pointer. Its menu
   entries were tested in Dolphin, GNOME Files, Nemo, Thunar and PCManFM-Qt on a headless Sway, its shortcut only as
   `breve --do quick-convert`.
@@ -56,6 +56,11 @@ Keep this honest: remove a gap you close, add one you find and leave.
   HUD. The brightness HUD follows the kernel's backlight, so not an external monitor's, and hasn't been run on a
   machine with one. Battery, power-saver and Bluetooth glances are tested against stand-in UPower,
   power-profiles-daemon and BlueZ services, not real hardware.
+- **LocalSend.** Tried both ways on Linux against LocalSend's command-line app (1.19.2), its PIN against a stand-in
+  written from the protocol; not against the app on a phone, nor from Windows. When the other side cancels, breve learns
+  it only at the end of the file being sent. Devices with encryption off, on another port or outside our /24 aren't found.
+  Receiving has no PIN, is IPv4 only, and a file that was coming in when breve is killed or crashes stays, cut short. Windows'
+  firewall prompt is untried.
 - **Lock screen** (Linux, `breve --lock`). Compositors with `ext-session-lock-v1` only (Sway, Hyprland, niri,
   river, labwc, COSMIC); not GNOME or KDE. Tested live on a headless Sway with one and two outputs, one of them
   scaled, and a fake MPRIS player; not on real hardware, other compositors, a laptop lid, fingerprint or other
@@ -147,6 +152,13 @@ Keep this honest: remove a gap you close, add one you find and leave.
   and not over its buttons. Dragged to a monitor of another DPI, it relies on GPUI's DPI-change handling as the
   stash does; untested. The open notch's button shows whether it is out as of the open notch's last redraw. Dragging it
   back onto the notch doesn't put it away; its cross does.
+- **File search.** Checked on a GitHub Windows runner (`e2e-files.ps1`, on NTFS and exFAT) and on a headless Sway, not on a
+  real desktop of either; *Add folder…* needs the system's folder dialog and was not run. Telling USB, card and network
+  drives from the computer's own was not tried with such drives. A drive without a change journal (exFAT, a network share)
+  is caught up with folder by folder, which over a slow network takes as long as it takes. A file written in place keeps
+  its old place in the results until its folder changes. Nothing inside files is searched. Video pictures on Linux need
+  one of the desktop's own thumbnailers. A PDF shows its page once pdfium has been downloaded, which looking at the first
+  one does.
 - **Snippets.** On Windows, expanding is checked on a GitHub runner (`e2e-snippets.ps1 -Apps`: Edge, a page with a
   chat-like box, a console, Windows Terminal, Notepad), not in Office or a real chat app, nor with a keyboard layout
   besides US. A long snippet borrows the clipboard,

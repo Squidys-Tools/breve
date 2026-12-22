@@ -31,7 +31,7 @@ thread_local! {
     // last drew at.
     static WORK: RefCell<Vec<Bounds<Pixels>>> = const { RefCell::new(Vec::new()) };
     static SCALE: Cell<f32> = const { Cell::new(1.0) };
-    // The island, which a menu is a popup of, and its width, logical. It is the one hanging
+    // The island and its width, logical. It is the one hanging
     // window that never takes the keyboard, and opens alone before any other.
     static ISLAND_NEXT: Cell<bool> = const { Cell::new(false) };
     static ISLAND: Cell<Option<(HWND, AnyWindowHandle)>> = const { Cell::new(None) };
@@ -52,6 +52,7 @@ pub fn attach(cx: &App) {
         app.get_or_init(|| cx.to_async());
     });
     remember_display(cx);
+    super::menu::listen(cx);
     if !x11::on() {
         super::toplevels::watch();
     }
@@ -92,9 +93,24 @@ pub fn hwnd_of(window: &Window) -> Option<HWND> {
     Some(hwnd)
 }
 
+/// The window a menu is a popup of, and its top left: the one of breve's under the pointer, where
+/// a right click was, or else the island.
+fn popup_parent() -> Option<(AnyWindowHandle, Point<Pixels>)> {
+    let clicked = layer_move::under_pointer().and_then(|surface| {
+        let handle = WINDOWS.with_borrow(|windows| windows.get(&HWND(surface)).copied())?;
+        Some((handle, layer_move::bounds(surface)?.origin + work_origin()))
+    });
+    clicked.or_else(|| {
+        let (_, island) = ISLAND.get()?;
+        let work = work_area()?;
+        let left = (work.size.width - px(ISLAND_WIDTH.get())) / 2.0;
+        Some((island, work.origin + point(left, px(0.0))))
+    })
+}
+
 /// How a window of breve's is made: on Wayland a layer surface over everything that never takes
 /// the keyboard. `hanging` ones are centred on the top edge by the compositor; the rest sit `at`
-/// from the top left. A window that `activates` (a menu, a palette) is a popup of the island
+/// from the top left. A window that `activates` (a menu, a palette) is a popup of [`popup_parent`]
 /// instead, with a grab, so a click outside dismisses it as a menu's would. Elsewhere, a plain
 /// popup.
 pub fn window_kind(hanging: bool, at: Point<Pixels>, activates: bool) -> WindowKind {
@@ -109,20 +125,18 @@ pub fn window_kind(hanging: bool, at: Point<Pixels>, activates: bool) -> WindowK
     }
     if activates
         && !hanging
-        && let Some((_, island)) = ISLAND.get()
-        && let Some(work) = work_area()
+        && let Some((parent, corner)) = popup_parent()
     {
-        let width = ISLAND_WIDTH.get();
-        let left = work.origin.x + (work.size.width - px(width)) / 2.0;
-        let corner = point(at.x - left, at.y - work.origin.y);
         return WindowKind::AnchoredPopup(PopupOptions {
-            parent: island,
-            anchor_rect: Bounds::new(corner, size(px(1.0), px(1.0))),
+            parent,
+            // GPUI keeps the anchor inside the parent, which folded is a pixel high; the offset
+            // reaches past it.
+            anchor_rect: Bounds::new(Point::default(), size(px(1.0), px(1.0))),
             anchor: PopupAnchor::TopLeft,
             gravity: PopupGravity::BottomRight,
             constraint_adjustment: PopupConstraintAdjustment::SLIDE_X
                 | PopupConstraintAdjustment::SLIDE_Y,
-            offset: point(px(0.0), px(0.0)),
+            offset: at - corner,
             grab: true,
         });
     }

@@ -7,11 +7,11 @@ use std::sync::Arc;
 
 use gpui::{Context, point, px};
 
-use super::palette::{Item, Palette, now};
+use super::palette::{Item, Page, Palette, now};
 use super::view::{ICON, LIST, ROW};
 use super::{commands, index, shortcuts, store};
 use crate::log::LogErr;
-use model::launcher::list::Prepared;
+use model::launcher::list::{Prepared, Section};
 use model::launcher::{Entry, Kind};
 
 impl Palette {
@@ -20,6 +20,7 @@ impl Palette {
         self.loaded = true;
         index::load();
         self.reload_index(cx);
+        self.follow_files(cx);
         let refresh = index::refresh();
         cx.spawn(async move |this, cx| {
             if refresh.recv().await.is_ok() {
@@ -35,7 +36,7 @@ impl Palette {
 
     /// The index or the commands changed; keep the selected entry where it still exists.
     fn reload_index(&mut self, cx: &mut Context<Self>) {
-        let held = self.entry(self.selected).map(|entry| entry.id.clone());
+        let held = (self.listed(self.selected)).map(|entry| entry.id.clone());
         let apps = index::current();
         let commands = commands::entries(cx);
         let mut entries = Vec::with_capacity(apps.len() + commands.len());
@@ -49,7 +50,7 @@ impl Palette {
     /// Filter the prepared entries into rows, then flatten the rows and their section headers.
     pub(super) fn refilter(&mut self, cx: &mut Context<Self>, preserve: bool) {
         let held = preserve
-            .then(|| self.entry(self.selected).map(|entry| entry.id.clone()))
+            .then(|| self.listed(self.selected).map(|entry| entry.id.clone()))
             .flatten();
         self.refilter_holding(cx, held, preserve);
     }
@@ -64,6 +65,7 @@ impl Palette {
             now(),
             usize::MAX,
         );
+        self.list_files();
         self.calculate(cx);
         // Its entry removed from the index, the actions panel has nothing to act on.
         if let Some(panel) = &self.panel
@@ -81,10 +83,10 @@ impl Palette {
             self.scroll.set_offset(point(px(0.0), px(0.0)));
         }
         let at = held
-            .and_then(|id| self.position(&id))
+            .and_then(|id| self.listed_position(&id))
             .unwrap_or(0)
             .min(self.rows.len().saturating_sub(1));
-        self.select(at, cx);
+        self.select_listed(at, cx);
         // The rows moved under it: the highlight moves with them rather than chasing them.
         self.snap_cursor();
         let end = self.items.len().min(24);
@@ -151,8 +153,21 @@ impl Palette {
         first.saturating_sub(overdraw)..end.saturating_add(overdraw).min(len)
     }
 
-    /// Select row `at` (the last, past the end), bring it into view and move the highlight.
+    /// Select row `at` of what is shown, the list or the page of files (the last, past the end).
     pub(super) fn select(&mut self, at: usize, cx: &mut Context<Self>) {
+        match &mut self.page {
+            Page::Files(finder) => {
+                finder.select(at);
+                cx.notify();
+            }
+            Page::List | Page::Emoji(_) | Page::History(_) | Page::Snippets(_) => {
+                self.select_listed(at, cx);
+            }
+        }
+    }
+
+    /// Select the list's row `at`, bring it into view and move the highlight.
+    fn select_listed(&mut self, at: usize, cx: &mut Context<Self>) {
         self.selected = at.min(self.rows.len().saturating_sub(1));
         if self.rows.is_empty() {
             self.cursor.set_target(0.0);
@@ -177,16 +192,38 @@ impl Palette {
         }
     }
 
+    /// What row `at` of what is shown opens.
     pub(super) fn entry(&self, at: usize) -> Option<&Entry> {
+        match self.finder() {
+            Some(finder) => finder.entry(at),
+            None => self.listed(at),
+        }
+    }
+
+    fn listed(&self, at: usize) -> Option<&Entry> {
         let row = self.rows.get(at)?;
-        self.entries.get(row.index)
+        match row.section {
+            Section::Files => self.files.get(row.index).map(|file| &file.entry),
+            Section::Calculator
+            | Section::Favorites
+            | Section::Applications
+            | Section::Commands
+            | Section::Results => self.entries.get(row.index),
+        }
     }
 
     pub(super) fn position(&self, id: &str) -> Option<usize> {
+        match self.finder() {
+            Some(finder) => finder.position(id),
+            None => self.listed_position(id),
+        }
+    }
+
+    fn listed_position(&self, id: &str) -> Option<usize> {
         if id == model::calc::ID {
             return (0..self.rows.len()).find(|&at| self.is_answer(at));
         }
-        (0..self.rows.len()).find(|&at| self.entry(at).is_some_and(|entry| entry.id == id))
+        (0..self.rows.len()).find(|&at| self.listed(at).is_some_and(|entry| entry.id == id))
     }
 
     fn item_of_row(&self, at: usize) -> Option<usize> {
@@ -231,6 +268,7 @@ impl Palette {
 
     /// Ask for the shell icons of the first apps in `items`; already asked ones cost nothing.
     pub(super) fn fetch_icons(&mut self, items: Range<usize>, cx: &mut Context<Self>) {
+        self.fetch_file_icons(items.clone(), cx);
         let size = (ICON * self.scale).round().max(1.0) as u32;
         let mut ids = Vec::new();
         for item in self.items.get(items).unwrap_or(&[]) {

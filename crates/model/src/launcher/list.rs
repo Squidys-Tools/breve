@@ -23,6 +23,8 @@ pub enum Section {
     Applications,
     Commands,
     Results,
+    /// What file search found, under everything else. Its rows are kept apart from the entries.
+    Files,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,6 +38,7 @@ fn section_of(kind: Kind) -> Section {
     match kind {
         Kind::App => Section::Applications,
         Kind::Command | Kind::Page => Section::Commands,
+        Kind::File => Section::Files,
     }
 }
 
@@ -45,6 +48,7 @@ pub fn section_label(section: Section) -> &'static str {
         Section::Applications => "Applications",
         Section::Commands => "Commands",
         Section::Results => "Results",
+        Section::Files => "Files",
         Section::Calculator => "Calculator",
     }
 }

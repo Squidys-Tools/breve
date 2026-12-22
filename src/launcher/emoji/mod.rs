@@ -159,14 +159,14 @@ impl Palette {
     pub(super) fn picker(&self) -> Option<&Picker> {
         match &self.page {
             Page::Emoji(picker) => Some(picker),
-            Page::List | Page::History(_) | Page::Snippets(_) => None,
+            Page::List | Page::History(_) | Page::Snippets(_) | Page::Files(_) => None,
         }
     }
 
     pub(super) fn picker_mut(&mut self) -> Option<&mut Picker> {
         match &mut self.page {
             Page::Emoji(picker) => Some(picker),
-            Page::List | Page::History(_) | Page::Snippets(_) => None,
+            Page::List | Page::History(_) | Page::Snippets(_) | Page::Files(_) => None,
         }
     }
 

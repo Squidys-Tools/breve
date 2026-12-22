@@ -308,10 +308,10 @@ impl Cards {
         let Some(Status::Done { output, .. }) = self.cards.get(index).map(|c| &c.status) else {
             return;
         };
-        let (data, owner) = (os::paste::Data::Files(vec![output.clone()]), self.hwnd);
+        let data = os::paste::Data::Files(vec![output.clone()]);
         cx.spawn(async move |this, cx: &mut AsyncApp| {
             let put = (cx.background_executor())
-                .spawn(async move { os::paste::put_owned(&data, HWND(owner as *mut _)) })
+                .spawn(async move { os::paste::put(&data) })
                 .await;
             this.update(cx, |this, cx| {
                 if let Some(card) = this.cards.get_mut(index) {

@@ -49,6 +49,7 @@ pub mod ledge;
 pub mod lens;
 pub mod levels;
 pub mod link_preview;
+pub mod localsend;
 pub mod lock;
 pub mod lock_background;
 pub mod lock_layout;

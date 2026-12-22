@@ -8,6 +8,7 @@ use super::about::about;
 use super::controls::{
     LINE, PAD_Y, button, dot, grid, keep_press, pressable, row, segments, switch,
 };
+use super::files::{FilesPage, HEIGHT as FILES_HEIGHT};
 use super::lock::HEIGHT as LOCK_HEIGHT;
 #[cfg(target_os = "linux")]
 use super::lock::LockPage;
@@ -18,7 +19,7 @@ use crate::island::trial;
 use crate::kits::{CATALOG, options};
 use crate::os::hotkey::Slot;
 use crate::settings::Setting;
-use crate::{Island, app_icon, clipboard, config, kits, os, sheen, snippets, update};
+use crate::{Island, app_icon, clipboard, config, kits, sheen, snippets, update};
 use model::glass::Material;
 use model::icon_choice::Choice;
 use model::kit_options::Values;
@@ -35,6 +36,8 @@ pub enum Section {
     Notch,
     Store,
     Clipboard,
+    /// The launcher's file search.
+    Files,
     /// The lock screen's (Linux).
     Lock,
     General,
@@ -45,20 +48,22 @@ pub enum Section {
 
 impl Section {
     #[cfg(target_os = "linux")]
-    const ALL: [Section; 7] = [
+    const ALL: [Section; 8] = [
         Section::Notch,
         Section::Store,
         Section::Clipboard,
+        Section::Files,
         Section::Lock,
         Section::General,
         Section::Motion,
         Section::About,
     ];
     #[cfg(not(target_os = "linux"))]
-    const ALL: [Section; 6] = [
+    const ALL: [Section; 7] = [
         Section::Notch,
         Section::Store,
         Section::Clipboard,
+        Section::Files,
         Section::General,
         Section::Motion,
         Section::About,
@@ -69,6 +74,7 @@ impl Section {
             Section::Notch => "Notch",
             Section::Store => "Store",
             Section::Clipboard => "Clipboard",
+            Section::Files => "Files",
             Section::Lock => "Lock",
             Section::General => "General",
             Section::Motion => "Motion",
@@ -86,6 +92,10 @@ pub enum Effect {
     /// The lock screen's file dialog should open (Linux).
     #[cfg(target_os = "linux")]
     PickFile,
+    /// The dialog for a folder to search should open.
+    PickFolder,
+    /// The places searched changed, or should be read again.
+    ReadFiles,
     /// The notch's close to try out, or to play.
     Motion(trial::Choice),
     /// The page wants another height: the open notch springs to it.
@@ -104,6 +114,7 @@ pub struct State {
     pub(super) options: Vec<Values>,
     pub(super) store: Store,
     pub(super) shortcuts: Shortcuts,
+    pub(super) files: FilesPage,
     #[cfg(target_os = "linux")]
     pub(super) lock: LockPage,
 }
@@ -120,6 +131,7 @@ impl Default for State {
             options: Vec::new(),
             store: Store::default(),
             shortcuts: Shortcuts::default(),
+            files: FilesPage::default(),
             #[cfg(target_os = "linux")]
             lock: LockPage::default(),
         }
@@ -137,6 +149,7 @@ impl State {
         self.lineup = kits::saved();
         self.options = CATALOG.iter().map(options::saved).collect();
         self.reload_shortcuts();
+        self.reload_files();
         self.reload_lock();
     }
 
@@ -171,6 +184,7 @@ impl State {
         match self.section {
             Section::Store => store::HEIGHT,
             Section::Lock => LOCK_HEIGHT,
+            Section::Files => FILES_HEIGHT,
             Section::Motion => motion::HEIGHT.max(nav_height()),
             Section::General => tray.max(nav_height()).max(self.general_height()),
             Section::Notch | Section::Clipboard | Section::About => tray.max(nav_height()),
@@ -179,7 +193,7 @@ impl State {
 
     /// Advance the page's motion; true while any of it still moves.
     pub fn step(&mut self, dt: f32) -> bool {
-        self.store.step(dt)
+        self.store.step(dt) | self.files.scroll.step(dt)
     }
 
     fn is_on(&self, setting: Setting) -> bool {
@@ -239,6 +253,7 @@ impl State {
             Section::Notch | Section::General => self.switch_grid(cx),
             Section::Store => self.store(cx),
             Section::Clipboard => self.clipboard(cx),
+            Section::Files => self.files_page(cx),
             Section::Lock => self.lock_page(cx),
             Section::Motion => self.motion(cx),
             Section::About => about(cx),
@@ -428,53 +443,6 @@ impl State {
                 "Remove everything you haven't pinned",
                 clear,
             ))
-    }
-}
-
-impl Setting {
-    /// The settings page's section that holds it.
-    fn section(self) -> Section {
-        match self {
-            Setting::Black
-            | Setting::Frosted
-            | Setting::LiveGlass
-            | Setting::OpenOnHover
-            | Setting::VolumeHud
-            | Setting::LockHud
-            | Setting::Glance => Section::Notch,
-            Setting::Clipboard => Section::Clipboard,
-            Setting::Autostart
-            | Setting::SendTo
-            | Setting::QuickConvert
-            | Setting::Snippets
-            | Setting::Updates => Section::General,
-            Setting::LockScreen => Section::Lock,
-        }
-    }
-
-    /// The line under its label on the settings page.
-    fn description(self) -> &'static str {
-        match self {
-            Setting::Black => "Plain black instead of glass",
-            Setting::LiveGlass => "Glass follows the screen behind it",
-            Setting::Frosted => "Frosted is easier to read",
-            Setting::OpenOnHover => "Rest at the top to open it",
-            Setting::Autostart => "Start Breve when you sign in",
-            Setting::SendTo => "In Explorer's right-click menu",
-            Setting::Clipboard => "Keep what you copy, to paste it again later",
-            Setting::VolumeHud => "The volume keys' level, in the notch",
-            Setting::LockHud => "Caps Lock and Num Lock, on or off",
-            Setting::Glance => "Downloads, Bluetooth audio and timers",
-            Setting::Updates => "Newer nightlies, installed on restart",
-            Setting::QuickConvert => "A ring of conversions for Explorer's files",
-            Setting::Snippets if !os::typing::works() => {
-                "Not on this desktop, only in the launcher"
-            }
-            Setting::Snippets => "Type a keyword, get its text",
-            Setting::LockScreen => {
-                "Lock with Breve when the system asks to, as loginctl lock-session does"
-            }
-        }
     }
 }
 

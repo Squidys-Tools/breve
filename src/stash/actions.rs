@@ -15,9 +15,10 @@ use crate::log::LogErr;
 use crate::os::{self, MenuEntry};
 use model::ledge::{Item, Kind};
 
-const TILE: [MenuEntry; 8] = [
+const TILE: [MenuEntry; 9] = [
     MenuEntry::Item(Action::Transform as usize, "&Transform…"),
     MenuEntry::Item(Action::Share as usize, "&Share…"),
+    MenuEntry::Item(Action::LocalSend as usize, "Send with &LocalSend…"),
     MenuEntry::Item(Action::Rename as usize, "Re&name"),
     MenuEntry::Item(Action::ShowInFolder as usize, "Show in &folder"),
     MenuEntry::Item(Action::CopyPath as usize, "Copy as &path"),
@@ -26,13 +27,28 @@ const TILE: [MenuEntry; 8] = [
     MenuEntry::Item(Action::Remove as usize, "&Remove from stash"),
 ];
 
-const STACK: [MenuEntry; 5] = [
+const STACK: [MenuEntry; 6] = [
     MenuEntry::Item(Action::Transform as usize, "&Transform…"),
     MenuEntry::Item(Action::Share as usize, "&Share all…"),
+    MenuEntry::Item(Action::LocalSend as usize, "Send all with &LocalSend…"),
     MenuEntry::Item(Action::CopyPath as usize, "Copy as &paths"),
     MenuEntry::Separator,
     MenuEntry::Item(Action::Remove as usize, "&Clear stash"),
 ];
+
+/// The lines of `menu` that suit `items`: Transform takes files only, and not every system has
+/// a share sheet.
+fn suited(menu: &[MenuEntry], items: &[Item]) -> Vec<MenuEntry> {
+    let files = items.iter().all(|item| item.kind == Kind::File);
+    let left_out = |id: usize| {
+        (id == Action::Transform as usize && !files)
+            || (id == Action::Share as usize && !os::share::SHEET)
+    };
+    (menu.iter())
+        .filter(|entry| !matches!(entry, MenuEntry::Item(id, _) if left_out(*id)))
+        .cloned()
+        .collect()
+}
 
 /// What a menu's choice acts on.
 #[derive(Clone)]
@@ -47,10 +63,9 @@ impl Stash {
         let Some(item) = self.files.items().get(index).cloned() else {
             return;
         };
-        // Transform, first, takes files only.
-        let from = usize::from(item.kind != Kind::File);
         let kits = self.kit_actions(std::slice::from_ref(&item), cx);
-        self.menu(&TILE[from..], kits, Target::One(item), window, cx);
+        let own = suited(&TILE, std::slice::from_ref(&item));
+        self.menu(&own, kits, Target::One(item), window, cx);
     }
 
     /// The stack's menu acts on every file; with one, it is that file's menu.
@@ -60,9 +75,9 @@ impl Stash {
             return self.tile_menu(0, window, cx);
         }
         let paths: Vec<PathBuf> = items.iter().map(|i| i.path.clone()).collect();
-        let from = usize::from(items.iter().any(|i| i.kind != Kind::File));
         let kits = self.kit_actions(items, cx);
-        self.menu(&STACK[from..], kits, Target::All(paths), window, cx);
+        let own = suited(&STACK, items);
+        self.menu(&own, kits, Target::All(paths), window, cx);
     }
 
     /// What the kits that are on offer for `items`.
@@ -75,7 +90,7 @@ impl Stash {
     /// `own`'s lines, the kits' before its last rule, and the choice carried out.
     fn menu(
         &mut self,
-        own: &'static [MenuEntry],
+        own: &[MenuEntry],
         kits: Vec<(usize, LedgeAction)>,
         target: Target,
         window: &mut Window,
@@ -164,6 +179,7 @@ impl Stash {
                 }
             }
             (Action::Share, _) => chip::share(self.hwnd, paths, cx),
+            (Action::LocalSend, _) => crate::localsend::open(cx, paths),
             (Action::Remove, Target::All(_)) => self.clear(cx),
             (Action::Remove, Target::One(item)) => {
                 if self.files.remove_path(&item.path) {

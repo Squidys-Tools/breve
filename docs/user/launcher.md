@@ -12,6 +12,31 @@ Breve's commands include those of the kits you have on, such as *Magnify*, *Copy
 *Lock Screen*. Apps you use most can be favorites; they are listed first before you type. Opening an app or command also teaches
 the launcher to put it higher the next time.
 
+## Files
+
+Type two letters or more and the files and folders whose names fit are listed under the apps. **Tab** turns to a page
+of them that shows what is in the chosen one: the picture, the first page of a PDF, the start of a text or code file, or
+what a folder holds. Type *Search Files* in the launcher to go there straight away; before you type it lists what you
+opened from it before.
+
+- **Enter** opens the file, **Ctrl+O** opens the folder it is in.
+- **Ctrl+C** copies the file, to paste in a folder or a chat, and **Ctrl+Shift+C** its path.
+- **Ctrl+K** lists these, and *Leave Its Folder out of Search*.
+
+Words can come in any order and be anywhere in the name or in the folders above: `budget downloads` finds the budgets in
+Downloads. Small typos and skipped letters are forgiven when little else fits, so `presentaiton` and `brvcfg` still find
+`presentation.key` and `breve-config`; numbers are taken as you typed them. To narrow it down, add:
+
+- `.pdf` or `ext:pdf,docx` for an extension, `ray.pdf` for a word and an extension (it finds *x-ray results.pdf* too),
+  `*.mp3` for a pattern
+- `image:`, `video:`, `audio:`, `doc:` or `archive:` for a kind of file, `folder:` for folders only
+- `in:downloads` for files under a folder with that in its name
+- `!draft` to leave out names with a word
+
+Only names are searched, not what is in the files. Your home folder and the drives inside the computer are read
+to begin with, home first; USB and network drives and single folders are added under **Files** on the
+[settings page](settings.md). Caches and the folders programs fill, such as `node_modules`, are left out.
+
 ## Aliases and shortcuts
 
 Give the apps and commands you use most a way of their own to be reached. Choose the row, press **Ctrl+K**, and pick

@@ -12,6 +12,13 @@ Decisions behind the [app launcher](../user/launcher.md).
   launcher's own: `model::launcher` gives each kind its section, its Enter action and its actions panel, and
   the view matches on it, never on an id. A new kind of row is a variant and a compile error everywhere it
   needs an answer.
+- **Files are entries too, but not of the index.** A search asks `file_search` for the likeliest few at each
+  keystroke, on the UI thread, since that takes less time than handing it over would. They have no favorites, alias or
+  shortcut: a file is found again by its name, and what was opened before comes first (`files.json`). How they are found
+  is in [File search](file-search.md).
+- **A preview is read on one thread, and only the last one asked for.** Going down a long list replaces the wish
+  rather than queueing it, so the disk is read for the rows still on screen. The whole file is never read: 64 KB of
+  text, or the picture the platform's own thumbnailer makes. A file kept only in the cloud is not fetched for it.
 - **Every command breve has is listed, a kit's while the kit is on**, from one table in `commands.rs` that runs
   the same `--do` words the inbox does, so the launcher is the one place everything is reached from.
 - **Opening is `os::launch`, one interface per platform**, beside `os::apps` which lists. What a platform

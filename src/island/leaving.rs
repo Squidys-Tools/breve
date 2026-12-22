@@ -5,7 +5,6 @@
 
 use gpui::Context;
 
-use crate::frame::Hang;
 use crate::island::trial::{self, Capsule, Close};
 use crate::{Island, Mode};
 use model::notch::{page_shown, peek_shown};
@@ -26,7 +25,10 @@ pub(crate) struct Leaving {
 /// How the notch is drawn this frame.
 pub(super) struct Drawn {
     pub size: (f32, f32),
-    pub hang: Hang,
+    /// The room under it for the page capsule.
+    pub strip: f32,
+    /// How far it has slid up past the edge.
+    pub lift: f32,
     /// It is open, or leaves as it was open: the lens stays behind it.
     pub open: bool,
     /// The height its black band is measured on.
@@ -175,10 +177,8 @@ impl Island {
         };
         Drawn {
             size: (width, height + stretch),
-            hang: Hang {
-                strip: self.pager.strip(),
-                lift,
-            },
+            strip: self.pager.strip(),
+            lift,
             open: self.on_screen() == Mode::Open,
             reach,
         }

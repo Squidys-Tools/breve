@@ -47,6 +47,10 @@ footprint on a release build (see [Building](building.md)). Each script states i
   without opening a second, and does the same for the Settings app; that keys another program holds are refused; and
   that a removed shortcut does nothing. Uses a data folder of its own, so your own aliases and shortcuts stay as they
   are. Runs headless too (a GitHub Windows runner).
+- `e2e-files.ps1`: makes a small folder of files, has breve read only that, and searches it from the launcher with real
+  keystrokes: files are found, with a typo too, one made or deleted meanwhile is or isn't, Ctrl+C puts one on the clipboard,
+  Enter opens one, and a folder left out is gone. It captures the previews and the Files settings. Uses a launcher folder of
+  its own. Runs headless too (a GitHub Windows runner).
 - `e2e-snippets.ps1`: types keywords into a text box of its own and reads what lands: a short snippet, one behind a
   letter (left alone), Shift still down, keys typed straight after, lines with `{cursor}`, a long one, one that asks a
   question, and one chosen in the launcher; the clipboard keeps what it held. It runs on a GitHub Windows runner too,

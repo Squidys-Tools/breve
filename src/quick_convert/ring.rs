@@ -20,7 +20,7 @@ use gpui::{
 
 use super::hub::{Hub, Preview, glyph, load, words};
 use super::petal::{INNER, OUTER, PUSH, Petal, ink};
-use crate::frame::{Frame, Hang, Popup, Shape, open_window, when_open};
+use crate::frame::{Frame, Popup, Shape, open_window, when_open};
 use crate::icons::icon;
 use crate::log::LogErr;
 use crate::{Island, os};
@@ -394,14 +394,8 @@ impl Render for RingView {
         let now = Instant::now();
         self.step(now, window, cx);
         let side = self.disc.value.max(1.0);
-        self.frame.sync(
-            side,
-            side,
-            Hang::default(),
-            window.scale_factor(),
-            false,
-            cx,
-        );
+        self.frame
+            .sync(side, side, 0.0, window.scale_factor(), false, cx);
         let viewport = window.viewport_size();
         let centre = point(viewport.width / 2.0, viewport.height / 2.0);
         let petals = self.petals(now);

@@ -99,6 +99,9 @@ $link = (New-Object -ComObject WScript.Shell).CreateShortcut($entry)
 $link.TargetPath = $target; $link.Save()
 if (-not (Wait-Until { Get-StartApps $PROBE } 20000)) { Remove-Item $entry; throw 'the Start menu never listed the probe app' }
 
+# File search has nothing to read, so it takes no time from the check.
+$met = @((Get-PSDrive -PSProvider FileSystem).Root)
+[IO.File]::WriteAllText("$data\file-search.json", (@{ home = $false; met = $met } | ConvertTo-Json))
 $log = "$Out\breve.log"
 $form = $null
 $app = Start-Breve $Exe @{

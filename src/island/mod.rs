@@ -223,7 +223,8 @@ impl Render for Island {
         }
         let drawn = self.drawn();
         let (scale, (width, height)) = (window.scale_factor(), drawn.size);
-        (self.frame).sync(width, height, drawn.hang, scale, drawn.open, cx);
+        self.frame.slide(drawn.lift);
+        (self.frame).sync(width, height, drawn.strip, scale, drawn.open, cx);
         // The window resizes asynchronously, a moment after this frame. Draw to the size it
         // really has, so the notch's edge always lines up with the window's (and the blur's).
         let (viewport, reach) = (window.viewport_size(), drawn.reach);

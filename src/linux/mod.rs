@@ -18,6 +18,7 @@ pub mod emoji;
 pub mod escape;
 pub mod explorer;
 pub mod file_menus;
+mod filetype;
 pub mod folder;
 pub mod grab;
 mod hold;
@@ -29,8 +30,10 @@ pub mod inputlock;
 pub mod keys;
 pub mod launch;
 pub mod location;
+mod menu;
 pub mod meter;
 pub mod mixer;
+pub mod network;
 pub mod notifications;
 pub mod ocr;
 pub mod paste;
@@ -58,11 +61,11 @@ pub mod x11;
 pub use clip::{Capsule, Clip, set_clip};
 pub use dragdrop::{DragOutcome, DropEvent, drag_files_out, draggable, watch_drop_refusals};
 pub use hook::{HookEvent, pause_gestures, set_edge, spawn_mouse_hook};
+pub use menu::{Entry as MenuEntry, popup as popup_menu};
 pub use process::window_exe;
 pub(crate) use shell::file_path;
 pub use shell::{
-    MenuEntry, bring_to_front, exe_description, move_new, open_path, pick_files, popup_menu, raise,
-    show_in_folder,
+    bring_to_front, exe_description, move_new, open_path, pick_files, raise, show_in_folder,
 };
 pub use veil::{free_kind, panel_kind, place_veil, veil_kind};
 pub use window::{
@@ -95,6 +98,11 @@ impl Default for HWND {
 /// No apartments to enter on Linux: `f` runs as it is.
 pub fn with_mta<T>(f: impl FnOnce() -> T) -> T {
     f()
+}
+
+/// Whether reading the file reads a disk of this machine, rather than fetching it from a cloud.
+pub fn is_here(_facts: &std::fs::Metadata) -> bool {
+    true
 }
 
 /// Where an app keeps its data for this user, `$XDG_DATA_HOME` or `~/.local/share`, read

@@ -177,6 +177,8 @@ pub struct Frame {
     /// How the notch hung in each recent window height (physical). The window takes its new size
     /// a frame after it is asked for, so a frame is split by the size it has.
     hangs: Vec<(i32, Hang)>,
+    /// How far the notch has slid up past the edge from the next frame.
+    lift: f32,
     /// The lens glass is behind the open notch or the floating window.
     lensed: bool,
     /// Nothing blurs what is behind the window, so it is filled darker.
@@ -210,6 +212,7 @@ impl Frame {
             applied: None,
             floor: GLASS_FLOOR,
             hangs: Vec::new(),
+            lift: 0.0,
             lensed: false,
             bare: false,
             glass_outline: None,
@@ -255,6 +258,11 @@ impl Frame {
         }
     }
 
+    /// Slide the notch `lift` up past the edge, from the next [`Self::sync`].
+    pub fn slide(&mut self, lift: f32) {
+        self.lift = lift;
+    }
+
     /// The whole notch in a window of `viewport`'s size, and how it hangs there.
     pub fn outline(&self, viewport: Size<Pixels>) -> (Notch, Hang) {
         let ears = !self.is_floating() && self.look().has_ears();
@@ -289,11 +297,12 @@ impl Frame {
     /// The resize runs in a foreground task rather than here: this is called from `render`,
     /// and a resize mid-draw would reach GPUI's window handler where it cannot update the
     /// window (see [`os::move_window`]).
+    /// `strip` is the room under the notch for the page capsule, as it springs out.
     pub fn sync(
         &mut self,
         width: f32,
         height: f32,
-        hang: Hang,
+        strip: f32,
         drawn_scale: f32,
         open: bool,
         cx: &mut App,
@@ -317,8 +326,8 @@ impl Frame {
             Hang::default()
         } else {
             Hang {
-                strip: hang.strip.max(0.0),
-                lift: hang.lift,
+                strip: strip.max(0.0),
+                lift: self.lift,
             }
         };
         let Hang { strip, lift } = hang;

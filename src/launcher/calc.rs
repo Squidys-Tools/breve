@@ -192,9 +192,8 @@ impl Palette {
     }
 
     pub(super) fn is_answer(&self, at: usize) -> bool {
-        self.rows
-            .get(at)
-            .is_some_and(|row| row.section == Section::Calculator)
+        self.finder().is_none()
+            && (self.rows.get(at)).is_some_and(|row| row.section == Section::Calculator)
     }
 
     /// A row's height: the answer card's, or a list row's.
@@ -252,6 +251,10 @@ impl Palette {
             | Action::Quick(_)
             | Action::RunAsAdministrator
             | Action::OpenFileLocation
+            | Action::OpenFile
+            | Action::PreviewFile
+            | Action::LeaveFolderOut
+            | Action::CopyFile
             | Action::AddFavorite
             | Action::RemoveFavorite
             | Action::MoveUpFavorite
