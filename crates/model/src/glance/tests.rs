@@ -22,6 +22,8 @@ fn name(a: &Glance) -> String {
         Glance::PhaseOver { ended } => format!("{ended:?}"),
         Glance::Notified { title, .. } => title.clone(),
         Glance::Countdown { what, .. } => format!("{what:?}"),
+        Glance::TextCopied { line } => line.clone(),
+        Glance::NoText { why } => why.clone(),
         Glance::Ended(was) => format!("{} ended", name(was)),
     }
 }

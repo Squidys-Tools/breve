@@ -14,6 +14,8 @@ use super::State;
 #[derive(Default)]
 pub(super) struct Output {
     pub(super) proxy: Option<WlOutput>,
+    /// As the compositor names it ("DP-1"), from `wl_output` 4 on.
+    pub(super) name: Option<String>,
     /// Where `wl_output.geometry` puts it, which is logical.
     position: (i32, i32),
     transform: Option<Transform>,
@@ -31,6 +33,15 @@ impl Output {
             proxy: Some(proxy),
             ..Self::default()
         }
+    }
+
+    /// Its physical pixels to one of its logical ones.
+    pub(super) fn ratio(&self) -> Option<f32> {
+        let width = self.desktop_rect().map(|rect| rect.right - rect.left)?;
+        Some(match self.logical_size {
+            Some((logical, _)) => width as f32 / logical as f32,
+            None => self.scale.max(1) as f32,
+        })
     }
 
     /// Its rectangle of the desktop in physical pixels, or `None` before its mode is known.
@@ -99,6 +110,7 @@ impl Dispatch<WlOutput, usize> for State {
                 }
             }
             wl_output::Event::Scale { factor } => output.scale = factor,
+            wl_output::Event::Name { name } => output.name = Some(name),
             _ => {}
         }
     }
@@ -164,6 +176,7 @@ mod tests {
         let rect = panel.desktop_rect();
         assert_eq!(rect.map(|rect| rect.right - rect.left), Some(2560));
         assert_eq!(rect.map(|rect| rect.left), Some(2560));
+        assert_eq!(panel.ratio(), Some(2560.0 / 1706.0));
     }
 
     #[test]

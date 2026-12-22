@@ -47,6 +47,7 @@ icons! {
     Compress => "compress",
     Convert => "convert",
     Copy => "copy",
+    CopyText => "copy-text",
     Cpu => "cpu",
     Delete => "delete",
     Download => "download",

@@ -54,6 +54,7 @@ that exe, 2 no such command. A script or an agent drives the island with it, and
 | `emoji` | Alt+Shift+E: the launcher on its emoji page, when the Emoji picker kit is on (otherwise logged and ignored). |
 | `switcher [back]` | Alt+Tab, or Alt+Shift+Tab with `back`: opens the window switcher, or steps it if it is open, when its kit is on. On Linux the keys held as it opens choose on release; on Windows it then waits for Enter, Escape or a click. |
 | `magnify`, `spotless`, `camera`, `cutout` | *Magnify the screen*, *Wipe the keyboard*, *Camera* and *Remove background…* in the tray icon's menu, when their kits are on (otherwise logged and ignored). Magnify and Camera toggle; Spotless starts a lock for the chosen minutes; Remove background asks for pictures. |
+| `copy-text` | Alt+Shift+T: holds the displays still to drag over text on them, or lets them go if they are held, when the Copy text kit is on (otherwise logged and ignored). |
 | `set <setting> on\|off` | The switch on the settings page. Settings: `black`, `frosted`, `live-glass`, `open-on-hover`, `autostart`, `send-to`, `clipboard`, `quick-convert`, `volume-hud`, `lock-hud`, `glance`, `updates`, `lock-screen` (Linux). |
 
 Files go on the ledge as Explorer's Send to puts them: `breve <path>...`. A new action a person can take gets a

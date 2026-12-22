@@ -49,6 +49,13 @@ sideways or click a dot to turn to another page of kits; a swipe past the first 
   The lens zooms evenly across its middle, and at its edge squeezes the screen in, so text streaks round it, then
   carries on a little under a soft haze and fades into the screen, with no line round it. Breve remembers the zoom
   and size.
+- **Copy text**: copies text you can't select, from a video, a picture, an error box or a locked PDF, after Droppy's
+  Text Capture. Press Alt+Shift+T (changed beside the other shortcuts on the settings page), or choose *Copy text from
+  the screen* in the tray icon's menu or *Copy Text from Screen* in the launcher. Every display holds still: drag
+  over the text and let go, and it is on the clipboard, with its first line shown in the notch. Esc or a right
+  click gives up. Code keeps its indentation, and a table's columns are parted by tabs, so it pastes into a
+  spreadsheet's cells. Turn off *Keep line breaks* in the kit's settings to copy each paragraph as one line. On
+  Windows, pictures on the ledge and in the stash have *Copy text* in their right-click menu too.
 - **Emoji picker**: every emoji in a searchable grid, after Droppy's. It has no card: press Alt+Shift+E, or type
   "emoji" in the [app launcher](launcher.md#emoji) and open *Emojis*. Its settings choose the skin tone and the grid's columns.
 - **Camera**: a mirror in the notch, to check how you look before a call, after Droppy's. Click its card, or choose
@@ -112,6 +119,12 @@ Some kits reach beyond the Kits page while they are on:
   moves, and Alt+Shift+M needs the desktop's GlobalShortcuts portal; on Sway bind `breve --do magnify` instead.
   `breve --do spotless` does the same for Spotless.
 
+- **Copy text** reads on your PC and sends nothing anywhere. Windows does the reading, in the first of your
+  Windows languages it can read; add a language in Settings › Time & language to read another. On Linux it needs
+  [Tesseract](https://github.com/tesseract-ocr/tesseract), which your distribution packages as `tesseract` or
+  `tesseract-ocr`, and reads English and up to three more of the languages installed with it. GNOME and KDE may ask
+  whether Breve can take a screenshot. Where the desktop has no GlobalShortcuts portal (Sway), bind
+  `breve --do copy-text`.
 - The cards only measure while you are looking at them: the stats are sampled once a second and the weather is
   fetched while the Kits page is up, never in the background. The graphs start where you last left them. What a
   kit does beyond the Kits page, such as the emoji picker's shortcut, stays on while the kit is on.

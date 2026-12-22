@@ -32,6 +32,21 @@ pub enum Backend {
     Wayland,
 }
 
+/// One of a Wayland session's displays, where [`read`] takes it to be.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Display {
+    /// As the compositor names it ("DP-1").
+    pub name: String,
+    /// Physical pixels of the whole desktop.
+    pub area: Rect,
+    pub scale: f32,
+}
+
+/// Every display of this Wayland session, each at its own scale.
+pub fn displays() -> Result<Vec<Display>, Error> {
+    wayland::displays()
+}
+
 /// The way to read the screen in this session, or why there is none. GNOME's and KDE's compositors
 /// offer no screen copy to a client without a portal prompt, so there the notch keeps a tinted fill.
 pub fn detect() -> Result<Backend, Error> {

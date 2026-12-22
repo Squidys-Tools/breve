@@ -30,6 +30,7 @@ pub mod location;
 pub mod meter;
 pub mod mixer;
 pub mod notifications;
+pub mod ocr;
 pub mod paste;
 pub mod power;
 pub mod process;
@@ -49,7 +50,7 @@ pub mod x11;
 
 pub use clip::{Capsule, Clip, set_clip};
 pub use dragdrop::{DragOutcome, DropEvent, drag_files_out, draggable, watch_drop_refusals};
-pub use hook::{HookEvent, set_edge, spawn_mouse_hook};
+pub use hook::{HookEvent, pause_gestures, set_edge, spawn_mouse_hook};
 pub use process::window_exe;
 pub(crate) use shell::file_path;
 pub use shell::{

@@ -1,4 +1,4 @@
-//! Reading the screen, once, for Magnify: GDI's copy of a monitor, which has every window on it.
+//! Reading the screen, once, for Magnify and Copy text: GDI's copy of a monitor, which has every window on it.
 //! And hiding the pointer over it.
 
 use std::io;
@@ -22,6 +22,11 @@ pub fn read(area: Rect) -> io::Result<(u32, u32, Vec<u8>)> {
         size(area.bottom, area.top),
         bgra,
     ))
+}
+
+/// [`read`] for each of `areas`.
+pub fn read_all(areas: &[Rect]) -> io::Result<Vec<(u32, u32, Vec<u8>)>> {
+    areas.iter().map(|area| read(*area)).collect()
 }
 
 /// Hide the pointer over the UI thread's windows, or show it again. Windows keeps a count per

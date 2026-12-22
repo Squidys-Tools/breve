@@ -227,7 +227,7 @@ fn island_output() -> Option<(Bounds<Pixels>, f32)> {
 }
 
 /// The scale breve's windows draw at. Wayland tells a window its own only once it is on screen.
-fn scale() -> f32 {
+pub(super) fn scale() -> f32 {
     island_output().map_or(SCALE.get(), |(_, scale)| scale)
 }
 
@@ -235,7 +235,7 @@ fn physical(v: Pixels) -> i32 {
     (f32::from(v) * scale()).round() as i32
 }
 
-fn physical_rect(bounds: Bounds<Pixels>) -> Rect {
+pub(super) fn physical_rect(bounds: Bounds<Pixels>) -> Rect {
     Rect {
         left: physical(bounds.origin.x),
         top: physical(bounds.origin.y),
@@ -244,23 +244,11 @@ fn physical_rect(bounds: Bounds<Pixels>) -> Rect {
     }
 }
 
-/// Every output GPUI knows, as the compositor names them, with its area in physical pixels and the
-/// scale breve's windows last drew at.
-pub fn all_displays(cx: &App) -> Vec<(Option<gpui::DisplayId>, Rect, f32)> {
-    let scale = scale();
-    (cx.displays().into_iter())
-        .map(|display| {
-            let area = physical_rect(display.bounds());
-            (Some(display.id()), area, scale)
-        })
-        .collect()
-}
-
 /// How a window that covers a whole output is made: a layer surface over everything, panels
 /// included, that takes the keyboard from every other app for as long as it is up if `keyboard`.
 /// Without a layer shell, a plain popup.
 pub fn veil_kind(keyboard: bool) -> WindowKind {
-    if std::env::var_os("WAYLAND_DISPLAY").is_none() {
+    if x11::on() {
         return WindowKind::PopUp;
     }
     if keyboard {
@@ -298,8 +286,24 @@ pub fn panel_kind(at: Point<Pixels>) -> WindowKind {
     })
 }
 
-/// The compositor sizes a veil to its output: nothing to place.
-pub fn place_veil(_hwnd: HWND, _area: Rect, _focus: bool) {}
+/// Give a veil its place and the keyboard on X11, where no window manager does; on Wayland the
+/// compositor sizes it to its output.
+pub fn place_veil(hwnd: HWND, area: Rect, focus: bool) {
+    if !x11::on() {
+        return;
+    }
+    move_window(
+        hwnd,
+        area.left,
+        area.top,
+        area.right - area.left,
+        area.bottom - area.top,
+        true,
+    );
+    if focus {
+        apply_focus_styles(hwnd);
+    }
+}
 
 /// Whether the app in front is fullscreen: on the island's display on X11, on any on Wayland.
 pub fn fullscreen_over(_island: HWND) -> bool {
