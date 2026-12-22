@@ -99,6 +99,14 @@ pub fn same_path(a: &std::path::Path, b: &std::path::Path) -> bool {
     a.as_os_str().eq_ignore_ascii_case(b.as_os_str())
 }
 
+/// Whether two paths lead to the same file, through any links: Scoop starts an app through a link to
+/// its version's folder, and Windows names a running exe by the folder itself.
+pub fn same_file(a: &std::path::Path, b: &std::path::Path) -> bool {
+    same_path(a, b)
+        || a.canonicalize()
+            .is_ok_and(|a| b.canonicalize().is_ok_and(|b| same_path(&a, &b)))
+}
+
 /// `s` as the NUL-terminated UTF-16 the Windows APIs take.
 pub fn wide(s: impl AsRef<std::ffi::OsStr>) -> Vec<u16> {
     use std::os::windows::ffi::OsStrExt;
@@ -172,5 +180,34 @@ pub fn held_keys() -> HeldKeys {
     HeldKeys {
         ctrl: down(VK_CONTROL),
         shift: down(VK_SHIFT),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use std::process::Command;
+
+    #[test]
+    fn a_file_is_the_same_through_a_link_to_its_folder() {
+        let root = std::env::temp_dir().join(format!("breve-test-{}-link", std::process::id()));
+        let (version, current) = (root.join("0.1.1"), root.join("current"));
+        fs::create_dir_all(&version).unwrap();
+        fs::write(version.join("breve.exe"), "").unwrap();
+        fs::write(version.join("other.exe"), "").unwrap();
+        // A junction, as Scoop makes: unlike a symbolic link it takes no admin rights.
+        let made = Command::new("cmd")
+            .args(["/d", "/c", "mklink", "/J"])
+            .args([&current, &version])
+            .output()
+            .unwrap();
+        assert!(made.status.success(), "{made:?}");
+        let (real, linked) = (version.join("breve.exe"), current.join("breve.exe"));
+        assert!(!same_path(&real, &linked));
+        assert!(same_file(&real, &linked));
+        assert!(!same_file(&version.join("other.exe"), &linked));
+        fs::remove_dir(&current).unwrap();
+        fs::remove_dir_all(&root).unwrap();
     }
 }
