@@ -1,0 +1,27 @@
+name: probe-snippets
+on:
+  push:
+    branches: [claude/project-thread-oe1mbg]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  apps:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: breve-windows-gnu
+          path: exe
+          run-id: 51105888571
+          github-token: ${{ github.token }}
+      - shell: pwsh
+        run: ./scripts/e2e-snippets.ps1 -Exe exe/breve.exe -Out shots/snippets -Apps
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: probe-shots
+          path: shots
+          retention-days: 3

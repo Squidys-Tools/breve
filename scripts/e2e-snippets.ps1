@@ -2,13 +2,20 @@
 # reads what it holds. A short snippet, one right behind a letter (left alone), one with Shift
 # still down, one with keys typed straight after it, lines with {cursor}, a long one, one that asks
 # a question in the launcher, and one chosen there. The clipboard must hold what it held before.
-# Uses a library of its own (BREVE_SNIPPETS). Types and clicks for ~40s: keep your hands off.
+# With -Apps it goes on to other programs: a rich text box, Edge (a text area, and a chat-like box where
+# Enter sends), a console, Windows Terminal where there is one and Notepad; the import and export dialogs
+# with a file as Raycast writes it; and the same snippets over and over in Edge, each time with
+# something else on the clipboard.
+# Uses a library of its own (BREVE_SNIPPETS). Types and clicks for ~40s, with -Apps ~4 min: keep your hands
+# off.
 # Needs *Expand snippets* on, set to expand at once, as a fresh user (or a CI runner) has it, and a
 # US keyboard layout.
-# usage: e2e-snippets.ps1 [-Exe target\release\breve.exe] [-Out shots\snippets]
+# usage: e2e-snippets.ps1 [-Exe target\release\breve.exe] [-Out shots\snippets] [-Apps]
 param(
     [string]$Exe = "$PSScriptRoot\..\target\release\breve.exe",
-    [string]$Out = "$PSScriptRoot\..\shots\snippets"
+    [string]$Out = "$PSScriptRoot\..\shots\snippets",
+    [switch]$Apps,
+    [int]$Rounds = 40
 )
 $ErrorActionPreference = 'Stop'
 Import-Module "$PSScriptRoot\lib\Breve.psm1" -DisableNameChecking
@@ -17,15 +24,44 @@ New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
 Add-Type -AssemblyName System.Drawing
 Add-Type @"
-using System; using System.Runtime.InteropServices;
+using System; using System.Runtime.InteropServices; using System.Text;
 public static class SnippetsCheck {
   [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr e);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern short VkKeyScanW(char c);
   [DllImport("user32.dll")] public static extern uint MapVirtualKeyW(uint code, uint kind);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumProc cb, IntPtr l);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, StringBuilder s);
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  public static string Title(IntPtr h) { var s = new StringBuilder(16384); GetWindowText(h, s, s.Capacity); return s.ToString(); }
+  public static string Class(IntPtr h) { var s = new StringBuilder(256); GetClassName(h, s, s.Capacity); return s.ToString(); }
+  // The visible top-level window whose title starts with, or whose class is, what is asked.
+  public static IntPtr Find(string title, string cls) {
+    IntPtr found = IntPtr.Zero;
+    EnumWindows((h, l) => {
+      if (!IsWindowVisible(h) || (title != null && !Title(h).StartsWith(title)) || (cls != null && Class(h) != cls)) return true;
+      found = h; return false; }, IntPtr.Zero);
+    return found;
+  }
+  // What the first edit control in a window of another program holds.
+  public static string EditText(IntPtr parent) {
+    string text = null;
+    EnumChildWindows(parent, (h, l) => {
+      var c = Class(h);
+      if (c != "Edit" && !c.StartsWith("RichEdit")) return true;
+      var s = new StringBuilder(16384); SendMessage(h, 0x000D, (IntPtr)s.Capacity, s); // WM_GETTEXT
+      text = s.ToString(); return false; }, IntPtr.Zero);
+    return text;
+  }
 }
 "@
-$SHIFT = 0x10; $ENTER = 0x0D; $LEFT = 0x25; $UP = 0x2
+$SHIFT = 0x10; $ENTER = 0x0D; $LEFT = 0x25; $CTRL = 0x11; $UP = 0x2
 
 # Lets the text box take its input while time passes.
 function Pump($ms) {
@@ -51,6 +87,38 @@ function Shot($name) {
     $graphics.CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size)
     $bitmap.Save("$Out\$name.png", [System.Drawing.Imaging.ImageFormat]::Png)
     $graphics.Dispose(); $bitmap.Dispose()
+}
+function Tap($vk) { Key $vk 0; Key $vk $UP }
+function Report($name, $ok, $detail) {
+    $line = "$name`: $(if ($ok) { "ok$detail" } else { "FAILED$detail" })"
+    $line
+    if ($env:GITHUB_ACTIONS) { "::$(if ($ok) { 'notice' } else { 'error' }) title=snippets::$line" }
+    if (-not $ok) { Shot ($name -replace '\W+', '-'); $script:failures += $name }
+}
+# As Expect, for what $read returns from another program, and leaves clearing to the caller.
+function Expect-From($name, [scriptblock]$read, [string]$want, [switch]$Quiet) {
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    do { $got = & $read; if ($got -ceq $want) { break }; Pump 40 } while ($sw.ElapsedMilliseconds -lt 5000)
+    Pump 300
+    $got = & $read
+    $ok = $got -ceq $want
+    if ($ok -and $Quiet) { return }
+    Report $name $ok $(if (-not $ok) { ", got $(ConvertTo-Json "$got"), wanted $(ConvertTo-Json $want)" })
+}
+# Puts a window in front with a real click in it, $at of the way down.
+function Focus($window, [double]$at = 0.5) {
+    $rect = New-Object SnippetsCheck+RECT
+    [void][SnippetsCheck]::GetWindowRect($window, [ref]$rect)
+    Click ([int](($rect.Left + $rect.Right) / 2)) ([int]($rect.Top + ($rect.Bottom - $rect.Top) * $at)); Pump 400
+}
+function Await-Window($title, $class, $ms = 20000) {
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    while ($sw.ElapsedMilliseconds -lt $ms) {
+        $window = [SnippetsCheck]::Find($title, $class)
+        if ($window -ne [IntPtr]::Zero) { return $window }
+        Pump 100
+    }
+    [IntPtr]::Zero
 }
 $failures = @()
 # Waits for the box to hold $want, then a little longer: a late second change would be a bug too.
@@ -121,6 +189,8 @@ try {
     Type-Text 'check short'; Pump 300; Key $ENTER 0; Key $ENTER $UP
     Expect 'from the launcher' $short
     if ([SnippetsCheck]::GetForegroundWindow() -ne $here) { $failures += 'focus not handed back' }
+
+    if ($Apps) { . "$PSScriptRoot\lib\snippets-apps.ps1" }
 
     if ($app.HasExited) { throw "breve exited ($($app.ExitCode))" }
     if ($failures) { throw "failed: $($failures -join ', ')" }
