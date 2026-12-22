@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::icons::{Icon, icon};
+use crate::os;
 
 impl Cards {
     fn card(&self, index: usize, card: &Card, cx: &mut Context<Self>) -> Stateful<gpui::Div> {
@@ -54,7 +55,7 @@ impl Cards {
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.copy(index, cx)))
         });
         let right = div().flex().gap(px(6.0)).children(copy).child(open);
-        div()
+        os::grab::handle(div())
             .id(index)
             .relative()
             .flex_none()
@@ -62,8 +63,6 @@ impl Cards {
             .h(px(CARD_H))
             .rounded(px(RADIUS))
             .bg(rgb(0x1c1c1e))
-            // GPUI's `start_window_move` does nothing on Windows; a caption area lets Windows move it.
-            .window_control_area(gpui::WindowControlArea::Drag)
             .child(picture)
             .when(!done, |s| {
                 s.child(

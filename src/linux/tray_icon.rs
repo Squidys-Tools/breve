@@ -105,14 +105,14 @@ pub fn set_icon(_resource: u16) {
     }
 }
 
-/// The notch's menu, centred under it: the pointer's place is the compositor's secret.
+/// The notch's menu, centred under it.
 pub fn show_menu() -> bool {
-    let Some((top_center, _, scale)) = os::cursor_monitor() else {
+    let Some((monitor, scale)) = os::primary_monitor() else {
         return false;
     };
     let at = (
-        top_center.0 - (WIDTH * scale / 2.0).round() as i32,
-        top_center.1 + (PEEK.1 * scale).round() as i32,
+        (monitor.left + monitor.right) / 2 - (WIDTH * scale / 2.0).round() as i32,
+        monitor.top + (PEEK.1 * scale).round() as i32,
     );
     send(TrayEvent::Menu { at, previous: 0 });
     true

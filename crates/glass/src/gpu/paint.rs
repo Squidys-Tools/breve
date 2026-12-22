@@ -263,10 +263,13 @@ impl Painter {
     /// past its edge, and resizing buffers on every frame of the notch's spring would cost more
     /// than drawing a few spare pixels.
     pub fn draw(&mut self, source: &Source, placed: Placed) -> Result<(), Error> {
-        let (width, height) = (placed.size.0.max(1), placed.size.1.max(1));
-        if width > self.config.width || height > self.config.height {
-            self.config.width = width.max(self.config.width);
-            self.config.height = height.max(self.config.height);
+        // Wayland refuses a buffer that isn't a whole number of points at its scale.
+        let point = (placed.scale as u32).max(1);
+        let grown = |now: u32, wanted: u32| now.max(wanted).max(1).next_multiple_of(point);
+        let width = grown(self.config.width, placed.size.0);
+        let height = grown(self.config.height, placed.size.1);
+        if (width, height) != (self.config.width, self.config.height) {
+            (self.config.width, self.config.height) = (width, height);
             self.surface.configure(&self.gpu.device, &self.config);
         }
         let frame = match self.surface.get_current_texture() {
