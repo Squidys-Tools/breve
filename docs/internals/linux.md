@@ -50,7 +50,7 @@ Win32, and the decisions that follow from it.
   Art at an https address (Spotify's) is fetched on a thread of its own and sent with its track again
   when it comes, if that track still shows; the last one fetched is kept, since an album's tracks share it.
 - **The clipboard is watched over a connection of breve's own.** Wayland gives the clipboard only to the
-  focused window, which the island never is. `wlr-data-control` gives it to a client without focus, so
+  focused window, which the island never is. `ext-data-control`, or `wlr-data-control` before it, gives it to a client without focus, so
   `src/linux/clipboard.rs` binds it on its own connection and thread, apart from GPUI's. That connection also
   owns what breve puts back, since its thread must answer each paste, and so it can't read its own copies:
   they carry `application/x-breve`, are skipped, and are reported to the history directly.
