@@ -53,6 +53,17 @@ dies leaves no veil behind.
   picture on the CPU (`model::magnify::render`) only when the pointer or wheel moves, so an idle lens costs
   nothing and the screen is never read again. Reading it live would need a capture session held open, which breaks
   the idle budget. Wayland gives no app the pointer position, so the lens starts at the top centre.
+- **Magnify hides the pointer.** The glass marks where the pointer is, so the pointer itself would only cover the
+  middle of what it magnifies. GPUI's `CursorStyle` has no hidden style: on Windows `os::screen::hide_pointer`
+  counts the UI thread's cursor display count below zero, and on Linux the vendored `gpui_platform_linux` takes
+  a flag (`hide_pointer`) that sets no cursor image on Enter and ignores the window's style. The view holds it for
+  as long as it lives, so every way the glass closes shows the pointer again.
+- **Magnify's glass** (`model::magnify`, its bending in `glass`) shows, at each pixel, the screen at `reach` from
+  the pointer: an even zoom, then a band that squeezes the rest of the way up to the glass's line, so text streaks
+  round it. Past the line the glass spills a little further, showing the screen a little further out under a soft
+  haze, and fades into it with no edge. The shape started from how Droppy's lens bends a straight page edge, then
+  was tuned by eye. Where the edge squeezes more than a screen pixel into one of the glass's, `render` averages
+  across it (`BLEND` samples at most). The picture is `margin` wider than the glass on every side, for the spill.
 - **Cleaner never deletes.** It moves to the Recycle Bin or the FreeDesktop Trash. `model::cleaner::removable`
   refuses short or relative paths, so a bad root can't send a whole drive there. `FOF_NOCONFIRMATION` alone
   deletes for good what is too big for the Recycle Bin; `FOF_WANTNUKEWARNING` makes the shell ask first.

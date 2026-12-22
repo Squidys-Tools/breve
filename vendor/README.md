@@ -22,3 +22,6 @@ once an upstream release makes its change unnecessary.
   the edge of its output doesn't wait for frame callbacks. A turned output's size is given turned.
   A size a compositor sent before a resize no longer undoes it, and no size falls below one logical pixel: that is
   a protocol error, and it ended breve at launch on any display scaled above 100%.
+  The same crate also takes `hide_pointer`, which Magnify uses to hide the pointer over its veil: GPUI's
+  `CursorStyle` has no hidden style, so with the flag set a pointer entering a window gets no cursor image and the
+  window's style is ignored, on Wayland and X11.

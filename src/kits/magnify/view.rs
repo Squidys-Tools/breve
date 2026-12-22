@@ -1,22 +1,40 @@
 //! What Magnify puts over a display: the screen as it was when it was asked for, held still, and
-//! the glass over it where the pointer is. The rules, and the drawing of the glass, are in
-//! `model::magnify`; every move of the pointer or turn of the wheel draws it again, and nothing
-//! else does.
+//! the glass over it where the pointer is, with the pointer itself hidden. The rules, and the
+//! drawing of the glass, are in `model::magnify`; every move of the pointer or turn of the wheel
+//! draws it again, and nothing else does.
 
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
-    Context, CursorStyle, FocusHandle, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
-    ObjectFit, Pixels, Point, Render, RenderImage, ScrollEvent, Window, div, img, prelude::*, px,
+    Context, FocusHandle, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, ObjectFit,
+    Pixels, Point, Render, RenderImage, ScrollEvent, Window, div, img, prelude::*, px,
 };
 use image::{Frame, RgbaImage};
 
-use model::magnify::{Lens, Screen, render};
+use crate::os;
+use model::magnify::{Lens, Screen, margin, render};
 
 /// One wheel notch, as the pixels a smooth wheel reports for it.
 const NOTCH: f32 = 20.0;
+
+/// The pointer stays hidden for as long as the glass is up: the glass shows where it is, and the
+/// pointer's own crosshair would sit over the middle of what it magnifies.
+struct HiddenPointer;
+
+impl HiddenPointer {
+    fn new() -> Self {
+        os::screen::hide_pointer(true);
+        HiddenPointer
+    }
+}
+
+impl Drop for HiddenPointer {
+    fn drop(&mut self) {
+        os::screen::hide_pointer(false);
+    }
+}
 
 pub(super) struct View {
     /// The whole display, as a picture to lay down, and as pixels to draw the glass from.
@@ -30,6 +48,7 @@ pub(super) struct View {
     pointer: Option<Point<Pixels>>,
     glass: Option<Arc<RenderImage>>,
     focus: FocusHandle,
+    _hidden: HiddenPointer,
 }
 
 impl View {
@@ -57,6 +76,7 @@ impl View {
             pointer: Some(start),
             glass: None,
             focus,
+            _hidden: HiddenPointer::new(),
         }
     }
 
@@ -66,7 +86,7 @@ impl View {
             return;
         };
         let lens = self.lens.get();
-        let side = (lens.diameter() * self.scale).round().max(1.0) as u32;
+        let (side, full) = self.sides(lens);
         let screen = Screen {
             width: self.width,
             height: self.height,
@@ -74,7 +94,7 @@ impl View {
         };
         let center = (f32::from(at.x) * self.scale, f32::from(at.y) * self.scale);
         let drawn = render(&screen, center, lens.zoom(), side);
-        let Some(buffer) = RgbaImage::from_raw(side, side, drawn) else {
+        let Some(buffer) = RgbaImage::from_raw(full, full, drawn) else {
             return;
         };
         let made = Arc::new(RenderImage::new(vec![Frame::new(buffer)]));
@@ -82,6 +102,13 @@ impl View {
             crate::icon::forget(vec![old], cx);
         }
         cx.notify();
+    }
+
+    /// Across the glass, and across its picture with the glass that spills past it, in physical
+    /// pixels.
+    fn sides(&self, lens: Lens) -> (u32, u32) {
+        let side = (lens.diameter() * self.scale).round().max(1.0) as u32;
+        (side, side + 2 * margin(side))
     }
 
     fn moved(&mut self, event: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
@@ -109,26 +136,25 @@ impl View {
 }
 
 impl Render for View {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // The first frame: the glass where the pointer was when it was asked for.
         if self.glass.is_none() {
             self.refresh(cx);
         }
-        let diameter = self.lens.get().diameter();
+        let across = self.sides(self.lens.get()).1 as f32 / self.scale;
         let glass = self.glass.clone().zip(self.pointer).map(|(glass, at)| {
-            div()
+            img(glass)
                 .absolute()
-                .left(at.x - px(diameter / 2.0))
-                .top(at.y - px(diameter / 2.0))
-                .size(px(diameter))
-                .child(img(glass).size_full().object_fit(ObjectFit::Fill))
+                .left(at.x - px(across / 2.0))
+                .top(at.y - px(across / 2.0))
+                .size(px(across))
+                .object_fit(ObjectFit::Fill)
         });
         div()
             .id("magnify")
             .size_full()
             .relative()
             .track_focus(&self.focus)
-            .cursor(CursorStyle::Crosshair)
             .on_key_down(cx.listener(Self::key))
             .on_mouse_move(cx.listener(Self::moved))
             .on_scroll(cx.listener(Self::scrolled))
