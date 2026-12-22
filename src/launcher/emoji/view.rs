@@ -228,7 +228,7 @@ impl Palette {
                 .hover(|action| action.bg(rgba(KEYCAP)))
                 .active(|action| action.opacity(0.75))
                 .child(label)
-                .children(keys.iter().map(|key| keycap(key)))
+                .children(keys.iter().map(|key| keycap(*key)))
         };
         let primary = match os::paste::TYPES {
             true => "Paste Emoji",

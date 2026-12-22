@@ -7,16 +7,17 @@ use gpui::{
 
 use super::palette::{Palette, now};
 use super::view::{FOOTER, KEYCAP, MUTED, SOFT, keycap};
-use super::{commands, emoji, history, snippets, store};
+use super::{commands, emoji, history, shortcuts, snippets, store};
 use crate::action_panel::{self, Key, Look};
 use crate::os;
-use model::launcher::actions::{Action, calculator, matching};
+use model::launcher::actions::{Action, Facts, Shortcut, calculator, matching};
 use model::launcher::{Kind, Launch};
 
-const LOOK: Look = Look {
+pub(super) const LOOK: Look = Look {
     width: 320.0,
     footer: FOOTER,
     radius: 18.0,
+    rows: 10,
     pills: false,
     lit: SOFT,
     title: MUTED,
@@ -166,6 +167,7 @@ impl Palette {
             return;
         };
         self.select(at, cx);
+        self.assign = None;
         self.panel = Some(Panel::new(id));
         cx.notify();
     }
@@ -175,16 +177,37 @@ impl Palette {
         cx.notify();
     }
 
-    /// Whether `id` is a favorite and whether it is at either end of the favorites.
-    fn favorite_state(id: &str) -> (bool, bool, bool) {
+    fn facts(&self, id: &str) -> Facts {
         let favorites = store::favorites();
         let position = favorites.ids().iter().position(|favorite| favorite == id);
         let last = favorites.ids().len().saturating_sub(1);
-        (
-            position.is_some(),
-            position == Some(0),
-            position == Some(last),
-        )
+        Facts {
+            favorite: position.is_some(),
+            first_favorite: position == Some(0),
+            last_favorite: position == Some(last),
+            can_elevate: os::launch::CAN_ELEVATE,
+            has_alias: self.bindings.alias(id).is_some(),
+            shortcut: match shortcuts::own(id) {
+                _ if !Self::can_have_shortcut(id) => Shortcut::Unavailable,
+                Some(_) => Shortcut::Own,
+                None if self.shortcuts.contains_key(id) => Shortcut::Given,
+                None => Shortcut::None,
+            },
+        }
+    }
+
+    /// Whether the entry can be given a shortcut: not where the desktop gives apps none, nor where
+    /// it keeps the keys of one breve asked for already.
+    pub(super) fn can_have_shortcut(id: &str) -> bool {
+        os::hotkey::offered() && (cfg!(windows) || shortcuts::own(id).is_none())
+    }
+
+    /// Whether another app has the keys of the entry's shortcut.
+    pub(super) fn shortcut_refused(id: &str) -> bool {
+        match shortcuts::own(id) {
+            Some(shortcut) => shortcut.taken(),
+            None => shortcuts::refused(id),
+        }
     }
 
     fn actions_at(&self, at: usize, query: &str) -> Option<Vec<Action>> {
@@ -192,15 +215,7 @@ impl Palette {
             return Some(calculator(self.swappable(), query));
         }
         let entry = self.entry(at)?;
-        let (favorite, first, last) = Self::favorite_state(&entry.id);
-        Some(matching(
-            entry,
-            favorite,
-            first,
-            last,
-            os::launch::CAN_ELEVATE,
-            query,
-        ))
+        Some(matching(entry, self.facts(&entry.id), query))
     }
 
     /// The panel's entry, where it is in the list, and the actions its search leaves.
@@ -225,6 +240,10 @@ impl Palette {
             Action::AddFavorite | Action::RemoveFavorite => self.toggle_favorite(at, cx),
             Action::MoveUpFavorite => self.move_favorite(at, -1, cx),
             Action::MoveDownFavorite => self.move_favorite(at, 1, cx),
+            Action::SetAlias => self.assign_alias(at, cx),
+            Action::RemoveAlias => self.remove_alias(at, cx),
+            Action::SetShortcut => self.assign_shortcut(at, cx),
+            Action::RemoveShortcut => self.remove_shortcut(at, cx),
             Action::CopyPath => self.copy_path(at, cx),
             Action::CopyAnswer
             | Action::CopyQuestion
@@ -257,6 +276,10 @@ impl Palette {
             Some(Action::MoveUpFavorite)
         } else if key == "down" && shift {
             Some(Action::MoveDownFavorite)
+        } else if key == "a" && shift {
+            Some(Action::SetAlias)
+        } else if key == "k" && shift {
+            Some(Action::SetShortcut)
         } else {
             None
         }?;
@@ -313,7 +336,7 @@ impl Palette {
         let mut rows = Vec::new();
         for (row, action) in listed.iter().copied().enumerate() {
             let label = SharedString::from(action.label(quick).to_owned());
-            let keys = action.keys().iter().map(|label| keycap(label));
+            let keys = action.keys().iter().map(|label| keycap(*label));
             let element = action_panel::row(row, label, keys, panel.lit(row), &LOOK)
                 .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
                     if *hovered && let Some(panel) = this.panel.as_mut() {
@@ -328,7 +351,7 @@ impl Palette {
             |this: &mut Palette, _: &MouseDownEvent, _: &mut Window, cx: &mut Context<Palette>| {
                 this.close_panel(cx);
             };
-        let layer = action_panel::layer(&LOOK, title.into(), panel.query(), rows)
+        let layer = action_panel::layer(&LOOK, title.into(), panel, rows)
             .on_mouse_down(MouseButton::Left, cx.listener(close))
             .on_mouse_down(MouseButton::Right, cx.listener(close));
         Some(layer.into_any_element())

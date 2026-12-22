@@ -43,7 +43,9 @@ Keep this honest: remove a gap you close, add one you find and leave.
   the cards' and the lens's were tested against a stand-in for its screenshots. The Alt+Tab binding in KDE's own
   settings wasn't.
   A launcher shortcut changed in breve's settings never reaches the portal, which keeps the keys it first
-  offered, and the launcher reads the desktop's icon theme once, so a theme changed while breve runs shows
+  offered. An app's or command's own shortcut was tested against the same stand-in portal; if you pick other keys for
+  it in the desktop's dialog, the launcher still shows the ones breve asked for. An app whose windows go by another id
+  than its `.desktop` file's name is opened again rather than brought forward. The launcher reads the desktop's icon theme once, so a theme changed while breve runs shows
   after a restart (and app icons already cached keep their old look). The emoji picker copies rather than types, and shows emoji in
   colour only where Noto Color Emoji is installed.
   The volume HUD needs `pactl`

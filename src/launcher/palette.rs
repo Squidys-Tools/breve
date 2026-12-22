@@ -3,6 +3,7 @@
 //! entry's actions. Unlike the island it takes the focus, since it is typed into; it closes
 //! when it loses it. There is at most one.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
@@ -13,6 +14,7 @@ use gpui::{
 };
 
 use super::actions::Panel;
+use super::assign::Assign;
 use super::calc::Calc;
 use super::emoji::Picker;
 use super::history::Shelf;
@@ -23,7 +25,9 @@ use crate::frame::{self, Frame, Popup, Shape, open_window};
 use crate::log;
 use crate::log::LogErr;
 use crate::os;
+use model::hotkey::Hotkey;
 use model::launcher::Entry;
+use model::launcher::bindings::Bindings;
 use model::launcher::list::{Prepared, Row, Section};
 use model::snippets::Id;
 use model::spring::{Spring, SpringConfig};
@@ -79,6 +83,11 @@ pub(crate) struct Palette {
     pub(super) icons: Icons,
     /// The actions panel, over the list, while it is open.
     pub(super) panel: Option<Panel>,
+    /// The card giving an entry an alias or a shortcut, in the panel's place, while it is open.
+    pub(super) assign: Option<Assign>,
+    pub(super) bindings: Bindings,
+    /// The entries' shortcuts, the ones the user gave them and their own.
+    pub(super) shortcuts: BTreeMap<String, Hotkey>,
     pub(super) page: Page,
     /// The calculator and its answer to the query.
     pub(super) calc: Calc,
@@ -158,6 +167,9 @@ pub(crate) fn toggle_page(cx: &mut App, previous: usize, emoji: bool) {
                 scale,
                 icons: Icons::default(),
                 panel: None,
+                assign: None,
+                bindings: Bindings::default(),
+                shortcuts: BTreeMap::new(),
                 page: if emoji {
                     Page::Emoji(Box::new(Picker::new(false)))
                 } else {
@@ -191,6 +203,26 @@ pub(crate) fn show(cx: &mut App, previous: usize) {
     if open.is_none_or(|handle| handle.update(cx, |_, _, _| ()).is_err()) {
         toggle(cx, previous);
     }
+}
+
+/// `update` the launcher, if it is open.
+pub(super) fn with_open<T>(
+    cx: &mut App,
+    update: impl FnOnce(&mut Palette, &mut Context<Palette>) -> T,
+) -> Option<T> {
+    let handle = cx.try_global::<Open>()?.0;
+    // Closed since, it has nothing to update.
+    handle.update(cx, |palette, _, cx| update(palette, cx)).ok()
+}
+
+/// Close the launcher if it is open, for what a shortcut opens: the window it was opened over.
+pub(super) fn dismiss(cx: &mut App) -> Option<usize> {
+    let handle = cx.try_global::<Open>()?.0;
+    let dismissed = handle.update(cx, |palette, window, _| {
+        palette.close(window);
+        palette.previous
+    });
+    dismissed.ok()
 }
 
 /// A page the launcher can be opened on.

@@ -37,6 +37,7 @@ pub mod paste;
 pub mod pointer;
 pub mod power;
 pub mod process;
+pub mod running;
 pub mod screen;
 pub mod sendto;
 pub mod share;

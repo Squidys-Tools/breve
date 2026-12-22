@@ -94,7 +94,7 @@ fn target(item: &IShellItem) -> Option<String> {
     com_string(target)
 }
 
-fn com_string(text: PWSTR) -> Option<String> {
+pub(super) fn com_string(text: PWSTR) -> Option<String> {
     if text.is_null() {
         return None;
     }
