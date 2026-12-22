@@ -76,6 +76,7 @@ document.addEventListener('input', say); say();
             function Page { try { [Uri]::UnescapeDataString([SnippetsCheck]::Title($window).Substring(6)) | ConvertFrom-Json } catch { $null } }
             function Empty { Key $CTRL 0; Tap 0x41; Key $CTRL $UP; Pump 60; Tap 0x08; Pump 150 }
             Pump 2000; Focus $window 0.3
+            Type-Text ';qzs'; Expect-From 'Edge, just clicked' { (Page).t } $short; Empty
             Type-Text 'a ;qzs'; Expect-From 'Edge, short' { (Page).t } "a $short"; Empty
             Type-Text ';qzl'; Pump 900; Type-Text 'in'; Expect-From 'Edge, lines' { (Page).t } "Top`nMid [in]`nEnd"; Empty
             Type-Text ';qzb'; Expect-From 'Edge, long' { (Page).t } $long; Empty
@@ -136,13 +137,7 @@ document.addEventListener('input', say); say();
     if ($window -eq [IntPtr]::Zero) { Report 'Notepad' $false ', no window' } else {
         Pump 1500; Focus $window
         $read = { ([SnippetsCheck]::EditText($window) -replace "`r`n?", "`n") }
-        $front = [SnippetsCheck]::GetForegroundWindow()
-        "Notepad: window $window, in front $front $([SnippetsCheck]::Class($front)) '$([SnippetsCheck]::Title($front))'"
-        foreach ($char in ';qzs'.ToCharArray()) {
-            Type-Text $char 40; $front = [SnippetsCheck]::GetForegroundWindow()
-            "  after '$char': front $front $([SnippetsCheck]::Class($front)), holds '$(& $read)'"
-        }
-        Expect-From 'Notepad, first' $read $short
+        Type-Text ';qzs'; Expect-From 'Notepad, first' $read $short
         Key $CTRL 0; Tap 0x41; Key $CTRL $UP; Pump 60; Tap 0x08; Pump 200
         Type-Text ';qzs and '; Type-Text ';qzl'; Pump 900; Type-Text 'in'
         Expect-From 'Notepad' $read "$short and Top`nMid [in]`nEnd"

@@ -45,7 +45,7 @@ public static class SnippetsCheck {
   public static IntPtr Find(string title, string cls) {
     IntPtr found = IntPtr.Zero;
     EnumWindows((h, l) => {
-      if (!IsWindowVisible(h) || (title != null && !Title(h).Contains(title)) || (cls != null && Class(h) != cls)) return true;
+      if (!IsWindowVisible(h) || (!String.IsNullOrEmpty(title) && !Title(h).Contains(title)) || (!String.IsNullOrEmpty(cls) && Class(h) != cls)) return true;
       found = h; return false; }, IntPtr.Zero);
     return found;
   }
@@ -175,6 +175,8 @@ try {
     if ([SnippetsCheck]::GetForegroundWindow() -ne $form.Handle) { throw 'the text box did not get the focus' }
     [System.Windows.Forms.Clipboard]::SetText('kept')
 
+    # The first keys since the click that gave the box the focus.
+    Type-Text ';qzs'; Expect 'just clicked' $short
     Type-Text 'a ;qzs'; Expect 'short' "a $short"
     Type-Text 'word;qzs'; Expect 'inside a word' 'word;qzs'
     Type-Text ';qz!' -HoldShift; Pump 300; Key $SHIFT $UP; Expect 'Shift held' 'loud'

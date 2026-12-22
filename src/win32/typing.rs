@@ -278,7 +278,9 @@ impl Listener {
             VIRTUAL_KEY(0xff) => {}
             _ if !down => {}
             key => {
-                if moved || CLICKED.swap(false, Ordering::Relaxed) {
+                // Taken even when the window changed: a click left for the next key would drop this one.
+                let clicked = CLICKED.swap(false, Ordering::Relaxed);
+                if moved || clicked {
                     self.typed.key(Key::Other, &Watched::default());
                 }
                 return Some(match self.ours {
