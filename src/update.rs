@@ -23,7 +23,9 @@ pub use crate::os::update::way;
 use crate::transform::fetch::{self, Pinned};
 use crate::{Island, config, exe, hud, log, os};
 use model::download::split_url;
-use model::update::{self, Check, Installed, Nightly, Way};
+use model::update::{self, Asset, Check, Installed, Nightly, Way};
+
+mod signature;
 
 /// What the settings page shows: the release version a nightly is stamped with
 /// (`.github/workflows/nightly.yml`), else the crate's.
@@ -274,10 +276,13 @@ fn check(current: Nightly) -> io::Result<Option<Nightly>> {
             }
         }
     }
-    let (sums_host, sums_path) = split_url(&offer.sums.url, API)
-        .ok_or_else(|| io::Error::other("an odd checksum address"))?;
-    let sums = get(sums_host, sums_path, 64 << 10)
-        .ok_or_else(|| io::Error::other("couldn't get the checksums"))?;
+    let small = |asset: &Asset, limit: usize| {
+        let (host, path) = split_url(&asset.url, API)
+            .ok_or_else(|| io::Error::other("an odd checksum address"))?;
+        get(host, path, limit).ok_or_else(|| io::Error::other("couldn't get the checksums"))
+    };
+    let sums = small(&offer.sums, 64 << 10)?;
+    signature::check(offer.version, &sums, &small(&offer.signature, 1 << 10)?)?;
     let sha256 = update::sha256_of(&String::from_utf8_lossy(&sums), file)
         .ok_or_else(|| io::Error::other("no checksum for the download"))?;
     let (host, path) = split_url(&offer.exe.url, API)

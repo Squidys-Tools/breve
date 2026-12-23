@@ -1,10 +1,10 @@
 name: nightly
 
-# Publishes main as an unsigned nightly prerelease, v<next patch>-nightly.<UTC date>.<run>, with
+# Publishes main as a nightly prerelease, v<next patch>-nightly.<UTC date>.<run>, with
 # breve-setup.exe (what people download), breve-portable.exe (the bare app, which a nightly updates
 # itself to), breve-linux-x86_64 (the bare app on Linux), the Linux packages made of it (.deb, .rpm,
-# .pkg.tar.zst and .AppImage) and their SHA256SUMS. Scheduled runs publish only when main has moved
-# since the last nightly. Run by hand (`gh workflow run nightly.yml`) to publish main now. Set the repository
+# .pkg.tar.zst and .AppImage), their SHA256SUMS and its signature, which Breve's updater checks.
+# Nothing is code-signed. Scheduled runs publish only when main has moved since the last nightly. Run by hand (`gh workflow run nightly.yml`) to publish main now. Set the repository
 # variable PAUSE_NIGHTLY to true to stop scheduled runs.
 
 on:
@@ -76,9 +76,18 @@ jobs:
   publish:
     needs: [plan, build]
     runs-on: ubuntu-latest
+    # Holds UPDATE_KEY, and lets only main use it.
+    environment: release
     permissions:
       contents: write
     steps:
+      # Before the downloads: a checkout empties the folder.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          sparse-checkout: |
+            packaging
+            scripts
+
       - uses: actions/download-artifact@v4
         with:
           name: breve-windows-gnu
@@ -95,6 +104,20 @@ jobs:
           path: dist
 
       - shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          mv breve.exe breve-portable.exe
+          mv breve breve-linux-x86_64
+          sha256sum breve-setup.exe breve-portable.exe breve-linux-x86_64 \
+            breve-linux-x86_64.{deb,rpm,pkg.tar.zst,AppImage} > SHA256SUMS
+
+      - env:
+          UPDATE_KEY: ${{ secrets.UPDATE_KEY }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: scripts/sign-release.sh "$VERSION" dist/SHA256SUMS
+
+      - shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.plan.outputs.version }}
@@ -102,11 +125,8 @@ jobs:
         run: |
           set -euo pipefail
           cd dist
-          mv breve.exe breve-portable.exe
-          mv breve breve-linux-x86_64
-          files=(breve-setup.exe breve-portable.exe breve-linux-x86_64
-            breve-linux-x86_64.{deb,rpm,pkg.tar.zst,AppImage})
-          sha256sum "${files[@]}" > SHA256SUMS
+          # What was signed is what goes out.
+          mapfile -t files < <(cut -c67- SHA256SUMS)
           notes="Nightly build of \`main\` at ${GITHUB_SHA::12}. It may be broken.
 
           To install, download \`breve-setup.exe\` and run it: it installs Breve for you and starts
@@ -119,7 +139,7 @@ jobs:
           else. Each updates itself from then on. It is new, and has only been tested on simulated desktops."
           start_tag=()
           if [[ -n $PREVIOUS_TAG ]]; then start_tag=(--notes-start-tag "$PREVIOUS_TAG"); fi
-          gh release create "v$VERSION" "${files[@]}" SHA256SUMS \
+          gh release create "v$VERSION" "${files[@]}" SHA256SUMS SHA256SUMS.sig \
             -R "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "Breve Nightly $VERSION (${GITHUB_SHA::12})" \

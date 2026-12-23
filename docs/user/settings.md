@@ -71,7 +71,7 @@ A nightly build looks for a newer nightly when it starts and every 4 hours, and 
 the settings page's About, then *Restart to update*. The tray icon's menu has *Restart to update* too, and
 *Check for updates* to look right away; the notch says what it found. Breve swaps
 its own `breve.exe` and starts again; *Start with Windows* keeps working. An update you don't restart into is
-installed the next time Breve starts.
+installed the next time Breve starts. Breve only installs an update signed with its publisher's key.
 
 On Linux every format does the same, with the download beside Breve's data in `~/.local/share/breve`. A Breve
 installed from a `.deb`, an `.rpm` or the Arch package asks for your password on *Restart to update*, as any install
