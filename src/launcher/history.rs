@@ -3,8 +3,8 @@
 //! its question back to the search, Ctrl+Backspace forgets it, Esc goes back to the list.
 
 use gpui::{
-    AnyElement, ClipboardItem, Context, Div, FontWeight, KeyDownEvent, MouseMoveEvent,
-    ScrollHandle, SharedString, Window, div, prelude::*, px, rgba,
+    AnyElement, ClipboardItem, ClipboardKind, Context, Div, FontWeight, KeyDownEvent,
+    MouseMoveEvent, ScrollHandle, SharedString, Window, div, prelude::*, px, rgba,
 };
 
 use super::palette::{Page, Palette, now};
@@ -72,7 +72,10 @@ impl Palette {
             return;
         }
         store::record_calculation(&past.question, &past.answer, now());
-        cx.write_to_clipboard(ClipboardItem::new_string(past.answer));
+        cx.write_clipboard(
+            ClipboardKind::Standard,
+            ClipboardItem::new_string(past.answer),
+        );
         self.fold(cx, true);
     }
 

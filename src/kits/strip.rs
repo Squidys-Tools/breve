@@ -63,9 +63,11 @@ pub(super) fn scrolled(
     window: &mut Window,
     cx: &mut Context<Island>,
 ) {
-    let delta = event.delta.pixel_delta(window.line_height());
+    let delta = event
+        .delta
+        .pixel_delta(window.line_height(), window.viewport_size());
     let notch = match event.delta {
-        ScrollDelta::Lines(_) => true,
+        ScrollDelta::Lines(_) | ScrollDelta::Pages(_) => true,
         ScrollDelta::Pixels(_) => false,
     };
     let mut scrolled = Scrolled::Passed;

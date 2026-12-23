@@ -6,7 +6,9 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::os::HWND;
-use gpui::{AsyncWindowContext, ClipboardItem, Context, KeyDownEvent, WeakEntity, Window};
+use gpui::{
+    AsyncWindowContext, ClipboardItem, ClipboardKind, Context, KeyDownEvent, WeakEntity, Window,
+};
 
 use super::Stash;
 use crate::log::LogErr;
@@ -109,14 +111,17 @@ impl Stash {
             "c" | "x" if ctrl => {
                 let picked = field.text()[field.selection()].to_owned();
                 if !picked.is_empty() {
-                    cx.write_to_clipboard(ClipboardItem::new_string(picked));
+                    cx.write_clipboard(ClipboardKind::Standard, ClipboardItem::new_string(picked));
                     if key.key == "x" {
                         field.insert("");
                     }
                 }
             }
             "v" if ctrl => {
-                if let Some(text) = cx.read_from_clipboard().and_then(|c| c.text()) {
+                if let Some(text) = cx
+                    .read_clipboard(ClipboardKind::Standard)
+                    .and_then(|c| c.text())
+                {
                     field.insert(text.lines().next().unwrap_or_default());
                 }
             }

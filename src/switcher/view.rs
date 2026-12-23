@@ -9,7 +9,7 @@ use std::time::Instant;
 
 use gpui::{
     AnyElement, Context, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, Render,
-    ScrollEvent, Window, canvas, div, point, prelude::*, px, rgba,
+    ScrollEvent, Window, canvas, div, point, prelude::*, px, rgba, size,
 };
 
 use super::shape::{Outline, Shape, THUMB_RADIUS};
@@ -282,7 +282,8 @@ impl View {
     }
 
     fn scrolled(&mut self, event: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let rows = f32::from(event.delta.pixel_delta(px(40.0)).y) / -40.0;
+        let page = size(px(40.0), px(40.0 * self.grid.rows_in_view() as f32));
+        let rows = f32::from(event.delta.pixel_delta(px(40.0), page).y) / -40.0;
         let rows = rows.round() as isize;
         if rows != 0 {
             self.grid.scroll(rows);

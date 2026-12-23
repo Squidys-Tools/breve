@@ -6,6 +6,7 @@ use std::time::Instant;
 
 use gpui::{
     AnyElement, Context, Div, FontWeight, ScrollEvent, Stateful, div, prelude::*, px, rgb, rgba,
+    size,
 };
 
 use super::{GREEN, ORANGE, Press, State, WHITE, frames};
@@ -87,7 +88,8 @@ pub(super) fn wheel(
         )
         .on_scroll(cx.listener(|this, event: &ScrollEvent, _window, cx| {
             cx.stop_propagation();
-            let notches = f32::from(event.delta.pixel_delta(px(8.0)).y) / NOTCH;
+            let page = size(px(NOTCH), px(NOTCH));
+            let notches = f32::from(event.delta.pixel_delta(px(8.0), page).y) / NOTCH;
             this.update_kit(cx, |stay: &mut State, _, cx| {
                 let by = stay.wheel.scroll(notches);
                 if by != 0 {

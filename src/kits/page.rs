@@ -425,7 +425,9 @@ fn pill(id: &'static str, label: &'static str) -> Stateful<Div> {
 /// A card's list keeps the vertical wheel it scrolls by, so the strip under it doesn't slide too.
 /// A sideways swipe still reaches the strip and the pager.
 pub(super) fn keep_wheel(event: &ScrollEvent, window: &mut Window, cx: &mut App) {
-    let delta = event.delta.pixel_delta(window.line_height());
+    let delta = event
+        .delta
+        .pixel_delta(window.line_height(), window.viewport_size());
     if delta.y.abs() > delta.x.abs() {
         cx.stop_propagation();
     }
