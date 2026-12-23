@@ -38,6 +38,9 @@ pub struct Entry {
     pub copied: u64,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub pinned: bool,
+    /// The text read on a copied image, for the search; empty when there is none, `None` until read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image_text: Option<String>,
 }
 
 impl Content {
@@ -114,6 +117,7 @@ impl History {
                 app,
                 copied: now,
                 pinned: false,
+                image_text: None,
             },
         );
         Added::New(id)
@@ -165,6 +169,21 @@ impl History {
             }
             _ => false,
         }
+    }
+
+    /// Keep the text read on an image entry, cut to [`MAX_TEXT`]; whether it was news.
+    pub fn set_image_text(&mut self, id: u64, mut text: String) -> bool {
+        let unread = self.entries.iter_mut().find(|e| e.id == id);
+        let Some(entry) = unread.filter(|e| e.image_text.is_none()) else {
+            return false;
+        };
+        match entry.content {
+            Content::Image { .. } => {}
+            Content::Text(_) | Content::Files(_) => return false,
+        }
+        text.truncate(text.floor_char_boundary(MAX_TEXT));
+        entry.image_text = Some(text);
+        true
     }
 
     /// Everything but the pinned entries. The ids dropped.
@@ -267,6 +286,23 @@ mod tests {
     }
 
     #[test]
+    fn text_read_on_an_image_is_kept_once_and_survives_a_recopy() {
+        let image = Content::Image {
+            width: 4,
+            height: 2,
+            hash: 7,
+        };
+        let mut h = History::default();
+        h.add(image.clone(), None, 1);
+        h.add(text("a"), None, 2);
+        assert!(!h.set_image_text(2, "not an image".into()));
+        assert!(h.set_image_text(1, "Invoice".into()));
+        assert!(!h.set_image_text(1, "again".into()));
+        h.add(image, None, 9);
+        assert_eq!(h.get(1).unwrap().image_text.as_deref(), Some("Invoice"));
+    }
+
+    #[test]
     fn clear_keeps_pins_and_restore_keeps_order_and_ids() {
         let mut h = History::default();
         h.add(text("a"), None, 1);
@@ -280,6 +316,7 @@ mod tests {
                 app: None,
                 copied: 5,
                 pinned: false,
+                image_text: None,
             },
             Entry {
                 id: 9,
@@ -287,6 +324,7 @@ mod tests {
                 app: None,
                 copied: 7,
                 pinned: false,
+                image_text: None,
             },
         ]);
         assert_eq!(back.entries()[0].id, 9);
@@ -305,6 +343,7 @@ mod tests {
             app: Some(r"C:\Windows\explorer.exe".into()),
             copied: 9,
             pinned: true,
+            image_text: Some("Invoice 42".into()),
         };
         let json = serde_json::to_string(&e).unwrap();
         assert_eq!(serde_json::from_str::<Entry>(&json).unwrap(), e);
@@ -312,10 +351,12 @@ mod tests {
             content: Content::Files(vec![r"C:\a b\c.txt".into()]),
             app: None,
             pinned: false,
+            image_text: None,
             ..e
         };
         let json = serde_json::to_string(&files).unwrap();
         assert!(!json.contains("pinned") && !json.contains("app"));
+        assert!(!json.contains("image_text"));
         assert_eq!(serde_json::from_str::<Entry>(&json).unwrap(), files);
     }
 

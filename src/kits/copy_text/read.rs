@@ -73,7 +73,8 @@ pub(super) fn pictures(paths: &[PathBuf], breaks: bool) -> Found {
     }
 }
 
-fn picture(path: &Path, breaks: bool) -> Found {
+/// The text on one picture file.
+pub(crate) fn picture(path: &Path, breaks: bool) -> Found {
     let decoded = background::decode(path).map_err(|err| err.to_string())?;
     let mut pixels = decoded.into_rgba8();
     // See-through parts are white: what a picture with none behind it is shown on.

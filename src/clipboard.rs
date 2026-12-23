@@ -2,18 +2,21 @@
 //! (`%LOCALAPPDATA%\breve\clipboard`): each entry is `<id>.json`, an image's pixels
 //! `<id>.png` beside it, a link's site icon `icons\<host>.png` and its page's preview
 //! `previews\<hash>.json` and `.png`. Copies arrive from the
-//! clipboard watcher and changes from the palette; the thread wakes otherwise only when the
-//! oldest entry is due to expire. It publishes each new state for the palette to read. The
-//! rules are in `model::clipboard`.
+//! clipboard watcher, changes from the palette and the text read on images; the thread wakes
+//! otherwise only when the oldest entry is due to expire. It publishes each new state for the
+//! palette to read. The rules are in `model::clipboard`.
 
 mod actions;
 pub(crate) mod detail;
 mod favicon;
+mod footer;
 mod link;
 pub(crate) mod motion;
 pub mod palette;
 mod pictures;
 mod preview;
+mod reading;
+mod take;
 pub(crate) mod view;
 
 use std::collections::HashSet;
@@ -46,6 +49,8 @@ pub enum Command {
     Copied(Copy),
     Pin(u64, bool),
     Remove(u64),
+    /// The text read on an image entry, empty when it has none.
+    ImageText(u64, String),
     /// Everything but the pinned entries.
     Clear,
     /// The retention changed: prune again.
@@ -163,17 +168,20 @@ pub fn data(entry: &Entry) -> Option<Data> {
     Some(match &entry.content {
         Content::Text(text) => Data::Text(text.clone()),
         Content::Files(files) => Data::Files(files.clone()),
-        Content::Image { .. } => {
-            let png = std::fs::read(image_path(entry.id)?).ok()?;
-            let image = image::load_from_memory(&png).ok()?.into_rgba8();
-            let (width, height) = image.dimensions();
-            Data::Dib(dib::encode(&Rgba {
-                width,
-                height,
-                pixels: image.into_raw(),
-            }))
-        }
+        Content::Image { .. } => image_data(entry.id)?,
     })
+}
+
+/// An image entry's picture, as it goes on the clipboard.
+fn image_data(id: u64) -> Option<Data> {
+    let png = std::fs::read(image_path(id)?).ok()?;
+    let image = image::load_from_memory(&png).ok()?.into_rgba8();
+    let (width, height) = image.dimensions();
+    Some(Data::Dib(dib::encode(&Rgba {
+        width,
+        height,
+        pixels: image.into_raw(),
+    })))
 }
 
 /// Start watching the clipboard and keeping its history in `dir` (`None`: history is off for
@@ -284,6 +292,12 @@ fn apply(dir: &Path, history: &mut History, command: Command) -> bool {
                 return false;
             }
             delete(dir, id);
+        }
+        Command::ImageText(id, text) => {
+            if !history.set_image_text(id, text) {
+                return false;
+            }
+            save(dir, history.get(id));
         }
         Command::Clear => history.clear().into_iter().for_each(|id| delete(dir, id)),
         Command::Wake => return false,

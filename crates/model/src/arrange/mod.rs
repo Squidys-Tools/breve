@@ -6,6 +6,7 @@
 
 mod edges;
 mod keys;
+pub mod kwin;
 mod past;
 mod ring;
 mod session;
@@ -173,6 +174,17 @@ fn inset(area: Rect, by: i32) -> Rect {
         top: area.top + by,
         right: area.right - by,
         bottom: area.bottom - by,
+    }
+}
+
+/// The middle of `area`: no desktop on Linux tells where a maximized window goes when it is restored.
+pub fn inner(area: Rect) -> Rect {
+    let (width, height) = (area.right - area.left, area.bottom - area.top);
+    Rect {
+        left: area.left + width / 6,
+        top: area.top + height / 6,
+        right: area.right - width / 6,
+        bottom: area.bottom - height / 6,
     }
 }
 

@@ -2,7 +2,7 @@
 
 use super::bindings::Match;
 
-pub(crate) const TIER_SIZE: u32 = 100_000_000;
+const TIER_SIZE: u32 = 100_000_000;
 
 /// The entry's whole alias, which the user gave it to be found by.
 const ALIAS: u32 = 7;
@@ -21,8 +21,34 @@ const SUBSEQUENCE_POSITION_MAX: u32 = 2_000_000;
 const SUBSEQUENCE_LENGTH_MAX: u32 = 1_000_000;
 const POSITION_CAP: usize = 256;
 const LENGTH_CAP: usize = 256;
-pub(crate) const INTRA_TIER_MAX: u32 =
+const INTRA_TIER_MAX: u32 =
     COMPACT_MAX + WORD_START_MAX + SUBSEQUENCE_POSITION_MAX + SUBSEQUENCE_LENGTH_MAX;
+
+const _: () = assert!(INTRA_TIER_MAX < TIER_SIZE);
+
+/// The matches that use may reorder among themselves: a higher band is listed first, whatever was
+/// opened before.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Band {
+    /// The letters are only in order, somewhere in the name.
+    Scattered,
+    /// Inside a word.
+    Inside,
+    /// From the start of the name or of a word in it, or the words' initials.
+    WordStart,
+    Exact,
+    Alias,
+}
+
+pub(crate) fn band(score: u32) -> Band {
+    match score / TIER_SIZE {
+        ALIAS => Band::Alias,
+        EXACT => Band::Exact,
+        INITIALS..=PREFIX => Band::WordStart,
+        SUBSTRING => Band::Inside,
+        _ => Band::Scattered,
+    }
+}
 
 pub(crate) struct Text {
     chars: Vec<char>,

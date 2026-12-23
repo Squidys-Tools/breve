@@ -13,36 +13,19 @@ use x11rb::protocol::xkb::{self, BoolCtrl, ConnectionExt as _, Group, ID, PerCli
 use x11rb::protocol::xproto::{Allow, ConnectionExt as _, GrabMode, ModMask};
 use x11rb::rust_connection::RustConnection;
 
-use crate::log::{LogErr, log};
-use crate::os::x11;
-use model::arrange::{Heard, Key, Keys, Side, Trigger};
+use super::super::tell;
+use crate::log::LogErr;
+use model::arrange::{Key, Keys, Side, Trigger};
 
 const XK_CAPS_LOCK: u32 = 0xffe5;
 const XK_CONTROL_R: u32 = 0xffe4;
 
 type Failed = Box<dyn std::error::Error + Send + Sync>;
-type Channel = (async_channel::Sender<Heard>, async_channel::Receiver<Heard>);
 
-static HEARD: OnceLock<Channel> = OnceLock::new();
 static GRABBER: OnceLock<Option<Grabber>> = OnceLock::new();
-
-fn channel() -> &'static Channel {
-    HEARD.get_or_init(async_channel::unbounded)
-}
-
-/// What each key meant.
-pub fn heard() -> async_channel::Receiver<Heard> {
-    channel().1.clone()
-}
 
 /// Listen for `trigger` held, or stop.
 pub fn listen(trigger: Option<Trigger>) {
-    if !x11::on() {
-        if trigger.is_some() {
-            log("arranging windows needs an X11 desktop");
-        }
-        return;
-    }
     // Nothing to give back before the first grab.
     if trigger.is_none() && GRABBER.get().is_none() {
         return;
@@ -155,11 +138,11 @@ impl Grabber {
             return true;
         };
         let key = self.key_of(code, *trigger);
-        let free = || super::front().is_some();
+        let free = || super::place::front().is_some();
         let now = Instant::now();
         let verdict = keys.key(key, down, now, free);
         if let Some(heard) = verdict.heard {
-            channel().0.try_send(heard).log_err();
+            tell(heard);
         }
         match key {
             // Nothing to arrange.

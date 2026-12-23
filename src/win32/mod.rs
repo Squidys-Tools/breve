@@ -5,6 +5,7 @@ pub mod adverts;
 pub mod apps;
 pub mod arrange;
 pub mod battery;
+pub mod blip;
 pub mod bluetooth;
 pub mod brightness;
 pub mod camera;

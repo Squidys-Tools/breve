@@ -423,6 +423,7 @@ mod tests {
             app: None,
             copied: 1,
             pinned: false,
+            image_text: None,
         };
         fs::write(&file, serde_json::to_vec(&entry).unwrap()).unwrap();
 

@@ -3,7 +3,6 @@
 //! has a title bar and borders outside it (`_NET_FRAME_EXTENTS`). What is read and asked for here is
 //! what is seen: the frame, without a shadow.
 
-use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use gpui::App;
@@ -15,10 +14,11 @@ use x11rb::protocol::randr::{ConnectionExt as _, MonitorInfo};
 use x11rb::protocol::xproto::{AtomEnum, ClientMessageEvent, ConnectionExt, EventMask};
 use x11rb::rust_connection::RustConnection;
 
+use super::super::Front;
 use crate::log::LogErr;
 use crate::os::{self, toplevels, x11};
 use crate::veil::Display;
-use model::arrange::{Placement, Window};
+use model::arrange::{Placement, Window, inner};
 use model::float::Rect;
 
 type Failed = Box<dyn std::error::Error + Send + Sync>;
@@ -34,27 +34,16 @@ const LOOK_EVERY: Duration = Duration::from_millis(10);
 /// `_NET_MOVERESIZE_WINDOW`: x, y, width and height are all given, from the frame's top left.
 const MOVE_RESIZE: u32 = 1 | 0b1111 << 8 | PAGER << 12;
 
-/// The window to arrange, and its app's icon file.
-pub struct Front {
-    pub window: Window,
-    pub exe: Option<PathBuf>,
-}
-
 /// The active window, if it can be arranged: an ordinary one, not fullscreen.
 pub fn front() -> Option<Front> {
     Desktop::new()?.front().log_err()?
 }
 
-/// `front`'s icon, `size` pixels square: the window's own, else its app's.
+/// The icon `front`'s window gives itself, `size` pixels square.
 pub fn icon(front: &Front, size: i32) -> Option<RgbaImage> {
-    let own = Desktop::new().and_then(|desktop| {
-        let side = u32::try_from(size).ok()?;
-        desktop
-            .icon(front.window.id as u32, side)
-            .log_err()
-            .flatten()
-    });
-    own.or_else(|| os::thumbnail::file(front.exe.as_deref()?, size))
+    let side = u32::try_from(size).ok()?;
+    let icon = Desktop::new()?.icon(front.window.id as u32, side);
+    icon.log_err().flatten()
 }
 
 /// Every monitor. GPUI knows an X screen only as a whole, however many monitors it spans.
@@ -81,15 +70,11 @@ pub fn work_area(area: Rect) -> Rect {
         .unwrap_or(area)
 }
 
-/// Put window `id` at `to`, on a thread of its own: a maximized window takes a moment to let go.
+/// Put window `id` at `to`. Waits for a maximized window to let go.
 pub fn place(id: usize, to: Placement) {
-    (std::thread::Builder::new().name("breve-arrange-place".into()))
-        .spawn(move || {
-            if let Some(desktop) = Desktop::new() {
-                desktop.place(id as u32, to).log_err();
-            }
-        })
-        .log_err();
+    if let Some(desktop) = Desktop::new() {
+        desktop.place(id as u32, to).log_err();
+    }
 }
 
 fn overlap(a: Rect, b: Rect) -> Option<Rect> {
@@ -216,7 +201,7 @@ impl Desktop {
             window: Window {
                 id: id as usize,
                 frame,
-                restored: if maximized { middle(frame) } else { frame },
+                restored: if maximized { inner(frame) } else { frame },
                 maximized,
                 resizable: !fixed,
             },
@@ -275,7 +260,7 @@ impl Desktop {
                 // A window maximizes on the display it is on.
                 if overlap(self.frame(id)?, work).is_none() {
                     self.maximize(id, REMOVE)?;
-                    self.move_to(id, middle(work))?;
+                    self.move_to(id, inner(work))?;
                 }
                 self.maximize(id, ADD)?;
             }
@@ -352,16 +337,5 @@ impl Desktop {
         let mask = EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY;
         self.connection.send_event(false, self.root, mask, event)?;
         Ok(())
-    }
-}
-
-/// The middle of `area`: X11 doesn't tell where a maximized window goes when it is restored.
-fn middle(area: Rect) -> Rect {
-    let (width, height) = (area.right - area.left, area.bottom - area.top);
-    Rect {
-        left: area.left + width / 6,
-        top: area.top + height / 6,
-        right: area.right - width / 6,
-        bottom: area.bottom - height / 6,
     }
 }

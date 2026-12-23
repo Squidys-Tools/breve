@@ -1,7 +1,7 @@
 //! Drawing the palette in the notch's own materials: black at the top giving way to glass, pills
 //! for rows and buttons, white for what is chosen. The search field and a filter across the top,
-//! the copies down the left in sections, the selected one's [`detail`] on the right, and a footer
-//! naming what Enter does.
+//! the copies down the left in sections, the selected one's [`detail`] on the right, and the
+//! [`footer`](super::footer) under them.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -103,6 +103,23 @@ pub fn key(label: &'static str) -> Div {
         .text_size(px(10.5))
         .text_color(rgba(TEXT))
         .child(label)
+}
+
+/// A marked row's place in the order it will be pasted in.
+fn mark(number: usize) -> Div {
+    div()
+        .h(px(20.0))
+        .min_w(px(20.0))
+        .px(px(5.0))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_full()
+        .bg(rgb(PILL))
+        .text_size(px(11.0))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(rgb(ON_PILL))
+        .child(number.to_string())
 }
 
 /// A light tile behind a site's icon: many sites draw theirs dark, for light pages.
@@ -300,17 +317,23 @@ impl Palette {
                         .text_ellipsis()
                         .child(SharedString::from(title(&entry.content, kind))),
                 )
-                .child(
-                    div()
+                .child(match self.mark_number(entry.id) {
+                    Some(number) => div()
+                        .w(px(AGE))
+                        .flex_none()
+                        .flex()
+                        .justify_end()
+                        .child(mark(number)),
+                    None => div()
                         .w(px(AGE))
                         .flex_none()
                         .text_right()
                         .text_size(px(11.5))
                         .text_color(rgba(if selected { DIM } else { FAINT }))
                         .child(short_ago(now.saturating_sub(entry.copied))),
-                )
+                })
                 .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
-                    this.click(at, event.click_count(), window, cx);
+                    this.click(at, event.click_count(), event.modifiers(), window, cx);
                 }))
                 .on_mouse_up(
                     MouseButton::Right,
@@ -328,6 +351,8 @@ impl Palette {
                 "Nothing copied yet"
             } else if self.pinned_only && self.query.is_empty() {
                 "Nothing pinned yet"
+            } else if !self.query.is_empty() && self.reading.is_some() {
+                "Reading the text in images\u{2026}"
             } else {
                 "Nothing matches"
             };
@@ -362,75 +387,6 @@ impl Palette {
             .child(list)
             .child(detail::pane(entry, kind, &self.pictures, window))
             .into_any_element()
-    }
-
-    fn footer(&self, cx: &mut Context<Self>) -> Div {
-        let target = self.target.as_deref();
-        let label = match target.map(|exe| self.pictures.name(exe)) {
-            Some(name) if !name.is_empty() => format!("Paste to {name}"),
-            Some(_) | None => "Paste".into(),
-        };
-        let target_icon = target.and_then(|exe| self.pictures.get(exe, SMALL_ICON));
-        let has_entry = self.entry(self.selected).is_some();
-        let button = |id: &'static str| {
-            div()
-                .id(id)
-                .h(px(30.0))
-                .flex()
-                .items_center()
-                .gap(px(8.0))
-                .pl(px(12.0))
-                .pr(px(5.0))
-                .rounded_full()
-                .when(!has_entry, |button| button.opacity(0.4))
-        };
-        let paste = button("paste")
-            .bg(rgb(PILL))
-            .text_color(rgb(ON_PILL))
-            .font_weight(FontWeight::SEMIBOLD)
-            .when(has_entry, |button| {
-                button.active(|button| button.opacity(0.8))
-            })
-            .children(target_icon.map(|image| img(image).size(px(SMALL_ICON)).flex_none()))
-            .child(label)
-            .child(
-                key("\u{21b5}")
-                    .bg(rgba(0x0000001a))
-                    .text_color(rgb(ON_PILL)),
-            )
-            .on_click(cx.listener(|this, _, window, _| this.take(this.selected, true, window)));
-        let open = self.panel.is_some();
-        let actions = button("actions")
-            .bg(rgba(if open { SELECT } else { FROST }))
-            .when(!open, |button| {
-                button.hover(|button| button.bg(rgba(SELECT)))
-            })
-            .when(has_entry, |button| {
-                button.active(|button| button.opacity(0.7))
-            })
-            .child("Actions")
-            .child(div().flex().gap(px(3.0)).child(key("Ctrl")).child(key("K")))
-            .on_click(cx.listener(|this, _, _, cx| match this.panel {
-                Some(_) => this.close_panel(cx),
-                None => this.open_panel(this.selected, cx),
-            }));
-        let count = match self.shown.len() {
-            0 => "Clipboard".to_string(),
-            all => format!("{} of {all}", self.selected + 1),
-        };
-        div()
-            .h(px(FOOTER))
-            .flex_none()
-            .flex()
-            .items_center()
-            .gap(px(8.0))
-            .pl(px(20.0))
-            .pr(px(12.0))
-            .text_size(px(12.0))
-            .child(icon(Icon::Copy, 14.0, rgba(DIM)))
-            .child(div().flex_1().text_color(rgba(DIM)).child(count))
-            .child(paste)
-            .child(actions)
     }
 }
 

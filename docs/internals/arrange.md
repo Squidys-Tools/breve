@@ -25,3 +25,18 @@ or art is here.
   grabbed with a frozen keyboard, and `AllowEvents` with `ReplayKeyboard` hands a key that means nothing on to the
   app in front.
 - **On X11 the monitors come from RandR.** GPUI knows an X screen only as a whole, however many monitors it spans.
+- **On KDE's Wayland, KWin does what no app may.** Any program can hand KWin a script over D-Bus. One stays loaded while the
+  kit is on: it has Caps Lock as a KWin shortcut and tells breve the window in front, the screens and the pointer in the
+  same call as the press, so nothing is asked for afterwards. A second one, run once per placing, moves the window.
+- **There the keyboard is taken for the length of the hold**, by the unseen surface the switcher uses. KWin gives keys to
+  no one but the focused surface, and its shortcuts tell of a release as soon as *any* key is let go, so the release is
+  read from the modifiers instead: Caps Lock is among those held down until it goes up. The window has to be activated
+  again after, since KWin looks for one only on the pointer's screen.
+- **KWin's screen reader interface would hear the keys without taking the focus**, but it answers only to Orca's name on the
+  bus, so breve leaves it alone.
+- **KWin toggles Caps Lock as X11's server does**, and breve presses it once more after a hold, through
+  `org_kde_kwin_fake_input`. The packages' desktop file asks for that; without it the kit stays off rather than leave Caps
+  Lock on. The same way hands on a letter typed over the hold: it is let go first, since KWin tells an app of no press of a
+  key that is already down.
+- **KWin counts in logical pixels, arranging in physical ones** (`model::arrange::kwin`). Screens are laid out by the
+  largest scale among them, so those of different scales never overlap.

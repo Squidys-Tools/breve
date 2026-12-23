@@ -62,6 +62,10 @@ Keep this honest: remove a gap you close, add one you find and leave.
   it only at the end of the file being sent. Devices with encryption off, on another port or outside our /24 aren't found.
   Receiving has no PIN, is IPv4 only, and a file that was coming in when breve is killed or crashes stays, cut short. Windows'
   firewall prompt is untried.
+- **Blip.** Files go in by the `--file` option of its app (1.2.9), which its `--help` lists but nothing documents, so an
+  update could drop it. Tried on Linux up to Blip's sign-in window; not signed in, from Flatpak's sandbox, nor on Windows.
+  Flathub's Blip sees only the home folder, `/media`, `/run/media` and `/mnt`, so files elsewhere can't be sent. A Blip that
+  isn't there or doesn't start is only logged.
 - **Lock screen** (Linux, `breve --lock`). Compositors with `ext-session-lock-v1` only (Sway, Hyprland, niri,
   river, labwc, COSMIC); not GNOME or KDE. Tested live on a headless Sway with one and two outputs, one of them
   scaled, and a fake MPRIS player; not on real hardware, other compositors, a laptop lid, fingerprint or other
@@ -91,8 +95,10 @@ Keep this honest: remove a gap you close, add one you find and leave.
   by choice: a jiggled text or link drag still opens the stash (the hook can't tell what is being dragged), the
   drop target refuses the payload at once, the stash closes itself, and further jiggles of that drag are ignored
   until the button is released.
-- **Arrange windows.** On Linux only on X11: Wayland lets no app move another's windows, and the ways round that
-  (a KWin script, Sway's and Hyprland's own sockets) aren't built. Under XWayland (GNOME) it reaches X11 apps only. X11
+- **Arrange windows.** On Linux only on X11 and KDE's Wayland: elsewhere Wayland lets no app move another's windows, and
+  the ways round that (Sway's and Hyprland's own sockets) aren't built. On KDE the window in front loses the focus while the
+  key is held, which closes its menus. Tested on KWin 6.6 and 6.7 without a graphics card, so not the blur behind the
+  ring, on two screens at 100% and 150%; not on Plasma 6.8, a whole Plasma desktop with panels, or a real keyboard. Under XWayland (GNOME) it reaches X11 apps only. X11
   tells one work area for all monitors, so a panel between two may be covered, and no desktop's accent colour is
   read there. A desktop with no compositor gets no ring, since the veil would be black; the keys still work. Tested on Xfwm with monitors split by
   RandR, and on a 100% Windows display; not between Windows monitors of different scales.
@@ -157,7 +163,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   real desktop of either; *Add folder…* needs the system's folder dialog and was not run. Telling USB, card and network
   drives from the computer's own was not tried with such drives. A drive without a change journal (exFAT, a network share)
   is caught up with folder by folder, which over a slow network takes as long as it takes. A file written in place keeps
-  its old place in the results until its folder changes. Nothing inside files is searched. Video pictures on Linux need
+  its old place in the results until its folder changes. How often a file was opened only reorders the files found by
+  name, so it can't bring in one the names alone left out. Nothing inside files is searched. Video pictures on Linux need
   one of the desktop's own thumbnailers. A PDF shows its page once pdfium has been downloaded, which looking at the first
   one does.
 - **Snippets.** On Windows, expanding is checked on a GitHub runner (`e2e-snippets.ps1 -Apps`: Edge, a page with a
