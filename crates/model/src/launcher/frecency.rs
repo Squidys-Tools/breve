@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-const MAX_AGE: f64 = 1_000.0;
+const MAX_AGE: f64 = 10_000.0;
 const HOUR_SECS: u64 = 60 * 60;
 const DAY_SECS: u64 = 24 * HOUR_SECS;
 const WEEK_SECS: u64 = 7 * DAY_SECS;
@@ -169,7 +169,7 @@ mod tests {
         frecency.entries.insert(
             "hot".into(),
             Launch {
-                rank: 998.5,
+                rank: MAX_AGE - 1.5,
                 last_used: NOW,
             },
         );
@@ -185,7 +185,7 @@ mod tests {
         assert!(sum <= 0.9 * MAX_AGE + 1e-9, "sum after aging: {sum}");
         assert!(frecency.entries.values().all(|launch| launch.rank >= 1.0));
         assert!(!frecency.entries.contains_key("cold"));
-        let expected = 999.5 * 0.9 * MAX_AGE / 1000.5;
+        let expected = (MAX_AGE - 0.5) * 0.9 * MAX_AGE / (MAX_AGE + 0.5);
         let hot = frecency.entries.get("hot").map(|launch| launch.rank);
         assert!(hot.is_some_and(|rank| (rank - expected).abs() < 1e-9));
     }
@@ -236,7 +236,7 @@ mod tests {
 
     #[test]
     fn the_old_format_is_aged_when_loaded() {
-        let json = r#"{"launches":{"hot":{"count":1000,"last":1800000000},"cold":{"count":1,"last":1800000000}}}"#;
+        let json = r#"{"launches":{"hot":{"count":10000,"last":1800000000},"cold":{"count":1,"last":1800000000}}}"#;
         let loaded = Frecency::from_json(json);
         let sum: f64 = loaded.entries.values().map(|launch| launch.rank).sum();
         assert!(sum <= 0.9 * MAX_AGE + 1e-9, "sum after aging: {sum}");
