@@ -13,7 +13,7 @@ use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, Glo
 use windows::Win32::UI::WindowsAndMessaging::GetClassNameW;
 
 use super::clipboard::{WINDOW, open};
-use super::clipboard_hold::with_clipboard;
+use super::clipboard_hold::{mark_private, with_clipboard};
 use super::{foreground_window, insert, restore_foreground};
 
 use crate::log::LogErr;
@@ -31,12 +31,27 @@ pub enum Data {
 
 /// Put `data` on the clipboard, in place of what is there.
 pub fn put(data: &Data) -> bool {
+    place(data, true)
+}
+
+/// As [`put`], for one of several pasted in a row: marked so that no clipboard history keeps it.
+pub fn put_unrecorded(data: &Data) -> bool {
+    place(data, false)
+}
+
+fn place(data: &Data, recorded: bool) -> bool {
     let (format, bytes) = match data {
         Data::Text(text) => (CF_UNICODETEXT, wide_bytes(text.encode_utf16())),
         Data::Files(files) => (CF_HDROP, drop_files(files)),
         Data::Dib(dib) => (CF_DIB, dib.clone()),
     };
-    let fill = || unsafe { EmptyClipboard().is_ok() && set(format, &bytes) };
+    let fill = || unsafe {
+        let filled = EmptyClipboard().is_ok() && set(format, &bytes);
+        if filled && !recorded {
+            mark_private();
+        }
+        filled
+    };
     let history = HWND(WINDOW.load(Ordering::Relaxed) as *mut _);
     unsafe {
         if history.0.is_null() {
