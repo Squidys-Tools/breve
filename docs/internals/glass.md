@@ -3,7 +3,7 @@
 The notch is a real blur of whatever is behind it, in its own shape. The shape follows the spring.
 
 GPUI presents through DirectComposition as the window's *topmost* visual tree (GPUI 0.3 made it non-topmost, so
-breve patches its renderer back, see [vendor/README.md](../../vendor/README.md)). A window can carry one more,
+[breve's GPUI](gpui-fork.md) makes it topmost again). A window can carry one more,
 non-topmost tree, which DWM composes underneath GPUI's; `src/backdrop/` puts the glass there, clipped to a rounded
 rectangle whose top corners sit above the window and are cut off with it, which gives the notch its square top. GPUI
 draws the tint and rim on top. A second such pane is the page capsule under the open notch (see
@@ -39,13 +39,14 @@ only, so each pane keeps its own and they share the device.
 
 A button, and a switch's or slider's knob while it is held or moves, is a small lens over what the window has
 already drawn (`sheen::glass`). The windows' lenses can't do that: they are other windows, and only see what is
-behind breve. GPUI has no way to draw with what is under an element either, so breve's copies of its two renderers
-do it (`glass.rs` in each, under `vendor/`). They bend the same way, from one shader written twice, line for line.
+behind breve. GPUI has no way to draw with what is under an element either, so its two renderers do it in
+[breve's fork](gpui-fork.md) (`glass.rs` in each). They bend the same way, from one shader written twice, line for line.
 
-- **A quad stands for it.** Adding a primitive would mean a copy of GPUI itself to keep. Instead `sheen::glass`
-  paints a plain quad whose border colour has a hue no colour has, and the renderer reads the scale, frost, radius
-  and opacity out of the rest of it. It has no corner radius or border of its own, as GPUI cuts such quads up.
-  The idea, and bending inward from the edge, are [gpui-vitra](https://github.com/kannagi0303/gpui-vitra)'s (MIT).
+- **A quad stands for it.** A primitive of its own would touch GPUI's core, which upstream changes most. Instead
+  `sheen::glass` paints a plain quad whose border colour has a hue no colour has, and the renderer reads the scale,
+  frost, radius and opacity out of the rest of it. It has no corner radius or border of its own, as GPUI cuts such
+  quads up. The idea, and bending inward from the edge, are
+  [gpui-vitra](https://github.com/kannagi0303/gpui-vitra)'s (MIT).
 - **It samples only inside its own edges,** bending inward as macOS's does. What is next to it may not be drawn yet.
 - **A frame with glass is drawn strictly in order.** Without any, GPUI draws opaque rectangles first, front to back,
   and a lens would show ones that belong over it.

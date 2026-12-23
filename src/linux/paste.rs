@@ -20,6 +20,15 @@ pub enum Data {
 /// Put `data` on the clipboard, in place of what is there. Waits on the compositor the first
 /// time: call it from a worker thread.
 pub fn put(data: &Data) -> bool {
+    place(data, true)
+}
+
+/// As [`put`], for one of several pasted in a row: breve's own history doesn't keep it.
+pub fn put_unrecorded(data: &Data) -> bool {
+    place(data, false)
+}
+
+fn place(data: &Data, recorded: bool) -> bool {
     let Some(wayland) = wayland() else {
         return false;
     };
@@ -56,7 +65,7 @@ pub fn put(data: &Data) -> bool {
         }
     };
     let put = wayland.offer(mimes, bytes);
-    if put {
+    if put && recorded {
         clipboard::report(copy);
     }
     put

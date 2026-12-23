@@ -7,6 +7,7 @@ use std::path::PathBuf;
 
 use gpui::Context;
 
+use crate::island::chip::send_with_blip;
 use crate::kits::{camera, copy_text, cutout, magnify, spotless};
 use crate::launcher::palette::{Turn, turn_to};
 use crate::log::LogErr;
@@ -23,6 +24,7 @@ const UNKNOWN: i32 = 2;
 
 const QUICK_CONVERT: &str = "quick-convert";
 const LOCALSEND: &str = "localsend";
+const BLIP: &str = "blip";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Command {
@@ -68,6 +70,8 @@ pub(crate) enum Command {
     QuickConvert(Vec<PathBuf>),
     /// Open the LocalSend panel to send these files.
     LocalSend(Vec<PathBuf>),
+    /// Hand these files to Blip.
+    Blip(Vec<PathBuf>),
 }
 
 impl Command {
@@ -83,7 +87,8 @@ impl Command {
             | Command::Clipboard
             | Command::Magnify
             | Command::QuickConvert(_)
-            | Command::LocalSend(_) => true,
+            | Command::LocalSend(_)
+            | Command::Blip(_) => true,
             Command::Open(_)
             | Command::Fold
             | Command::Set(_, _)
@@ -137,6 +142,9 @@ impl Command {
             }
             [LOCALSEND, files @ ..] if !files.is_empty() => {
                 Command::LocalSend(files.iter().map(PathBuf::from).collect())
+            }
+            [BLIP, files @ ..] if !files.is_empty() => {
+                Command::Blip(files.iter().map(PathBuf::from).collect())
             }
             ["set", setting, value] => {
                 let setting = Setting::ALL.into_iter().find(|s| s.id() == *setting)?;
@@ -244,6 +252,7 @@ impl Command {
             }
             Command::QuickConvert(_) => log("quick-convert command ignored: it is off"),
             Command::LocalSend(files) => cx.defer(move |cx| localsend::open(cx, files)),
+            Command::Blip(files) => send_with_blip(files),
         }
     }
 }
@@ -266,7 +275,7 @@ fn page_name(page: Page) -> &'static str {
 pub(crate) fn run(args: impl Iterator<Item = OsString>) -> i32 {
     let mut words: Vec<String> = args.map(|arg| arg.to_string_lossy().into_owned()).collect();
     if let [name, files @ ..] = words.as_mut_slice()
-        && [QUICK_CONVERT, LOCALSEND].contains(&name.as_str())
+        && [QUICK_CONVERT, LOCALSEND, BLIP].contains(&name.as_str())
     {
         // The running breve is in another folder.
         for file in files {
@@ -337,6 +346,10 @@ mod tests {
             Some(Command::LocalSend(vec!["/a.png".into()]))
         );
         assert_eq!(
+            parse("blip /a.png"),
+            Some(Command::Blip(vec!["/a.png".into()]))
+        );
+        assert_eq!(
             parse("clear-ledge"),
             Some(Command::Tray(TrayEvent::ClearLedge))
         );
@@ -360,6 +373,7 @@ mod tests {
             "set black maybe",
             "fold now",
             "localsend",
+            "blip",
         ] {
             assert_eq!(parse(bad), None, "{bad:?}");
         }

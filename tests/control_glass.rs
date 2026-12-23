@@ -1,4 +1,4 @@
-//! The controls' glass, drawn by this platform's own GPUI renderer (vendor/) and read back: the same
+//! The controls' glass, drawn by this platform's own GPUI renderer and read back: the same
 //! scene, and the same expectations, on Windows and Linux. Without a GPU or a desktop to draw with it
 //! is skipped, unless `BREVE_LIVE_TESTS` is set (CI). Each run leaves its picture in `target/tmp`.
 

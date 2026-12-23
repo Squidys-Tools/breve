@@ -7,10 +7,12 @@ it.
 
 ## Using it
 
-- **Type** to search. **Up/Down** pick an entry.
+- **Type** to search, the text in copied images included. **Up/Down** pick an entry.
 - **Enter** (or a double-click) pastes into the window that was in front; the footer names it.
   **Ctrl+Enter** or **Ctrl+C** only copies.
 - **Ctrl+P** pins an entry, **Delete** removes it, **Tab** shows only the pinned ones.
+- **To paste several in a row**, mark them with **Shift+Enter** (or Ctrl+click), then press **Enter**: they are
+  pasted in the order you marked them, texts a line each. **Esc** unmarks them.
 - **Ctrl+K**, the footer's *Actions* or a right-click opens the same actions in a panel; type to narrow it.
 - **Esc** or the ✕ clears the search, then folds the palette away.
 
@@ -39,6 +41,11 @@ History is kept in `%LOCALAPPDATA%\breve\clipboard`.
 - On Linux the desktop owns the keys: KDE, GNOME and Hyprland ask once whether Breve may have Ctrl+Alt+V,
   and their keyboard settings can change it. On Sway, bind it yourself:
   `bindsym Ctrl+Alt+v exec breve --do clipboard`.
+- The text in an image is read on your computer, the first time you open the palette after copying it, and
+  kept beside it. On Linux it needs [Tesseract](https://github.com/tesseract-ocr/tesseract), as
+  [Copy text](kits.md) does.
+- On Linux Breve can't press keys in other apps, so **Enter** only copies. Marked texts, or marked files, are
+  copied together; images and mixtures can't be.
 - Rich text and HTML are kept as plain text. The palette lists the newest 100 matches.
 - Links show their site's icon, and a selected link shows its page's preview: its picture, title and
   description. Both are fetched once, over https, from public sites only; that is the only network traffic

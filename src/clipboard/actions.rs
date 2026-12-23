@@ -45,8 +45,9 @@ impl Palette {
     fn panel_actions(&self) -> Option<(usize, Vec<Action>)> {
         let panel = self.panel.as_ref()?;
         let at = self.position(panel.id)?;
-        let pinned = self.entry(at)?.pinned;
-        Some((at, actions(pinned, panel.query())))
+        let entry = self.entry(at)?;
+        let marked = self.mark_number(entry.id).is_some();
+        Some((at, actions(entry.pinned, marked, panel.query())))
     }
 
     fn run(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {
@@ -55,8 +56,9 @@ impl Palette {
         };
         self.close_panel(cx);
         match action {
-            Action::Paste => self.take(at, true, window),
-            Action::Copy => self.take(at, false, window),
+            Action::Paste => self.take(at, true, window, cx),
+            Action::Copy => self.take(at, false, window, cx),
+            Action::Mark | Action::Unmark => self.toggle_mark(at, cx),
             Action::Pin | Action::Unpin => self.pin(at),
             Action::Delete => self.remove(at),
         }

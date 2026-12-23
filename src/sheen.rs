@@ -12,7 +12,7 @@ use model::glass::Material;
 
 use crate::look;
 
-/// The hue that tells breve's renderers a quad is glass (`MARK` in vendor/*/src/glass.rs).
+/// The hue that tells GPUI's renderers in breve's fork that a quad is glass (`MARK` in their glass.rs).
 const GLASS_MARK: f32 = -100.0;
 
 /// A control at rest: lighter at its top edge, as if lit from above, with a faint rim.

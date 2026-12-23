@@ -73,10 +73,10 @@ pub(super) unsafe fn with_clipboard<T>(f: impl FnOnce() -> T) -> Option<T> {
     }
 }
 
-unsafe fn mark_private() {
+pub(super) unsafe fn mark_private() {
     for name in PRIVATE {
         if !unsafe { set(format(name), &[0; 4]) } {
-            log("clipboard: a snippet could not be marked private");
+            log("clipboard: a copy could not be marked private");
         }
     }
 }
