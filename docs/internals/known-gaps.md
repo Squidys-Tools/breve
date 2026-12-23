@@ -259,9 +259,9 @@ Keep this honest: remove a gap you close, add one you find and leave.
   calculator's own list of nicknames and countries.
 - **Kits** are compiled into breve: there is no way to load one someone else built. Unlike Droppy's, none can
   show on the lock screen: Windows lets no app draw there, and on Linux the lock screen is breve's own and shows the player only. Options are switches and choices only, no text.
-- **Updates.** A nightly trusts what it downloads over HTTPS from the GitHub release, and the `SHA256SUMS` beside
-  it comes from the same release: nothing is signed, so a tampered release would be installed. The check thread
-  sleeps 4 hours at a time, so after the PC sleeps the next check can come late.
+- **Updates.** Breve checks the signature on an update it installs itself. A first download, pacman and Scoop
+  don't, and whoever can push to `main` can have an update signed. The check thread sleeps 4 hours at a time, so
+  after the PC sleeps the next check can come late.
 - **The setup installs to one place**, `%LOCALAPPDATA%\Programs\breve`, and only replaces a breve there. One put
   elsewhere by hand keeps running and keeps *Start with Windows* pointed at it, while Start and Installed apps
   move to the new one.

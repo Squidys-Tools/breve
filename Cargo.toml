@@ -42,6 +42,8 @@ if-addrs = "0.15"
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 sha2 = "0.11"
+# The signature on an update. rustls already brings it.
+ring = "0.17"
 # Compress to .zip: deflate only, through flate2 and zlib-rs (pure Rust).
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
