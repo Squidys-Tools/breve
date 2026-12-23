@@ -1,6 +1,8 @@
 //! The system's CPU times, memory, home disk and network traffic, for the stats kit.
 //! Each is one cheap kernel call, fine on the UI thread. And Windows' build, for reports.
 
+use std::path::Path;
+
 use windows::Win32::Foundation::{ERROR_NOT_FOUND, FILETIME};
 use windows::Win32::NetworkManagement::IpHelper::{
     FreeMibTable, GetIfTable2, IF_TYPE_SOFTWARE_LOOPBACK, MIB_IF_ROW2, MIB_IF_TABLE2,
