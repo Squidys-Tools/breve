@@ -74,7 +74,8 @@ pub fn extract(zip: &Path, watch: &mut Watch) -> io::Result<PathBuf> {
         total = total.saturating_add(archive.by_index_raw(index)?.size());
     }
     let room = zip.parent().and_then(|folder| room(folder).log_err());
-    if room.is_some_and(|room| total > room.available) {
+    // Some network mounts can't say, and answer with a disk of no size at all.
+    if room.is_some_and(|room| room.total > 0 && total > room.available) {
         return Err(io::Error::new(
             io::ErrorKind::StorageFull,
             "not enough free space to extract it",
