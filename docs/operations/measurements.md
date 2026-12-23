@@ -35,7 +35,7 @@ software and so counts graphics memory as private, a release build measured (med
 had opened and closed four times. With 1024-pixel atlases and a lens that kept its reading, those were 14, 32, 65
 and 50 MB.
 
-Linux has the same atlases (`vendor/gpui_renderer_wgpu`), and its lens asks wgpu for small blocks of graphics memory
+Linux has the same atlases, and its lens asks wgpu for small blocks of graphics memory
 rather than the default 128 MB ones. Under Sway with software Vulkan, a release build reserves 16 MB of graphics memory
 from launch on and 24 MB with the launcher open, against 96 and 112 MB before. It fills 12 MB of that with the
 launcher open, against 20 MB. Private memory there is mostly the software renderer's own.

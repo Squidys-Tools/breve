@@ -63,7 +63,7 @@ smol = "2"
 wayland-client = "0.31"
 # Snippets: breve as an input method (input-method-v2) and a keyboard that presses only Left.
 wayland-protocols-misc = { version = "0.3", features = ["client"] }
-# GPUI's own Linux platform, patched (vendor/README.md): moving layer surfaces, and hiding the pointer.
+# GPUI's own Linux platform, as patched in the fork: moving layer surfaces, and hiding the pointer.
 gpui_platform_linux = "0.3.0"
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 # KDE's list of windows, for the switcher.
@@ -92,7 +92,6 @@ model = { package = "breve-model", path = "crates/model", features = ["test-supp
 
 [workspace]
 members = ["crates/model", "crates/files", "crates/devices", "crates/icon-gen", "crates/setup", "crates/glass"]
-exclude = ["vendor"]
 
 # CI and scripts/check.ps1 deny warnings, so these fail the build there.
 [workspace.lints.clippy]
@@ -116,9 +115,8 @@ lto = "fat"
 codegen-units = 1
 strip = true
 
-# GPUI's Windows renderer, with its DirectComposition target topmost again so the glass can sit under it
-# (vendor/README.md).
+# GPUI from breve's fork, every crate from one commit (docs/internals/gpui-fork.md).
 [patch.crates-io]
-gpui_renderer_d3d11 = { path = "vendor/gpui_renderer_d3d11" }
-gpui_platform_linux = { path = "vendor/gpui_platform_linux" }
-gpui_renderer_wgpu = { path = "vendor/gpui_renderer_wgpu" }
+gpui = { git = "https://github.com/squidys-tools/gpui", rev = "6c4760c4863c26f38bdb4858ae97f95bb153e03c" }
+gpui_platform = { git = "https://github.com/squidys-tools/gpui", rev = "6c4760c4863c26f38bdb4858ae97f95bb153e03c" }
+gpui_platform_linux = { git = "https://github.com/squidys-tools/gpui", rev = "6c4760c4863c26f38bdb4858ae97f95bb153e03c" }
