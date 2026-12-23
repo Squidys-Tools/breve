@@ -3,8 +3,8 @@
 //! is skipped, unless `BREVE_LIVE_TESTS` is set (CI). Each run leaves its picture in `target/tmp`.
 
 use gpui::{
-    BorderStyle, Bounds, ContentMask, Corners, DevicePixels, Edges, Hsla, Quad, Scene, Size, point,
-    rgb, rgba, size,
+    BgraImage, BorderStyle, Bounds, ContentMask, Corners, DevicePixels, Edges, Hsla,
+    PlatformHeadlessRenderer, Quad, Scene, Size, point, rgb, rgba, size,
 };
 use image::RgbaImage;
 
@@ -73,57 +73,22 @@ fn frame() -> Size<DevicePixels> {
     size(DevicePixels(WIDTH as i32), DevicePixels(HEIGHT as i32))
 }
 
-#[cfg(target_os = "linux")]
 fn draw(scenes: &[Scene]) -> Drawn {
-    use gpui::PlatformHeadlessRenderer;
-
+    #[cfg(target_os = "linux")]
     let mut renderer = gpui_renderer_wgpu::WgpuHeadlessRenderer::new()?;
+    #[cfg(windows)]
+    let mut renderer = gpui_renderer_d3d11::D3D11HeadlessRenderer::new()?;
     (scenes.iter())
-        .map(|scene| Ok(renderer.render_scene_to_image(scene, frame())?))
+        .map(|scene| picture(&renderer.render_scene_to_image(scene, frame())?))
         .collect()
 }
 
-#[cfg(windows)]
-fn draw(scenes: &[Scene]) -> Drawn {
-    use gpui::WindowBackgroundAppearance;
-    use gpui_renderer_d3d11::{D3D11Session, FontRenderingParams};
-    use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DestroyWindow, WINDOW_EX_STYLE, WS_POPUP,
-    };
-    use windows::core::w;
-
-    // Never shown: the renderer only needs a window to make its swap chain for.
-    let window = unsafe {
-        CreateWindowExW(
-            WINDOW_EX_STYLE::default(),
-            w!("STATIC"),
-            None,
-            WS_POPUP,
-            0,
-            0,
-            WIDTH as i32,
-            HEIGHT as i32,
-            None,
-            None,
-            None,
-            None,
-        )
-    }?;
-    let params = FontRenderingParams {
-        gamma_ratios: [0.0; 4],
-        grayscale_enhanced_contrast: 1.0,
-        subpixel_enhanced_contrast: 0.5,
-        is_bgr: false,
-    };
-    let pictures = D3D11Session::new(true).and_then(|session| {
-        let mut renderer = session.create_renderer(window, params)?;
-        renderer.resize(frame());
-        (scenes.iter())
-            .map(|scene| renderer.render_to_image(scene, WindowBackgroundAppearance::Transparent))
-            .collect()
-    });
-    unsafe { DestroyWindow(window) }?;
-    Ok(pictures?)
+fn picture(drawn: &BgraImage) -> Result<RgbaImage, Box<dyn std::error::Error>> {
+    let pixels = (drawn.pixels().iter())
+        .flat_map(|&[blue, green, red, alpha]| [red, green, blue, alpha])
+        .collect();
+    RgbaImage::from_raw(WIDTH as u32, HEIGHT as u32, pixels)
+        .ok_or_else(|| "the picture is not the frame's size".into())
 }
 
 /// How far apart two pictures are over a box, a channel's average (0 to 255).

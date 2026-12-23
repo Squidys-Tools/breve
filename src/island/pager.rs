@@ -115,7 +115,9 @@ impl Island {
         if self.mode != Mode::Open {
             return;
         }
-        let delta = event.delta.pixel_delta(window.line_height());
+        let delta = event
+            .delta
+            .pixel_delta(window.line_height(), window.viewport_size());
         let (dx, dy) = (f32::from(delta.x), f32::from(delta.y));
         let strip = match self.pager.page {
             Page::Ledge => Some(&self.pager.chips),
