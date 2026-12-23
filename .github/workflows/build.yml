@@ -92,6 +92,11 @@ jobs:
         env:
           # A runner that can't read text fails Copy text's test, not skips it.
           BREVE_LIVE_TESTS: 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: control-glass-${{ runner.os }}
+          path: target/tmp/control-glass.png
       - run: cargo build --profile ${{ env.PROFILE }} --locked
       # After breve.exe, which it carries (crates/setup/build.rs).
       - run: cargo build --profile ${{ env.PROFILE }} --locked -p breve-setup
@@ -154,6 +159,11 @@ jobs:
       - run: xvfb-run -a cargo test --workspace --locked
         env:
           BREVE_LIVE_TESTS: 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: control-glass-${{ runner.os }}
+          path: target/tmp/control-glass.png
       - run: cargo build --profile ${{ env.PROFILE }} --locked
         if: github.event_name != 'pull_request'
       - uses: actions/upload-artifact@v4
