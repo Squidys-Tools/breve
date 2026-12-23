@@ -46,7 +46,6 @@ that exe, 2 no such command. A script or an agent drives the island with it, and
 |---|---|
 | `open [home\|ledge\|kits\|settings]` | Clicking the notch, then the capsule's page. It folds after 5 s unless the cursor is over it; each `open` starts the 5 s again. |
 | `fold` | Escape on the open notch. Nothing if it is not open. |
-| `motion slide\|shrink`, `motion time <ms>`, `motion tucks\|rides`, `motion slower <n>`, `motion play <what>` | The settings page's Motion section, to try the notch's close out: its style, its time (140, 200, 240, 300, 400), the pill, how many times slower it plays (1, 2, 4, 10), and a close to watch (`home`, `ledge`, `kits`, `store`, `volume`, `early`, `caught`). Not saved. |
 | `toggle` | Left click on the tray icon. |
 | `stash`, `player`, `quit` | *Show stash* (nothing if it is empty), *Show* or *Hide floating player* (it toggles), *Quit Breve* in the tray icon's menu. |
 | `check-updates` | *Check for updates* in the tray icon's menu: a nightly looks for a newer one now (nothing in other builds). |

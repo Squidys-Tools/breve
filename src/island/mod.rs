@@ -9,7 +9,6 @@ mod leaving;
 mod ledge_keeping;
 mod open_view;
 pub(crate) mod pager;
-pub(crate) mod trial;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -212,9 +211,7 @@ impl Render for Island {
         let now = Instant::now();
         let dt = self
             .last_frame
-            .map(|t| {
-                now.duration_since(t).as_secs_f32() / config::get().slow_motion / self.slowed()
-            })
+            .map(|t| now.duration_since(t).as_secs_f32() / config::get().slow_motion)
             .unwrap_or(1.0 / 120.0);
         let moving = self.step_springs(dt) | self.step_leaving(dt, cx);
         self.last_frame = moving.then_some(now);

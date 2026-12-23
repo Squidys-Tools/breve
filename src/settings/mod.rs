@@ -1,12 +1,12 @@
 //! The app's on/off settings, in one list that the open notch's settings page and `--do set` are
-//! built from. A new toggle is a variant here and an arm in each match below.
+//! built from. A new toggle is a variant here and an arm in each match below and in
+//! `page`.
 
 mod about;
 mod controls;
 mod files;
 mod history;
 mod lock;
-mod motion;
 mod page;
 mod pane;
 mod shortcuts;
@@ -17,8 +17,7 @@ pub(crate) use files::{pick_folder, read_files};
 pub(crate) use lock::pick_file;
 pub(crate) use page::{Effect, Section, State, WIDTH};
 
-use crate::localsend::receive;
-use crate::os::{sendto, typing};
+use crate::os::sendto;
 use crate::{
     autostart, clipboard, exe, glance, hud, localsend, look, quick_convert, reveal, snippets,
     update,
@@ -196,55 +195,6 @@ impl Setting {
             Err(err) => {
                 eprintln!("breve: could not change {}: {err}", self.label());
                 None
-            }
-        }
-    }
-}
-
-impl Setting {
-    /// The settings page's section that holds it.
-    fn section(self) -> Section {
-        match self {
-            Setting::Black
-            | Setting::Frosted
-            | Setting::LiveGlass
-            | Setting::OpenOnHover
-            | Setting::VolumeHud
-            | Setting::LockHud
-            | Setting::Glance => Section::Notch,
-            Setting::Clipboard => Section::Clipboard,
-            Setting::Autostart
-            | Setting::SendTo
-            | Setting::QuickConvert
-            | Setting::Snippets
-            | Setting::Receive
-            | Setting::Updates => Section::General,
-            Setting::LockScreen => Section::Lock,
-        }
-    }
-
-    /// The line under its label on the settings page.
-    fn description(self) -> &'static str {
-        match self {
-            Setting::Black => "Plain black instead of glass",
-            Setting::LiveGlass => "Glass follows the screen behind it",
-            Setting::Frosted => "Frosted is easier to read",
-            Setting::OpenOnHover => "Rest at the top to open it",
-            Setting::Autostart => "Start Breve when you sign in",
-            Setting::SendTo if cfg!(not(windows)) => "In the file manager's right-click menu",
-            Setting::SendTo => "In Explorer's right-click menu",
-            Setting::Clipboard => "Keep what you copy, to paste it again later",
-            Setting::VolumeHud => "The volume keys' level, in the notch",
-            Setting::LockHud => "Caps Lock and Num Lock, on or off",
-            Setting::Glance => "Downloads, Bluetooth audio and timers",
-            Setting::Updates => "Newer nightlies, installed on restart",
-            Setting::QuickConvert => "A ring of conversions for Explorer's files",
-            Setting::Snippets if !typing::works() => "Not on this desktop, only in the launcher",
-            Setting::Snippets => "Type a keyword, get its text",
-            Setting::Receive if receive::is_blocked() => "Not now: LocalSend itself is open",
-            Setting::Receive => "From phones, with LocalSend",
-            Setting::LockScreen => {
-                "Lock with Breve when the system asks to, as loginctl lock-session does"
             }
         }
     }

@@ -12,14 +12,13 @@ use super::files::{FilesPage, HEIGHT as FILES_HEIGHT};
 use super::lock::HEIGHT as LOCK_HEIGHT;
 #[cfg(target_os = "linux")]
 use super::lock::LockPage;
-use super::motion;
 use super::shortcuts::Shortcuts;
 use super::store::{self, Store};
-use crate::island::trial;
 use crate::kits::{CATALOG, options};
+use crate::localsend::receive;
 use crate::os::hotkey::Slot;
 use crate::settings::Setting;
-use crate::{Island, app_icon, clipboard, config, kits, sheen, snippets, update};
+use crate::{Island, app_icon, clipboard, config, kits, os, sheen, snippets, update};
 use model::glass::Material;
 use model::icon_choice::Choice;
 use model::kit_options::Values;
@@ -41,31 +40,27 @@ pub enum Section {
     /// The lock screen's (Linux).
     Lock,
     General,
-    /// Trying the notch's close out.
-    Motion,
     About,
 }
 
 impl Section {
     #[cfg(target_os = "linux")]
-    const ALL: [Section; 8] = [
+    const ALL: [Section; 7] = [
         Section::Notch,
         Section::Store,
         Section::Clipboard,
         Section::Files,
         Section::Lock,
         Section::General,
-        Section::Motion,
         Section::About,
     ];
     #[cfg(not(target_os = "linux"))]
-    const ALL: [Section; 7] = [
+    const ALL: [Section; 6] = [
         Section::Notch,
         Section::Store,
         Section::Clipboard,
         Section::Files,
         Section::General,
-        Section::Motion,
         Section::About,
     ];
 
@@ -77,7 +72,6 @@ impl Section {
             Section::Files => "Files",
             Section::Lock => "Lock",
             Section::General => "General",
-            Section::Motion => "Motion",
             Section::About => "About",
         }
     }
@@ -96,8 +90,6 @@ pub enum Effect {
     PickFolder,
     /// The places searched changed, or should be read again.
     ReadFiles,
-    /// The notch's close to try out, or to play.
-    Motion(trial::Choice),
     /// The page wants another height: the open notch springs to it.
     Refit,
     Redraw,
@@ -185,7 +177,6 @@ impl State {
             Section::Store => store::HEIGHT,
             Section::Lock => LOCK_HEIGHT,
             Section::Files => FILES_HEIGHT,
-            Section::Motion => motion::HEIGHT.max(nav_height()),
             Section::General => tray.max(nav_height()).max(self.general_height()),
             Section::Notch | Section::Clipboard | Section::About => tray.max(nav_height()),
         }
@@ -247,7 +238,6 @@ impl State {
             Section::Clipboard => self.clipboard_page(cx),
             Section::Files => self.files_page(cx),
             Section::Lock => self.lock_page(cx),
-            Section::Motion => self.motion(cx),
             Section::About => about(cx),
         };
         div()
@@ -412,6 +402,57 @@ impl State {
             .children(shortcut)
             .child(switch(on));
         div().child(toggle.child(row(setting.label(), description, control)))
+    }
+}
+
+impl Setting {
+    /// The settings page's section that holds it.
+    fn section(self) -> Section {
+        match self {
+            Setting::Black
+            | Setting::Frosted
+            | Setting::LiveGlass
+            | Setting::OpenOnHover
+            | Setting::VolumeHud
+            | Setting::LockHud
+            | Setting::Glance => Section::Notch,
+            Setting::Clipboard => Section::Clipboard,
+            Setting::Autostart
+            | Setting::SendTo
+            | Setting::QuickConvert
+            | Setting::Snippets
+            | Setting::Receive
+            | Setting::Updates => Section::General,
+            Setting::LockScreen => Section::Lock,
+        }
+    }
+
+    /// The line under its label on the settings page.
+    fn description(self) -> &'static str {
+        match self {
+            Setting::Black => "Plain black instead of glass",
+            Setting::LiveGlass => "Glass follows the screen behind it",
+            Setting::Frosted => "Frosted is easier to read",
+            Setting::OpenOnHover => "Rest at the top to open it",
+            Setting::Autostart => "Start Breve when you sign in",
+            Setting::SendTo if cfg!(not(windows)) => "In the file manager's right-click menu",
+            Setting::SendTo => "In Explorer's right-click menu",
+            Setting::Clipboard => "Keep what you copy, to paste it again later",
+            Setting::VolumeHud => "The volume keys' level, in the notch",
+            Setting::LockHud => "Caps Lock and Num Lock, on or off",
+            Setting::Glance => "Downloads, Bluetooth audio and timers",
+            Setting::Updates => "Newer nightlies, installed on restart",
+            Setting::QuickConvert => "A ring of conversions for Explorer's files",
+            Setting::Snippets if !os::typing::works() => {
+                "Not on this desktop, only in the launcher"
+            }
+            Setting::Snippets => "Type a keyword, get its text",
+            Setting::Receive if receive::is_blocked() => "Not now: LocalSend itself is open",
+            Setting::Receive => "From phones, with LocalSend",
+            Setting::LockScreen => {
+                "Lock with Breve when the system asks to, as loginctl lock-session does"
+            }
+        }
     }
 }
 

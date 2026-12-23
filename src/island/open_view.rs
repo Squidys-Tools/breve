@@ -134,7 +134,6 @@ impl Island {
             Some(settings::Effect::PickFile) => settings::pick_file(cx),
             Some(settings::Effect::PickFolder) => settings::pick_folder(cx),
             Some(settings::Effect::ReadFiles) => settings::read_files(cx),
-            Some(settings::Effect::Motion(choice)) => self.try_motion(choice, cx),
             Some(settings::Effect::Refit) if self.mode == Mode::Open => {
                 self.set_mode(Mode::Open, cx)
             }

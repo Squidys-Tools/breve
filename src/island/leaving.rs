@@ -5,10 +5,9 @@
 
 use gpui::Context;
 
-use crate::island::trial::{self, Capsule, Close};
 use crate::{Island, Mode};
 use model::notch::{page_shown, peek_shown};
-use model::slide::Slide;
+use model::slide::{self, Slide};
 use model::spring::{Spring, SpringConfig, stretched};
 
 /// A notch sliding out, or caught and on its way back.
@@ -75,9 +74,7 @@ impl Island {
     /// The mode has changed under a notch that showed `on_screen`: slide out, or come back.
     pub(super) fn leave_or_return(&mut self, on_screen: Mode, cx: &mut Context<Self>) {
         match turn(on_screen, self.is_leaving(), self.mode) {
-            Turn::Leave if self.height.value >= 1.0 && trial::close() == Close::Slide => {
-                self.leave(on_screen);
-            }
+            Turn::Leave if self.height.value >= 1.0 => self.leave(on_screen),
             Turn::Return => {
                 if let Some(leaving) = &mut self.leaving {
                     leaving.slide.come_back();
@@ -95,20 +92,13 @@ impl Island {
             Mode::Open | Mode::Hidden => 0.0,
             Mode::Peek => self.line_share(height),
         };
-        let rides = trial::capsule() == Capsule::Rides;
-        let far = height
-            + if rides {
-                self.pager.strip().max(0.0)
-            } else {
-                0.0
-            };
-        let seconds = trial::duration(height);
+        let seconds = slide::duration(height);
         let slide = match self.leaving.take() {
             Some(mut leaving) => {
-                leaving.slide.leave_again(far, seconds);
+                leaving.slide.leave_again(height, seconds);
                 leaving.slide
             }
-            None => Slide::leaving(far, seconds),
+            None => Slide::leaving(height, seconds),
         };
         self.leaving = Some(Leaving {
             slide,
@@ -121,9 +111,7 @@ impl Island {
             spring.set_config(SpringConfig::FOLD);
             spring.set_target(spring.value);
         }
-        if !rides {
-            self.pager.show_capsule(false);
-        }
+        self.pager.show_capsule(false);
     }
 
     /// Advance the slide; true while it still moves, or something waits for it to be over.

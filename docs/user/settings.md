@@ -18,8 +18,7 @@ choose *Settings…* in the menu. Its sections run down the left: **Notch** and 
 **Store** the [Kit Store](kits.md#the-kit-store), **Clipboard** how long
 [clipboard history](clipboard-history.md) is kept, **Files** what the launcher's
 [file search](launcher.md#files) reads, and **About** the version, an update waiting (a dot marks the
-section) and links to the source and this help. **Motion** tries
-the notch's close out at several speeds; what you pick there lasts until Breve restarts. *Quit Breve* is under General.
+section) and links to the source and this help. *Quit Breve* is under General.
 
 ## Settings
 

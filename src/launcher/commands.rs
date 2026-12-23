@@ -195,7 +195,6 @@ pub(crate) fn run(id: &str, previous: usize, cx: &mut App) {
         }
         Command::Open(_)
         | Command::Fold
-        | Command::Motion(_)
         | Command::Set(_, _)
         | Command::Tray(_)
         | Command::Launcher

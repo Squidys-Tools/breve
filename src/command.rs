@@ -7,7 +7,6 @@ use std::path::PathBuf;
 
 use gpui::Context;
 
-use crate::island::trial;
 use crate::kits::{camera, copy_text, cutout, magnify, spotless};
 use crate::launcher::palette::{Turn, turn_to};
 use crate::log::LogErr;
@@ -31,8 +30,6 @@ pub(crate) enum Command {
     Open(Option<Page>),
     /// Fold the open notch away, as Escape does.
     Fold,
-    /// The notch's close to try out, or to play.
-    Motion(trial::Choice),
     /// Save the setting as `on`, then tell the island, as the settings page does.
     Set(Setting, bool),
     /// A line of the tray icon's menu, or a click on the icon.
@@ -89,7 +86,6 @@ impl Command {
             | Command::LocalSend(_) => true,
             Command::Open(_)
             | Command::Fold
-            | Command::Motion(_)
             | Command::Set(_, _)
             | Command::Tray(_)
             | Command::ImportSnippets
@@ -110,7 +106,6 @@ impl Command {
             ["open"] => Command::Open(None),
             ["open", page] => Command::Open(Some(page_named(page)?)),
             ["fold"] => Command::Fold,
-            ["motion", words @ ..] => Command::Motion(trial::Choice::parse(words)?),
             ["toggle"] => Command::Tray(TrayEvent::Toggle),
             ["clear-ledge"] => Command::Tray(TrayEvent::ClearLedge),
             ["stash"] => Command::Tray(TrayEvent::ShowStash),
@@ -170,7 +165,6 @@ impl Command {
             }
             Command::Fold if island.mode == Mode::Open => island.fold(cx),
             Command::Fold => {}
-            Command::Motion(choice) => island.try_motion(choice, cx),
             Command::Set(setting, on) => match setting.set(on) {
                 Ok(()) => island.on_tray(TrayEvent::Setting(setting, on), cx),
                 Err(err) => log(&format!("could not change {}: {err}", setting.label())),
