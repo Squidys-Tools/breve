@@ -79,4 +79,14 @@ mod tests {
         assert!(!passes("", version, SUMS, &signature), "no key");
         assert!(!passes(PUBLIC, version, SUMS, b""), "no signature");
     }
+
+    #[test]
+    fn the_committed_key_can_check_a_signature() {
+        let version = Nightly::parse("0.1.1-nightly.20261121.12").expect("a nightly");
+        let refused = check(version, SUMS, b"").expect_err("nothing signed it");
+        assert_eq!(
+            refused.to_string(),
+            "the release isn't signed with Breve's key"
+        );
+    }
 }
