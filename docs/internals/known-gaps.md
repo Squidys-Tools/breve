@@ -90,8 +90,10 @@ Keep this honest: remove a gap you close, add one you find and leave.
   by choice: a jiggled text or link drag still opens the stash (the hook can't tell what is being dragged), the
   drop target refuses the payload at once, the stash closes itself, and further jiggles of that drag are ignored
   until the button is released.
-- **Arrange windows.** On Linux only on X11: Wayland lets no app move another's windows, and the ways round that
-  (a KWin script, Sway's and Hyprland's own sockets) aren't built. Under XWayland (GNOME) it reaches X11 apps only. X11
+- **Arrange windows.** On Linux only on X11 and KDE's Wayland: elsewhere Wayland lets no app move another's windows, and
+  the ways round that (Sway's and Hyprland's own sockets) aren't built. On KDE the window in front loses the focus while the
+  key is held, which closes its menus. Tested on KWin 6.6 and 6.7 without a graphics card, so not the blur behind the
+  ring, on two screens at 100% and 150%; not on Plasma 6.8, a whole Plasma desktop with panels, or a real keyboard. Under XWayland (GNOME) it reaches X11 apps only. X11
   tells one work area for all monitors, so a panel between two may be covered, and no desktop's accent colour is
   read there. A desktop with no compositor gets no ring, since the veil would be black; the keys still work. Tested on Xfwm with monitors split by
   RandR, and on a 100% Windows display; not between Windows monitors of different scales.

@@ -1,6 +1,6 @@
 //! Arranging windows, after Loop on the Mac: while a key is held, a ring opens at the pointer and
 //! the place the window in front would go to shows as a pane of glass; letting go puts it there.
-//! Nothing takes the focus: the keys are read on their way to the app in front (`os::arrange`), and
+//! Nothing takes the focus (but the keyboard, on KDE's Wayland): the keys are read on their way to the app in front (`os::arrange`), and
 //! the pointer over a veil that covers the display ([`view`]), up only while the key is held. The
 //! rules are `model::arrange`; the kit that turns it on is `kits::arrange`.
 
@@ -13,10 +13,10 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use gpui::{App, Context, Entity, Global, RenderImage, Task, prelude::*};
 use image::Frame;
 
+use crate::log;
 use crate::log::LogErr;
 use crate::os::arrange::{self as native, Front};
 use crate::veil::Display;
-use crate::{log, os};
 use model::arrange::{HOLD, Heard, Past, Screen, Session};
 use view::View;
 
@@ -54,6 +54,12 @@ struct Hold {
 /// Arrange windows with the key held until the task is dropped and [`stop`] is called.
 pub(crate) fn listen(cx: &mut App) -> Task<()> {
     let heard = native::heard();
+    // KWin would keep the key for a breve that is gone.
+    cx.on_app_quit(|_| {
+        native::listen(None);
+        async {}
+    })
+    .detach();
     cx.spawn(async move |cx| {
         while let Ok(heard) = heard.recv().await {
             cx.update(|cx| on_heard(heard, cx));
@@ -110,7 +116,7 @@ fn begin(cx: &mut App) {
         (frame.left + frame.right) / 2,
         (frame.top + frame.bottom) / 2,
     );
-    let pointer = os::cursor_monitor().map_or(middle, |(at, _, _)| at);
+    let pointer = native::pointer().unwrap_or(middle);
     let Some(session) = Session::new(front.window, screens, pointer, gap()) else {
         return;
     };
@@ -188,7 +194,7 @@ impl Hold {
     /// Catch up with the pointer, which may have moved before there was a veil to see it.
     fn catch_up(&mut self, cx: &mut Context<Self>) {
         let scale = self.session.ring_screen().1.scale;
-        if let Some((now, _, _)) = os::cursor_monitor() {
+        if let Some(now) = native::pointer() {
             let off = |now: i32, then: i32| (now - then) as f32 / scale;
             let offset = (off(now.0, self.pointer.0), off(now.1, self.pointer.1));
             self.pointed(offset, cx);
