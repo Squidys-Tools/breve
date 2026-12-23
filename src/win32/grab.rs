@@ -12,8 +12,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use crate::log::LogErr;
 
-/// `element` moves its window when pressed and dragged: a caption, since GPUI's
-/// `start_window_move` does nothing on Windows.
+/// `element` moves its window when pressed and dragged: a caption, so the press is Windows' own.
 pub fn handle<E: InteractiveElement>(element: E) -> E {
     element.window_control_area(WindowControlArea::Drag)
 }

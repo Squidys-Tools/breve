@@ -53,13 +53,15 @@ has made unnecessary, and run the live checks on both systems. Then change the u
 - **Moving a layer surface.** GPUI can't move one once it is up, nor drag one, nor drag an override-redirect X11
   window. The patch adds `layer_move`, and `start_window_move` follows the pointer for both. A layer surface that may
   be past the edge of its output doesn't wait for frame callbacks. A turned output's size is given turned.
-  `layer_move::display_names` tells which output each display is, since GPUI's own bounds know only whole scales.
-- **Scaled displays.** A size a compositor sent before a resize no longer undoes it, and no size falls below one
-  logical pixel: that is a protocol error, and it ended breve at launch on any display scaled above 100%.
+  `layer_move::display_names` tells which output each display is: GPUI's own bounds know only whole scales, and its
+  `uuid` is a hash of the name.
+- **Scaled displays.** No size falls below one logical pixel: that is a protocol error, and it ended breve at launch on
+  any display scaled above 100%.
 - **The keyboard for a layer surface.** `layer_keyboard` changes whether one may have it once it is up. A layer surface
   that takes no keys takes them while a grabbing popup of its own is open, and passes them to it; before that Sway sent
   a menu's keys to the app behind. It lets go only after the popup is destroyed, since no focus moves while a grab
   lasts. One that has the keyboard already passes the keys on too, and has them back after. A grab lets clicks through
   to the app's own windows, so a press on one of them closes the popup.
-- **A hidden pointer on Linux.** GPUI's `CursorStyle` has no hidden style. With `hide_pointer` set, a pointer entering
-  a window gets no cursor image and the window's style is ignored, on Wayland and X11. Magnify uses it over its veil.
+- **A hidden pointer on Linux.** GPUI's `CursorStyle` has no hidden style, and its hiding while typing
+  (`CursorHideMode`) ends when the pointer moves. With `hide_pointer` set, a pointer entering a window gets no cursor
+  image and the window's style is ignored, on Wayland and X11. Magnify uses it over its veil.
