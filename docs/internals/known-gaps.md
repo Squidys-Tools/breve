@@ -156,7 +156,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   real desktop of either; *Add folder…* needs the system's folder dialog and was not run. Telling USB, card and network
   drives from the computer's own was not tried with such drives. A drive without a change journal (exFAT, a network share)
   is caught up with folder by folder, which over a slow network takes as long as it takes. A file written in place keeps
-  its old place in the results until its folder changes. Nothing inside files is searched. Video pictures on Linux need
+  its old place in the results until its folder changes. How often a file was opened only reorders the files found by
+  name, so it can't bring in one the names alone left out. Nothing inside files is searched. Video pictures on Linux need
   one of the desktop's own thumbnailers. A PDF shows its page once pdfium has been downloaded, which looking at the first
   one does.
 - **Snippets.** On Windows, expanding is checked on a GitHub runner (`e2e-snippets.ps1 -Apps`: Edge, a page with a

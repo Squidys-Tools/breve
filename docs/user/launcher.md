@@ -9,8 +9,11 @@ and a search drops from the top edge of the screen you are on. Type part of an a
 - **Ctrl+K** opens the row's actions, such as opening an app's file location or copying its path.
 
 Breve's commands include those of the kits you have on, such as *Magnify*, *Copy Text from Screen*, *Spotless* and *Camera*, and on Linux
-*Lock Screen*. Apps you use most can be favorites; they are listed first before you type. Opening an app or command also teaches
-the launcher to put it higher the next time.
+*Lock Screen*.
+
+The launcher learns what you open. Of the names your letters begin, the one you open most often and most lately comes
+first, so a letter or two is usually enough. Before you type, your favorites are listed first, then what you use most
+under **Frequently Used**.
 
 ## Files
 

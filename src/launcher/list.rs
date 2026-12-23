@@ -206,6 +206,7 @@ impl Palette {
             Section::Files => self.files.get(row.index).map(|file| &file.entry),
             Section::Calculator
             | Section::Favorites
+            | Section::Frequent
             | Section::Applications
             | Section::Commands
             | Section::Results => self.entries.get(row.index),

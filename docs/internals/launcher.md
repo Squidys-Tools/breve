@@ -12,6 +12,10 @@ Decisions behind the [app launcher](../user/launcher.md).
   launcher's own: `model::launcher` gives each kind its section, its Enter action and its actions panel, and
   the view matches on it, never on an id. A new kind of row is a variant and a compile error everywhere it
   needs an answer.
+- **Matching decides what is listed, use decides the order**, as in zoxide, whose frecency the launcher keeps.
+  A weighted sum of the two lets use barely show: after one letter every name starting with it would sit above
+  an app opened all day whose second word does. So the match is only a coarse band (alias, exact name, start of a word, inside a
+  word, scattered letters), and use orders each band.
 - **Files are entries too, but not of the index.** A search asks `file_search` for the likeliest few at each
   keystroke, on the UI thread, since that takes less time than handing it over would. They have no favorites, alias or
   shortcut: a file is found again by its name, and what was opened before comes first (`files.json`). How they are found
