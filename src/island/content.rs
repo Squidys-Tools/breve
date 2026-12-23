@@ -33,12 +33,12 @@ impl Island {
     fn peek_content(&self, height: f32, window: &mut Window, cx: &mut Context<Self>) -> Div {
         div()
             .opacity(self.line_share(height))
-            .child(self.peek_line(window, cx))
+            .child(self.peek_line(height, window, cx))
     }
 
-    fn peek_line(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        if let Some(hud) = self.hud.peek() {
-            return hud;
+    fn peek_line(&self, height: f32, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        if let Some(hud) = self.hud.peek(height, cx) {
+            return div().child(hud);
         }
         if let Some(glances) = self.glance.peek(self.scale, window, cx) {
             return glances;
@@ -57,10 +57,18 @@ impl Island {
         div().text_xs().child(label)
     }
 
-    /// The player, with a kit's pane beside it while one is open.
-    fn home(&self, cx: &mut Context<Self>) -> AnyElement {
+    /// The player, over the sound outputs while their list is open, with a kit's pane beside it
+    /// while one is; in a notch `height` tall this frame.
+    fn home(&self, height: f32, cx: &mut Context<Self>) -> AnyElement {
         let badge = self.kits.badge(cx);
-        let player = self.media.player(self.media_shown(), badge, cx);
+        let output = self.hud.output_button(cx);
+        let player = self.media.player(self.media_shown(), badge, output, cx);
+        let player = div()
+            .w_full()
+            .flex()
+            .flex_col()
+            .child(player)
+            .children(self.hud.home_list(height, cx));
         let Some(pane) = self.kits.pane() else {
             return player.into_any_element();
         };
@@ -92,7 +100,7 @@ impl Island {
         let top = (h - height) / 2.0 - SETTLE * (1.0 - shown);
         let slide = self.pager.slide();
         let page = match self.pager.page() {
-            Page::Home => self.home(cx),
+            Page::Home => self.home(height, cx),
             Page::Ledge => self.ledge_section(cx).into_any_element(),
             Page::Kits => match self.kits.stage() {
                 Some(stage) => stage.render(cx),

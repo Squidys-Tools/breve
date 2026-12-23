@@ -53,6 +53,8 @@ section) and links to the source and this help. *Quit Breve* is under General.
 - **Expand snippets** swaps a snippet's keyword for its text as you type it, *At once* or *After space*; see
   [Snippets](snippets.md). On until you turn it off.
 - **Volume HUD** lets Breve take the volume keys; see [HUDs](huds.md).
+- **Sound switcher** is the shortcut that moves the sound to another output, Alt+Shift+S unless you change it; see
+  [HUDs](huds.md#switching-the-sound-output). Listed while *Volume HUD* is on.
 - **Caps Lock HUD** shows Caps Lock and Num Lock going on or off; see [HUDs](huds.md).
 - **Glance** shows downloads, Bluetooth audio and running timers in the notch; see [Glance](glance.md).
 - **Check for updates** keeps a nightly build up to date; see below. On until you turn it off. Saved in

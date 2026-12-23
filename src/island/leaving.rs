@@ -188,6 +188,7 @@ impl Island {
     pub(super) fn line_share(&self, height: f32) -> f32 {
         match &self.leaving {
             Some(leaving) if !leaving.slide.is_returning() => leaving.shown,
+            Some(_) | None if self.hud.holds_line() => 1.0,
             Some(_) | None => peek_shown(height, self.size_for(Mode::Peek).1),
         }
     }
