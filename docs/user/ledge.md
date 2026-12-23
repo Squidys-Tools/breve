@@ -23,7 +23,8 @@ the file itself is never touched.
   [Transform](transform.md), send them to the [stash](stash.md) (they leave the ledge and the stash comes up
   under the notch), and the bin, which takes them off the ledge. The files themselves are never touched.
 - **Right-click a chip** for *Transform…*, *Share…* (Windows' share sheet),
-  *Send with LocalSend…* ([to a device nearby](localsend.md)), *Show in folder*, *Copy as path*
+  *Send with LocalSend…* ([to a device nearby](localsend.md)), *Send with Blip…* ([to anyone](blip.md), with Blip
+  installed), *Show in folder*, *Copy as path*
   (quoted, as Explorer copies it, one per line for several), *Compress to ZIP file* and *Remove from ledge*. A
   zip also has *Extract here*, and several chips from the same folder have *New folder with selection*.
 

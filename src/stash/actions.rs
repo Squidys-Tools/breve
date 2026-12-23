@@ -15,10 +15,11 @@ use crate::log::LogErr;
 use crate::os::{self, MenuEntry};
 use model::ledge::{Item, Kind};
 
-const TILE: [MenuEntry; 9] = [
+const TILE: [MenuEntry; 10] = [
     MenuEntry::Item(Action::Transform as usize, "&Transform…"),
     MenuEntry::Item(Action::Share as usize, "&Share…"),
     MenuEntry::Item(Action::LocalSend as usize, "Send with &LocalSend…"),
+    MenuEntry::Item(Action::Blip as usize, "Send with &Blip…"),
     MenuEntry::Item(Action::Rename as usize, "Re&name"),
     MenuEntry::Item(Action::ShowInFolder as usize, "Show in &folder"),
     MenuEntry::Item(Action::CopyPath as usize, "Copy as &path"),
@@ -27,22 +28,25 @@ const TILE: [MenuEntry; 9] = [
     MenuEntry::Item(Action::Remove as usize, "&Remove from stash"),
 ];
 
-const STACK: [MenuEntry; 6] = [
+const STACK: [MenuEntry; 7] = [
     MenuEntry::Item(Action::Transform as usize, "&Transform…"),
     MenuEntry::Item(Action::Share as usize, "&Share all…"),
     MenuEntry::Item(Action::LocalSend as usize, "Send all with &LocalSend…"),
+    MenuEntry::Item(Action::Blip as usize, "Send all with &Blip…"),
     MenuEntry::Item(Action::CopyPath as usize, "Copy as &paths"),
     MenuEntry::Separator,
     MenuEntry::Item(Action::Remove as usize, "&Clear stash"),
 ];
 
-/// The lines of `menu` that suit `items`: Transform takes files only, and not every system has
-/// a share sheet.
+/// The lines of `menu` that suit `items`: Transform takes files only, not every system has a
+/// share sheet, and not everyone has Blip.
 fn suited(menu: &[MenuEntry], items: &[Item]) -> Vec<MenuEntry> {
     let files = items.iter().all(|item| item.kind == Kind::File);
+    let blip = os::blip::is_installed();
     let left_out = |id: usize| {
         (id == Action::Transform as usize && !files)
             || (id == Action::Share as usize && !os::share::SHEET)
+            || (id == Action::Blip as usize && !blip)
     };
     (menu.iter())
         .filter(|entry| !matches!(entry, MenuEntry::Item(id, _) if left_out(*id)))
@@ -180,6 +184,7 @@ impl Stash {
             }
             (Action::Share, _) => chip::share(self.hwnd, paths, cx),
             (Action::LocalSend, _) => crate::localsend::open(cx, paths),
+            (Action::Blip, _) => chip::send_with_blip(paths),
             (Action::Remove, Target::All(_)) => self.clear(cx),
             (Action::Remove, Target::One(item)) => {
                 if self.files.remove_path(&item.path) {
