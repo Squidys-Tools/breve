@@ -35,9 +35,10 @@ sideways or click a dot to turn to another page of kits; a swipe past the first 
   blue). Click it to see the tokens instead: cached, fresh input and output, with what the cache saved, and how
   long you worked. The chip in its corner picks today, the last 7 days or the last 30.
 - **Cleaner**: finds what your PC keeps only to be quick again, in four groups: temporary files, app caches,
-  browser caches and developer caches (npm, pip, NuGet, Cargo, Gradle). Click **Scan** to see each group's size,
+  browser caches and developer caches (npm, pip, NuGet, Go, uv, Cargo, Gradle). Click **Scan** to see each group's size,
   untick the ones to keep, then **Clean**. Everything goes to the Recycle Bin (the Trash on Linux), so a cleaning
-  can be undone, and the card says how much it freed and how many files it could not move.
+  can be undone, and the card says how much it freed and how many files it could not move. On Linux it leaves the
+  folders of JetBrains IDEs and Android Studio alone, since they hold your Local History.
 - **Spotless**: locks the keyboard so you can wipe it. Pick one to ten minutes with − and +, then **Lock the
   keyboard**: the screens go black (or dim, in the kit's settings) with a countdown, and no key reaches any app.
   Press Esc five times in quick succession to unlock early. It also unlocks by itself with a chime when the time

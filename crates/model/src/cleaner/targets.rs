@@ -66,6 +66,8 @@ fn windows(roots: &Roots) -> Vec<Target> {
         local(Category::Developer, &["pip", "Cache"]),
         local(Category::Developer, &["NuGet", "v3-cache"]),
         local(Category::Developer, &["Yarn", "Cache"]),
+        local(Category::Developer, &["go-build"]),
+        local(Category::Developer, &["uv", "cache"]),
         target(
             Category::Developer,
             &roots.home,
@@ -106,19 +108,30 @@ const BROWSER_CACHES: [&str; 8] = [
 const DEVELOPER_CACHES: [&str; 4] = ["pip", "yarn", "go-build", "electron"];
 /// Breve's own cache is never cleaned.
 const SPARED: [&str; 1] = ["breve"];
+/// JetBrains IDEs and Android Studio (under `Google`) keep Local History among their caches.
+const LOCAL_HISTORY: [&str; 2] = ["JetBrains", "Google"];
 fn linux(roots: &Roots) -> Vec<Target> {
     let cache = roots.home.join(".cache");
     let mut targets = vec![
         Target {
             category: Category::Caches,
             path: cache.clone(),
-            skip: [&BROWSER_CACHES[..], &DEVELOPER_CACHES, &SPARED].concat(),
+            skip: [
+                &BROWSER_CACHES[..],
+                &DEVELOPER_CACHES,
+                &SPARED,
+                &LOCAL_HISTORY,
+            ]
+            .concat(),
         },
-        target(
-            Category::Caches,
-            &roots.home,
-            &[".var", "app", "*", "cache"],
-        ),
+        Target {
+            skip: LOCAL_HISTORY.to_vec(),
+            ..target(
+                Category::Caches,
+                &roots.home,
+                &[".var", "app", "*", "cache"],
+            )
+        },
     ];
     for name in BROWSER_CACHES {
         targets.push(target(Category::Browsers, &cache, &[name]));
@@ -167,6 +180,20 @@ mod tests {
             }
         }
         assert!(app_caches.skip.contains(&SPARED[0]));
+    }
+
+    #[test]
+    fn ide_folders_holding_local_history_are_never_app_caches() {
+        let roots = roots();
+        let app_caches: Vec<Target> = (linux(&roots).into_iter())
+            .filter(|target| target.category == Category::Caches)
+            .collect();
+        assert_eq!(app_caches.len(), 2, "~/.cache and Flatpak's");
+        for target in app_caches {
+            for name in LOCAL_HISTORY {
+                assert!(target.skip.contains(&name), "{name} in {:?}", target.path);
+            }
+        }
     }
 
     #[test]
