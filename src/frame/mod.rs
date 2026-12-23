@@ -141,10 +141,19 @@ pub enum Place {
     Floating { center: (i32, i32), scale: f32 },
 }
 
-/// A window's origin and size in physical pixels, whether it was hidden, the notch's height
-/// within it (the rest is the capsule's strip), which shapes its region and glass, and whether
-/// it was open.
-type Applied = ((i32, i32), (i32, i32), bool, i32, bool);
+/// How the notch hangs in its window, logical pixels.
+#[derive(Clone, Copy, Default, PartialEq, Debug)]
+pub struct Hang {
+    /// The room under it for the page capsule, as it springs out.
+    pub strip: f32,
+    /// How far it has slid up past the edge: the window holds only what is left below.
+    pub lift: f32,
+}
+
+/// A window's origin and size in physical pixels, whether it was hidden, how much of the notch's
+/// height is within it (the rest is the capsule's strip) and how much has slid past the edge,
+/// which shape its region and glass, and whether it was open.
+type Applied = ((i32, i32), (i32, i32), bool, (i32, i32), bool);
 
 pub struct Frame {
     hwnd: Option<HWND>,
@@ -165,9 +174,11 @@ pub struct Frame {
     applied: Option<Applied>,
     /// How dark the glass is at the bottom edge (0xRRGGBBAA).
     floor: u32,
-    /// The capsule strip each recent window height (physical) was made with. The window takes
-    /// its new size a frame after it is asked for, so a frame is split by the size it has.
-    strips: Vec<(i32, f32)>,
+    /// How the notch hung in each recent window height (physical). The window takes its new size
+    /// a frame after it is asked for, so a frame is split by the size it has.
+    hangs: Vec<(i32, Hang)>,
+    /// How far the notch has slid up past the edge from the next frame.
+    lift: f32,
     /// The lens glass is behind the open notch or the floating window.
     lensed: bool,
     /// Nothing blurs what is behind the window, so it is filled darker.
@@ -200,7 +211,8 @@ impl Frame {
             drawn_scale: scale,
             applied: None,
             floor: GLASS_FLOOR,
-            strips: Vec::new(),
+            hangs: Vec::new(),
+            lift: 0.0,
             lensed: false,
             bare: false,
             glass_outline: None,
@@ -246,18 +258,24 @@ impl Frame {
         }
     }
 
-    /// The notch in a window of `viewport`'s size, and the capsule strip under it.
-    pub fn outline(&self, viewport: Size<Pixels>) -> (Notch, f32) {
+    /// Slide the notch `lift` up past the edge, from the next [`Self::sync`].
+    pub fn slide(&mut self, lift: f32) {
+        self.lift = lift;
+    }
+
+    /// The whole notch in a window of `viewport`'s size, and how it hangs there.
+    pub fn outline(&self, viewport: Size<Pixels>) -> (Notch, Hang) {
         let ears = !self.is_floating() && self.look().has_ears();
         let height = f32::from(viewport.height);
         let tall = (height * self.drawn_scale).round() as i32;
-        let strip = (self.strips.iter().rev())
+        let Hang { strip, lift } = (self.hangs.iter().rev())
             .find(|(made, _)| *made == tall)
-            .or(self.strips.last())
-            .map_or(0.0, |(_, strip)| *strip)
-            .min(height);
-        let notch = Notch::fitting(viewport.width.into(), height - strip, ears);
-        (notch, strip)
+            .or(self.hangs.last())
+            .map_or(Hang::default(), |(_, hang)| *hang);
+        let whole = height + lift;
+        let strip = strip.min(whole);
+        let notch = Notch::fitting(viewport.width.into(), whole - strip, ears);
+        (notch, Hang { strip, lift })
     }
 
     pub fn float_radius(&self, height: f32) -> f32 {
@@ -304,34 +322,36 @@ impl Frame {
         let notch = Notch::new(width.max(1.0), height, !floating && self.look().has_ears());
         let px = |v: f32| (v * s).round() as i32;
         let (w, h) = notch.window_size();
-        let strip = if notch.is_hidden() || floating {
-            0.0
+        let hang = if notch.is_hidden() || floating {
+            Hang::default()
         } else {
-            strip.max(0.0)
+            Hang {
+                strip: strip.max(0.0),
+                lift: self.lift,
+            }
         };
-        let size = (px(w).max(1), px(h + strip).max(1));
-        if self
-            .strips
-            .last()
-            .is_none_or(|last| *last != (size.1, strip))
-        {
-            self.strips.push((size.1, strip));
-            let stale = self.strips.len().saturating_sub(8);
-            self.strips.drain(..stale);
+        let Hang { strip, lift } = hang;
+        // What of the notch is still below the edge.
+        let below = (h - lift).max(0.0);
+        let size = (px(w).max(1), px(h + strip - lift).max(1));
+        if self.hangs.last().is_none_or(|last| *last != (size.1, hang)) {
+            self.hangs.push((size.1, hang));
+            let stale = self.hangs.len().saturating_sub(8);
+            self.hangs.drain(..stale);
         }
         // The capsule springs out from under the notch: its glass is whole, its clicks only
         // below the notch.
         let capsule = (strip >= 0.5).then(|| {
-            let top = h + strip - CAPSULE.1;
+            let top = h + strip - lift - CAPSULE.1;
             os::Capsule {
                 left: px((w - CAPSULE.0) / 2.0),
-                top: px(top.max(h)),
+                top: px(top.max(below)),
                 width: px(CAPSULE.0),
-                height: px(CAPSULE.1 - (h - top).max(0.0)),
+                height: px((CAPSULE.1 - (below - top).max(0.0)).max(0.0)),
             }
         });
         let capsule_glass = (strip >= 0.5).then(|| {
-            let top = (h + strip - CAPSULE.1) * s;
+            let top = (h + strip - lift - CAPSULE.1) * s;
             Outline {
                 x: (w - CAPSULE.0) / 2.0 * s,
                 y: top,
@@ -347,8 +367,8 @@ impl Frame {
             },
             Place::Floating { center, .. } => (center.0 - size.0 / 2, center.1 - size.1 / 2),
         };
-        let hidden = notch.is_hidden();
-        let applied = (origin, size, hidden, px(h), open);
+        let hidden = notch.is_hidden() || h + strip - lift < 1.0;
+        let applied = (origin, size, hidden, (px(below), px(lift)), open);
         if self.applied == Some(applied) {
             return;
         }
@@ -375,9 +395,10 @@ impl Frame {
         } else {
             os::Clip::Notch {
                 width: size.0,
-                height: px(h),
+                height: px(below),
                 ear_slot: px(notch.ear_slot),
-                ear: px(notch.ear),
+                // An ear narrows towards its foot at least as fast as it slides away.
+                ear: px((notch.ear - lift).max(0.0)),
                 radius: px(radius),
                 capsule,
             }
@@ -402,7 +423,7 @@ impl Frame {
         } else {
             Outline {
                 x: notch.ear_slot * s,
-                y: -r,
+                y: -r - lift * s,
                 width: notch.body_width * s,
                 height: tall(h * s + r),
                 radius: r,

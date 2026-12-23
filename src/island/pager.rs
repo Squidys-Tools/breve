@@ -80,6 +80,12 @@ impl State {
     pub fn show_capsule(&mut self, shown: bool) {
         self.strip.set_target(if shown { STRIP } else { 0.0 });
     }
+
+    /// The notch has left the screen, and the capsule with it.
+    pub fn put_away(&mut self) {
+        self.strip = Spring::new(0.0, SpringConfig::ISLAND);
+        self.shown = false;
+    }
 }
 
 impl Island {

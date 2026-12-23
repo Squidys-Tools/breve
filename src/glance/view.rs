@@ -17,7 +17,7 @@ use crate::icons::{self, Icon};
 use crate::os::notifications;
 use model::archive::Verb;
 use model::focus::{self, Phase};
-use model::glance::{Countdown, Glance, Key};
+use model::glance::{Countdown, Glance, Glances, Key};
 use model::headset::spin;
 use model::headset::{Form, Power};
 use model::stay_awake;
@@ -32,14 +32,7 @@ const BLUE: u32 = 0x0a84ff;
 impl State {
     /// The peek's size while it shows glances.
     pub(crate) fn size(&self) -> Option<(f32, f32)> {
-        if let Some((_, Glance::Connected { .. })) = self.list.card() {
-            return Some(card::SIZE);
-        }
-        match self.list.shown().count() {
-            0 => None,
-            1 => Some((ONE, PEEK.1)),
-            _ => Some((TWO, PEEK.1)),
-        }
+        size_of(&self.list)
     }
 
     /// The glances in the dropped notch, if any are on. A peek opened to look shows them too.
@@ -49,7 +42,8 @@ impl State {
         window: &mut Window,
         cx: &mut Context<Island>,
     ) -> Option<Div> {
-        if let Some((_, Glance::Connected { name, form, power })) = self.list.card() {
+        let glances = self.on_screen();
+        if let Some((_, Glance::Connected { name, form, power })) = glances.card() {
             let size = (card::ART * scale).round() as u32;
             let picture = match self
                 .art
@@ -75,9 +69,9 @@ impl State {
             };
             return Some(card::card(name, *form, *power, picture));
         }
-        let (w, h) = self.size()?;
+        let (w, h) = size_of(glances)?;
         let now = Instant::now();
-        let ends = (self.list.shown()).filter_map(|(_, glance)| match glance {
+        let ends = (glances.shown()).filter_map(|(_, glance)| match glance {
             Glance::Countdown { ends, .. } => *ends,
             Glance::Downloading { .. }
             | Glance::Downloaded { .. }
@@ -105,7 +99,7 @@ impl State {
                 .items_center()
                 .gap(px(12.0))
                 .text_xs()
-                .children(self.list.shown().enumerate().flat_map(|(i, (key, a))| {
+                .children(glances.shown().enumerate().flat_map(|(i, (key, a))| {
                     let divider =
                         (i > 0).then(|| div().w(px(1.0)).h(px(14.0)).bg(rgba(0xffffff2e)));
                     divider
@@ -114,6 +108,17 @@ impl State {
                         .chain([clickable(row(a, now), key, a, cx)])
                 })),
         )
+    }
+}
+
+fn size_of(glances: &Glances) -> Option<(f32, f32)> {
+    if let Some((_, Glance::Connected { .. })) = glances.card() {
+        return Some(card::SIZE);
+    }
+    match glances.shown().count() {
+        0 => None,
+        1 => Some((ONE, PEEK.1)),
+        _ => Some((TWO, PEEK.1)),
     }
 }
 

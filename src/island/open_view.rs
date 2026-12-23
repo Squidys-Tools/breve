@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use gpui::Context;
 
-use crate::island::{PEEK_LINGER, REVEAL_AFTER};
+use crate::island::{COLLAPSE_AFTER_LEAVE, PEEK_LINGER, REVEAL_AFTER};
 use crate::kits::{self, Effect, Kit};
 use crate::{Island, Mode, frame, glance, hud, now_playing, os, reveal, settings, update};
 use model::media;
@@ -30,7 +30,7 @@ impl Island {
 
     /// The Kits page is on screen: a card's redraws are worth booking.
     pub(super) fn kits_visible(&self) -> bool {
-        self.mode == Mode::Open && self.pager.page() == Page::Kits
+        self.on_screen() == Mode::Open && self.pager.page() == Page::Kits
     }
 
     /// The one way into the kits from their listeners and tasks: `update` changes their state,
@@ -85,12 +85,13 @@ impl Island {
     }
 
     pub(super) fn media_shown(&self) -> now_playing::Shown {
-        let tray = self.mode == Mode::Open;
+        let on_screen = self.on_screen();
+        let tray = on_screen == Mode::Open;
         now_playing::Shown {
-            open: self.mode != Mode::Hidden,
+            open: on_screen != Mode::Hidden,
             tray,
             player: tray && self.pager.page() == Page::Home,
-            peek: self.mode == Mode::Peek,
+            peek: on_screen == Mode::Peek,
         }
     }
 
@@ -196,6 +197,7 @@ impl Island {
             Some(hud::Effect::Done) => self.set_mode(self.resting(), cx),
             None => {}
         }
+        self.let_go_unless_leaving(cx);
     }
 
     /// The one way into the Glance from their listeners and tasks: `update` changes
@@ -205,10 +207,14 @@ impl Island {
         cx: &mut Context<Self>,
         update: impl FnOnce(&mut glance::State) -> Option<glance::Effect>,
     ) {
+        if self.mode == Mode::Peek {
+            self.glance.keep();
+        }
         match update(&mut self.glance) {
             Some(glance::Effect::Changed(now)) => self.glances_changed(now, cx),
             None => {}
         }
+        self.let_go_unless_leaving(cx);
     }
 
     fn glances_changed(&mut self, now: Instant, cx: &mut Context<Self>) {
@@ -259,6 +265,22 @@ impl Island {
         .detach();
     }
 
+    pub(crate) fn on_hover(&mut self, hovered: bool, cx: &mut Context<Self>) {
+        if self.drag_out || self.chip_menu || self.mode == self.resting() {
+        } else if self.mode == Mode::Peek {
+            // The linger re-checks the cursor itself, so it needs no "leave", which a cursor
+            // flicked off the top edge doesn't always deliver.
+            if !hovered && !self.hud.is_shown() {
+                self.schedule_collapse(PEEK_LINGER, cx);
+            }
+        } else if hovered && self.hwnd.is_some_and(os::cursor_over) {
+            // Here: don't fold. Asked, as GPUI hit-tests a stale point after a Wayland leave.
+            self.collapse_generation += 1;
+        } else {
+            self.schedule_collapse(COLLAPSE_AFTER_LEAVE, cx);
+        }
+    }
+
     /// Folded away, or held down in the peek by a glance: either way a drag up here opens it.
     pub(crate) fn at_rest(&self) -> bool {
         self.mode == Mode::Hidden || (self.mode == Mode::Peek && self.mode == self.resting())
@@ -280,7 +302,11 @@ impl Island {
     }
 
     /// Whether the notch body, `width` × `height` this frame, holds the open notch's pages.
+    /// Leaving, it goes with what it had.
     pub(crate) fn shows_tray(&mut self, width: f32, height: f32) -> bool {
+        if self.is_leaving() {
+            return self.on_screen() == Mode::Open && self.pager.shown;
+        }
         let peek = big(self.size_for(Mode::Peek));
         self.pager.shown = holds_open(self.pager.shown, self.mode, big((width, height)), peek);
         self.pager.shown
@@ -323,8 +349,21 @@ impl Island {
     }
 
     /// Spring to the size the mode and its page want, and the page capsule out or away. The notch
-    /// opens with a little bounce and folds away from open without one.
+    /// opens with a little bounce and folds onto the peek without one. Leaving, it keeps the size
+    /// it has until it is off the screen.
     pub(crate) fn retarget(&mut self) {
+        if !self.is_leaving() {
+            self.aim();
+        }
+        if self.mode != Mode::Open || self.pager.page() != Page::Settings {
+            self.settings.stop_recording();
+        }
+        if !self.kits_visible() {
+            self.kits.hidden();
+        }
+    }
+
+    fn aim(&mut self) {
         let (w, h) = self.size_for(self.mode);
         let motion = match (self.mode, self.pager.shown) {
             (Mode::Open, _) => SpringConfig::OPEN,
@@ -336,12 +375,6 @@ impl Island {
             spring.set_target(target);
         }
         self.pager.show_capsule(self.mode == Mode::Open);
-        if self.mode != Mode::Open || self.pager.page() != Page::Settings {
-            self.settings.stop_recording();
-        }
-        if !self.kits_visible() {
-            self.kits.hidden();
-        }
     }
 
     /// The open notch has just opened: on the page its cause wants, nothing picked on the ledge.

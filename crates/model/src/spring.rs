@@ -26,8 +26,8 @@ impl SpringConfig {
         mass: 1.0,
     };
 
-    /// The notch folding away from open: critically damped, so it tucks back in fast and never
-    /// bounces against the edge.
+    /// The open notch folding onto the peek, and the window switcher away: critically damped, so
+    /// it tucks in fast and never bounces.
     pub const FOLD: Self = Self {
         stiffness: 576.0,
         damping: 48.0,

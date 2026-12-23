@@ -20,7 +20,7 @@ from the app you are working in.
 - **Left-click the tray icon** in the notification area to open or close the notch (see
   [Tray icon and settings](settings.md)).
 
-The notch folds away shortly after the cursor leaves it. **Escape** folds the notch you opened with a click, or with *Settings…*,
+The notch slides up out of sight shortly after the cursor leaves it. **Escape** folds the notch you opened with a click, or with *Settings…*,
 at once; one the cursor opened from the top edge leaves Escape to the app you are in. On Linux with Wayland,
 the first other key you press while a notch you opened is up only gives the keyboard back to your app, so press it again.
 

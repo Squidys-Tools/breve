@@ -9,12 +9,13 @@ use crate::{look, os};
 
 use super::{
     BLACK_UNTIL, CAPSULE, CAPSULE_EDGE, CAPSULE_FILL, DWM_RADIUS, FLOATING_LENS_FLOOR, Frame,
-    Glass, LENS_FLOOR, PEEK, RIM, STASH_FLOOR,
+    Glass, Hang, LENS_FLOOR, PEEK, RIM, STASH_FLOOR,
 };
 
 impl Frame {
     /// The page capsule holding `capsule`, the body holding `content`, then the ears and rim
     /// drawn over it, for a window of `viewport`'s size on its way to a body `target_height` tall.
+    /// Sliding out, all of it is drawn that far above the window's top, which cuts it off.
     pub fn draw(
         &self,
         viewport: Size<Pixels>,
@@ -45,13 +46,13 @@ impl Frame {
                 div().into_any_element(),
             ];
         }
-        let (notch, strip) = self.outline(viewport);
+        let (notch, Hang { strip, lift }) = self.outline(viewport);
         let look = self.look();
         let black = rgba(0x000000ff);
         let body = |fill: Background| -> Div {
             div()
                 .absolute()
-                .top_0()
+                .top(px(-lift))
                 .bg(fill)
                 .overflow_hidden()
                 .flex()
@@ -145,7 +146,7 @@ impl Frame {
             },
         )
         .absolute()
-        .top_0()
+        .top(px(-lift))
         .left_0()
         .w_full()
         .h(px(notch.height));
@@ -159,7 +160,7 @@ impl Frame {
         let capsule = capsule.filter(|_| strip >= 0.5).map(|inner| {
             div()
                 .absolute()
-                .top(px(notch.height))
+                .top(px(notch.height - lift))
                 .left_0()
                 .w_full()
                 .h(px(strip))
