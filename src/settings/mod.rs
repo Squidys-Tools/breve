@@ -4,6 +4,7 @@
 mod about;
 mod controls;
 mod files;
+mod history;
 mod lock;
 mod motion;
 mod page;

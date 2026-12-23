@@ -106,7 +106,7 @@ pub enum Effect {
 pub struct State {
     section: Section,
     on: [bool; Setting::ALL.len()],
-    keep_days: u32,
+    pub(super) keep_days: u32,
     expand: When,
     icon: Choice,
     pub(super) lineup: Lineup,
@@ -208,14 +208,6 @@ impl State {
         Some(Effect::Setting(setting, on))
     }
 
-    fn keep(&mut self, days: u32) -> Option<Effect> {
-        match clipboard::set_keep_days(days) {
-            Ok(()) => self.keep_days = days,
-            Err(err) => eprintln!("breve: could not change how long history is kept: {err}"),
-        }
-        Some(Effect::Redraw)
-    }
-
     fn expand_when(&mut self, when: When) -> Option<Effect> {
         match snippets::set_when(when) {
             Ok(()) => self.expand = when,
@@ -252,7 +244,7 @@ impl State {
         let content = match self.section {
             Section::Notch | Section::General => self.switch_grid(cx),
             Section::Store => self.store(cx),
-            Section::Clipboard => self.clipboard(cx),
+            Section::Clipboard => self.clipboard_page(cx),
             Section::Files => self.files_page(cx),
             Section::Lock => self.lock_page(cx),
             Section::Motion => self.motion(cx),
@@ -421,29 +413,6 @@ impl State {
             .child(switch(on));
         div().child(toggle.child(row(setting.label(), description, control)))
     }
-
-    fn clipboard(&self, cx: &mut Context<Island>) -> Div {
-        let choices = clipboard::DAY_CHOICES.map(|days| (days, days_label(days).into()));
-        let keep = segments("keep", choices, self.keep_days, cx, State::keep);
-        let clear = button("settings-clear", "Clear", false).on_click(|_, _, cx| {
-            cx.stop_propagation();
-            clipboard::send(clipboard::Command::Clear);
-        });
-        div()
-            .flex()
-            .flex_col()
-            .child(self.switch_row(Setting::Clipboard, cx))
-            .child(row(
-                "Keep history for",
-                "Pinned entries are always kept",
-                keep,
-            ))
-            .child(row(
-                "Clear history",
-                "Remove everything you haven't pinned",
-                clear,
-            ))
-    }
 }
 
 /// What the section list needs, so a longer one is never cut off.
@@ -452,12 +421,4 @@ fn nav_height() -> f32 {
     const GAP: f32 = 2.0;
     let count = Section::ALL.len() as f32;
     count * ITEM + (count - 1.0) * GAP + 2.0 * PAD_Y
-}
-
-fn days_label(days: u32) -> String {
-    match days {
-        0 => "Forever".into(),
-        1 => "1 day".into(),
-        n => format!("{n} days"),
-    }
 }
