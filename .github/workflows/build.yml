@@ -1,35 +1,186 @@
 name: build
+
+# Builds breve.exe with the GNU toolchain and runs the gates on every PR, then breve-setup.exe,
+# which carries that exe and installs it. Both are uploaded,
+# so they can be tried on a machine with no Rust, MinGW or Windows SDK, only for main and for
+# runs started by hand: `gh workflow run build.yml --ref <branch>` (or Run workflow on the
+# Actions tab). nightly.yml calls it with the version to stamp into the exe. The linux job
+# uploads its binary the same way, as breve-linux-x86_64, and the packages made of it, as
+# breve-linux-packages.
+
 on:
   pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+
 permissions:
   contents: read
-  actions: read
+
 jobs:
   windows-gnu:
     runs-on: windows-latest
-    timeout-minutes: 40
+    env:
+      # Only a nightly, what users download, pays for the lean dist profile's whole-program LTO
+      # (about 7 more minutes, cached or not). Other runs build release, to test sooner.
+      PROFILE: ${{ inputs.version != '' && 'dist' || 'release' }}
     steps:
       - uses: actions/checkout@v4
-      - name: Shortcuts, old and new in turn
+
+      # rustup no longer installs the toolchain named in rust-toolchain.toml on first use, and
+      # the runner's rustup rejects a bare `rustup toolchain install` when that channel carries
+      # a target tuple. Naming the channel explicitly works with any rustup.
+      - name: Install the pinned GNU toolchain
+        shell: pwsh
+        run: |
+          if ((Get-Content rust-toolchain.toml -Raw) -notmatch 'channel\s*=\s*"([^"]+)"') {
+            throw 'no channel in rust-toolchain.toml'
+          }
+          rustup toolchain install $Matches[1] --profile minimal --component rustfmt,clippy --no-self-update
+          if ($LASTEXITCODE -ne 0) { throw "rustup exited with $LASTEXITCODE" }
+          rustc -vV
+
+      - uses: Swatinem/rust-cache@v2
+
+      # build.rs asks gcc where libktmw32.a lives (see docs/internals/toolchain.md).
+      - name: Find MinGW-w64 gcc
+        shell: pwsh
+        run: |
+          if (-not (Get-Command gcc -ErrorAction SilentlyContinue)) {
+            $dir = 'C:\mingw64\bin', 'C:\msys64\mingw64\bin', 'C:\msys64\ucrt64\bin' |
+              Where-Object { Test-Path "$_\gcc.exe" } | Select-Object -First 1
+            if (-not $dir) { throw 'No MinGW-w64 gcc on this runner' }
+            Add-Content $env:GITHUB_PATH $dir
+            $env:PATH = "$dir;$env:PATH"
+          }
+          gcc --version
+          # Quoted: pwsh drops the ".a" from an unquoted -print-file-name=libktmw32.a.
+          $lib = gcc "-print-file-name=libktmw32.a"
+          if (-not [IO.Path]::IsPathRooted($lib)) { throw "gcc cannot find libktmw32.a ($lib)" }
+          "libktmw32.a: $lib"
+
+      # GPUI compiles its HLSL shaders with fxc.exe from the Windows SDK.
+      - name: Find the Windows SDK shader compiler
+        shell: pwsh
+        run: |
+          $fxc = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\fxc.exe' |
+            Sort-Object { [version]$_.Directory.Parent.Name } -Descending | Select-Object -First 1
+          if (-not $fxc) { throw 'No fxc.exe in the Windows SDK on this runner' }
+          "GPUI_FXC_PATH=$($fxc.FullName)" | Add-Content $env:GITHUB_ENV
+          "fxc: $($fxc.FullName)"
+
+      # Set for every step, so the gates and the exe build the same crate and nothing rebuilds.
+      - name: Stamp the release version
+        if: inputs.version != ''
         shell: pwsh
         env:
-          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: '"BREVE_RELEASE_VERSION=$env:VERSION" | Add-Content $env:GITHUB_ENV'
+
+      # The same gates as scripts/check.ps1.
+      - name: check-structure
+        shell: pwsh
+        run: ./scripts/check-structure.ps1
+      - run: cargo fmt --check
+      - run: cargo clippy --release --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --release --workspace --locked
+        env:
+          # A runner that can't read text fails Copy text's test, not skips it.
+          BREVE_LIVE_TESTS: 1
+      - run: cargo build --profile ${{ env.PROFILE }} --locked
+      # After breve.exe, which it carries (crates/setup/build.rs).
+      - run: cargo build --profile ${{ env.PROFILE }} --locked -p breve-setup
+        env:
+          BREVE_SETUP_PAYLOAD: ${{ github.workspace }}/target/${{ env.PROFILE }}/breve.exe
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: breve-windows-gnu
+          path: |
+            target/${{ env.PROFILE }}/breve.exe
+            target/${{ env.PROFILE }}/breve-setup.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      # Types into a window of its own, so only on a run someone started, after the upload: a
+      # failure still leaves the exe to try.
+      - name: Snippets on a live desktop
+        if: github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        run: ./scripts/e2e-snippets.ps1 -Out shots/snippets
+      # Types and opens windows, so only on a run someone started, after the upload: a failure still
+      # leaves the exe to try.
+      - name: Launcher shortcuts on a live desktop
+        if: github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        run: ./scripts/e2e-shortcuts.ps1 -Out shots/shortcuts
+      - uses: actions/upload-artifact@v4
+        if: failure() && github.event_name == 'workflow_dispatch'
+        with:
+          name: breve-live-checks
+          path: shots
+          retention-days: 7
+
+  # The Linux port's gate: the workspace builds and its tests pass on Linux. fmt and
+  # check-structure run on Windows alone. Uploads the binary as the Windows job does its exe.
+  linux:
+    # Not latest: the nightly links this runner's glibc, and runs on nothing older.
+    runs-on: ubuntu-24.04
+    env:
+      # rust-toolchain.toml names the Windows GNU channel, which rustup refuses on Linux.
+      RUSTUP_TOOLCHAIN: stable
+      # As the Windows job: the lean profile for a nightly only.
+      PROFILE: ${{ inputs.version != '' && 'dist' || 'release' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stamp the release version
+        if: inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+        run: echo "BREVE_RELEASE_VERSION=$VERSION" >> "$GITHUB_ENV"
+      # What GPUI's Wayland and X11 backends and its font loading link against, and for the glass
+      # crate's tests a GPU (llvmpipe, software Vulkan) and an X server (Xvfb) to read; for
+      # Copy text's, Tesseract.
+      - run: sudo apt-get update && sudo apt-get install -y libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev libfontconfig-dev libfreetype-dev libpam0g-dev mesa-vulkan-drivers xvfb tesseract-ocr
+      - run: rustup toolchain install stable --profile minimal --component clippy --no-self-update
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: xvfb-run -a cargo test --workspace --locked
+        env:
+          BREVE_LIVE_TESTS: 1
+      - run: cargo build --profile ${{ env.PROFILE }} --locked
+        if: github.event_name != 'pull_request'
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: breve-linux-x86_64
+          path: target/${{ env.PROFILE }}/breve
+          if-no-files-found: error
+          retention-days: 30
+      # The .deb, .rpm, Arch package and AppImage. Not only for a nightly, so one that can't be
+      # packaged shows on main first.
+      - name: Package
+        if: github.event_name != 'pull_request'
+        env:
+          VERSION: ${{ inputs.version }}
         run: |
-          gh run download 51276450288 -R ${{ github.repository }} -n breve-windows-gnu -D old
-          gh run download 51443297635 -R ${{ github.repository }} -n breve-windows-gnu -D new
-          $source = Get-Content scripts/e2e-shortcuts.ps1 -Raw
-          $round = 0
-          foreach ($which in 'new', 'old', 'old', 'new', 'new', 'old', 'old', 'new', 'new', 'old', 'SAME-old', 'SAME-new') {
-            $round++; $letter = [char](96 + $round)
-            $kind = $which -replace 'SAME-'
-            if ($which -like 'SAME*') { $letter = 'z' }
-            $text = $source.Replace('Qzxprobe', "Qzxprobe$letter").Replace('qzxprobe', "qzxprobe$letter")
-            Set-Content scripts/e2e-round.ps1 $text
-            $exe = (Resolve-Path "$kind\breve.exe").Path
-            $output = & pwsh -NoProfile -File scripts/e2e-round.ps1 -Exe $exe -Out "shots/$round" 2>&1 | ForEach-Object { "$_" }
-            $code = $LASTEXITCODE
-            $output | Where-Object { $_ -match '(opens the app|app forward|open once|alias finds|app closes|is removed)' -and $_ -notmatch '^::' } | ForEach-Object { "  $_" }
-            "ROUND $round $which exit $code"
-            if ($code) { Get-Content "shots/$round/breve.log" | Where-Object { $_ -ne 'breve: render' } | ForEach-Object { "    $_" } }
-          }
-          exit 0
+          sudo apt-get install -y squashfs-tools patchelf desktop-file-utils
+          GOBIN="$RUNNER_TEMP/bin" go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2
+          current=$(awk -F'"' '/^version = /{print $2; exit}' Cargo.toml)
+          PATH="$RUNNER_TEMP/bin:$PATH" scripts/package-linux.sh \
+            "target/$PROFILE/breve" "${VERSION:-$current-ci.$GITHUB_RUN_NUMBER}" packages
+          sudo apt-get install -y ./packages/breve-linux-x86_64.deb
+          desktop-file-validate /usr/share/applications/breve.desktop
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: breve-linux-packages
+          path: packages
+          if-no-files-found: error
+          retention-days: 30
