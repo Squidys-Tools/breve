@@ -66,6 +66,8 @@ fn windows(roots: &Roots) -> Vec<Target> {
         local(Category::Developer, &["pip", "Cache"]),
         local(Category::Developer, &["NuGet", "v3-cache"]),
         local(Category::Developer, &["Yarn", "Cache"]),
+        local(Category::Developer, &["go-build"]),
+        local(Category::Developer, &["uv", "cache"]),
         target(
             Category::Developer,
             &roots.home,
