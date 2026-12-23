@@ -184,6 +184,22 @@ fn glass_bends_what_is_behind_a_control() {
     assert!(clear > 100, "clear glass blurs: {clear}");
     assert!(frosted < 60, "frosted glass is sharp: {frosted}");
 
+    // Both renderers' shaders give the same glass. The clear one's points are where the bend puts
+    // a stripe's colour on the other's place.
+    let expected = [
+        ((52, 60), [244, 225, 185]),
+        ((170, 78), [19, 98, 217]),
+        ((162, 54), [238, 219, 179]),
+        ((62, 110), [18, 95, 209]),
+        ((236, 76), [143, 169, 201]),
+        ((332, 64), [143, 169, 201]),
+    ];
+    for ((x, y), colour) in expected {
+        let drawn = glassy.get_pixel(x, y).0;
+        let near = (0..3).all(|channel| drawn[channel].abs_diff(colour[channel]) <= 6);
+        assert!(near, "at {x}, {y}: {drawn:?}, not {colour:?}");
+    }
+
     // Opaque quads are drawn ahead of the rest in a frame with no glass: here, over the glass.
     assert_eq!(glassy.get_pixel(110, 80).0, [0, 255, 0, 255]);
 }
