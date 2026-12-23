@@ -76,5 +76,6 @@ footprint on a release build (see [Building](building.md)). Each script states i
 - `trace-width.ps1` / `shot.ps1`: sample or screenshot the notch (or, with `shot.ps1 -Rect`, any part of the
   screen, such as the stash) to look at the animation as composited (`trace-width.ps1` needs
   `BREVE_GLASS=solid`). Captures go in `/shots`, which is gitignored.
-- `measure-idle.ps1` / `count-renders.ps1`: idle footprint and re-render count; see
+- `measure-idle.ps1` / `count-renders.ps1` / `measure-use.ps1`: idle footprint, re-render count, and what starting,
+  the notch, the launcher and typing cost, with the threads that wake at idle; see
   [Measurements](measurements.md).

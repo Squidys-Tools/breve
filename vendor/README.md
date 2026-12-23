@@ -9,8 +9,19 @@ once an upstream release makes its change unnecessary.
   (`src/backdrop/`) needs the non-topmost one so it draws under GPUI's content. Without the patch every
   compositor glass fails to start and breve falls back to window-wide acrylic with DWM's square-ish corners.
   Its texture atlases are also 512 pixels square rather than 1024: each window has its own, and breve's are small.
+  Windows share the shaders their device has made (`SharedShaders`), and `DeviceMonitor` has an event Windows signals
+  when the device is lost, which gpui_platform_windows waits on.
+- **gpui_platform_windows 0.3.0** (Apache-2.0). The release invalidates every window at every refresh of the display,
+  shown or hidden, for as long as the app runs: 150 to 260 wakes a second and 1 to 2% of a core for breve at idle. In
+  the patch a window asks for its next frame (`FrameDemand`, through GPUI's own `schedule_frame` and `frame_waker`, as
+  its Wayland platform does), and the frame thread sleeps until one does or the graphics device is lost. The first
+  frame after a rest doesn't wait for the next refresh. What leaned on the constant invalidation asks for itself:
+  a touchpad gesture until it ends, a draw refused in the middle of another, and a window whose place, region or
+  visibility changed, since a hidden one can't be invalidated. A window's region is validated before its draw, so a
+  frame asked for during the draw isn't lost.
 - **gpui_renderer_wgpu 0.3.0** (Apache-2.0). Linux's renderer, with the same 512-pixel atlases, and 128 KB
-  rather than 2 MB of instance data for each window to start with. Its benchmark is left out.
+  rather than 2 MB of instance data for each window to start with. Windows share the pipelines their device has built
+  (`SharedPipelines`); the release compiles all of them again for each window. Its benchmark is left out.
 - **gpui_platform_linux 0.3.0** (Apache-2.0). Resizing a layer surface commits its new size at once, with the
   old buffer still attached; a compositor places the surface by the size it asked for, so for a frame the old
   buffer shows at the left of the new, wider box, and the centred notch jumps left as it grows. The patch sends
@@ -34,3 +45,5 @@ once an upstream release makes its change unnecessary.
   `CursorStyle` has no hidden style, so with the flag set a pointer entering a window gets no cursor image and the
   window's style is ignored, on Wayland and X11. `layer_move::display_names` tells which output each display is, since
   GPUI's own bounds know only whole scales.
+  On X11 the release refreshes a shown window 60 times a second for as long as it is shown. The patch lets the loop
+  rest a quarter of a second after the last frame (`REST_AFTER`), until the window wants another.

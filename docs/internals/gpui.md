@@ -20,6 +20,10 @@ The mistakes that keep biting in breve's GPUI code. Each one compiles; most abor
   and GPUI never learns the new size. Do it from a foreground task. See [Glass](glass.md).
 - **Call `cx.notify()` only when what is drawn changed.** Every notify is a render; breve should render nothing
   at idle (`scripts/count-renders.ps1`).
+- **Nothing draws unless it is asked to.** GPUI's Windows release redraws every window at every refresh, which hides
+  a missing request; breve's copy doesn't ([vendored crates](../../vendor/README.md)). A new source of frames goes
+  through `cx.notify()`, `window.refresh()`, `on_next_frame` or `request_animation_frame`. When updating GPUI, check
+  the idle wakes with `scripts/measure-use.ps1` before dropping the copy.
 - **A window opens on a later turn.** `open_window` returns a `Task`, and the window, its `HWND` and its
   entity exist only once it resolves; `frame::when_open` runs what needs them then. Code that checks whether
   one is open (a `Global` holding its handle) can see none while one is still opening.
