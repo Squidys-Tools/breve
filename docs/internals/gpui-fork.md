@@ -35,6 +35,17 @@ has made unnecessary, and run the live checks on both systems.
   falls back to window-wide acrylic with DWM's square-ish corners.
 - **Small windows that hold little graphics memory.** Texture atlases are 512 pixels square rather than 1024: each
   window has its own, and breve's are small. On Linux a window starts with 128 KB of instance data rather than 2 MB.
+- **Frames only when asked for.** On Windows the release invalidates every window at every refresh of the display, shown
+  or hidden, for as long as the app runs: 150 to 260 wakes a second and 1 to 2% of a core for breve at idle. In the
+  patch a window asks for its next frame (`FrameDemand`, through GPUI's own `schedule_frame` and `frame_waker`, as its
+  Wayland platform does), and the frame thread sleeps until one does or the graphics device is lost (`RemovedEvent`).
+  The first frame after a rest doesn't wait for the next refresh. What leaned on the constant invalidation asks for
+  itself: a touchpad gesture until it ends, a draw refused in the middle of another, and a window whose place, region
+  or visibility changed, since a hidden one can't be invalidated. A window's region is validated before its draw, so a
+  frame asked for during the draw isn't lost. On X11 the release refreshes a shown window 60 times a second; the patch
+  rests the loop a quarter of a second after the last frame (`REST_AFTER`), until the window wants another.
+- **Windows that share what their device has built.** The release compiles its shaders and pipelines again for each
+  window. The patch keeps them with the device (`SharedShaders` on Windows, `SharedPipelines` on Linux).
 - **Layer surfaces that resize without a jump.** Resizing one commits its new size at once, with the old buffer still
   attached; a compositor places the surface by the size it asked for, so for a frame the old buffer shows at the left
   of the new, wider box, and the centred notch jumps left as it grows. The patch sends the size out with the first

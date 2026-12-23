@@ -117,6 +117,6 @@ strip = true
 
 # GPUI from breve's fork, every crate from one commit (docs/internals/gpui-fork.md).
 [patch.crates-io]
-gpui = { git = "https://github.com/squidys-tools/gpui", rev = "6c4760c4863c26f38bdb4858ae97f95bb153e03c" }
-gpui_platform = { git = "https://github.com/squidys-tools/gpui", rev = "6c4760c4863c26f38bdb4858ae97f95bb153e03c" }
-gpui_platform_linux = { git = "https://github.com/squidys-tools/gpui", rev = "6c4760c4863c26f38bdb4858ae97f95bb153e03c" }
+gpui = { git = "https://github.com/squidys-tools/gpui", rev = "16e075072dd456579ceeb73fe269e40cc9291bc7" }
+gpui_platform = { git = "https://github.com/squidys-tools/gpui", rev = "16e075072dd456579ceeb73fe269e40cc9291bc7" }
+gpui_platform_linux = { git = "https://github.com/squidys-tools/gpui", rev = "16e075072dd456579ceeb73fe269e40cc9291bc7" }
