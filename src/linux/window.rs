@@ -313,7 +313,7 @@ pub fn move_window(hwnd: HWND, x: i32, y: i32, w: i32, h: i32, raise: bool) {
             SIZES.with_borrow_mut(|sizes| sizes.insert(hwnd, (w, h)));
             let origin = point(px(x as f32 / scale), px(y as f32 / scale)) - work_origin();
             layer_move::place(hwnd.0, origin);
-            // A layer surface takes its new size at once (vendor/gpui_platform_linux) and can't
+            // A layer surface takes its new size at once (docs/internals/gpui-fork.md) and can't
             // tell GPUI from inside this update.
             window.bounds_changed(cx);
         }
