@@ -696,6 +696,7 @@ dependencies = [
  "rayon",
  "rcgen",
  "resvg",
+ "ring",
  "rustls",
  "serde",
  "serde_json",
