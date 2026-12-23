@@ -1,8 +1,8 @@
 //! What the launcher's rows do, and its actions panel (`crate::action_panel`).
 
 use gpui::{
-    AnyElement, ClipboardItem, Context, KeyDownEvent, MouseButton, MouseDownEvent, SharedString,
-    Window, prelude::*,
+    AnyElement, ClipboardItem, ClipboardKind, Context, KeyDownEvent, MouseButton, MouseDownEvent,
+    SharedString, Window, prelude::*,
 };
 
 use super::palette::{Palette, now};
@@ -109,7 +109,7 @@ impl Palette {
             .as_ref()
             .map(|path| path.to_string_lossy().into_owned())
             .unwrap_or(entry.id);
-        cx.write_to_clipboard(ClipboardItem::new_string(text));
+        cx.write_clipboard(ClipboardKind::Standard, ClipboardItem::new_string(text));
     }
 
     pub(super) fn toggle_favorite(&mut self, at: usize, cx: &mut Context<Self>) {

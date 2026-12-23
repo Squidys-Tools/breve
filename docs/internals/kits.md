@@ -55,7 +55,7 @@ dies leaves no veil behind.
   the idle budget. Wayland gives no app the pointer position, so the lens starts at the top centre.
 - **Magnify hides the pointer.** The glass marks where the pointer is, so the pointer itself would only cover the
   middle of what it magnifies. GPUI's `CursorStyle` has no hidden style: on Windows `os::screen::hide_pointer`
-  counts the UI thread's cursor display count below zero, and on Linux the vendored `gpui_platform_linux` takes
+  counts the UI thread's cursor display count below zero, and on Linux [breve's GPUI](gpui-fork.md) takes
   a flag (`hide_pointer`) that sets no cursor image on Enter and ignores the window's style. The view holds it for
   as long as it lives, so every way the glass closes shows the pointer again.
 - **Magnify's glass** (`model::magnify`, its bending in `glass`) shows, at each pixel, the screen at `reach` from

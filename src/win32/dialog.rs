@@ -12,8 +12,7 @@ pub fn raise(hwnd: HWND) {
 }
 
 /// Restore and raise the window. Called right after the menu that asked for it closes, while
-/// the app still holds the foreground, so Windows lets it through. GPUI's own `activate_window`
-/// injects a synthetic Alt press to get the same right, which is not ours to send.
+/// the app still holds the foreground, so Windows lets it through.
 pub fn bring_to_front(hwnd: HWND) {
     unsafe {
         if IsIconic(hwnd).as_bool() {

@@ -7,7 +7,7 @@
 
 use gpui::{
     Context, Div, FontWeight, ScrollEvent, Stateful, div, linear_color_stop, linear_gradient,
-    prelude::*, px, rgb, rgba,
+    prelude::*, px, rgb, rgba, size,
 };
 
 use super::controls::{DIM, FILL, FILL_HOVER, PAD_Y, pressable, switch_at};
@@ -170,7 +170,10 @@ impl State {
             .min_h_0()
             .overflow_hidden()
             .on_scroll(cx.listener(|island, event: &ScrollEvent, window, cx| {
-                let delta = event.delta.pixel_delta(window.line_height());
+                let delta = event.delta.pixel_delta(
+                    window.line_height(),
+                    size(window.viewport_size().width, px(VIEWPORT)),
+                );
                 let (dx, dy) = (f32::from(delta.x), f32::from(delta.y));
                 // Up and down is the list's; sideways still turns the open notch's page.
                 if dy.abs() > dx.abs() {

@@ -5,7 +5,7 @@ use std::path::Path;
 
 use image::RgbaImage;
 use resvg::tiny_skia::{Pixmap, Transform};
-use resvg::usvg::{Options, Tree};
+use resvg::usvg::{Options, Resolvers, Tree};
 
 use super::filetype;
 
@@ -51,7 +51,12 @@ pub fn parsing_name(parsing_name: &str, size: i32) -> Option<RgbaImage> {
 
 /// An SVG drawn `side` pixels square, its aspect kept.
 fn svg(path: &Path, side: u32) -> Option<RgbaImage> {
-    let tree = Tree::from_data(&std::fs::read(path).ok()?, &Options::default()).ok()?;
+    let tree = Tree::from_data(
+        &std::fs::read(path).ok()?,
+        &Options::default(),
+        &Resolvers::default(),
+    )
+    .ok()?;
     let mut pixmap = Pixmap::new(side, side)?;
     let size = tree.size();
     let scale = side as f32 / size.width().max(size.height());

@@ -252,8 +252,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   packed (about a fifth smaller). A picture drawn through a shading or pattern, or from a content stream breve
   can't parse, is sized as if it filled the page, so it keeps more resolution than it needs. Only measured on
   PDFs of up to a few hundred pages; a PDF of thousands of pictures runs one ImageMagick per picture.
-- **Idle CPU** is ~1–2% of a core on a busy machine, not close to 0%, and the cause was never found; see
-  [Measurements](../operations/measurements.md).
+- **Frames on demand.** On Windows two things that wake a resting window were not tried on hardware: scrolling with a
+  precision touchpad, and a graphics device lost while nothing draws. The idle numbers are from a virtual machine.
 - **Calculator.** Raycast's weather, flight, travel-time and stock lookups need paid or keyed data services and
   aren't there; nor are airport codes (`time in JFK`) or places outside the zone database's cities and the
   calculator's own list of nicknames and countries.

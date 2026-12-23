@@ -9,8 +9,8 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use gpui::{
-    AnyElement, ClipboardItem, Context, FontWeight, MouseButton, MouseMoveEvent, MouseUpEvent,
-    SharedString, div, prelude::*, px, rgba,
+    AnyElement, ClipboardItem, ClipboardKind, Context, FontWeight, MouseButton, MouseMoveEvent,
+    MouseUpEvent, SharedString, div, prelude::*, px, rgba,
 };
 
 use super::palette::Palette;
@@ -228,11 +228,17 @@ impl Palette {
         match action {
             Action::CopyAnswer => {
                 store::record_calculation(&self.query, &answer.value, seconds_now());
-                cx.write_to_clipboard(ClipboardItem::new_string(answer.value));
+                cx.write_clipboard(
+                    ClipboardKind::Standard,
+                    ClipboardItem::new_string(answer.value),
+                );
                 self.fold(cx, true);
             }
             Action::CopyQuestion => {
-                cx.write_to_clipboard(ClipboardItem::new_string(self.query.clone()));
+                cx.write_clipboard(
+                    ClipboardKind::Standard,
+                    ClipboardItem::new_string(self.query.clone()),
+                );
                 self.fold(cx, true);
             }
             Action::PutAnswerInSearch => {
