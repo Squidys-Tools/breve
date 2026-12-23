@@ -91,11 +91,11 @@ pub fn picker(
         .pr(px(6.0))
         .py(px(3.0))
         .rounded(px(6.0))
-        .map(sheen::face)
+        .map(sheen::glass_face)
         .text_xs()
         .when(!enabled, |s| s.text_color(rgba(0xffffff59)))
         .when(enabled, |s| {
-            s.hover(sheen::face_hover)
+            s.hover(sheen::glass_hover)
                 .on_click(move |_, window, cx| open(window, cx))
         })
         .child(label.into())
@@ -185,13 +185,14 @@ pub fn slider_with(
                 ),
         )
         .when(look.knob, |slider| {
-            slider.child(
-                sheen::knob(div(), 0.0)
-                    .absolute()
-                    .left(px((width - knob) * value))
-                    .size(px(knob))
-                    .rounded_full(),
-            )
+            let place = div()
+                .absolute()
+                .top_0()
+                .left(px((width - knob) * value))
+                .size(px(knob));
+            slider
+                .group("slider")
+                .child(place.child(sheen::held_knob("slider", knob)))
         })
         .on_mouse_down(MouseButton::Left, move |e: &MouseDownEvent, window, cx| {
             if let Some(v) = down_at(e.position.x) {
@@ -316,12 +317,12 @@ pub fn primary(
 pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     div()
         .id(id)
-        .px(px(10.0))
-        .py(px(3.0))
+        .px(px(9.0))
+        .py(px(2.0))
         .rounded(px(6.0))
         .text_xs()
-        .bg(rgba(FAINT))
+        .map(sheen::glass_face)
         .cursor_pointer()
-        .hover(|s| s.bg(rgba(0xffffff24)))
+        .hover(sheen::glass_hover)
         .child(label.into())
 }

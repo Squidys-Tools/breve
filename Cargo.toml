@@ -90,6 +90,13 @@ x11rb = { version = "0.13", default-features = false, features = ["randr", "shap
 [dev-dependencies]
 model = { package = "breve-model", path = "crates/model", features = ["test-support"] }
 
+# Drawing a scene to a picture, for the test of the controls' glass (tests/control_glass.rs).
+[target.'cfg(windows)'.dev-dependencies]
+gpui_renderer_d3d11 = { version = "0.3.0", features = ["test-support"] }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+gpui_renderer_wgpu = { version = "0.3.0", features = ["test-support"] }
+
 [workspace]
 members = ["crates/model", "crates/files", "crates/devices", "crates/icon-gen", "crates/setup", "crates/glass"]
 exclude = ["vendor"]

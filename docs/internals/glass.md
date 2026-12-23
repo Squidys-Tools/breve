@@ -35,6 +35,25 @@ atomic (`look::material`), since the panes read it on every frame of a spring; c
 which is what sets the new blur. One live copy can't back every pane: a DirectComposition visual sits in one place
 only, so each pane keeps its own and they share the device.
 
+## Controls: glass inside GPUI's own window
+
+A button, and a switch's or slider's knob while it is held or moves, is a small lens over what the window has
+already drawn (`sheen::glass`). The windows' lenses can't do that: they are other windows, and only see what is
+behind breve. GPUI has no way to draw with what is under an element either, so breve's copies of its two renderers
+do it (`glass.rs` in each, under `vendor/`). They bend the same way, from one shader written twice, line for line.
+
+- **A quad stands for it.** Adding a primitive would mean a copy of GPUI itself to keep. Instead `sheen::glass`
+  paints a plain quad whose border colour has a hue no colour has, and the renderer reads the scale, frost, radius
+  and opacity out of the rest of it. It has no corner radius or border of its own, as GPUI cuts such quads up.
+- **It samples only inside its own edges,** bending inward as macOS's does. What is next to it may not be drawn yet.
+- **A frame with glass is drawn strictly in order.** Without any, GPUI draws opaque rectangles first, front to back,
+  and a lens would show ones that belong over it.
+- **It costs a copy and a pass each time it is drawn,** and nothing at rest: a held or finished switch asks for no
+  frames.
+- **The window stays see-through.** The shader mixes the lens into the copy itself and replaces what was there, alpha
+  and all, so over the notch's glass a button is still clear to the desktop.
+- *Clear* bends hard with next to no blur; *Frosted* blurs, bends less and takes a denser tint.
+
 ## The lens: the open notch bends what is behind it
 
 The open notch is Liquid Glass: what is behind it, bent by a soft round bevel toward its edge, blurred as much as

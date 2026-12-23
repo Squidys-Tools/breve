@@ -26,6 +26,7 @@ pub mod escape;
 pub mod exif;
 pub mod explorer;
 pub mod favicon;
+pub mod flip;
 pub mod float;
 pub mod focus;
 pub mod glance;

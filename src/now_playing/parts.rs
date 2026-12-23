@@ -11,6 +11,7 @@ use gpui::{
 use crate::icons::{self, Icon};
 use crate::log;
 use crate::now_playing::session::{self as media, Button};
+use crate::sheen;
 use model::media::{Controls, Progress, Repeat, clock};
 
 pub(super) const DIM: u32 = 0xffffff80;
@@ -168,13 +169,14 @@ fn pressable(
         .rounded(px(10.0))
         .flex()
         .items_center()
-        .justify_center()
-        .child(icons::icon(glyph, glyph_side, colour));
+        .justify_center();
+    let glyph = icons::icon(glyph, glyph_side, colour);
     if !enabled {
-        return base.opacity(0.3);
+        return base.child(glyph).opacity(0.3);
     }
-    base.cursor_pointer()
-        .hover(|style| style.bg(rgba(0xffffff14)))
+    sheen::glass_on_hover(base)
+        .child(glyph)
+        .cursor_pointer()
         .on_click(move |_: &ClickEvent, _window, cx| {
             cx.stop_propagation();
             log(&format!("media press {button:?}"));

@@ -10,7 +10,8 @@ use gpui::{
     prelude::*, px, rgb, rgba,
 };
 
-use super::controls::{DIM, FILL, FILL_HOVER, PAD_Y, pressable, switch_at};
+use super::controls::{DIM, FILL, FILL_HOVER, PAD_Y, pressable};
+use super::flip::flippable;
 use super::page::{Effect, State};
 use crate::Island;
 use crate::icons::{Icon, icon};
@@ -72,8 +73,6 @@ pub(crate) struct Store {
     scroll: SmoothScroll,
     /// 0 to 100 as the list's rows come in, one after another.
     reveal: Spring,
-    /// The switch flipped last, its knob from 0 (off) to 100 (on).
-    flip: Option<(&'static str, Spring)>,
     /// The kit whose pane is open, by its place in the catalog; none for the list.
     pane: Option<usize>,
     /// 0 to 100 as a pane slides in.
@@ -86,7 +85,6 @@ impl Default for Store {
             filter: Filter::All,
             scroll: SmoothScroll::default(),
             reveal: Spring::new(FULL, REVEAL),
-            flip: None,
             pane: None,
             turn: Spring::new(FULL, SpringConfig::ISLAND),
         }
@@ -112,8 +110,7 @@ impl Store {
 
     /// Advance its motion; true while any of it still moves.
     pub(super) fn step(&mut self, dt: f32) -> bool {
-        let flip = self.flip.as_mut().is_some_and(|(_, knob)| knob.step(dt));
-        self.scroll.step(dt) | self.reveal.step(dt) | self.turn.step(dt) | flip
+        self.scroll.step(dt) | self.reveal.step(dt) | self.turn.step(dt)
     }
 }
 
@@ -140,12 +137,8 @@ impl State {
         Some(Effect::Redraw)
     }
 
-    /// Switch kit `id` on or off, its knob springing across.
+    /// Switch kit `id` on or off.
     fn flip(&mut self, id: &'static str, on: bool) -> Option<Effect> {
-        let (from, to) = if on { (0.0, FULL) } else { (FULL, 0.0) };
-        let mut knob = Spring::new(from, SpringConfig::ISLAND);
-        knob.set_target(to);
-        self.store.flip = Some((id, knob));
         let effect = self.change_lineup(|lineup| lineup.set(id, on));
         let content = self.listed().count() as f32 * ROW;
         self.store.scroll.fit(content, VIEWPORT);
@@ -276,57 +269,46 @@ impl State {
         let needs = entry.needs.map(|needs| {
             (div().flex_none().text_color(rgba(0xffffffb3))).child(format!("· {needs}"))
         });
-        pressable(div().id(("store-row", at)), cx, move |state| {
-            state.flip(id, !on)
-        })
-        .h(px(ROW))
-        .flex_none()
-        .flex()
-        .items_center()
-        .gap(px(10.0))
-        .px(px(6.0))
-        .rounded(px(10.0))
-        .hover(|row| row.bg(rgba(0xffffff0d)))
-        .child(badge(entry.icon, 30.0))
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .flex()
-                .flex_col()
-                .child(
-                    div()
-                        .truncate()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(entry.name),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .gap(px(4.0))
-                        .text_size(px(10.5))
-                        .child(
-                            div()
-                                .min_w_0()
-                                .truncate()
-                                .text_color(rgba(DIM))
-                                .child(entry.line),
-                        )
-                        .children(needs),
-                ),
-        )
-        .children(gear)
-        .child(div().p(px(4.0)).child(switch_at(self.knob(id, on))))
-    }
-
-    /// Where kit `id`'s knob is, 0 off to 1 on: mid-spring if it was just flipped.
-    fn knob(&self, id: &'static str, on: bool) -> f32 {
-        match self.store.flip {
-            Some((flipped, knob)) if flipped == id && (knob.target == FULL) == on => {
-                knob.value / FULL
-            }
-            Some(_) | None => f32::from(u8::from(on)),
-        }
+        let row = ("store-row", at);
+        flippable(row, on, cx, move |state| state.flip(id, !on))
+            .h(px(ROW))
+            .flex_none()
+            .flex()
+            .items_center()
+            .gap(px(10.0))
+            .px(px(6.0))
+            .rounded(px(10.0))
+            .hover(|row| row.bg(rgba(0xffffff0d)))
+            .child(badge(entry.icon, 30.0))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .child(
+                        div()
+                            .truncate()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(entry.name),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .gap(px(4.0))
+                            .text_size(px(10.5))
+                            .child(
+                                div()
+                                    .min_w_0()
+                                    .truncate()
+                                    .text_color(rgba(DIM))
+                                    .child(entry.line),
+                            )
+                            .children(needs),
+                    ),
+            )
+            .children(gear)
+            .child(div().p(px(4.0)).child(self.switch(row, on)))
     }
 }
 

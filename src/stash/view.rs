@@ -15,16 +15,14 @@ use super::rename::Rename;
 use super::{CARD, Grip, LIST, Stash, THUMB};
 use crate::icons::{Icon, icon};
 use crate::island::chip::DRAG_OUT_THRESHOLD;
-use crate::os;
+use crate::{os, sheen};
 use model::ledge::Item;
 use model::spring::stretched;
 use model::stash::{shows_content, stack_depth, summary};
 
 /// Sampled from Droppy's: the round buttons, the handle and the pill are white over the black,
 /// the hint and the pill's words a mid grey.
-const BUTTON: u32 = 0xffffff1f;
 const HANDLE: u32 = 0xffffff3e;
-const PILL: u32 = 0xffffff22;
 const GREY: u32 = 0x8b8b8bff;
 /// The rename field's ring and selection: Windows' default accent.
 const ACCENT: u32 = 0x0a84ffff;
@@ -84,12 +82,12 @@ fn button(id: &'static str, glyph: Icon, left: bool) -> Stateful<Div> {
         .top(px(BUTTON_INSET + 1.0))
         .size(px(BUTTON_SIZE))
         .rounded_full()
-        .bg(rgba(BUTTON))
+        .map(sheen::glass_face)
         .flex()
         .items_center()
         .justify_center()
         .cursor_pointer()
-        .hover(|style| style.bg(rgba(0xffffff33)))
+        .hover(sheen::glass_hover)
         .child(icon(glyph, 14.0, rgba(0xffffffcc)));
     if left {
         at.left(px(BUTTON_INSET))
@@ -322,12 +320,12 @@ impl Stash {
                     .pl(px(12.0))
                     .pr(px(8.0))
                     .rounded_full()
-                    .bg(rgba(PILL))
+                    .map(sheen::glass_face)
                     .flex()
                     .items_center()
                     .gap(px(3.0))
                     .cursor_pointer()
-                    .hover(|style| style.bg(rgba(0xffffff33)))
+                    .hover(sheen::glass_hover)
                     .text_size(px(13.0))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(rgba(GREY))

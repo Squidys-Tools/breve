@@ -24,3 +24,5 @@ The mistakes that keep biting in breve's GPUI code. Each one compiles; most abor
   entity exist only once it resolves; `frame::when_open` runs what needs them then. Code that checks whether
   one is open (a `Global` holding its handle) can see none while one is still opening.
 - **Don't trust `WindowOptions::focus` to keep a window inactive** on Windows; see [Findings](findings.md).
+- **`group_active` alone never fires.** An element gets no hitbox for it, so it never hears the press. Give the
+  element a `group` of its own, or anything else that needs a hitbox (`hover`, a listener).

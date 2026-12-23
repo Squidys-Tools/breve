@@ -8,10 +8,11 @@ use gpui::{
 
 use super::work::Deliver;
 use super::{Look, State};
-use crate::Island;
 use crate::icons::{Icon, icon};
 use crate::kits::{Card, Effect, Kit, Stage, keep_press, panel};
+use crate::{Island, sheen};
 use model::cutout::Backdrop;
+use model::flip::Flip;
 
 const PICTURE: (f32, f32) = (400.0, 300.0);
 const SIDE: f32 = 176.0;
@@ -261,12 +262,18 @@ impl State {
             .cursor_pointer()
             .on_mouse_down(MouseButton::Left, cx.listener(keep_press))
             .on_click(cx.listener(act(|cutout, _| {
+                let mut flip = Flip::press(cutout.crop);
                 cutout.crop = !cutout.crop;
+                flip.turn(cutout.crop);
+                cutout.flip = Some(flip);
                 cutout.said = None;
                 None
             })))
             .child(div().text_size(px(12.0)).child("Crop to subject"))
-            .child(switch(self.crop));
+            .child(match &self.flip {
+                Some(flip) => sheen::switch(flip.at(), flip.swell()),
+                None => sheen::switch(f32::from(u8::from(self.crop)), 0.0),
+            });
         let buttons = div()
             .flex()
             .gap(px(6.0))
@@ -411,30 +418,14 @@ fn swatch(backdrop: Backdrop) -> Stateful<Div> {
     }
 }
 
-fn switch(on: bool) -> Div {
-    div()
-        .w(px(30.0))
-        .h(px(18.0))
-        .rounded_full()
-        .p(px(2.0))
-        .flex()
-        .when(on, |s| s.justify_end())
-        .bg(if on {
-            rgba(0x3b82f6ff)
-        } else {
-            rgba(0xffffff2e)
-        })
-        .child(div().size(px(14.0)).rounded_full().bg(rgb(0xffffff)))
-}
-
 fn round_button(id: &'static str, glyph: Icon) -> Stateful<Div> {
     div()
         .id(id)
         .absolute()
         .size(px(26.0))
         .rounded_full()
-        .bg(rgba(0x0000008c))
-        .hover(|button| button.bg(rgba(0x000000cc)))
+        .map(sheen::glass_dark)
+        .hover(sheen::glass_hover)
         .cursor_pointer()
         .flex()
         .items_center()
@@ -459,7 +450,7 @@ fn button(
         .flex_1()
         .h(px(32.0))
         .rounded(px(10.0))
-        .bg(rgba(0xffffff1a))
+        .map(sheen::glass_face)
         .flex()
         .items_center()
         .justify_center()
@@ -467,9 +458,7 @@ fn button(
         .text_size(px(12.0))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(colour)
-        .when(enabled, |b| {
-            b.cursor_pointer().hover(|b| b.bg(rgba(0xffffff33)))
-        })
+        .when(enabled, |b| b.cursor_pointer().hover(sheen::glass_hover))
         .on_mouse_down(MouseButton::Left, cx.listener(keep_press))
         .child(icon(glyph, 14.0, colour))
         .child(label)

@@ -19,6 +19,7 @@ use crate::icons::Icon;
 use crate::log::LogErr;
 use crate::{Island, icon as pictures, log};
 use model::cutout::Backdrop;
+use model::flip::Flip;
 use model::ledge::Item;
 use model::transform::Kind;
 use work::{Event, Finished};
@@ -35,6 +36,8 @@ pub struct State {
     backdrop: Backdrop,
     /// Saved and copied results are cropped to the subject.
     crop: bool,
+    /// The crop switch, once it has been flipped.
+    flip: Option<Flip>,
     /// The picture is held down: the original shows.
     holding: bool,
     /// Hears the worker; dropping it lets the worker's sends fail, which ends it.
@@ -261,6 +264,10 @@ pub(crate) fn open(island: &mut Island, paths: Vec<PathBuf>, cx: &mut Context<Is
 impl Kit for State {
     fn switched_off(&mut self, cx: &mut Context<Island>) {
         self.clear(cx);
+    }
+
+    fn step(&mut self, dt: f32) -> bool {
+        (self.flip.as_mut()).is_some_and(|flip| flip.step(dt))
     }
 
     fn card(&self) -> Option<&dyn Card> {

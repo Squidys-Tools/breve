@@ -5,10 +5,9 @@
 use gpui::{Context, Div, FontWeight, MouseButton, div, prelude::*, px, rgb, rgba};
 
 use super::about::about;
-use super::controls::{
-    LINE, PAD_Y, button, dot, grid, keep_press, pressable, row, segments, switch,
-};
+use super::controls::{LINE, PAD_Y, button, dot, grid, keep_press, pressable, row, segments};
 use super::files::{FilesPage, HEIGHT as FILES_HEIGHT};
+use super::flip::{Flips, flippable};
 use super::lock::HEIGHT as LOCK_HEIGHT;
 #[cfg(target_os = "linux")]
 use super::lock::LockPage;
@@ -105,6 +104,7 @@ pub struct State {
     /// Each kit's options, in the catalog's order.
     pub(super) options: Vec<Values>,
     pub(super) store: Store,
+    pub(super) flips: Flips,
     pub(super) shortcuts: Shortcuts,
     pub(super) files: FilesPage,
     #[cfg(target_os = "linux")]
@@ -122,6 +122,7 @@ impl Default for State {
             lineup: Lineup::new([]),
             options: Vec::new(),
             store: Store::default(),
+            flips: Flips::default(),
             shortcuts: Shortcuts::default(),
             files: FilesPage::default(),
             #[cfg(target_os = "linux")]
@@ -184,7 +185,7 @@ impl State {
 
     /// Advance the page's motion; true while any of it still moves.
     pub fn step(&mut self, dt: f32) -> bool {
-        self.store.step(dt) | self.files.scroll.step(dt)
+        self.store.step(dt) | self.files.scroll.step(dt) | self.flips.step(dt)
     }
 
     fn is_on(&self, setting: Setting) -> bool {
@@ -388,9 +389,8 @@ impl State {
             let glass = segments("glass", choices, current, cx, choose);
             return row(setting.label(), setting.description(), glass);
         }
-        let toggle = pressable(div().id(("setting", setting as usize)), cx, move |state| {
-            state.toggle(setting)
-        });
+        let id = ("setting", setting as usize);
+        let toggle = flippable(id, on, cx, move |state| state.toggle(setting));
         let (description, shortcut) = match setting {
             Setting::QuickConvert => (
                 self.shortcut_line(Slot::QuickConvert, on),
@@ -400,7 +400,7 @@ impl State {
         };
         let control = (div().flex().items_center().gap(px(8.0)))
             .children(shortcut)
-            .child(switch(on));
+            .child(self.switch(id, on));
         div().child(toggle.child(row(setting.label(), description, control)))
     }
 }

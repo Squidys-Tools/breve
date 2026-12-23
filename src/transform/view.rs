@@ -10,7 +10,7 @@ use gpui::{
 use super::widgets::{ACCENT, DIM, FAINT, button, primary, tile};
 use super::{Panel, RADIUS, State, THUMB, TILE, WIDTH};
 use crate::icons::{Icon, icon};
-use crate::os;
+use crate::{os, sheen};
 use model::transform::{Action, actions, size, summary};
 
 const PAD: f32 = 14.0;
@@ -99,9 +99,9 @@ impl Panel {
                     .items_center()
                     .justify_center()
                     .rounded_full()
-                    .bg(rgba(0xffffff1c))
+                    .map(sheen::glass_face)
                     .cursor_pointer()
-                    .hover(|s| s.bg(rgba(0xffffff2e)))
+                    .hover(sheen::glass_hover)
                     .child(icon(Icon::Close, 16.0, rgb(0xffffff)))
                     .on_click(cx.listener(|panel, _: &ClickEvent, window, _| panel.close(window))),
             )
