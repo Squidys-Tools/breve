@@ -13,7 +13,7 @@ use wayland_client::globals::{BindError, GlobalList, GlobalListContents, registr
 use wayland_client::protocol::{
     wl_buffer::WlBuffer,
     wl_compositor::WlCompositor,
-    wl_keyboard::WlKeyboard,
+    wl_keyboard::{KeyState, WlKeyboard},
     wl_pointer::WlPointer,
     wl_region::WlRegion,
     wl_registry::{self, WlRegistry},
@@ -25,6 +25,7 @@ use wayland_client::protocol::{
 use wayland_client::{Connection, Dispatch, QueueHandle, WEnum, delegate_noop};
 use wayland_protocols::ext::foreign_toplevel_list::v1::client::ext_foreign_toplevel_list_v1::ExtForeignToplevelListV1;
 use wayland_protocols::wp::viewporter::client::wp_viewporter::WpViewporter;
+use wayland_protocols_plasma::fake_input::client::org_kde_kwin_fake_input::OrgKdeKwinFakeInput;
 use wayland_protocols_plasma::plasma_window_management::client::org_kde_plasma_window_management::OrgKdePlasmaWindowManagement;
 use wayland_protocols_wlr::foreign_toplevel::v1::client::{
     zwlr_foreign_toplevel_handle_v1::ZwlrForeignToplevelHandleV1,
@@ -108,6 +109,8 @@ pub(super) struct Session {
     pub shm: WlShm,
     pub layer_shell: ZwlrLayerShellV1,
     pub viewporter: Option<WpViewporter>,
+    /// Pressing keys on KDE. Only for a program whose desktop file asks for it.
+    fake_input: Option<OrgKdeKwinFakeInput>,
     seat: WlSeat,
 }
 
@@ -124,8 +127,24 @@ impl Session {
             shm: globals.bind(queue, 1..=1, ())?,
             layer_shell: globals.bind(queue, 1..=4, ())?,
             viewporter: globals.bind(queue, 1..=1, ()).ok(),
+            // Version 4 added keys.
+            fake_input: globals.bind(queue, 4..=4, ()).ok(),
             seat: globals.bind(queue, 3..=5, ())?,
         })
+    }
+
+    /// Whether [`Session::press`] can.
+    pub fn presses(&self) -> bool {
+        self.fake_input.is_some()
+    }
+
+    /// Press the key with this evdev code and let it go, as a keyboard would.
+    pub fn press(&self, code: u32) {
+        if let Some(input) = &self.fake_input {
+            for state in [KeyState::Pressed, KeyState::Released] {
+                input.keyboard_key(code, state.into());
+            }
+        }
     }
 
     pub fn flush(&self) {
@@ -136,6 +155,12 @@ impl Session {
     pub fn settle(&self) {
         self.connection.roundtrip().log_err();
     }
+}
+
+/// As [`session`], once the compositor has said what it has. Never returns where there is no layer
+/// shell: for a thread of its own.
+pub(super) fn wait_for_session() -> &'static Session {
+    SESSION.wait()
 }
 
 /// The connection, on a compositor with a layer shell.
@@ -204,6 +229,19 @@ pub(super) fn activate(id: usize) {
     });
 }
 
+/// As [`activate`], for the window KWin calls `uuid`.
+pub(super) fn activate_uuid(uuid: &str) {
+    let id = (known().iter())
+        .find(|window| match &window.handle {
+            Handle::Plasma(window) => window.uuid == uuid,
+            Handle::Wlr(_) => false,
+        })
+        .map(|window| window.id);
+    if let Some(id) = id {
+        activate(id);
+    }
+}
+
 /// Ask window `id` to close, as its close button does.
 pub fn close(id: usize) {
     ask(id, |window, _| match &window.handle {
@@ -252,6 +290,9 @@ fn run() {
     // Kept alive by the connection.
     let _names: Option<ExtForeignToplevelListV1> = globals.bind(&queue.handle(), 1..=1, ()).ok();
     if let Some(session) = Session::bind(&connection, &globals, &queue.handle()).log_err() {
+        if let Some(input) = &session.fake_input {
+            input.authenticate("Breve".into(), "arranging windows with Caps Lock".into());
+        }
         SESSION.get_or_init(|| session);
     }
     let mut state = State::default();
@@ -342,6 +383,7 @@ impl Dispatch<WlRegistry, GlobalListContents> for State {
 
 delegate_noop!(State: WlCompositor);
 delegate_noop!(State: WlRegion);
+delegate_noop!(State: OrgKdeKwinFakeInput);
 delegate_noop!(State: WlShmPool);
 delegate_noop!(State: ZwlrLayerShellV1);
 delegate_noop!(State: ignore WlShm);

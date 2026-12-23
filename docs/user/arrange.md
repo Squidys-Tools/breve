@@ -36,5 +36,8 @@ none, small or large.
 - The arrows and the other keys arrange the window on the screen it is on; the pointer, on the screen the pointer is on.
 - A window that can't be resized is centred in the place instead of stretched to it.
 - On Windows, windows of apps running as administrator can't be moved unless Breve runs as one too.
-- On Linux it needs an X11 session, such as Xfce, Cinnamon or MATE. Wayland lets no app move another's windows, so the
-  kit does nothing there.
+- On Linux it needs KDE Plasma 6, or an X11 session such as Xfce, Cinnamon or MATE. Other Wayland desktops let no app
+  move another's windows, so the kit does nothing there. Before Plasma 6.8, Breve has to be installed from a package, not
+  run as an AppImage.
+- On KDE's Wayland the key to hold is set in System Settings, under Shortcuts, as *Breve: Arrange windows*: a
+  combination with Ctrl or Alt works, held by those. The window in front looks inactive while you hold it.

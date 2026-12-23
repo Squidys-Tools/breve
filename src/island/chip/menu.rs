@@ -4,7 +4,9 @@ use std::path::PathBuf;
 
 use gpui::Context;
 
-use super::{copy_as_paths, file_job, names, on_thread, share, show_in_folder, zip};
+use super::{
+    copy_as_paths, file_job, names, on_thread, send_with_blip, share, show_in_folder, zip,
+};
 use crate::island::COLLAPSE_AFTER_LEAVE;
 use crate::kits::LedgeAction;
 use crate::log::LogErr;
@@ -28,9 +30,10 @@ pub(crate) enum Action {
     Extract,
     NewFolder,
     LocalSend,
+    Blip,
 }
 
-pub(crate) const ACTIONS: [Action; 10] = [
+pub(crate) const ACTIONS: [Action; 11] = [
     Action::ShowInFolder,
     Action::CopyPath,
     Action::Compress,
@@ -41,6 +44,7 @@ pub(crate) const ACTIONS: [Action; 10] = [
     Action::Extract,
     Action::NewFolder,
     Action::LocalSend,
+    Action::Blip,
 ];
 
 /// The menu ids of the kits' actions start here, one after another in the order offered.
@@ -66,6 +70,9 @@ fn entries(items: &[Item], kits: &[(usize, LedgeAction)]) -> Vec<MenuEntry> {
         menu.push(item(Action::Share, "&Share…"));
     }
     menu.push(item(Action::LocalSend, "Send with &LocalSend…"));
+    if os::blip::is_installed() {
+        menu.push(item(Action::Blip, "Send with &Blip…"));
+    }
     match items {
         [one] => {
             menu.push(item(Action::ShowInFolder, "Show in &folder"));
@@ -186,6 +193,7 @@ impl Island {
             }
             Action::Share => share(self.hwnd, paths, cx),
             Action::LocalSend => crate::localsend::open(cx, paths),
+            Action::Blip => send_with_blip(paths),
             Action::Remove => {
                 let mut removed = false;
                 for path in &paths {

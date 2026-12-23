@@ -24,6 +24,18 @@ const F4: u32 = 0x73;
 const F24: u32 = 0x87;
 const ESCAPE: u32 = 0x1b;
 
+const fn alt_shift(key: u8) -> Hotkey {
+    Hotkey {
+        mods: Mods {
+            ctrl: false,
+            alt: true,
+            shift: true,
+            win: false,
+        },
+        key: key as u32,
+    }
+}
+
 /// Alt+F, which the user chose knowing it is the File menu's key in many apps.
 pub const DEFAULT: Hotkey = Hotkey {
     mods: Mods {
@@ -36,37 +48,16 @@ pub const DEFAULT: Hotkey = Hotkey {
 };
 
 /// Magnify's shortcut: Alt+Shift+M, a combination no app is likely to use.
-pub const MAGNIFY_DEFAULT: Hotkey = Hotkey {
-    mods: Mods {
-        ctrl: false,
-        alt: true,
-        shift: true,
-        win: false,
-    },
-    key: b'M' as u32,
-};
+pub const MAGNIFY_DEFAULT: Hotkey = alt_shift(b'M');
 
 /// The emoji picker's shortcut: Alt+Shift+E, beside Magnify's.
-pub const EMOJI_DEFAULT: Hotkey = Hotkey {
-    mods: Mods {
-        ctrl: false,
-        alt: true,
-        shift: true,
-        win: false,
-    },
-    key: b'E' as u32,
-};
+pub const EMOJI_DEFAULT: Hotkey = alt_shift(b'E');
 
 /// Copy text's shortcut: Alt+Shift+T, beside Magnify's.
-pub const COPY_TEXT_DEFAULT: Hotkey = Hotkey {
-    mods: Mods {
-        ctrl: false,
-        alt: true,
-        shift: true,
-        win: false,
-    },
-    key: b'T' as u32,
-};
+pub const COPY_TEXT_DEFAULT: Hotkey = alt_shift(b'T');
+
+/// The sound switcher's shortcut: Alt+Shift+S, beside Magnify's.
+pub const SOUND_DEFAULT: Hotkey = alt_shift(b'S');
 
 /// The launcher's shortcut until the user changes it.
 pub const LAUNCHER_DEFAULT: Hotkey = Hotkey {

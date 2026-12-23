@@ -112,24 +112,28 @@ pub fn fullscreen_over(island: HWND) -> bool {
     }
 }
 
+/// GPUI creates popups with style 0, which Windows treats as an overlapped window, with a minimum
+/// height and a caption. A bare popup is all client area, which the pill-sized acrylic window
+/// relies on. The visible bit stays as it was: GPUI shows a window itself after its first frame,
+/// and Windows wouldn't show one that already says it is visible.
+unsafe fn make_bare_popup(hwnd: HWND) {
+    unsafe {
+        let visible = GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_VISIBLE.0 as isize;
+        SetWindowLongPtrW(hwnd, GWL_STYLE, WS_POPUP.0 as isize | visible);
+    }
+}
+
 /// Make the window an overlay: topmost, never takes focus from the app being used.
 ///
-/// GPUI ignores `WindowOptions::focus` on Windows and activates the window when it is
-/// created. A window created with `show: false` is not an option: GPUI defers its
-/// placement until `activate()` and never paints it. So the window is created visible,
-/// this applies `WS_EX_NOACTIVATE` so nothing activates it afterwards, and the caller
-/// hands foreground back to whatever had it (see [`foreground_window`]).
-///
-/// It also makes the window a bare `WS_POPUP`. GPUI creates popups with style 0, which
-/// Windows treats as an overlapped window: it enforces a minimum height and, once GPUI is
-/// told not to hide the titlebar, reserves a caption. A bare popup has no non-client area,
-/// so the client area is the whole window, which the pill-sized acrylic window relies on.
+/// `WindowOptions::focus` only keeps GPUI's own showing of the window from activating it.
+/// `WS_EX_NOACTIVATE` keeps everything after that from doing so, and the caller hands
+/// foreground back to whatever had it (see [`foreground_window`]).
 pub fn apply_overlay_styles(hwnd: HWND) {
     unsafe {
         let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
         let ex = ex | (WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0) as isize;
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex);
-        SetWindowLongPtrW(hwnd, GWL_STYLE, (WS_POPUP.0 | WS_VISIBLE.0) as isize);
+        make_bare_popup(hwnd);
         SetWindowPos(
             hwnd,
             Some(HWND_TOPMOST),
@@ -150,7 +154,7 @@ pub fn apply_overlay_styles(hwnd: HWND) {
 /// focus, since it is typed into: the clipboard palette, the tray icon's menu.
 pub fn apply_focus_styles(hwnd: HWND) {
     unsafe {
-        SetWindowLongPtrW(hwnd, GWL_STYLE, (WS_POPUP.0 | WS_VISIBLE.0) as isize);
+        make_bare_popup(hwnd);
         SetWindowPos(
             hwnd,
             Some(HWND_TOPMOST),

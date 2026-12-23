@@ -11,8 +11,8 @@ use std::thread::JoinHandle;
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    HOT_KEY_MODIFIERS, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, MOD_WIN, RegisterHotKey,
-    UnregisterHotKey,
+    GetAsyncKeyState, HOT_KEY_MODIFIERS, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, MOD_WIN,
+    RegisterHotKey, UnregisterHotKey, VIRTUAL_KEY, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, DispatchMessageW, GetMessageW, HC_ACTION, KBDLLHOOKSTRUCT, MSG,
@@ -21,7 +21,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use crate::log::LogErr;
-use model::hotkey::{Heard, Hotkey, Recorder};
+use model::hotkey::{Heard, Hotkey, Mods, Recorder};
 use model::launcher::bindings::Bound;
 
 /// A global shortcut one feature owns.
@@ -32,6 +32,7 @@ pub enum Slot {
     Emoji,
     Magnify,
     CopyText,
+    Sound,
 }
 
 impl Slot {
@@ -42,6 +43,7 @@ impl Slot {
             Slot::Magnify => 2,
             Slot::Emoji => 3,
             Slot::CopyText => 4,
+            Slot::Sound => 5,
         }
     }
 
@@ -52,6 +54,7 @@ impl Slot {
             Slot::Emoji => "emoji picker",
             Slot::Magnify => "Magnify",
             Slot::CopyText => "Copy text",
+            Slot::Sound => "sound switcher",
         }
     }
 
@@ -62,14 +65,15 @@ impl Slot {
             Slot::Emoji => "breve-emoji-hotkey",
             Slot::Magnify => "breve-magnify-hotkey",
             Slot::CopyText => "breve-copy-text-hotkey",
+            Slot::Sound => "breve-sound-hotkey",
         }
     }
 }
 
 /// Each slot's registering thread's id, while there is one.
-static ARMED: Mutex<[Option<u32>; 5]> = Mutex::new([None; 5]);
+static ARMED: Mutex<[Option<u32>; 6]> = Mutex::new([None; 6]);
 /// Each slot's last registration was refused: another app has the keys.
-static TAKEN: [AtomicBool; 5] = [const { AtomicBool::new(false) }; 5];
+static TAKEN: [AtomicBool; 6] = [const { AtomicBool::new(false) }; 6];
 /// The thread the launcher entries' shortcuts are registered on, while there are any.
 static ENTRIES: Mutex<Option<(u32, JoinHandle<()>)>> = Mutex::new(None);
 /// The recording hook's thread, its recorder, and where what it hears goes.
@@ -107,6 +111,18 @@ pub fn arm(slot: Slot, hotkey: Option<Hotkey>, pressed: fn()) {
         TAKEN[slot.at()].store(!registered, Ordering::Relaxed);
         armed[slot.at()] = registered.then_some(thread);
     }
+}
+
+/// Whether every one of `mods` is held down now.
+pub fn held(mods: Mods) -> Option<bool> {
+    // SAFETY: reads a key's state; no pointers involved.
+    let down = |key: VIRTUAL_KEY| unsafe { GetAsyncKeyState(i32::from(key.0)) } < 0;
+    Some(
+        (!mods.ctrl || down(VK_CONTROL))
+            && (!mods.alt || down(VK_MENU))
+            && (!mods.shift || down(VK_SHIFT))
+            && (!mods.win || down(VK_LWIN) || down(VK_RWIN)),
+    )
 }
 
 /// Windows gives any app shortcuts.

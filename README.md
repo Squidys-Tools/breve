@@ -28,7 +28,7 @@ this one.
 - **[Snippets.](./docs/user/snippets.md)** Text you type often, swapped in wherever you type its keyword, with dates,
   the clipboard and blanks to fill in. Takes Raycast's export.
 - **[HUDs.](./docs/user/huds.md)** Volume, brightness and battery changes drop the notch down instead of
-  Windows' flyouts.
+  Windows' flyouts. Click the volume to play from other speakers or headphones.
 - **[Glance.](./docs/user/glance.md)** A running download or Bluetooth headphones coming and
   going hold the notch down while they last.
 - **[Kits.](./docs/user/kits.md)** Small features you switch on one by one in the Kit Store: a

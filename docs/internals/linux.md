@@ -81,7 +81,8 @@ Win32, and the decisions that follow from it.
   an id, so theirs carry the keys, and changed ones are asked for anew.
 - **The HUDs follow the system, not the keys.** Wayland gives no app the keyboard outside its windows, so the
   volume HUD shows each change of the default output that `pactl subscribe` reports, whatever made it, and the
-  lock keys show nothing. Battery, power profile and Bluetooth come from UPower, power-profiles-daemon and
+  lock keys show nothing. The sound switcher lists the same server's sinks, and makes one the default with
+  `pactl set-default-sink`, which moves what is playing too. Battery, power profile and Bluetooth come from UPower, power-profiles-daemon and
   BlueZ on the system bus. Their proxies don't cache properties: zbus updates a cache from the same
   `PropertiesChanged` breve is handling, so a cached read can still return the old value.
 - **X11 where layer-shell is missing.** GNOME's Wayland has no `wlr-layer-shell`, so breve asks the compositor at
@@ -98,7 +99,8 @@ Win32, and the decisions that follow from it.
   compositors focus such a surface as it appears; Sway never does before a click, so one still without focus on its
   second frame is made exclusive (`take_keyboard`). Not from the start: a compositor may keep an exclusive surface
   focused whatever is clicked, and a palette closes by losing the focus. A menu is a grabbing popup, and wlroots
-  leaves its keys with whatever had the focus before the grab, so the island takes them for it (`vendor/README.md`).
+  leaves its keys with whatever had the focus before the grab, so the island takes them for it
+  ([breve's GPUI](gpui-fork.md)).
 - **`exe::path`, never `current_exe`.** An AppImage runs from a mount with a new name each time, and a package or
   an update replaces the file under a running breve. The start-at-login entry, the inbox's address and a restart
   all need the file the user starts, so they ask `src/exe.rs`.
@@ -111,7 +113,7 @@ Win32, and the decisions that follow from it.
   connection; Weather asks GeoClue with a ten-second deadline (`smol`'s timer, on zbus's own executor); the Audio
   kit and the volume HUD read the sound server through `pactl`.
 - **A window outlives its display.** A compositor closes every layer surface on a display that goes away. GPUI
-  would close the window with it, so breve's copy (`vendor/`) puts the same surface on another display, or waits
+  would close the window with it, so [breve's GPUI](gpui-fork.md) puts the same surface on another display, or waits
   for one. The island, its lens and the stash keep their state.
 - **Fullscreen is the focused window's.** `wlr-foreign-toplevel-management`, or KDE's own list, tells which window is focused and
   fullscreen, on a connection and thread of breve's own (`src/linux/toplevels.rs`, which also keeps the

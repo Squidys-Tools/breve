@@ -147,8 +147,8 @@ pub fn listed(
     found(true).chain(unpinned).take(max).collect()
 }
 
-/// Whether a search finds the entry: every word of `query`, ignoring case, in its text, its
-/// files' names, the app that copied it or its kind.
+/// Whether a search finds the entry: every word of `query`, ignoring case, in its text, the
+/// text read on its image, its files' names, the app that copied it or its kind.
 pub fn matches(entry: &Entry, kind: Kind, query: &str) -> bool {
     let mut hay = match &entry.content {
         Content::Text(text) => text.to_lowercase(),
@@ -158,7 +158,11 @@ pub fn matches(entry: &Entry, kind: Kind, query: &str) -> bool {
             .map(|n| n.to_string_lossy().to_lowercase())
             .collect::<Vec<_>>()
             .join(" "),
-        Content::Image { .. } => String::new(),
+        Content::Image { .. } => entry
+            .image_text
+            .as_deref()
+            .unwrap_or_default()
+            .to_lowercase(),
     };
     if let Some(app) = entry.app.as_ref().and_then(|a| a.file_stem()) {
         hay.push(' ');
@@ -193,6 +197,7 @@ mod tests {
             app: None,
             copied,
             pinned,
+            image_text: None,
         }
     }
 
@@ -303,6 +308,7 @@ mod tests {
             app: app.map(Into::into),
             copied: 0,
             pinned: false,
+            image_text: None,
         };
         let note = entry(
             Content::Text("Launch Review at 10".into()),
@@ -321,7 +327,10 @@ mod tests {
             height: 1,
             hash: 0,
         };
-        let image = entry(image, None);
+        let mut image = entry(image, None);
         assert!(matches(&image, Kind::Image, "image"));
+        assert!(!matches(&image, Kind::Image, "invoice"));
+        image.image_text = Some("INVOICE\nTotal due 42".into());
+        assert!(matches(&image, Kind::Image, "invoice total"));
     }
 }

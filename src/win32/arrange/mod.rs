@@ -9,6 +9,16 @@ pub(in crate::os) use keys::keeps;
 pub use keys::{heard, listen};
 pub use place::{Front, front, icon, place, work_area};
 
+/// Where the pointer is.
+pub fn pointer() -> Option<(i32, i32)> {
+    super::cursor_monitor().map(|(at, _, _)| at)
+}
+
+/// Whether the key to hold is breve's to choose.
+pub fn chooses_key() -> bool {
+    true
+}
+
 /// Whether a see-through window is: DWM always composes.
 pub fn sees_through() -> bool {
     true

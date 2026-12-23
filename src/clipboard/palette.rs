@@ -11,8 +11,8 @@ use std::time::Instant;
 
 use crate::os::HWND;
 use gpui::{
-    App, Context, FocusHandle, Global, KeyDownEvent, ScrollHandle, Subscription, Window,
-    WindowHandle,
+    App, Context, FocusHandle, Global, KeyDownEvent, Modifiers, ScrollHandle, Subscription, Task,
+    Window, WindowHandle,
 };
 
 use super::actions::Panel;
@@ -22,7 +22,7 @@ use super::{Command, Event, detail};
 use crate::frame::{self, Frame, Popup, Shape, open_window};
 use crate::log;
 use crate::log::LogErr;
-use crate::os::{self, clock, paste};
+use crate::os::{self, clock};
 use model::clip_kind::Kind;
 use model::clip_list::{Section, listed, section};
 use model::clipboard::Entry;
@@ -65,13 +65,19 @@ pub struct Palette {
     /// When today began, local time, for the list's sections.
     midnight: u64,
     /// The window in front when the hotkey was pressed, which a paste goes back to, and its exe.
-    previous: usize,
+    pub(super) previous: usize,
     pub(super) target: Option<PathBuf>,
     hwnd: Option<HWND>,
     scale: f32,
     pub(super) pictures: Pictures,
     /// The actions panel, over the list, while it is open.
     pub(super) panel: Option<Panel>,
+    /// The ids marked to be pasted together, in the order they were marked.
+    pub(super) marked: Vec<u64>,
+    /// Why the last paste or copy couldn't be done, said in the footer until the next key.
+    pub(super) note: Option<&'static str>,
+    /// Reading the text on images, while there are any unread.
+    pub(super) reading: Option<Task<()>>,
     _activation: Option<Subscription>,
 }
 
@@ -160,9 +166,13 @@ fn toggle(cx: &mut App, previous: usize) {
                 scale,
                 pictures: Pictures::default(),
                 panel: None,
+                marked: Vec::new(),
+                note: None,
+                reading: None,
                 _activation: Some(activation),
             };
             palette.reload(cx);
+            palette.read_images(cx);
             palette
         },
     );
@@ -184,16 +194,25 @@ impl Palette {
     fn reload(&mut self, cx: &mut Context<Self>) {
         // A copy or an expiry while open shifts the list; stay on the same entry.
         let held = self.entry(self.selected).map(|e| e.id);
+        let before = self.rows_key();
         let now = super::now();
         self.midnight = now.saturating_sub(clock::seconds_into_day());
         self.entries = super::entries();
         self.kinds = self.entries.iter().map(|e| e.content.kind()).collect();
-        self.filter(cx);
-        if let Some(at) = held.and_then(|id| self.position(id)) {
-            self.select(at, cx);
+        self.marked
+            .retain(|&id| self.entries.iter().any(|e| e.id == id));
+        self.shown = self.listed();
+        // Text read on an image mostly changes no row: the list stays where it is scrolled to.
+        if self.rows_key() == before {
+            cx.notify();
+        } else {
+            self.filter(cx);
+            if let Some(at) = held.and_then(|id| self.position(id)) {
+                self.select(at, cx);
+            }
+            // The rows moved under it: the highlight moves with them rather than chasing them.
+            self.snap_cursor();
         }
-        // The rows moved under it: the highlight moves with them rather than chasing them.
-        self.snap_cursor();
         // Its entry deleted or expired, the actions panel has nothing to act on.
         if let Some(panel) = &self.panel
             && self.position(panel.id).is_none()
@@ -202,14 +221,25 @@ impl Palette {
         }
     }
 
-    fn filter(&mut self, cx: &mut Context<Self>) {
-        self.shown = listed(
+    fn listed(&self) -> Vec<usize> {
+        listed(
             &self.entries,
             &self.kinds,
             &self.query,
             self.pinned_only,
             MAX_SHOWN,
-        );
+        )
+    }
+
+    /// What decides where the list's rows are: whose they are, and which are pinned.
+    fn rows_key(&self) -> Vec<(u64, bool)> {
+        (0..self.shown.len())
+            .filter_map(|at| self.entry(at).map(|e| (e.id, e.pinned)))
+            .collect()
+    }
+
+    fn filter(&mut self, cx: &mut Context<Self>) {
+        self.shown = self.listed();
         self.select(self.selected, cx);
         self.snap_cursor();
         self.filter
@@ -295,7 +325,7 @@ impl Palette {
 
     /// Close the palette at once, leaving the focus where it is: a paste is about to hand it
     /// back, or something else took it.
-    fn close(&mut self, window: &mut Window) {
+    pub(super) fn close(&mut self, window: &mut Window) {
         self._activation = None;
         if let Some(hwnd) = self.hwnd {
             frame::release_top(hwnd);
@@ -341,31 +371,6 @@ impl Palette {
         moving
     }
 
-    /// Put the entry back on the clipboard and, with `paste`, paste it into the app that was
-    /// in front. The palette closes first, so that app gets the focus back.
-    pub(super) fn take(&mut self, at: usize, paste: bool, window: &mut Window) {
-        let Some(entry) = self.entry(at).cloned() else {
-            return;
-        };
-        let previous = self.previous;
-        self.close(window);
-        log(&format!("clipboard take {} paste {paste}", entry.id));
-        std::thread::spawn(move || {
-            let put = super::data(&entry).is_some_and(|data| paste::put(&data));
-            let previous = HWND(previous as *mut _);
-            if put && paste {
-                if !paste::paste_into(previous) {
-                    log("clipboard paste skipped: no keys sent");
-                }
-            } else {
-                if !put {
-                    eprintln!("breve: could not put clipboard entry {} back", entry.id);
-                }
-                os::restore_foreground(previous);
-            }
-        });
-    }
-
     pub(super) fn pin(&self, at: usize) {
         if let Some(entry) = self.entry(at) {
             super::send(Command::Pin(entry.id, !entry.pinned));
@@ -378,16 +383,22 @@ impl Palette {
         }
     }
 
-    /// A row was clicked: the first click selects it, a second pastes it.
+    /// A row was clicked: the first click selects it, a second pastes it; with Ctrl or Shift
+    /// it is marked to be pasted with others.
     pub(super) fn click(
         &mut self,
         at: usize,
         clicks: usize,
+        modifiers: Modifiers,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if modifiers.control || modifiers.shift {
+            self.select(at, cx);
+            return self.toggle_mark(at, cx);
+        }
         if clicks >= 2 {
-            return self.take(at, true, window);
+            return self.take(at, true, window, cx);
         }
         self.select(at, cx);
     }
@@ -414,14 +425,27 @@ impl Palette {
         let ctrl = key.modifiers.control;
         let command = ctrl || key.modifiers.alt || key.modifiers.platform;
         let mut refilter = true;
+        if self.note.take().is_some() {
+            cx.notify();
+        }
         match key.key.as_str() {
             "escape" if !self.query.is_empty() => self.query.clear(),
+            "escape" if !self.marked.is_empty() => {
+                refilter = false;
+                self.marked.clear();
+                cx.notify();
+            }
             "escape" => {
                 self.fold(cx);
                 return;
             }
-            "enter" => return self.take(self.selected, !ctrl, window),
-            "c" if ctrl => return self.take(self.selected, false, window),
+            "enter" if key.modifiers.shift => {
+                refilter = false;
+                self.toggle_mark(self.selected, cx);
+                self.select(self.selected + 1, cx);
+            }
+            "enter" => return self.take(self.selected, !ctrl, window, cx),
+            "c" if ctrl => return self.take(self.selected, false, window, cx),
             "p" if ctrl => return self.pin(self.selected),
             "k" if ctrl => return self.open_panel(self.selected, cx),
             "delete" => return self.remove(self.selected),

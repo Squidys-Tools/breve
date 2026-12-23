@@ -5,6 +5,7 @@
 pub mod apps;
 pub mod arrange;
 pub mod battery;
+pub mod blip;
 pub mod brightness;
 pub mod camera;
 pub mod cleaner;
@@ -36,6 +37,7 @@ pub mod mixer;
 pub mod network;
 pub mod notifications;
 pub mod ocr;
+pub mod outputs;
 pub mod paste;
 pub mod pointer;
 pub mod power;

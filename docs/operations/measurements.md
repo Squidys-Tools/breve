@@ -1,8 +1,9 @@
 # Measurements
 
 An always-on app should cost close to 0% CPU at idle and render nothing when nothing changes.
-`scripts/measure-idle.ps1` measures the footprint and `scripts/count-renders.ps1` counts the island's re-renders.
-Measure a release build.
+`scripts/measure-idle.ps1` measures the footprint, `scripts/count-renders.ps1` counts the island's re-renders, and
+`scripts/measure-use.ps1` measures starting, opening the notch and the launcher, and typing, and names the threads that
+wake at idle. Measure a release build.
 
 Last measured on a release build, GNU toolchain, Windows 11, one 3440x1440 display, idle:
 
@@ -11,13 +12,29 @@ Last measured on a release build, GNU toolchain, Windows 11, one 3440x1440 displ
 | Working set | ~70 MB (private ~56 MB) |
 | Threads | 16 (15 without the mouse hook), Now Playing's and WinRT's included |
 | Binary | 37.1 MB (unstripped; the earlier MSVC build was 10.6 MB) |
-| Idle CPU | ~1–2% of one core, with or without the hook or Now Playing (a busy machine; see below) |
 | Island re-renders at idle | 0 over 10 s |
 
-Idle CPU swings with machine load: the GNU build once measured ~0.5–0.7%, an earlier MSVC build ~1.5–2%, and
-the build before Now Playing, the stash, chip actions and the settings window measured the same 0.7–2%
-as the build after, back to back on a busy machine. The cause was never found (not our render loop, not the
-hook, not the media thread). It is worth a profile.
+At idle breve wakes about twice a second and uses no CPU that Windows counts, on CI's runner: GPUI's frame thread
+checks that the graphics device is still there. It used to wake 150 to 260 times a second there and use 0.1 to 1.4% of a
+core, and 1 to 2% on a busy desktop, since GPUI 0.3.0 redrew every window at every refresh on Windows. On X11 the same
+took 2% of a core with three windows on a 60 Hz screen, and now takes 0.03%, with a patch in
+[breve's GPUI](../internals/gpui-fork.md). Wayland never did it.
+
+The windows also share their shaders. Before and after, on the same runner (medians of six runs):
+
+| | Before | After |
+|---|---|---|
+| Launcher's first frame, once it has opened before | 20 ms | 18 ms |
+| Private memory after the launcher closed four times | 55 MB | 50 MB |
+
+On Linux, where building them costs more, under headless Sway with software Vulkan:
+
+| | Before | After |
+|---|---|---|
+| Launcher's first frame | 80 to 141 ms | 25 to 34 ms |
+| CPU to start | 370 to 510 ms | 220 to 360 ms |
+| Memory (PSS) at launch | 150 MB | 130 MB |
+| Memory (PSS) with the launcher used | 203 MB | 165 MB |
 
 The open notch's lens keeps a Direct3D device from startup: about 24 MB more private memory and two more threads,
 no idle CPU (`BREVE_LENS=off` leaves them out). A snapshot (the default) costs nothing while the notch is open.
@@ -35,7 +52,7 @@ software and so counts graphics memory as private, a release build measured (med
 had opened and closed four times. With 1024-pixel atlases and a lens that kept its reading, those were 14, 32, 65
 and 50 MB.
 
-Linux has the same atlases (`vendor/gpui_renderer_wgpu`), and its lens asks wgpu for small blocks of graphics memory
+Linux has the same atlases, and its lens asks wgpu for small blocks of graphics memory
 rather than the default 128 MB ones. Under Sway with software Vulkan, a release build reserves 16 MB of graphics memory
 from launch on and 24 MB with the launcher open, against 96 and 112 MB before. It fills 12 MB of that with the
 launcher open, against 20 MB. Private memory there is mostly the software renderer's own.

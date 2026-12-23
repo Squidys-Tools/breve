@@ -7,8 +7,8 @@ use std::io;
 use std::path::PathBuf;
 
 use gpui::{
-    App, ClickEvent, ClipboardItem, Context, Div, FontWeight, MouseButton, MouseDownEvent,
-    MouseMoveEvent, ObjectFit, div, hsla, img, prelude::*, px, rgb, rgba,
+    App, ClickEvent, ClipboardItem, ClipboardKind, Context, Div, FontWeight, MouseButton,
+    MouseDownEvent, MouseMoveEvent, ObjectFit, div, hsla, img, prelude::*, px, rgb, rgba,
 };
 
 use crate::icons::{Icon, icon};
@@ -385,12 +385,25 @@ pub(crate) fn share<T: 'static>(hwnd: Option<HWND>, paths: Vec<PathBuf>, cx: &mu
     .detach();
 }
 
+/// Hand `paths` to Blip, which asks who gets them.
+pub(crate) fn send_with_blip(paths: Vec<PathBuf>) {
+    log(&format!("blip {}", paths.len()));
+    on_thread("breve-blip", move || {
+        if let Err(err) = os::blip::send(&paths) {
+            eprintln!("breve: could not send with Blip: {err}");
+        }
+    });
+}
+
 /// The paths on the clipboard, quoted, one per line, as Explorer's "Copy as path" does.
 pub(crate) fn copy_as_paths(paths: &[PathBuf], cx: &mut App) {
     let quoted: Vec<String> = (paths.iter())
         .map(|p| format!("\"{}\"", p.display()))
         .collect();
-    cx.write_to_clipboard(ClipboardItem::new_string(quoted.join("\r\n")));
+    cx.write_clipboard(
+        ClipboardKind::Standard,
+        ClipboardItem::new_string(quoted.join("\r\n")),
+    );
 }
 
 /// The chips' names, for the log.

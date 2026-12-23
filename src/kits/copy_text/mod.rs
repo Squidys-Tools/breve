@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use gpui::{ClipboardItem, Context, RenderImage, Task, WeakEntity, WindowHandle};
+use gpui::{ClipboardItem, ClipboardKind, Context, RenderImage, Task, WeakEntity, WindowHandle};
 
 use super::{Effect, Kit, LedgeAction, MenuItem};
 use crate::icons::Icon;
@@ -26,6 +26,7 @@ use model::ledge::Item;
 use model::screen_text::Area;
 use model::transform;
 use read::Found;
+pub(crate) use read::picture as text_on;
 use view::{Said, View};
 
 pub(crate) static SHORTCUT: KitShortcut = KitShortcut::new(
@@ -258,7 +259,7 @@ impl State {
                     true => text.replace('\n', "\r\n"),
                     false => text,
                 };
-                cx.write_to_clipboard(ClipboardItem::new_string(text));
+                cx.write_clipboard(ClipboardKind::Standard, ClipboardItem::new_string(text));
                 Glance::TextCopied { line }
             }
             Ok(None) => Glance::NoText {

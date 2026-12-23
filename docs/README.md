@@ -6,6 +6,7 @@
 - [The ledge](./user/ledge.md): parking files on the notch
 - [The stash](./user/stash.md): jiggle a drag for a floating file tray
 - [LocalSend](./user/localsend.md): send files to phones and other computers nearby, and receive theirs
+- [Blip](./user/blip.md): hand files to Blip, to send them to any device or person
 - [Now Playing](./user/now-playing.md)
 - [Clipboard history](./user/clipboard-history.md)
 - [HUDs](./user/huds.md): volume, brightness and battery
@@ -32,6 +33,7 @@ not explain. Most code changes need no internal doc change. Follow the
 [documentation rules](../AGENTS.md#documentation) before adding one.
 
 - [GPUI traps](./internals/gpui.md)
+- [breve's GPUI](./internals/gpui-fork.md): the fork it builds from, changing and updating it, and what the patches are for
 - [Features and the island](./internals/features.md): how a feature is wired in, and adding one
 - [Findings: focus and input](./internals/findings.md)
 - [Notch](./internals/notch.md)

@@ -55,12 +55,17 @@ Keep this honest: remove a gap you close, add one you find and leave.
   (PulseAudio's or PipeWire's) and also shows changes made by other apps; there is no lock-key
   HUD. The brightness HUD follows the kernel's backlight, so not an external monitor's, and hasn't been run on a
   machine with one. Battery, power-saver and Bluetooth glances are tested against stand-in UPower,
-  power-profiles-daemon and BlueZ services, not real hardware.
+  power-profiles-daemon and BlueZ services, not real hardware. The sound switcher was tried on PulseAudio's stand-in
+  sinks, not real devices or PipeWire, and picks after a pause, since letting go of its keys can't be seen.
 - **LocalSend.** Tried both ways on Linux against LocalSend's command-line app (1.19.2), its PIN against a stand-in
   written from the protocol; not against the app on a phone, nor from Windows. When the other side cancels, breve learns
   it only at the end of the file being sent. Devices with encryption off, on another port or outside our /24 aren't found.
   Receiving has no PIN, is IPv4 only, and a file that was coming in when breve is killed or crashes stays, cut short. Windows'
   firewall prompt is untried.
+- **Blip.** Files go in by the `--file` option of its app (1.2.9), which its `--help` lists but nothing documents, so an
+  update could drop it. Tried on Linux up to Blip's sign-in window; not signed in, from Flatpak's sandbox, nor on Windows.
+  Flathub's Blip sees only the home folder, `/media`, `/run/media` and `/mnt`, so files elsewhere can't be sent. A Blip that
+  isn't there or doesn't start is only logged.
 - **Lock screen** (Linux, `breve --lock`). Compositors with `ext-session-lock-v1` only (Sway, Hyprland, niri,
   river, labwc, COSMIC); not GNOME or KDE. Tested live on a headless Sway with one and two outputs, one of them
   scaled, and a fake MPRIS player; not on real hardware, other compositors, a laptop lid, fingerprint or other
@@ -90,8 +95,10 @@ Keep this honest: remove a gap you close, add one you find and leave.
   by choice: a jiggled text or link drag still opens the stash (the hook can't tell what is being dragged), the
   drop target refuses the payload at once, the stash closes itself, and further jiggles of that drag are ignored
   until the button is released.
-- **Arrange windows.** On Linux only on X11: Wayland lets no app move another's windows, and the ways round that
-  (a KWin script, Sway's and Hyprland's own sockets) aren't built. Under XWayland (GNOME) it reaches X11 apps only. X11
+- **Arrange windows.** On Linux only on X11 and KDE's Wayland: elsewhere Wayland lets no app move another's windows, and
+  the ways round that (Sway's and Hyprland's own sockets) aren't built. On KDE the window in front loses the focus while the
+  key is held, which closes its menus. Tested on KWin 6.6 and 6.7 without a graphics card, so not the blur behind the
+  ring, on two screens at 100% and 150%; not on Plasma 6.8, a whole Plasma desktop with panels, or a real keyboard. Under XWayland (GNOME) it reaches X11 apps only. X11
   tells one work area for all monitors, so a panel between two may be covered, and no desktop's accent colour is
   read there. A desktop with no compositor gets no ring, since the veil would be black; the keys still work. Tested on Xfwm with monitors split by
   RandR, and on a 100% Windows display; not between Windows monitors of different scales.
@@ -189,7 +196,9 @@ Keep this honest: remove a gap you close, add one you find and leave.
   and Energy Saver coming on more than a second apart show as two HUDs. A remapper whose hook runs after breve's
   and swallows Caps Lock or Num Lock still gets a lock HUD for a toggle that never happened, and with Windows set
   to turn Caps Lock off with Shift, Caps Lock pressed while on says Off and Shift turning it off shows nothing. No
-  Scroll Lock, keyboard backlight or device HUDs yet.
+  Scroll Lock, keyboard backlight or device HUDs yet. The sound switcher lists only outputs that are on, so paired
+  headphones have to be connected before they show; it doesn't switch the microphone, and an app given an output of its
+  own in Windows keeps it. Its Windows half hasn't been run on a PC with several outputs.
 - **Glance.** Only the Downloads folder is watched, so a download saved elsewhere doesn't show, and a
   file any app writes there as `.part` or `.crdownload` counts as a download. Earbuds' battery changes are
   followed with a `DeviceWatcher`, and models are recognised by product id; neither is checked with real
@@ -246,8 +255,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   packed (about a fifth smaller). A picture drawn through a shading or pattern, or from a content stream breve
   can't parse, is sized as if it filled the page, so it keeps more resolution than it needs. Only measured on
   PDFs of up to a few hundred pages; a PDF of thousands of pictures runs one ImageMagick per picture.
-- **Idle CPU** is ~1–2% of a core on a busy machine, not close to 0%, and the cause was never found; see
-  [Measurements](../operations/measurements.md).
+- **Frames on demand.** On Windows two things that wake a resting window were not tried on hardware: scrolling with a
+  precision touchpad, and a graphics device lost while nothing draws. The idle numbers are from a virtual machine.
 - **Calculator.** Raycast's weather, flight, travel-time and stock lookups need paid or keyed data services and
   aren't there; nor are airport codes (`time in JFK`) or places outside the zone database's cities and the
   calculator's own list of nicknames and countries.

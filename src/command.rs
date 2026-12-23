@@ -7,6 +7,8 @@ use std::path::PathBuf;
 
 use gpui::Context;
 
+use crate::hud::Tap;
+use crate::island::chip::send_with_blip;
 use crate::kits::{camera, copy_text, cutout, magnify, spotless};
 use crate::launcher::palette::{Turn, turn_to};
 use crate::log::LogErr;
@@ -23,6 +25,7 @@ const UNKNOWN: i32 = 2;
 
 const QUICK_CONVERT: &str = "quick-convert";
 const LOCALSEND: &str = "localsend";
+const BLIP: &str = "blip";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Command {
@@ -56,6 +59,8 @@ pub(crate) enum Command {
     Switcher { back: bool },
     /// Put Magnify's glass up, or away if it is up.
     Magnify,
+    /// Switch the sound to the output that played last, or, sent again at once, to the next.
+    Sound,
     /// Hold the screen still to copy text from it, or let it go if it is held.
     CopyText,
     /// Lock the keyboard with Spotless, for the minutes it is set to.
@@ -68,6 +73,8 @@ pub(crate) enum Command {
     QuickConvert(Vec<PathBuf>),
     /// Open the LocalSend panel to send these files.
     LocalSend(Vec<PathBuf>),
+    /// Hand these files to Blip.
+    Blip(Vec<PathBuf>),
 }
 
 impl Command {
@@ -83,7 +90,8 @@ impl Command {
             | Command::Clipboard
             | Command::Magnify
             | Command::QuickConvert(_)
-            | Command::LocalSend(_) => true,
+            | Command::LocalSend(_)
+            | Command::Blip(_) => true,
             Command::Open(_)
             | Command::Fold
             | Command::Set(_, _)
@@ -91,6 +99,7 @@ impl Command {
             | Command::ImportSnippets
             | Command::ExportSnippets
             | Command::Switcher { .. }
+            | Command::Sound
             // It gives the keyboard back itself, to the window in front as it starts.
             | Command::CopyText
             | Command::Spotless
@@ -127,6 +136,7 @@ impl Command {
             ["clipboard"] => Command::Clipboard,
             ["switcher"] => Command::Switcher { back: false },
             ["switcher", "back"] => Command::Switcher { back: true },
+            ["sound"] => Command::Sound,
             ["magnify"] => Command::Magnify,
             ["copy-text"] => Command::CopyText,
             ["spotless"] => Command::Spotless,
@@ -137,6 +147,9 @@ impl Command {
             }
             [LOCALSEND, files @ ..] if !files.is_empty() => {
                 Command::LocalSend(files.iter().map(PathBuf::from).collect())
+            }
+            [BLIP, files @ ..] if !files.is_empty() => {
+                Command::Blip(files.iter().map(PathBuf::from).collect())
             }
             ["set", setting, value] => {
                 let setting = Setting::ALL.into_iter().find(|s| s.id() == *setting)?;
@@ -212,6 +225,9 @@ impl Command {
                 os::switcher::asked(back);
             }
             Command::Switcher { .. } => log("switcher command ignored: its kit is off"),
+            Command::Sound => {
+                island.update_hud(cx, |hud, mode, cx| hud.tap(Tap::Paused, mode, cx));
+            }
             Command::Magnify if island.kits.is_on("magnify") => {
                 island.update_kit(cx, |magnify: &mut magnify::State, _, cx| {
                     magnify.toggle(cx);
@@ -244,6 +260,7 @@ impl Command {
             }
             Command::QuickConvert(_) => log("quick-convert command ignored: it is off"),
             Command::LocalSend(files) => cx.defer(move |cx| localsend::open(cx, files)),
+            Command::Blip(files) => send_with_blip(files),
         }
     }
 }
@@ -266,7 +283,7 @@ fn page_name(page: Page) -> &'static str {
 pub(crate) fn run(args: impl Iterator<Item = OsString>) -> i32 {
     let mut words: Vec<String> = args.map(|arg| arg.to_string_lossy().into_owned()).collect();
     if let [name, files @ ..] = words.as_mut_slice()
-        && [QUICK_CONVERT, LOCALSEND].contains(&name.as_str())
+        && [QUICK_CONVERT, LOCALSEND, BLIP].contains(&name.as_str())
     {
         // The running breve is in another folder.
         for file in files {
@@ -337,6 +354,10 @@ mod tests {
             Some(Command::LocalSend(vec!["/a.png".into()]))
         );
         assert_eq!(
+            parse("blip /a.png"),
+            Some(Command::Blip(vec!["/a.png".into()]))
+        );
+        assert_eq!(
             parse("clear-ledge"),
             Some(Command::Tray(TrayEvent::ClearLedge))
         );
@@ -360,6 +381,7 @@ mod tests {
             "set black maybe",
             "fold now",
             "localsend",
+            "blip",
         ] {
             assert_eq!(parse(bad), None, "{bad:?}");
         }

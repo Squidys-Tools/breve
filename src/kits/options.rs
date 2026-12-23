@@ -16,6 +16,11 @@ pub(crate) fn saved(entry: &Entry) -> Values {
     }
 }
 
+/// Whether kit `entry`'s option `key` does anything on this desktop.
+pub(crate) fn is_offered(entry: &Entry, key: &str) -> bool {
+    (entry.id, key) != ("arrange", "hold") || crate::os::arrange::chooses_key()
+}
+
 pub(crate) fn save(entry: &Entry, values: &Values) -> crate::os::Result<()> {
     let setting = RegString::new(KEY, entry.id);
     match values.serialize() {

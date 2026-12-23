@@ -59,10 +59,12 @@ impl State {
 
     /// Kit `at`'s options, a row each.
     pub(super) fn pane(&self, at: usize, cx: &mut Context<Island>) -> Div {
-        let Some(values) = self.options.get(at) else {
+        let (Some(entry), Some(values)) = (CATALOG.get(at), self.options.get(at)) else {
             return div();
         };
-        let rows = (values.options().iter().enumerate()).map(|(option, opt)| {
+        let offered = (values.options().iter().enumerate())
+            .filter(|(_, opt)| options::is_offered(entry, opt.key));
+        let rows = offered.map(|(option, opt)| {
             let value = values.at(option);
             match opt.kind {
                 Kind::Switch { .. } => {

@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use gpui::{Context, Div, PathPromptOptions, ScrollEvent, div, prelude::*, px};
+use gpui::{Context, Div, PathPromptOptions, ScrollEvent, div, prelude::*, px, size};
 
 use super::controls::{LINE, PAD_Y, button, grid, pressable, row, switch};
 use super::page::{Effect, State};
@@ -90,7 +90,10 @@ impl State {
             .min_h_0()
             .overflow_hidden()
             .on_scroll(cx.listener(move |island, event: &ScrollEvent, window, cx| {
-                let delta = event.delta.pixel_delta(window.line_height());
+                let delta = event.delta.pixel_delta(
+                    window.line_height(),
+                    size(window.viewport_size().width, px(VIEWPORT)),
+                );
                 let (dx, dy) = (f32::from(delta.x), f32::from(delta.y));
                 // Up and down is the list's; sideways still turns the open notch's page.
                 if dy.abs() > dx.abs() {

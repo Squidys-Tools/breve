@@ -6,9 +6,10 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use gpui::{
-    Bounds, ClipboardItem, Context, Div, ElementId, HighlightStyle, Keystroke, MouseButton,
-    MouseDownEvent, MouseMoveEvent, Pixels, Point, ScrollHandle, SharedString, StyledText,
-    TextLayout, canvas, combine_highlights, div, fill, point, prelude::*, px, rgba, size,
+    Bounds, ClipboardItem, ClipboardKind, Context, Div, ElementId, HighlightStyle, Keystroke,
+    MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, ScrollHandle, SharedString,
+    StyledText, TextLayout, canvas, combine_highlights, div, fill, point, prelude::*, px, rgba,
+    size,
 };
 
 use super::super::palette::Palette;
@@ -101,14 +102,20 @@ impl Field {
             "y" if ctrl && !altgr => field.redo(),
             "c" | "x" if ctrl && !altgr => {
                 if !field.selected().is_empty() {
-                    cx.write_to_clipboard(ClipboardItem::new_string(field.selected().to_owned()));
+                    cx.write_clipboard(
+                        ClipboardKind::Standard,
+                        ClipboardItem::new_string(field.selected().to_owned()),
+                    );
                     if key.key == "x" {
                         field.delete();
                     }
                 }
             }
             "v" if ctrl && !altgr => {
-                if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+                if let Some(text) = cx
+                    .read_clipboard(ClipboardKind::Standard)
+                    .and_then(|item| item.text())
+                {
                     field.insert(&text);
                 }
             }

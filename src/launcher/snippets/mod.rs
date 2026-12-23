@@ -8,7 +8,7 @@ mod edit;
 mod field;
 pub(super) mod view;
 
-use gpui::{ClipboardItem, Context, KeyDownEvent, ScrollHandle, Window};
+use gpui::{ClipboardItem, ClipboardKind, Context, KeyDownEvent, ScrollHandle, Window};
 
 use super::palette::{Page, Palette};
 use crate::log::LogErr;
@@ -198,7 +198,7 @@ impl Palette {
         cx.spawn(async move |this, cx| {
             let text = filled.await;
             this.update(cx, |this, cx| {
-                cx.write_to_clipboard(ClipboardItem::new_string(text));
+                cx.write_clipboard(ClipboardKind::Standard, ClipboardItem::new_string(text));
                 this.fold(cx, true);
             })
             .log_err();
