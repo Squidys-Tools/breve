@@ -195,6 +195,17 @@ impl Island {
                 self.schedule_collapse(PEEK_LINGER, cx);
             }
             Some(hud::Effect::Done) => self.set_mode(self.resting(), cx),
+            Some(hud::Effect::Refit) if self.mode == Mode::Hidden => {}
+            Some(hud::Effect::Refit) => {
+                self.retarget();
+                cx.notify();
+            }
+            Some(hud::Effect::ShowHome) => {
+                self.turn_to(Page::Home, cx);
+                self.retarget();
+                self.schedule_collapse(COLLAPSE_AFTER_LEAVE, cx);
+                cx.notify();
+            }
             None => {}
         }
         self.let_go_unless_leaving(cx);
@@ -317,7 +328,7 @@ impl Island {
     pub(crate) fn size_for(&self, mode: Mode) -> (f32, f32) {
         let (w, h) = mode.size();
         if mode == Mode::Peek && self.hud.is_shown() {
-            return crate::hud::SIZE;
+            return self.hud.size();
         }
         if mode == Mode::Peek
             && let Some(size) = self.glance.size()
@@ -330,7 +341,7 @@ impl Island {
         let (page_w, page_h) = match self.pager.page() {
             Page::Home => {
                 let pane = self.kits.pane().map_or(0.0, |pane| pane.width());
-                (w + pane, now_playing::HEIGHT)
+                (w + pane, now_playing::HEIGHT + self.hud.home_height())
             }
             Page::Ledge => (frame::LEDGE_WIDTH, h),
             Page::Kits => match self.kits.stage() {
@@ -345,6 +356,7 @@ impl Island {
     /// Advance every spring of the island's; true while any still moves.
     pub(crate) fn step_springs(&mut self, dt: f32) -> bool {
         let size = self.width.step(dt) | self.height.step(dt);
+        let size = size | self.hud.step(dt);
         size | self.pager.step(dt) | self.kits.step(dt) | self.settings.step(dt)
     }
 
@@ -368,6 +380,7 @@ impl Island {
         let motion = match (self.mode, self.pager.shown) {
             (Mode::Open, _) => SpringConfig::OPEN,
             (Mode::Hidden | Mode::Peek, true) => SpringConfig::FOLD,
+            (Mode::Peek, false) if self.hud.is_shown() => self.hud.motion(),
             (Mode::Hidden | Mode::Peek, false) => SpringConfig::ISLAND,
         };
         for (spring, target) in [(&mut self.width, w), (&mut self.height, h)] {
@@ -382,6 +395,7 @@ impl Island {
         self.ledge.deselect();
         let page = self.open_cause.page();
         self.pager.opened(page);
+        self.hud.home_opened();
         self.page_shown(page, cx);
     }
 

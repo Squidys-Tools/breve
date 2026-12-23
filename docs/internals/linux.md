@@ -81,7 +81,8 @@ Win32, and the decisions that follow from it.
   an id, so theirs carry the keys, and changed ones are asked for anew.
 - **The HUDs follow the system, not the keys.** Wayland gives no app the keyboard outside its windows, so the
   volume HUD shows each change of the default output that `pactl subscribe` reports, whatever made it, and the
-  lock keys show nothing. Battery, power profile and Bluetooth come from UPower, power-profiles-daemon and
+  lock keys show nothing. The sound switcher lists the same server's sinks, and makes one the default with
+  `pactl set-default-sink`, which moves what is playing too. Battery, power profile and Bluetooth come from UPower, power-profiles-daemon and
   BlueZ on the system bus. Their proxies don't cache properties: zbus updates a cache from the same
   `PropertiesChanged` breve is handling, so a cached read can still return the old value.
 - **X11 where layer-shell is missing.** GNOME's Wayland has no `wlr-layer-shell`, so breve asks the compositor at

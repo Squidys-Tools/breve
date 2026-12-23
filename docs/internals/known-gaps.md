@@ -55,7 +55,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   (PulseAudio's or PipeWire's) and also shows changes made by other apps; there is no lock-key
   HUD. The brightness HUD follows the kernel's backlight, so not an external monitor's, and hasn't been run on a
   machine with one. Battery, power-saver and Bluetooth glances are tested against stand-in UPower,
-  power-profiles-daemon and BlueZ services, not real hardware.
+  power-profiles-daemon and BlueZ services, not real hardware. The sound switcher was tried on PulseAudio's stand-in
+  sinks, not real devices or PipeWire, and picks after a pause, since letting go of its keys can't be seen.
 - **LocalSend.** Tried both ways on Linux against LocalSend's command-line app (1.19.2), its PIN against a stand-in
   written from the protocol; not against the app on a phone, nor from Windows. When the other side cancels, breve learns
   it only at the end of the file being sent. Devices with encryption off, on another port or outside our /24 aren't found.
@@ -188,7 +189,9 @@ Keep this honest: remove a gap you close, add one you find and leave.
   and Energy Saver coming on more than a second apart show as two HUDs. A remapper whose hook runs after breve's
   and swallows Caps Lock or Num Lock still gets a lock HUD for a toggle that never happened, and with Windows set
   to turn Caps Lock off with Shift, Caps Lock pressed while on says Off and Shift turning it off shows nothing. No
-  Scroll Lock, keyboard backlight or device HUDs yet.
+  Scroll Lock, keyboard backlight or device HUDs yet. The sound switcher lists only outputs that are on, so paired
+  headphones have to be connected before they show; it doesn't switch the microphone, and an app given an output of its
+  own in Windows keeps it. Its Windows half hasn't been run on a PC with several outputs.
 - **Glance.** Only the Downloads folder is watched, so a download saved elsewhere doesn't show, and a
   file any app writes there as `.part` or `.crdownload` counts as a download. Earbuds' battery changes are
   followed with a `DeviceWatcher`, and models are recognised by product id; neither is checked with real

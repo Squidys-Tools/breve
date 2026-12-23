@@ -8,6 +8,16 @@ Decisions behind [the HUDs](../user/huds.md). None of them polls.
   unmute. Every other key passes straight through. Switched off, the keys are Windows' again, and the hook is
   removed unless the lock HUD still wants it. Windows' flyout can't be hidden any other way: it is the shell's,
   not an app's.
+- **The sound switcher asks an undocumented object.** Windows documents how to list the outputs and hear them change
+  (`IMMDeviceEnumerator`, `IMMNotificationClient`), not how to make another the default. `win32/outputs.rs` calls
+  `IPolicyConfig::SetDefaultEndpoint`, as every switcher does and Windows' own sound settings do; it has not changed
+  since Windows 7. If it is ever refused, *Sound* in Windows' settings opens instead. All three roles move together,
+  calls included: the list has one tick, and a call left behind on the speakers would be a surprise.
+- **Letting go of the keys picks.** A hotkey says only when it was pressed, so while its list is open breve looks every
+  30 ms whether its modifiers are still down, and stops with it. Nothing on Wayland can say, so there a pause of
+  750 ms picks; so does the command, which no key is held for.
+- **The volume's drop stays while the cursor is on it**, unlike other HUDs, since it can be clicked. With a single
+  output it can't, and goes on time.
 - **Caps Lock and Num Lock** go through the same hook (`win32/keys.rs`), which is in while the *Volume HUD* or the
   *Caps Lock HUD* setting wants it; only the volume keys are ever swallowed. The hook runs before Windows applies
   the key, so the HUD shows the lock's state read there, inverted, on the first key-down; reading it on the UI

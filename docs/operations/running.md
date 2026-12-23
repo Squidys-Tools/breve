@@ -14,7 +14,7 @@ row here.
 | `BREVE_NO_MEDIA=1` | Don't watch the system's media session: no Now Playing and no floating player. |
 | `BREVE_PLAYER=mini\|player\|expanded` | Open the floating player at launch at this size, in the middle of the screen. Its saved place is neither read nor written. |
 | `BREVE_NO_KITS=1` | An empty Kits page that can't be edited, whatever the settings say. |
-| `BREVE_NO_KEYS=1` | Leave the volume keys to Windows, whatever the *Volume HUD* setting says. |
+| `BREVE_NO_KEYS=1` | Leave the volume keys to Windows, whatever the *Volume HUD* setting says, and don't register the sound switcher's shortcut. |
 | `BREVE_NO_QUICK_CONVERT=1` | Never register Quick convert's shortcut, whatever the setting says. |
 | `BREVE_X11=1` | Linux: run on X11 through XWayland even where Wayland has `wlr-layer-shell`. |
 | `BREVE_NO_LOCK_HUD=1` | No Caps Lock or Num Lock HUD, whatever the *Caps Lock HUD* setting says. With `BREVE_NO_KEYS` too, the HUDs install no keyboard hook. |
@@ -60,6 +60,7 @@ that exe, 2 no such command. A script or an agent drives the island with it, and
 | `switcher [back]` | Alt+Tab, or Alt+Shift+Tab with `back`: opens the window switcher, or steps it if it is open, when its kit is on. On Linux the keys held as it opens choose on release; on Windows it then waits for Enter, Escape or a click. |
 | `magnify`, `spotless`, `camera`, `cutout` | *Magnify the screen*, *Wipe the keyboard*, *Camera* and *Remove background…* in the tray icon's menu, when their kits are on (otherwise logged and ignored). Magnify and Camera toggle; Spotless starts a lock for the chosen minutes; Remove background asks for pictures. |
 | `copy-text` | Alt+Shift+T: holds the displays still to drag over text on them, or lets them go if they are held, when the Copy text kit is on (otherwise logged and ignored). |
+| `sound` | Alt+Shift+S, tapped once: opens the sound outputs on the one that played last, or steps on if they are open, and picks after a pause. |
 | `quick-convert [file...]` | Quick convert's shortcut, or its ring for these files, when it is on (otherwise logged and ignored). On Linux the file managers' menu entries run it. |
 | `localsend <file...>` | *Send with LocalSend…* for these files. |
 | `set <setting> on\|off` | The switch on the settings page. Settings: `black`, `frosted`, `live-glass`, `open-on-hover`, `autostart`, `send-to`, `receive`, `clipboard`, `quick-convert`, `snippets`, `volume-hud`, `lock-hud`, `glance`, `updates`, `lock-screen` (Linux). |

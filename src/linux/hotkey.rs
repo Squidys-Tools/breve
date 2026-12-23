@@ -7,7 +7,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::shortcuts::{self, Binding, Shortcut};
-use model::hotkey::{Heard, Hotkey};
+use model::hotkey::{Heard, Hotkey, Mods};
 use model::launcher::bindings::Bound as Entry;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -17,6 +17,7 @@ pub enum Slot {
     Emoji,
     Magnify,
     CopyText,
+    Sound,
 }
 
 /// A slot's state: whether it was offered to the portal, and what its press runs while on.
@@ -30,6 +31,7 @@ static LAUNCHER: Bound = Bound::new();
 static EMOJI: Bound = Bound::new();
 static MAGNIFY: Bound = Bound::new();
 static COPY_TEXT: Bound = Bound::new();
+static SOUND: Bound = Bound::new();
 
 impl Bound {
     const fn new() -> Bound {
@@ -48,6 +50,7 @@ impl Slot {
             Slot::Emoji => &EMOJI,
             Slot::Magnify => &MAGNIFY,
             Slot::CopyText => &COPY_TEXT,
+            Slot::Sound => &SOUND,
         }
     }
 
@@ -58,6 +61,7 @@ impl Slot {
             Slot::Emoji => "emoji",
             Slot::Magnify => "magnify",
             Slot::CopyText => "copy_text",
+            Slot::Sound => "sound",
         }
     }
 
@@ -68,6 +72,7 @@ impl Slot {
             Slot::Emoji => "Emoji picker",
             Slot::Magnify => "Magnify",
             Slot::CopyText => "Copy text",
+            Slot::Sound => "Sound switcher",
         }
     }
 }
@@ -75,6 +80,11 @@ impl Slot {
 /// The portal refuses nothing breve can see: the desktop settles a clash with the user.
 pub fn taken(_slot: Slot) -> bool {
     false
+}
+
+/// Wayland tells no app which keys are down.
+pub fn held(_mods: Mods) -> Option<bool> {
+    None
 }
 
 pub fn arm(slot: Slot, hotkey: Option<Hotkey>, pressed: fn()) {

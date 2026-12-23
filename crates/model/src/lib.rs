@@ -66,6 +66,7 @@ pub mod notch;
 pub mod notifications;
 pub mod open_cause;
 pub mod orientation;
+pub mod outputs;
 pub mod pager;
 pub mod paste_keys;
 pub mod pdf;

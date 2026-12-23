@@ -122,10 +122,10 @@ impl Island {
                 })
             }
             Setting::Clipboard => cx.defer(|cx| crate::launcher::shortcuts::arm(cx)),
+            Setting::VolumeHud => self.update_hud(cx, |hud, _, cx| hud.listen(on, cx)),
             Setting::OpenOnHover
             | Setting::Autostart
             | Setting::SendTo
-            | Setting::VolumeHud
             | Setting::LockHud
             | Setting::Updates
             | Setting::QuickConvert

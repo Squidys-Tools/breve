@@ -11,6 +11,9 @@ controls greyed, until something starts. The [ledge](ledge.md) is the next page 
 While something is playing (not paused), the peek shows its art, title and level bars, with the ledge
 count beside it. Stopped, or no session, shows nothing. A notch opened by dragging up to the edge or by a drop opens on the ledge.
 
+The icon beside the button that floats the player is what plays the sound. Click it to pick another output; see
+[Switching the sound output](huds.md#switching-the-sound-output). It shows when there is more than one.
+
 ## Floating player
 
 Drag the player out of the open notch and it floats wherever you let go, a small glass window of its own that
