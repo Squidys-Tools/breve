@@ -61,6 +61,10 @@ Keep this honest: remove a gap you close, add one you find and leave.
   it only at the end of the file being sent. Devices with encryption off, on another port or outside our /24 aren't found.
   Receiving has no PIN, is IPv4 only, and a file that was coming in when breve is killed or crashes stays, cut short. Windows'
   firewall prompt is untried.
+- **Blip.** Files go in by the `--file` option of its app (1.2.9), which its `--help` lists but nothing documents, so an
+  update could drop it. Tried on Linux up to Blip's sign-in window; not signed in, from Flatpak's sandbox, nor on Windows.
+  Flathub's Blip sees only the home folder, `/media`, `/run/media` and `/mnt`, so files elsewhere can't be sent. A Blip that
+  isn't there or doesn't start is only logged.
 - **Lock screen** (Linux, `breve --lock`). Compositors with `ext-session-lock-v1` only (Sway, Hyprland, niri,
   river, labwc, COSMIC); not GNOME or KDE. Tested live on a headless Sway with one and two outputs, one of them
   scaled, and a fake MPRIS player; not on real hardware, other compositors, a laptop lid, fingerprint or other

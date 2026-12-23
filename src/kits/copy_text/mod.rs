@@ -26,6 +26,7 @@ use model::ledge::Item;
 use model::screen_text::Area;
 use model::transform;
 use read::Found;
+pub(crate) use read::picture as text_on;
 use view::{Said, View};
 
 pub(crate) static SHORTCUT: KitShortcut = KitShortcut::new(

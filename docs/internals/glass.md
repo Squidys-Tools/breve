@@ -3,7 +3,7 @@
 The notch is a real blur of whatever is behind it, in its own shape. The shape follows the spring.
 
 GPUI presents through DirectComposition as the window's *topmost* visual tree (GPUI 0.3 made it non-topmost, so
-breve patches its renderer back, see [vendor/README.md](../../vendor/README.md)). A window can carry one more,
+[breve's GPUI](gpui-fork.md) makes it topmost again). A window can carry one more,
 non-topmost tree, which DWM composes underneath GPUI's; `src/backdrop/` puts the glass there, clipped to a rounded
 rectangle whose top corners sit above the window and are cut off with it, which gives the notch its square top. GPUI
 draws the tint and rim on top. A second such pane is the page capsule under the open notch (see

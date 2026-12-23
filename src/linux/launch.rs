@@ -2,6 +2,7 @@
 //! action's), detached from breve and in a terminal when it asks for one, and its location opens
 //! in the file manager.
 
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -17,7 +18,7 @@ pub const CAN_ELEVATE: bool = false;
 /// never asked for here, since [`CAN_ELEVATE`] is false, and runs it as the user.
 pub(crate) fn open(entry: &Entry, how: Launch) {
     match entry.kind {
-        Kind::App => in_background(entry, move |file| run_app(file, how)),
+        Kind::App => in_background(entry, move |file| run_app(file, how, &[])),
         Kind::Command | Kind::Page | Kind::File => {
             eprintln!("breve: not an app: {}", entry.id);
         }
@@ -52,8 +53,8 @@ fn spawn(path: PathBuf, opener: impl FnOnce(&Path) -> bool + Send + 'static) {
     }
 }
 
-/// Run the app `file` describes, and wait for it on this thread so it leaves no zombie.
-fn run_app(file: &Path, how: Launch) -> bool {
+/// Run the app `file` describes, with `extra` arguments after its own, and wait for it on this thread so it leaves no zombie.
+pub(super) fn run_app(file: &Path, how: Launch, extra: &[OsString]) -> bool {
     let Some(app) = super::apps::read(file) else {
         return false;
     };
@@ -79,6 +80,7 @@ fn run_app(file: &Path, how: Launch) -> bool {
     let mut command = Command::new(program);
     command
         .args(args)
+        .args(extra)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());

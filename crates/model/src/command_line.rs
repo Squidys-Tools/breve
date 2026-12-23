@@ -1,4 +1,5 @@
-//! The command line breve stores to start itself: the Run key's value, a desktop entry's `Exec`.
+//! The command line breve stores to start itself (the Run key's value, a desktop
+//! entry's `Exec`), and an argument of one it hands to another app on Windows.
 
 use std::path::{Path, PathBuf};
 
@@ -16,9 +17,26 @@ pub fn exe_in(command: &str) -> PathBuf {
     }
 }
 
+/// `word`, which has no quotes in it, as one argument of a Windows command line. A backslash
+/// before the closing quote would escape it, so those at the end are doubled.
+pub fn argument(word: &str) -> String {
+    let bare = word.trim_end_matches('\\');
+    let trailing = &word[bare.len()..];
+    format!("\"{word}{trailing}\"")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_argument_keeps_its_spaces_and_last_backslash() {
+        assert_eq!(
+            argument(r"--file=C:\My Files\a.txt"),
+            r#""--file=C:\My Files\a.txt""#
+        );
+        assert_eq!(argument(r"--file=D:\"), r#""--file=D:\\""#);
+    }
 
     #[test]
     fn command_is_quoted_and_parses_back() {

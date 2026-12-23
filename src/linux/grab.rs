@@ -1,4 +1,4 @@
-//! Moving a window with the pointer: GPUI's own window move, which `vendor/gpui_platform_linux`
+//! Moving a window with the pointer: GPUI's own window move, which breve's GPUI
 //! makes work for layer surfaces and override-redirect windows.
 
 use gpui::{InteractiveElement, MouseButton};

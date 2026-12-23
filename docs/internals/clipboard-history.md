@@ -7,6 +7,12 @@ Decisions behind [clipboard history](../user/clipboard-history.md).
   waits up to 500 ms for that window to be in front again, and only then sends the keys that paste there
   (`model::paste_keys`, by window class): keys sent sooner land wherever the focus is. Being a copy, a paste
   moves the entry to the front.
+- **Several marked copies are as few pastes as can be** (`model::clip_batch`): texts join and files merge, so
+  one paste usually does it. Where it takes more, the next copy waits a moment after the keys, since nothing
+  says when an app has read the clipboard, and stops if another window comes to the front. None of them is
+  recorded: the joined text would be a new entry nobody copied.
+- **Text on images is read only while the palette is open** (`clipboard::reading`), once per image, so
+  screenshots nobody searches for cost nothing. It is the reader [Copy text](../user/kits.md) uses.
 - **Its actions are a panel drawn in the palette, not a Win32 menu.** A popup menu takes the foreground, which
   closes a palette that closes on losing it, and is drawn light on the dark glass.
 - **It is a notch of its own, not the island** (`frame::open_window` with `Shape::Hanging`): the same frame,

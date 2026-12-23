@@ -385,6 +385,16 @@ pub(crate) fn share<T: 'static>(hwnd: Option<HWND>, paths: Vec<PathBuf>, cx: &mu
     .detach();
 }
 
+/// Hand `paths` to Blip, which asks who gets them.
+pub(crate) fn send_with_blip(paths: Vec<PathBuf>) {
+    log(&format!("blip {}", paths.len()));
+    on_thread("breve-blip", move || {
+        if let Err(err) = os::blip::send(&paths) {
+            eprintln!("breve: could not send with Blip: {err}");
+        }
+    });
+}
+
 /// The paths on the clipboard, quoted, one per line, as Explorer's "Copy as path" does.
 pub(crate) fn copy_as_paths(paths: &[PathBuf], cx: &mut App) {
     let quoted: Vec<String> = (paths.iter())

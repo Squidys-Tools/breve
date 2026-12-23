@@ -16,7 +16,7 @@ Last measured on a release build, GNU toolchain, Windows 11, one 3440x1440 displ
 
 At idle breve wakes about once in ten seconds and uses no CPU that Windows counts, on CI's runner. It used to wake 150
 to 260 times a second there and use 0.1 to 1.4% of a core, and 1 to 2% on a busy desktop: GPUI redraws every window at
-every refresh on Windows, and breve's copy only when one asks ([vendored crates](../../vendor/README.md)). On X11 the
+every refresh on Windows, and [breve's](../internals/gpui-fork.md) only when one asks. On X11 the
 same took 2% of a core with three windows on a 60 Hz screen, and now takes 0.03%. Wayland never did it.
 
 The windows also share their shaders. Before and after, on the same runner (medians of six runs):
@@ -51,7 +51,7 @@ software and so counts graphics memory as private, a release build measured (med
 had opened and closed four times. With 1024-pixel atlases and a lens that kept its reading, those were 14, 32, 65
 and 50 MB.
 
-Linux has the same atlases (`vendor/gpui_renderer_wgpu`), and its lens asks wgpu for small blocks of graphics memory
+Linux has the same atlases, and its lens asks wgpu for small blocks of graphics memory
 rather than the default 128 MB ones. Under Sway with software Vulkan, a release build reserves 16 MB of graphics memory
 from launch on and 24 MB with the launcher open, against 96 and 112 MB before. It fills 12 MB of that with the
 launcher open, against 20 MB. Private memory there is mostly the software renderer's own.
