@@ -8,7 +8,7 @@ mod view;
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use gpui::{ClipboardItem, Context, KeyDownEvent, ScrollHandle, Window, point, px};
+use gpui::{ClipboardItem, ClipboardKind, Context, KeyDownEvent, ScrollHandle, Window, point, px};
 
 use super::palette::{Page, Palette, now};
 use super::store;
@@ -192,7 +192,7 @@ impl Palette {
         store::record_emoji(emoji.id, now());
         let glyph = emoji.glyph.to_owned();
         if copy || !paste::TYPES {
-            cx.write_to_clipboard(ClipboardItem::new_string(glyph));
+            cx.write_clipboard(ClipboardKind::Standard, ClipboardItem::new_string(glyph));
             self.fold(cx, true);
             return;
         }

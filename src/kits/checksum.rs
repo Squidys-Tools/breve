@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
-use gpui::{App, ClipboardItem, Context};
+use gpui::{App, ClipboardItem, ClipboardKind, Context};
 
 use super::{Effect, Kit, LedgeAction};
 use crate::log::LogErr;
@@ -48,7 +48,9 @@ impl Kit for State {
         cx.spawn(async move |_, cx| match receiver.recv().await {
             Ok(Ok(sums)) => {
                 log("checksum copied");
-                let copy = |cx: &mut App| cx.write_to_clipboard(ClipboardItem::new_string(sums));
+                let copy = |cx: &mut App| {
+                    cx.write_clipboard(ClipboardKind::Standard, ClipboardItem::new_string(sums))
+                };
                 cx.update(copy);
             }
             Ok(Err(err)) => log(&format!("checksum failed: {err}")),

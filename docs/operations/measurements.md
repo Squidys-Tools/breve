@@ -15,9 +15,9 @@ Last measured on a release build, GNU toolchain, Windows 11, one 3440x1440 displ
 | Island re-renders at idle | 0 over 10 s |
 
 At idle breve wakes about once in ten seconds and uses no CPU that Windows counts, on CI's runner. It used to wake 150
-to 260 times a second there and use 0.1 to 1.4% of a core, and 1 to 2% on a busy desktop: GPUI redraws every window at
-every refresh on Windows, and [breve's](../internals/gpui-fork.md) only when one asks. On X11 the
-same took 2% of a core with three windows on a 60 Hz screen, and now takes 0.03%. Wayland never did it.
+to 260 times a second there and use 0.1 to 1.4% of a core, and 1 to 2% on a busy desktop: GPUI 0.3.0
+redrew every window at every refresh on Windows, and [breve's](../internals/gpui-fork.md) draws one only when it asks.
+On X11 the same took 2% of a core with three windows on a 60 Hz screen, and now takes 0.03%. Wayland never did it.
 
 The windows also share their shaders. Before and after, on the same runner (medians of six runs):
 

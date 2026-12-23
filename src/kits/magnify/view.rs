@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use gpui::{
     Context, FocusHandle, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, ObjectFit,
-    Pixels, Point, Render, RenderImage, ScrollEvent, Window, div, img, prelude::*, px,
+    Pixels, Point, Render, RenderImage, ScrollEvent, Window, div, img, prelude::*, px, size,
 };
 use image::{Frame, RgbaImage};
 
@@ -117,7 +117,11 @@ impl View {
     }
 
     fn scrolled(&mut self, event: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let notches = event.delta.pixel_delta(px(NOTCH)).y / px(NOTCH);
+        let notches = event
+            .delta
+            .pixel_delta(px(NOTCH), size(px(NOTCH), px(NOTCH)))
+            .y
+            / px(NOTCH);
         let mut lens = self.lens.get();
         lens.scroll(notches, event.modifiers.control);
         self.lens.set(lens);

@@ -93,16 +93,16 @@ impl Render for Player {
                     cx.notify();
                 }
             }))
-            .on_scroll(cx.listener(|this, event: &ScrollEvent, _window, _cx| {
-                this.swiped(event);
+            .on_scroll(cx.listener(|this, event: &ScrollEvent, window, _cx| {
+                this.swiped(event, window);
             }))
     }
 }
 
 impl Player {
     /// A sideways swipe skips to the next track or back to the previous one, once per swipe.
-    fn swiped(&mut self, event: &ScrollEvent) {
-        let delta = event.delta.pixel_delta(px(16.0));
+    fn swiped(&mut self, event: &ScrollEvent, window: &Window) {
+        let delta = event.delta.pixel_delta(px(16.0), window.viewport_size());
         let Some(step) = (self.swipe).scroll(delta.x.into(), delta.y.into(), Instant::now()) else {
             return;
         };
