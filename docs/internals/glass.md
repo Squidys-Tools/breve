@@ -45,6 +45,7 @@ do it (`glass.rs` in each, under `vendor/`). They bend the same way, from one sh
 - **A quad stands for it.** Adding a primitive would mean a copy of GPUI itself to keep. Instead `sheen::glass`
   paints a plain quad whose border colour has a hue no colour has, and the renderer reads the scale, frost, radius
   and opacity out of the rest of it. It has no corner radius or border of its own, as GPUI cuts such quads up.
+  The idea, and bending inward from the edge, are [gpui-vitra](https://github.com/kannagi0303/gpui-vitra)'s (MIT).
 - **It samples only inside its own edges,** bending inward as macOS's does. What is next to it may not be drawn yet.
 - **A frame with glass is drawn strictly in order.** Without any, GPUI draws opaque rectangles first, front to back,
   and a lens would show ones that belong over it.
