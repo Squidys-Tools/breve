@@ -110,7 +110,7 @@ impl Running {
         &self,
         cards: Option<WindowHandle<Cards>>,
         cx: &mut AsyncApp,
-    ) -> Option<io::Result<Outcome>> {
+    ) -> io::Result<Outcome> {
         while let Ok(report) = self.reports.recv().await {
             let mut shown = |f: &dyn Fn(&mut Cards, &mut Context<Cards>)| {
                 if let Some(cards) = cards {
@@ -137,11 +137,12 @@ impl Running {
                         )),
                         Err(err) => log(&format!("transform failed: {err}")),
                     }
-                    return Some(result);
+                    return result;
                 }
             }
         }
-        None
+        // The worker panicked: its end of the channel went without a word.
+        Err(io::Error::other("Breve couldn't finish this one"))
     }
 }
 

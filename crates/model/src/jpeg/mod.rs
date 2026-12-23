@@ -49,6 +49,25 @@ mod tests {
     use super::*;
     use crate::exif::sample;
 
+    #[test]
+    fn headers_that_lie_are_refused() {
+        // A few bytes that claim 65528 x 65528 pixels, the same frame twice, and no interval.
+        let huge = [8, 0xFF, 0xF8, 0xFF, 0xF8, 1, 1, 0x11, 0];
+        let small = [8, 0, 8, 0, 8, 1, 1, 0x11, 0];
+        let file = |segments: &[(u8, &[u8])]| {
+            let mut out = vec![0xFF, markers::SOI];
+            for (marker, data) in segments {
+                markers::write_segment(&mut out, *marker, data);
+            }
+            out.extend_from_slice(&[0xFF, markers::EOI]);
+            out
+        };
+        assert!(coeffs::read(&file(&[(0xC0, &small)])).is_ok());
+        assert!(coeffs::read(&file(&[(0xC0, &huge)])).is_err());
+        assert!(coeffs::read(&file(&[(0xC0, &small), (0xC0, &small)])).is_err());
+        assert!(coeffs::read(&file(&[(markers::DRI, &[])])).is_err());
+    }
+
     /// A smooth gradient with some edges, `w` x `h` RGB.
     fn picture(w: usize, h: usize) -> Vec<u8> {
         let mut v = Vec::with_capacity(w * h * 3);

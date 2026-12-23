@@ -25,6 +25,7 @@ mod file_search;
 mod forward;
 mod frame;
 mod glance;
+mod gone;
 mod headset;
 mod hud;
 mod icon;

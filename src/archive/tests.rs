@@ -207,3 +207,43 @@ fn a_cancelled_zip_or_extraction_leaves_nothing_behind() {
     left.sort();
     assert_eq!(left, ["other.txt", "photos.zip"]);
 }
+
+#[test]
+fn a_zip_never_holds_itself() {
+    let scratch = Scratch::new("itself");
+    let folder = scratch.0.join("photos");
+    fs::create_dir_all(&folder).unwrap();
+    let inside = folder.join("a.txt");
+    fs::write(&inside, b"a").unwrap();
+
+    let zip = compress_all(&[inside, folder.clone()], &mut watch(false)).unwrap();
+    assert_eq!(zip, folder.join("a.zip"));
+    let names: Vec<String> = entries(&zip).into_iter().map(|(name, _)| name).collect();
+    assert_eq!(names, ["a.txt", "photos/", "photos/a.txt"]);
+}
+
+#[test]
+fn a_zip_that_lies_about_its_size_is_refused() {
+    let scratch = Scratch::new("lies");
+    let source = scratch.0.join("zeros");
+    fs::write(&source, vec![0; 100_000]).unwrap();
+    let zip = compress(&source, &mut watch(false)).unwrap();
+    let mut bytes = fs::read(&zip).unwrap();
+    // The size it claims to unpack to, in both of the zip's headers.
+    let size = 100_000u32.to_le_bytes();
+    let claims: Vec<usize> = (0..bytes.len() - 4)
+        .filter(|&at| bytes[at..at + 4] == size)
+        .collect();
+    assert_eq!(claims.len(), 2);
+    let claim = |bytes: &mut [u8], size: u32| {
+        for &at in &claims {
+            bytes[at..at + 4].copy_from_slice(&size.to_le_bytes());
+        }
+    };
+
+    claim(&mut bytes, 10);
+    fs::write(&zip, &bytes).unwrap();
+    let err = extract(&zip, &mut watch(false)).unwrap_err();
+    assert_eq!(err.kind(), io::ErrorKind::InvalidData);
+    assert!(!scratch.0.join("zeros (2)").exists(), "nothing is left");
+}

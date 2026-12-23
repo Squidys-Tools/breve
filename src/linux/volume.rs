@@ -26,7 +26,7 @@ pub fn start(report: impl Fn(f32, bool) + Send + 'static) {
 }
 
 fn run(report: &dyn Fn(f32, bool)) -> std::io::Result<()> {
-    let mut child = Command::new("pactl")
+    let mut child = pactl()
         .arg("subscribe")
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -55,6 +55,13 @@ fn run(report: &dyn Fn(f32, bool)) -> std::io::Result<()> {
     Ok(())
 }
 
+/// `pactl` in English, whose words are read here, whatever the desktop's language.
+fn pactl() -> Command {
+    let mut pactl = Command::new("pactl");
+    pactl.env("LC_ALL", "C");
+    pactl
+}
+
 /// `Event 'change' on sink #56`, or the server's default output changing.
 fn is_output_change(line: &str) -> bool {
     line.starts_with("Event 'change' on sink ") || line.starts_with("Event 'change' on server")
@@ -70,7 +77,7 @@ fn is_other_outputs(line: &str) -> bool {
 /// The default output's level and mute.
 pub(super) fn read() -> Option<(f32, bool)> {
     let ask = |what: &str| {
-        let output = Command::new("pactl")
+        let output = pactl()
             .args([what, "@DEFAULT_SINK@"])
             .stderr(Stdio::null())
             .output()

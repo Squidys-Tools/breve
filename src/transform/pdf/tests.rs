@@ -88,6 +88,17 @@ fn pages_turn_and_metadata_goes() {
     let mut doc = Document::load(&src).unwrap();
     let info = doc.add_object(dictionary! { "Author" => Object::string_literal("Someone") });
     doc.trailer.set("Info", info);
+    // A photo as another app embeds it: its own EXIF inside, and an XMP packet beside it.
+    let xmp = doc.add_object(lopdf::Stream::new(dictionary! {}, b"Someone's".to_vec()));
+    let tagged = jpeg_of(&photo(20, 10, false), Some(&sample::exif(1)), None);
+    for object in doc.objects.values_mut() {
+        if let Object::Stream(stream) = object
+            && stream.filters().is_ok_and(|f| f == [b"DCTDecode"])
+        {
+            stream.set_content(tagged.clone());
+            stream.dict.set("Metadata", xmp);
+        }
+    }
     doc.save(&src).unwrap();
 
     let out = dir.path("out.pdf");
@@ -106,7 +117,17 @@ fn pages_turn_and_metadata_goes() {
     strip_metadata(&src, &out, &quiet, &never()).unwrap();
     let bytes = std::fs::read(&out).unwrap();
     assert!(!bytes.windows(7).any(|w| w == b"Someone"));
-    assert_eq!(Document::load_mem(&bytes).unwrap().get_pages().len(), 2);
+    let bare = Document::load_mem(&bytes).unwrap();
+    assert_eq!(bare.get_pages().len(), 2);
+    let photos = images(&bare);
+    assert_eq!(photos.len(), 2);
+    for photo in photos {
+        assert_eq!(
+            photo.content,
+            jpeg::markers::strip_metadata(&tagged).unwrap()
+        );
+        assert!(!photo.dict.has(b"Metadata"));
+    }
 }
 
 #[test]
@@ -224,4 +245,29 @@ fn damaged_and_protected_pdfs_read_as_errors() {
     let err = strip_metadata(&locked, &out, &quiet, &never()).unwrap_err();
     assert_eq!(err.kind(), io::ErrorKind::PermissionDenied);
     assert!(page_count(&bad).is_err());
+}
+
+#[test]
+fn a_page_that_inflates_without_end_is_not_read() {
+    let mut doc = Document::with_version("1.7");
+    let pages = doc.new_object_id();
+    let mut content = lopdf::Stream::new(dictionary! {}, vec![b' '; 64 << 20]);
+    content.compress().unwrap();
+    let content = doc.add_object(content);
+    let image = doc.add_object(lopdf::Stream::new(
+        dictionary! { "Subtype" => "Image" },
+        Vec::new(),
+    ));
+    let page = doc.add_object(dictionary! {
+        "Type" => "Page", "Parent" => pages, "Contents" => content,
+        "MediaBox" => vec![0.into(), 0.into(), 200.into(), 200.into()],
+        "Resources" => dictionary! { "XObject" => dictionary! { "I" => image } },
+    });
+    doc.objects.insert(
+        pages,
+        dictionary! { "Type" => "Pages", "Kids" => vec![page.into()], "Count" => 1 }.into(),
+    );
+    let catalog = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages });
+    doc.trailer.set("Root", catalog);
+    assert_eq!(place::picture_sizes(&doc)[&image], (200.0, 200.0));
 }

@@ -19,6 +19,8 @@ pub const COM: u8 = 0xFE;
 
 pub const EXIF_HEADER: &[u8] = b"Exif\0\0";
 pub const ICC_HEADER: &[u8] = b"ICC_PROFILE\0";
+/// Where a JFIF header's thumbnail starts: its width, its height, then its pixels.
+const JFIF_THUMBNAIL: usize = 12;
 
 pub fn bad(what: &str) -> io::Error {
     io::Error::new(
@@ -116,12 +118,12 @@ fn entropy_end(bytes: &[u8], mut pos: usize) -> usize {
 }
 
 /// Whether an APPn/COM segment carries metadata a "remove metadata" should drop. Kept: JFIF
-/// (APP0), the ICC profile (APP2 `ICC_PROFILE`) and Adobe's colour transform flag (APP14), which
+/// (APP0; not its JFXX extension, which is only a thumbnail), the ICC profile (APP2 `ICC_PROFILE`) and Adobe's colour transform flag (APP14), which
 /// change how the pixels decode. Everything else (EXIF, XMP, IPTC, MPF, maker blocks, comments)
 /// goes.
 pub fn is_metadata(marker: u8, data: &[u8]) -> bool {
     match marker {
-        APP0 => !(data.starts_with(b"JFIF\0") || data.starts_with(b"JFXX\0")),
+        APP0 => !data.starts_with(b"JFIF\0"),
         APP2 => !data.starts_with(ICC_HEADER),
         APP14 => !data.starts_with(b"Adobe"),
         0xE1..=0xEF | COM => true,
@@ -129,15 +131,22 @@ pub fn is_metadata(marker: u8, data: &[u8]) -> bool {
     }
 }
 
-/// `bytes` without its metadata segments (see [`is_metadata`]) and without anything after EOI.
-/// The image data is copied byte for byte.
+/// `bytes` without its metadata segments (see [`is_metadata`]), the thumbnail its JFIF header may
+/// hold, which can show what was cropped away, and anything after EOI. The image data is copied
+/// byte for byte.
 pub fn strip_metadata(bytes: &[u8]) -> io::Result<Vec<u8>> {
     let segments = segments(bytes)?;
     let mut out = Vec::with_capacity(bytes.len());
     out.extend_from_slice(&[0xFF, SOI]);
     for s in &segments {
-        if !is_metadata(s.marker, s.data) {
-            out.extend_from_slice(s.raw);
+        if is_metadata(s.marker, s.data) {
+            continue;
+        }
+        match s.data.split_at_checked(JFIF_THUMBNAIL) {
+            Some((header, [_, _, _, ..])) if s.marker == APP0 => {
+                write_segment(&mut out, APP0, &[header, &[0, 0]].concat());
+            }
+            Some(_) | None => out.extend_from_slice(s.raw),
         }
     }
     Ok(out)
@@ -273,6 +282,18 @@ mod tests {
         assert!(!stripped.windows(7).any(|w| w == b"comment"));
         // Stripping twice changes nothing.
         assert_eq!(strip_metadata(&stripped).unwrap(), stripped);
+    }
+
+    #[test]
+    fn strip_drops_jfif_thumbnails() {
+        let mut f = vec![0xFF, SOI];
+        write_segment(&mut f, APP0, b"JFIF\0\x01\x01\0\0\x01\0\x01\x01\x01RGB");
+        write_segment(&mut f, APP0, b"JFXX\0\x13\x01\x01RGB");
+        f.extend_from_slice(&[0xFF, EOI]);
+        let mut bare = vec![0xFF, SOI];
+        write_segment(&mut bare, APP0, b"JFIF\0\x01\x01\0\0\x01\0\x01\0\0");
+        bare.extend_from_slice(&[0xFF, EOI]);
+        assert_eq!(strip_metadata(&f).unwrap(), bare);
     }
 
     #[test]

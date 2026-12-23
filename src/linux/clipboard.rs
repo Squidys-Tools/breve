@@ -36,6 +36,8 @@ const TEXT: [&str; 5] = [
 const PASSWORD: &str = "x-kde-passwordManagerHint";
 /// How long an app may take to start sending a copy before it is skipped.
 const PATIENCE_MS: i32 = 2000;
+/// The most a copy may be: an 8K screenshot fits even uncompressed.
+const MAX_COPY: usize = 256 << 20;
 
 pub struct Copy {
     pub content: Content,
@@ -282,7 +284,7 @@ fn receive(connection: &Connection, offer: &Offer, mime: &str) -> Option<Vec<u8>
     read_all(reader)
 }
 
-/// Read until the writer closes, giving up on an app that stops sending.
+/// Read until the writer closes, giving up on an app that stops sending, or never does.
 fn read_all(mut reader: PipeReader) -> Option<Vec<u8>> {
     let mut bytes = Vec::new();
     let mut chunk = [0; 64 * 1024];
@@ -298,6 +300,10 @@ fn read_all(mut reader: PipeReader) -> Option<Vec<u8>> {
         }
         match reader.read(&mut chunk) {
             Ok(0) => return Some(bytes),
+            Ok(read) if bytes.len() + read > MAX_COPY => {
+                eprintln!("breve: a copy too large for the clipboard history was left out");
+                return None;
+            }
             Ok(read) => bytes.extend_from_slice(&chunk[..read]),
             Err(err) if err.kind() == ErrorKind::Interrupted => {}
             Err(_) => return None,

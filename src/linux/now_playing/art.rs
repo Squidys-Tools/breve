@@ -29,9 +29,16 @@ pub struct ArtSizes {
 
 /// Cover art is a few hundred KB; a larger answer is no cover.
 const LIMIT: usize = 4 << 20;
+/// Players hand over the art a music file carries as it is, which can be a scan of a few MB.
+const FILE_LIMIT: u64 = 32 << 20;
 
 /// The art in the image file at `path`, at both sizes, decoded once.
 pub(super) fn read(path: &Path, sizes: ArtSizes) -> Option<Art> {
+    // The player names the path, and opening a pipe would wait for good on the media thread.
+    let file = std::fs::metadata(path).ok()?;
+    if !file.is_file() || file.len() > FILE_LIMIT {
+        return None;
+    }
     from(image::open(path).ok()?.into_rgba8(), sizes)
 }
 

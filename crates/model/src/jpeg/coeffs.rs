@@ -16,6 +16,9 @@ pub const ZIGZAG: [usize; 64] = [
 
 pub type Block = [i16; 64];
 
+/// 2 GB of coefficients: a 340-megapixel picture with full-size colour.
+const MAX_BLOCKS: usize = 16 << 20;
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Component {
     pub id: u8,
@@ -70,6 +73,15 @@ impl Jpeg {
             self.width.div_ceil(8 * self.hmax()),
             self.height.div_ceil(8 * self.vmax()),
         )
+    }
+
+    /// The blocks [`Jpeg::allocate`] makes.
+    fn block_count(&self) -> usize {
+        let (mx, my) = self.mcus();
+        let per_mcu: usize = (self.components.iter())
+            .map(|c| c.h as usize * c.v as usize)
+            .sum();
+        mx * my * per_mcu
     }
 
     /// Sizes the block grids for these dimensions and sampling factors.
@@ -160,8 +172,14 @@ pub fn read(bytes: &[u8]) -> io::Result<Jpeg> {
                     }
                 }
             }
-            DRI => restart = u16::from_be_bytes([d[0], d[1]]) as usize,
+            DRI => {
+                let interval = d.first_chunk().ok_or_else(|| bad("restart interval"))?;
+                restart = u16::from_be_bytes(*interval) as usize;
+            }
             0xC0..=0xC2 => {
+                if seen_frame {
+                    return Err(bad("a second frame"));
+                }
                 progressive = s.marker == 0xC2;
                 if d.len() < 6 || d[0] != 8 {
                     return Err(unsupported());
@@ -187,6 +205,12 @@ pub fn read(bytes: &[u8]) -> io::Result<Jpeg> {
                         bh: 0,
                         blocks: Vec::new(),
                     });
+                }
+                // A block takes a bit of its scan at least, so more of them than the file has bits
+                // is a header that lies, and would reserve gigabytes for a few bytes.
+                let blocks = jpeg.block_count();
+                if blocks > MAX_BLOCKS || blocks / 8 > bytes.len() {
+                    return Err(bad("frame header"));
                 }
                 jpeg.allocate();
                 seen_frame = true;
@@ -243,6 +267,14 @@ pub fn read(bytes: &[u8]) -> io::Result<Jpeg> {
 
 fn table(t: &[Option<Decoder>; 4], i: usize) -> io::Result<&Decoder> {
     t[i].as_ref().ok_or_else(|| bad("missing Huffman table"))
+}
+
+/// How far a block's DC is from the last one's.
+fn dc_difference(decoder: &Decoder, r: &mut BitReader) -> io::Result<i32> {
+    match decoder.decode(r)? {
+        size @ 0..=15 => Ok(r.signed(u32::from(size))),
+        16.. => Err(bad("coefficient size")),
+    }
 }
 
 fn decode_scan(
@@ -304,8 +336,7 @@ fn decode_scan(
         let block = &mut jpeg.components[ci].blocks[bi];
         if !progressive {
             let (dcd, acd) = (table(dc, dct)?, table(ac, act)?);
-            let t = dcd.decode(&mut r)? as u32;
-            preds[ci] += r.signed(t);
+            preds[ci] += dc_difference(dcd, &mut r)?;
             block[0] = preds[ci] as i16;
             let mut k = 1;
             while k < 64 {
@@ -327,8 +358,7 @@ fn decode_scan(
             }
         } else if scan.ss == 0 {
             if scan.ah == 0 {
-                let t = table(dc, dct)?.decode(&mut r)? as u32;
-                preds[ci] += r.signed(t);
+                preds[ci] += dc_difference(table(dc, dct)?, &mut r)?;
                 block[0] = (preds[ci] << scan.al) as i16;
             } else if r.bits(1) == 1 {
                 block[0] |= 1 << scan.al;

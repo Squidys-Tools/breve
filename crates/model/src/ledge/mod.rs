@@ -194,12 +194,12 @@ impl Ledge {
     }
 }
 
-/// The ledge's saved form: one absolute path per line (a path that isn't UTF-8 can't be
-/// written plainly and is left out). `state` owns the file; this is only the format.
+/// The ledge's saved form: one absolute path per line (a path that isn't UTF-8, or has a line break
+/// in it and would read back as another file, can't be written plainly and is left out). `state` owns the file; this is only the format.
 pub fn serialize(items: &[Item]) -> String {
     let mut text = String::new();
     for item in items {
-        if let Some(path) = item.path.to_str() {
+        if let Some(path) = item.path.to_str().filter(|p| !p.contains(['\n', '\r'])) {
             text.push_str(path);
             text.push('\n');
         }
@@ -464,6 +464,14 @@ mod tests {
             },
         ];
         assert_eq!(serialize(&items), lines(&[r"C:\ok.txt"]));
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn a_line_break_in_a_name_never_saves_a_second_path() {
+        let mut ledge = Ledge::default();
+        ledge.add(paths(&["/tmp/a\n/etc/passwd", "/tmp/b\r", "/tmp/c"]));
+        assert_eq!(parse(&serialize(ledge.items())), paths(&["/tmp/c"]));
     }
 
     #[test]

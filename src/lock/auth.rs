@@ -8,6 +8,7 @@ use nonstick::{
 };
 
 use crate::config;
+use model::lock::Password;
 
 /// The service PAM reads its rules for: one of breve's own if the system has it, else the login
 /// rules, which every system has and which other lockers fall back to.
@@ -48,7 +49,7 @@ pub(super) fn user_name() -> Option<String> {
 
 struct Answers {
     user: String,
-    password: String,
+    password: Password,
 }
 
 impl ConversationAdapter for Answers {
@@ -57,7 +58,7 @@ impl ConversationAdapter for Answers {
     }
 
     fn masked_prompt(&self, _request: impl AsRef<OsStr>) -> PamResult<OsString> {
-        Ok(OsString::from(&self.password))
+        Ok(OsString::from(self.password.as_str()))
     }
 
     fn error_msg(&self, message: impl AsRef<OsStr>) {
@@ -69,7 +70,7 @@ impl ConversationAdapter for Answers {
 
 /// Whether `password` is the user's. Blocks while PAM takes its time, which a wrong password
 /// does on purpose, so it runs on a thread of its own.
-pub(super) fn check(password: String) -> bool {
+pub(super) fn check(password: Password) -> bool {
     let Some(user) = user_name() else {
         eprintln!("breve: no user for uid {}", unsafe { libc::getuid() });
         return false;

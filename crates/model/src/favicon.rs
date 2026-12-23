@@ -56,9 +56,7 @@ pub fn resolve(target: &str, host: &str) -> Option<(String, String)> {
 pub fn page_icon(html: &str) -> Option<&str> {
     let lower = html.to_ascii_lowercase();
     let mut best: Option<(u32, &str)> = None;
-    for (at, _) in lower.match_indices("<link") {
-        let end = lower[at..].find('>').map_or(lower.len(), |e| at + e);
-        let tag = &html[at..end];
+    for tag in tags(html, &lower, "<link") {
         let (Some(rel), Some(href)) = (attribute(tag, "rel"), attribute(tag, "href")) else {
             continue;
         };
@@ -90,6 +88,21 @@ pub fn page_icon(html: &str) -> Option<&str> {
         }
     }
     best.map(|(_, href)| href)
+}
+
+/// Each tag of `html` that `open` starts, up to its `>`; `lower` is `html` in lowercase. The next is
+/// looked for after it, so a page of unclosed tags is read once, not once a tag.
+pub(crate) fn tags<'a, 'b>(
+    html: &'a str,
+    lower: &'b str,
+    open: &'b str,
+) -> impl Iterator<Item = &'a str> + use<'a, 'b> {
+    let mut from = 0;
+    std::iter::from_fn(move || {
+        let at = from + lower[from..].find(open)?;
+        from = lower[at..].find('>').map_or(lower.len(), |end| at + end);
+        Some(&html[at..from])
+    })
 }
 
 /// An attribute's value in one tag, quoted or not.

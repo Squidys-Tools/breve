@@ -98,9 +98,8 @@ impl Panel {
             if this.update(cx, |panel, _| panel.cards = opened).is_err() {
                 return;
             }
-            if let Some(result) = running.next(opened, cx).await {
-                this.update(cx, |panel, cx| panel.finished(result, cx)).ok();
-            }
+            let result = running.next(opened, cx).await;
+            this.update(cx, |panel, cx| panel.finished(result, cx)).ok();
         })
         .detach();
     }
@@ -195,9 +194,7 @@ pub fn run(
             Some(corner) => cards::open(cx, corner, action, sources, cancel).await,
             None => None,
         };
-        let Some(result) = running.next(cards, cx).await else {
-            return;
-        };
+        let result = running.next(cards, cx).await;
         cx.update(|cx| match result {
             Ok(outcome) => {
                 settle(&island, outcome, cx);

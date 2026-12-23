@@ -97,7 +97,7 @@ fn an_indexed_picture_goes_to_imagemagick_as_the_colours_it_shows() {
     let mut p = picture(dictionary! { "ColorSpace" => space }, [0, 1].repeat(128));
     let colour = colour(&doc, &p).unwrap();
     let (pnm, ext) = source(&p, &colour, (16, 16)).unwrap();
-    assert_eq!(ext, "ppm");
+    assert_eq!(ext, "PPM");
     assert!(pnm.starts_with(b"P6\n16 16\n255\n"));
     assert_eq!(
         &pnm[13..19],
@@ -144,7 +144,7 @@ fn cmyk_is_only_taken_as_the_adobe_way_writes_it() {
         let colour = colour(&doc, s).unwrap();
         source(s, &colour, (16, 16))
     };
-    assert_eq!(ready(&dct(Some(&inverted), "DCTDecode")).unwrap().1, "jpg");
+    assert_eq!(ready(&dct(Some(&inverted), "DCTDecode")).unwrap().1, "JPEG");
     assert!(
         ready(&dct(None, "DCTDecode")).is_none(),
         "nothing undoes the inversion"

@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use gpui::Context;
 
+use crate::gone::is_gone;
 use crate::island::chip;
 use crate::{Island, icon, log, tray};
 use model::ledge;
@@ -22,7 +23,7 @@ impl Island {
         cx.spawn(async move |this, cx| {
             let gone: Vec<PathBuf> = cx
                 .background_executor()
-                .spawn(async move { paths.into_iter().filter(|p| !p.exists()).collect() })
+                .spawn(async move { paths.into_iter().filter(|p| is_gone(p)).collect() })
                 .await;
             if gone.is_empty() {
                 return;

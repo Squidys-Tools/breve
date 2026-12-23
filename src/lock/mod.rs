@@ -59,14 +59,19 @@ const ART_SIZES: ArtSizes = ArtSizes {
     cover: 640,
 };
 
+/// The exit code for a session that couldn't be locked.
+const UNLOCKED: i32 = 1;
+/// The exit code when another locker has the session, or the compositor took it from this one.
+const NOT_OURS: i32 = 2;
+
 /// Runs the lock screen until the user unlocks, and gives the process's exit code: 0 once
-/// unlocked, 1 if the session couldn't be locked.
+/// unlocked, else [`UNLOCKED`] or [`NOT_OURS`].
 pub(crate) fn run() -> i32 {
     match lock_session() {
         Ok(code) => code,
         Err(message) => {
             eprintln!("breve: {message}");
-            1
+            UNLOCKED
         }
     }
 }
@@ -199,7 +204,7 @@ fn lock_session() -> Result<i32, String> {
             .map_err(|err| format!("lost the compositor: {err}"))?;
         locker.step();
     }
-    Ok(locker.exit.unwrap_or(1))
+    Ok(locker.exit.unwrap_or(UNLOCKED))
 }
 
 impl Locker {

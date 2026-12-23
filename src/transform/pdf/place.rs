@@ -12,6 +12,8 @@ use model::pdf_place::{Matrix, Op, draws};
 const MAX_DRAWS: usize = 200_000;
 /// Content longer than this is not read; its pictures are taken as page-sized.
 const MAX_CONTENT: usize = 32 << 20;
+/// Content read in a whole file, a form counted each time it is drawn; the rest is not read.
+const MAX_READ: usize = 512 << 20;
 const MAX_FORM_DEPTH: usize = 8;
 
 /// For every picture, how big it is shown (width, height in points) at its largest. A picture
@@ -19,7 +21,7 @@ const MAX_FORM_DEPTH: usize = 8;
 /// it, so it is never shrunk below the limit where it really appears.
 pub fn picture_sizes(doc: &Document) -> HashMap<ObjectId, (f64, f64)> {
     let mut sizes = page_sizes(doc);
-    let (mut budget, mut shown) = (MAX_DRAWS, HashMap::new());
+    let (mut budget, mut unread, mut shown) = (MAX_DRAWS, MAX_READ, HashMap::new());
     for page in doc.page_iter() {
         let Ok((own, inherited)) = doc.get_page_resources(page) else {
             continue;
@@ -32,10 +34,13 @@ pub fn picture_sizes(doc: &Document) -> HashMap<ObjectId, (f64, f64)> {
                     .filter_map(|id| doc.get_dictionary(*id).ok()),
             )
             .collect();
-        let content = doc.get_page_content(page);
+        let Ok(content) = doc.get_page_content_with_limit(page, MAX_CONTENT.min(unread)) else {
+            continue;
+        };
         let mut walk = Walk {
             doc,
             budget: &mut budget,
+            unread: &mut unread,
             shown: &mut shown,
         };
         walk.content(&content, &scope, Matrix::IDENTITY, 0);
@@ -47,14 +52,13 @@ pub fn picture_sizes(doc: &Document) -> HashMap<ObjectId, (f64, f64)> {
 struct Walk<'a, 'd> {
     doc: &'d Document,
     budget: &'a mut usize,
+    unread: &'a mut usize,
     shown: &'a mut HashMap<ObjectId, (f64, f64)>,
 }
 
 impl Walk<'_, '_> {
     fn content(&mut self, bytes: &[u8], scope: &[&Dictionary], start: Matrix, depth: usize) {
-        if bytes.len() > MAX_CONTENT {
-            return;
-        }
+        *self.unread = self.unread.saturating_sub(bytes.len());
         let Ok(content) = Content::decode(bytes) else {
             return;
         };
@@ -99,7 +103,7 @@ impl Walk<'_, '_> {
             .ok()
             .and_then(|m| matrix(m.as_array().ok()?))
             .unwrap_or(Matrix::IDENTITY);
-        if let Ok(bytes) = form.decompressed_content() {
+        if let Ok(bytes) = form.decompressed_content_with_limit(MAX_CONTENT.min(*self.unread)) {
             self.content(&bytes, &scope, m.then(at), depth + 1);
         }
     }
