@@ -100,6 +100,9 @@ pub fn shrink(
     Ok(())
 }
 
+/// An indexed picture's palette: 256 entries of at most 4 bytes, and room for a sloppy writer.
+const MAX_PALETTE: usize = 64 << 10;
+
 /// CMYK's `/Decode`, which Adobe's JPEGs (and so ImageMagick's) need.
 const INVERTED: [i64; 8] = [1, 0, 1, 0, 1, 0, 1, 0];
 
@@ -167,7 +170,7 @@ fn colour(doc: &Document, s: &Stream) -> Option<Colour> {
         let (base, space) = device(doc, a.get(1)?).filter(|(n, _)| *n != 4)?;
         let palette = match doc.dereference(a.get(3)?).ok()?.1 {
             Object::String(bytes, _) => bytes.clone(),
-            Object::Stream(s) => s.decompressed_content().ok()?,
+            Object::Stream(s) => s.decompressed_content_with_limit(MAX_PALETTE).ok()?,
             _ => return None,
         };
         return Some(Colour {
@@ -185,8 +188,8 @@ fn colour(doc: &Document, s: &Stream) -> Option<Colour> {
     Some(Colour { samples, space })
 }
 
-/// What ImageMagick is given for a picture, and the extension that tells it how to read that: a
-/// JPEG as it is, raw samples as a PPM or PGM. `None` for a picture that is left alone.
+/// What ImageMagick is given for a picture, and the format it must read that as: a JPEG as it is,
+/// raw samples as a PPM or PGM. `None` for a picture that is left alone.
 fn source(s: &Stream, colour: &Colour, (w, h): (u32, u32)) -> Option<(Vec<u8>, &'static str)> {
     let filters = s.filters().unwrap_or_default();
     if matches!(filters.as_slice(), [b"DCTDecode"]) {
@@ -204,7 +207,7 @@ fn source(s: &Stream, colour: &Colour, (w, h): (u32, u32)) -> Option<(Vec<u8>, &
             }
             Samples::Indexed { .. } => false,
         };
-        return jpeg.then(|| (s.content.clone(), "jpg"));
+        return jpeg.then(|| (s.content.clone(), "JPEG"));
     }
     if !(filters.is_empty() || matches!(filters.as_slice(), [b"FlateDecode"])) {
         return None;
@@ -235,7 +238,7 @@ fn source(s: &Stream, colour: &Colour, (w, h): (u32, u32)) -> Option<(Vec<u8>, &
     )
     .into_bytes();
     pnm.extend_from_slice(&raw);
-    Some((pnm, if n == 1 { "pgm" } else { "ppm" }))
+    Some((pnm, if n == 1 { "PGM" } else { "PPM" }))
 }
 
 /// The picture as a JPEG at `preset`, scaled for what it shows, when that is worth it.
@@ -255,7 +258,7 @@ fn reencode(
     if w < 16 || h < 16 {
         return Ok(None);
     }
-    let Some((input, ext)) = source(s, colour, (w, h)) else {
+    let Some((input, format)) = source(s, colour, (w, h)) else {
         return Ok(None);
     };
     let n = match &colour.samples {
@@ -264,11 +267,12 @@ fn reencode(
         Samples::Cmyk => 4,
     };
     let target = downsample(w, h, shown, preset.dpi);
-    let (src, out) = (Scratch::new(ext), Scratch::new("jpg"));
+    let (src, out) = (Scratch::new("src"), Scratch::new("jpg"));
     std::fs::write(&src.0, &input)?;
     let (tw, th) = target.unwrap_or((w, h));
     let path = |p: &std::path::Path| p.to_string_lossy().into_owned();
-    let args = pdf_image_args(&path(&src.0), n, (tw, th), preset.quality, &path(&out.0));
+    let input = format!("{format}:{}", path(&src.0));
+    let args = pdf_image_args(&input, n, (tw, th), preset.quality, &path(&out.0));
     match kit.magick(&args, steps) {
         Ok(_) => {}
         Err(e) if e.kind() == io::ErrorKind::Interrupted => return Err(e),

@@ -58,13 +58,17 @@ fn memory() -> windows::core::Result<Capacity> {
     })
 }
 
-/// The disk the home folder is on: what is free to you, quotas counted.
+/// The disk the home folder is on.
 fn disk() -> windows::core::Result<Capacity> {
-    let home = std::env::home_dir().ok_or(windows::core::Error::from(ERROR_NOT_FOUND))?;
+    room(&std::env::home_dir().ok_or(windows::core::Error::from(ERROR_NOT_FOUND))?)
+}
+
+/// The disk `folder` is on: what is free to you, quotas counted.
+pub fn room(folder: &Path) -> windows::core::Result<Capacity> {
     let (mut available, mut total) = (0u64, 0u64);
     unsafe {
         GetDiskFreeSpaceExW(
-            &HSTRING::from(home.as_os_str()),
+            &HSTRING::from(folder.as_os_str()),
             Some(&raw mut available),
             Some(&raw mut total),
             None,

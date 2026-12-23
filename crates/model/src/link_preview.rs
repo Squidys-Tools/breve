@@ -4,7 +4,7 @@
 //! reset). So only a public https name is asked (see `favicon`), and never a link with a user
 //! name, a token-like path segment, or a query that looks like it carries a credential.
 
-use super::favicon::{attribute, icon_host};
+use super::favicon::{attribute, icon_host, tags};
 
 /// A path segment this long is a name; longer, or shorter with letters and digits mixed in a
 /// way words aren't, it may be a key.
@@ -174,9 +174,7 @@ pub fn page_preview(html: &str) -> Preview {
     let lower = html.to_ascii_lowercase();
     let meta = |names: [&str; 2]| {
         let mut found: [Option<String>; 2] = [None, None];
-        for (at, _) in lower.match_indices("<meta") {
-            let end = lower[at..].find('>').map_or(lower.len(), |e| at + e);
-            let tag = &html[at..end];
+        for tag in tags(html, &lower, "<meta") {
             let key = attribute(tag, "property").or_else(|| attribute(tag, "name"));
             let (Some(key), Some(content)) = (key, attribute(tag, "content")) else {
                 continue;
@@ -224,6 +222,7 @@ fn tidy(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::favicon::page_icon;
 
     #[test]
     fn only_safe_public_links_are_fetched() {
@@ -273,6 +272,13 @@ mod tests {
         ] {
             assert_eq!(fetchable(refused), None, "{refused}");
         }
+    }
+
+    #[test]
+    fn an_unclosed_tag_swallows_the_ones_after_it() {
+        let page = "<meta ".repeat(100_000) + r#"property="og:title" content="x"><title>y</title>"#;
+        assert_eq!(page_preview(&page).title.as_deref(), Some("x"));
+        assert_eq!(page_icon(&"<link ".repeat(100_000)), None);
     }
 
     #[test]

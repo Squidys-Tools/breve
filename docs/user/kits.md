@@ -146,9 +146,10 @@ Some kits reach beyond the Kits page while they are on:
   laptop's lid or choosing *Sleep* still puts it to sleep. On Linux it asks logind, and the desktop's screen
   saver for the screen.
 - **Lyrics** come from [LRCLIB](https://lrclib.net), a free, open lyrics database: Breve sends it the song's
-  title and artist, and nothing else, the first time you look at the kit during a song. Most songs have words
-  timed to the music; for one with words but no times, the card spreads them over the song, so it is only
-  roughly in step. A video's title is tidied up (*Official Video*, *VEVO*) before it's looked up.
+  title and artist, and nothing else, once a song, when the Home player or the line at the top edge first shows
+  it. Most songs have words timed to the music; for one with words but no times, the card spreads them over the
+  song, so it is only roughly in step. A video's title is tidied up (*Official Video*, *VEVO*) before it's
+  looked up.
 - **Notifications** reads the notification center the way Windows' own widgets can. Windows may ask once whether
   Breve may read your notifications; if you refuse, the kit says so, and clicking it opens Settings › Privacy &
   security › Notifications. Nothing shows in the notch while Do not disturb is on, while an app is full screen,

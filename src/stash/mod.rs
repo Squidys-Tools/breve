@@ -16,6 +16,7 @@ use crate::os::HWND;
 use gpui::{Context, FocusHandle, Pixels, Point, RenderImage, WeakEntity};
 
 use crate::frame::{self, Frame};
+use crate::gone::is_gone;
 use crate::os::{self, DragOutcome, DropEvent, HookEvent};
 use crate::state::{Persistence, Writer};
 use crate::{Island, log, tray};
@@ -275,7 +276,7 @@ impl Stash {
         cx.spawn(async move |this, cx| {
             let gone: Vec<PathBuf> = cx
                 .background_executor()
-                .spawn(async move { paths.into_iter().filter(|p| !p.exists()).collect() })
+                .spawn(async move { paths.into_iter().filter(|p| is_gone(p)).collect() })
                 .await;
             if gone.is_empty() {
                 return;

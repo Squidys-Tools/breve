@@ -22,6 +22,9 @@ on:
 permissions:
   contents: read
 
+# Actions are pinned to commits, here and in nightly.yml: a tag can be moved, and what these steps
+# build is what every nightly updates itself to.
+
 jobs:
   windows-gnu:
     runs-on: windows-latest
@@ -30,7 +33,7 @@ jobs:
       # (about 7 more minutes, cached or not). Other runs build release, to test sooner.
       PROFILE: ${{ inputs.version != '' && 'dist' || 'release' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # rustup no longer installs the toolchain named in rust-toolchain.toml on first use, and
       # the runner's rustup rejects a bare `rustup toolchain install` when that channel carries
@@ -45,7 +48,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "rustup exited with $LASTEXITCODE" }
           rustc -vV
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
 
       # build.rs asks gcc where libktmw32.a lives (see docs/internals/toolchain.md).
       - name: Find MinGW-w64 gcc
@@ -98,7 +101,7 @@ jobs:
         env:
           BREVE_SETUP_PAYLOAD: ${{ github.workspace }}/target/${{ env.PROFILE }}/breve.exe
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: github.event_name != 'pull_request'
         with:
           name: breve-windows-gnu
@@ -120,7 +123,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         shell: pwsh
         run: ./scripts/e2e-shortcuts.ps1 -Out shots/shortcuts
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure() && github.event_name == 'workflow_dispatch'
         with:
           name: breve-live-checks
@@ -138,7 +141,7 @@ jobs:
       # As the Windows job: the lean profile for a nightly only.
       PROFILE: ${{ inputs.version != '' && 'dist' || 'release' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Stamp the release version
         if: inputs.version != ''
         env:
@@ -149,14 +152,14 @@ jobs:
       # Copy text's, Tesseract.
       - run: sudo apt-get update && sudo apt-get install -y libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev libfontconfig-dev libfreetype-dev libpam0g-dev mesa-vulkan-drivers xvfb tesseract-ocr
       - run: rustup toolchain install stable --profile minimal --component clippy --no-self-update
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: xvfb-run -a cargo test --workspace --locked
         env:
           BREVE_LIVE_TESTS: 1
       - run: cargo build --profile ${{ env.PROFILE }} --locked
         if: github.event_name != 'pull_request'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: github.event_name != 'pull_request'
         with:
           name: breve-linux-x86_64
@@ -177,7 +180,7 @@ jobs:
             "target/$PROFILE/breve" "${VERSION:-$current-ci.$GITHUB_RUN_NUMBER}" packages
           sudo apt-get install -y ./packages/breve-linux-x86_64.deb
           desktop-file-validate /usr/share/applications/breve.desktop
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: github.event_name != 'pull_request'
         with:
           name: breve-linux-packages

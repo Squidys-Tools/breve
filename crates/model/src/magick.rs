@@ -202,7 +202,8 @@ pub fn opaque_args(src: &str) -> Vec<String> {
 }
 
 /// Re-encodes an image taken out of a PDF as a JPEG of `n` components (1 grey, 3 RGB, 4 CMYK)
-/// at exactly `size`, with nothing but the pixels.
+/// at exactly `size`, with nothing but the pixels. `src` names its format (`JPEG:a.jpg`): the bytes
+/// come from the PDF, and ImageMagick would otherwise pick a decoder by what they look like.
 pub fn pdf_image_args(src: &str, n: u8, size: (u32, u32), quality: u8, out: &str) -> Vec<String> {
     let kind = match n {
         1 => "Grayscale",
