@@ -18,7 +18,7 @@ use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1::{
 };
 
 use super::toplevels::{self, Session, State};
-use super::{escape, switcher};
+use super::{arrange, escape, switcher};
 use crate::log::LogErr;
 
 /// What the keyboard is held for, and so who hears the keys. One at a time.
@@ -26,6 +26,7 @@ use crate::log::LogErr;
 pub(super) enum Owner {
     Switcher,
     Escape,
+    Arrange,
 }
 
 static HOLD: Mutex<Option<(Owner, Hold)>> = Mutex::new(None);
@@ -38,7 +39,7 @@ fn hold() -> MutexGuard<'static, Option<(Owner, Hold)>> {
 pub(super) fn take(owner: Owner) {
     // Escape's borrow would otherwise wait for a key that now goes elsewhere.
     match owner {
-        Owner::Switcher => escape::let_go(),
+        Owner::Switcher | Owner::Arrange => escape::let_go(),
         Owner::Escape => {}
     }
     if let Some(session) = toplevels::session() {
@@ -72,6 +73,7 @@ fn lost(surface: &WlSurface) {
     match owner_of(surface) {
         Some(Owner::Switcher) => switcher::lost(),
         Some(Owner::Escape) => escape::let_go(),
+        Some(Owner::Arrange) => arrange::lost(),
         None => {}
     }
 }
@@ -182,6 +184,7 @@ impl Dispatch<WlKeyboard, ()> for State {
             }
             wl_keyboard::Event::Modifiers { mods_depressed, .. } => match state.focus {
                 Some(Owner::Switcher) => switcher::modifiers(mods_depressed),
+                Some(Owner::Arrange) => arrange::modifiers(mods_depressed),
                 Some(Owner::Escape) | None => {}
             },
             wl_keyboard::Event::Key {
@@ -191,6 +194,7 @@ impl Dispatch<WlKeyboard, ()> for State {
                 match state.focus {
                     Some(Owner::Switcher) => switcher::key(key, down),
                     Some(Owner::Escape) => escape::key(key, down),
+                    Some(Owner::Arrange) => arrange::key(key, down),
                     None => {}
                 }
             }

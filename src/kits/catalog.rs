@@ -59,7 +59,7 @@ pub(crate) const CATALOG: [Entry; 19] = [
             Some(if cfg!(windows) {
                 "Takes Caps Lock while it is held"
             } else {
-                "Needs an X11 desktop"
+                "Needs KDE or an X11 desktop"
             }),
         )
         .options(arrange::OPTIONS),

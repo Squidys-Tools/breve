@@ -10,7 +10,7 @@ Terminal=false
 Categories=Utility;
 Keywords=notch;island;clipboard;launcher;files;
 StartupNotify=false
-X-KDE-Wayland-Interfaces=org_kde_plasma_window_management
+X-KDE-Wayland-Interfaces=org_kde_plasma_window_management,org_kde_kwin_fake_input
 X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2
 Actions=launcher;clipboard;settings;
 
