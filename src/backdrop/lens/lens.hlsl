@@ -1,5 +1,5 @@
-// The lens glass: what is behind the open notch, bent by a soft round bevel at its edges,
-// blurred, saturated and lit along its rim.
+// The lens glass: what is behind the open notch, bent by the domed rim at its edges,
+// blurred, darkened and lit along its rim.
 Texture2D behind : register(t0);
 SamplerState linear_clamp : register(s0);
 
@@ -61,27 +61,33 @@ float4 ps(Vertex input) : SV_Target {
         shape(p + float2(1, 0)) - shape(p - float2(1, 0)),
         shape(p + float2(0, 1)) - shape(p - float2(0, 1))) + 1e-5);
 
-    // 1 at the edge, 0 where the bevel meets the flat face. A soft round bevel bends gently
-    // from far in and most at the edge.
+    // The face is flat and true; only its rim is domed. Light through a dome turns inward, hardest
+    // at the very edge, so the rim shows what is further in, squeezed and then mirrored.
     float rim = 1 - saturate(-d / (bevel * scale));
-    float bend = rim * rim;
-    float2 displacement = normal * bend * strength * scale;
+    float bend = 1 - sqrt(max(1 - rim * rim, 0));
+    float2 displacement = -normal * bend * strength * scale;
 
     float2 q = p + origin;
-    float3 color;
-    color.r = blurred(q + displacement * (1 + dispersion)).r;
-    color.g = blurred(q + displacement).g;
-    color.b = blurred(q + displacement * (1 - dispersion)).b;
+    float3 color = blurred(q + displacement);
+    [branch] if (bend > 0.01) {
+        color.r = blurred(q + displacement * (1 - dispersion)).r;
+        color.b = blurred(q + displacement * (1 + dispersion)).b;
+    }
 
+    // Dark glass: what is behind keeps its colour, and the brighter it is the more the face holds
+    // it down, so white text reads over a white window. The rim gathers light, and stays bright.
     float luma = dot(color, float3(0.2126, 0.7152, 0.0722));
-    color = lerp(luma, color, 1.35);
+    float3 vivid = max(lerp(luma, color, 1.5), 0);
+    color = vivid * lerp(0.92 / (1 + 1.05 * luma), 1 / (1 + 0.25 * luma), pow(rim, 5));
 
-    // Light from above left: a soft bright rim, brighter where it faces the light, and a
-    // darker inner rim on the far side for thickness.
-    float2 light = normalize(float2(-0.55, -0.85));
-    float facing = saturate(dot(normal, light) * 0.5 + 0.5);
-    color += pow(rim, 6) * (0.10 + 0.35 * facing * facing);
-    color *= 1 - 0.15 * pow(rim, 3) * (1 - facing);
+    // A hairline of light runs round the edge, brightest where it faces the light above left and,
+    // through the glass, straight across from there, over a soft glow just inside it.
+    float facing = dot(normal, normalize(float2(-0.6, -0.8)));
+    float inside = max(-d, 0) / scale;
+    float hairline = 1 - smoothstep(0.6, 1.6, inside);
+    float lit = pow(abs(facing), 3);
+    float light = hairline * (0.25 + 0.65 * lit) + 0.22 * exp(-inside / 3.5) * lit;
+    color = lerp(color, 1, saturate(light));
 
     return float4(color * alpha, alpha);
 }

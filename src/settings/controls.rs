@@ -107,7 +107,7 @@ pub(super) fn button(
         .cursor_pointer()
         .map(|button| match primary {
             true => sheen::chosen(button).text_color(rgb(0x000000)),
-            false => sheen::glass_face(button).hover(sheen::glass_hover),
+            false => sheen::button(button),
         })
         .child(label.into())
 }

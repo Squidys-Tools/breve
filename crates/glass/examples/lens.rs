@@ -20,6 +20,7 @@ mod linux {
     use glass::capture::{Image, detect, read};
     use glass::{Gpu, Outline, Placed};
     use model::float::Rect;
+    use model::glass::Material;
 
     const REACH: (u32, u32) = (1000, 400);
 
@@ -72,7 +73,7 @@ mod linux {
                 height: 260.0,
                 radius: 40.0,
             },
-            blur: 4.0,
+            blur: Material::Clear.lens_blur(),
         };
         let lens = gpu.render(&source, placed)?;
 

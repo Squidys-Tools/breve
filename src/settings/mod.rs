@@ -5,7 +5,7 @@
 mod about;
 mod controls;
 mod files;
-mod flip;
+mod flips;
 mod history;
 mod lock;
 mod page;

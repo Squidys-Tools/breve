@@ -130,7 +130,7 @@ impl Lens {
                 height: outline.height,
                 radius: outline.radius,
             },
-            blur: look::material().blur(),
+            blur: look::material().lens_blur(),
         };
         if self.drawn == Some(placed) {
             return Ok(());

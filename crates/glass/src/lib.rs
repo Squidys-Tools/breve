@@ -1,4 +1,4 @@
-//! The liquid glass lens on Linux: what is behind the open notch, bent by a soft round bevel at
+//! The liquid glass lens on Linux: what is behind the open notch, bent by the domed rim at
 //! its edges, blurred, saturated and lit along its rim (docs/internals/glass.md). It is the
 //! Windows lens's shader in WGSL, drawn with wgpu, plus a read of the screen to feed it.
 //!

@@ -5,7 +5,7 @@
 use gpui::{Context, Div, FontWeight, Stateful, div, prelude::*, px, rgb, rgba};
 
 use super::controls::{FILL_HOVER, pressable, row};
-use super::flip::flippable;
+use super::flips::flippable;
 use super::page::{Effect, State};
 use crate::icons::{Icon, icon};
 use crate::kits::{CATALOG, options};
@@ -47,8 +47,7 @@ impl State {
             .items_center()
             .justify_center()
             .rounded_full()
-            .map(sheen::glass_face)
-            .hover(sheen::glass_hover)
+            .map(sheen::button)
             .child(icon(Icon::ChevronLeft, 12.0, rgb(0xffffff)));
         div()
             .flex()

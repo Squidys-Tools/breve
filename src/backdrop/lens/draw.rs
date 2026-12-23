@@ -32,12 +32,12 @@ use crate::log::{LogErr, log};
 use model::float::Rect;
 
 const SHADER: &str = include_str!("lens.hlsl");
-/// The soft round bevel: how far in from the edge it curves and how far the very edge bends
-/// what is behind it, both in logical pixels.
-const BEVEL: f32 = 36.0;
-const STRENGTH: f32 = 34.0;
+/// The domed rim: how far in from the edge it curves and how far the very edge bends what is
+/// behind it, both in logical pixels.
+const BEVEL: f32 = 26.0;
+const STRENGTH: f32 = 56.0;
 /// The colour split at the edge, as a share of the bend.
-const DISPERSION: f32 = 0.08;
+const DISPERSION: f32 = 0.06;
 /// Mip levels of the screen read: enough for the blur's level and the taps around it.
 const MIPS: u32 = 6;
 /// `D3DCOMPILE_OPTIMIZATION_LEVEL3`.
@@ -357,5 +357,16 @@ impl Painter {
             context.Draw(3, 0);
             self.swapchain.Present(0, DXGI_PRESENT(0)).ok()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_shader_compiles() {
+        compile(s!("vs"), s!("vs_4_0")).unwrap();
+        compile(s!("ps"), s!("ps_4_0")).unwrap();
     }
 }

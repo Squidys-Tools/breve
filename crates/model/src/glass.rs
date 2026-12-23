@@ -25,6 +25,14 @@ impl Material {
         }
     }
 
+    /// The lens's own blur, lighter: glass that bends what is behind it has to show what it bends.
+    pub fn lens_blur(self) -> f32 {
+        match self {
+            Material::Clear => 3.5,
+            Material::Frosted => 10.0,
+        }
+    }
+
     /// A tint (0xRRGGBBAA) as this material draws it: frosted takes it part of the way to opaque.
     pub fn tint(self, rgba: u32) -> u32 {
         match self {

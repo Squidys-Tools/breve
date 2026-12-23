@@ -99,9 +99,8 @@ impl Panel {
                     .items_center()
                     .justify_center()
                     .rounded_full()
-                    .map(sheen::glass_face)
+                    .map(sheen::button)
                     .cursor_pointer()
-                    .hover(sheen::glass_hover)
                     .child(icon(Icon::Close, 16.0, rgb(0xffffff)))
                     .on_click(cx.listener(|panel, _: &ClickEvent, window, _| panel.close(window))),
             )

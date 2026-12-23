@@ -193,8 +193,7 @@ impl Palette {
             .items_center()
             .justify_center()
             .rounded_full()
-            .map(sheen::glass_face)
-            .hover(sheen::glass_hover)
+            .map(sheen::button)
             .active(|close| close.opacity(0.7))
             .child(icon(Icon::Close, 12.0, rgb(0xffffff)))
             .on_click(cx.listener(|this, _, _, cx| {

@@ -110,8 +110,9 @@ Keep this honest: remove a gap you close, add one you find and leave.
 - **Top edge.** Reaching the top edge above the notch reveals it over a maximized app's own controls at the top
   (tabs, a title bar). Fullscreen is only detected as a window covering the monitor, so exclusive-mode games are
   untested. A taskbar docked at the top is not handled.
-- **Glass.** The fill, ears and rim are matched to Droppy's screenshots by sampling them, and compared over a
-  vivid blue and a purple backdrop, not side by side with Droppy itself. The live glass rests on undocumented dwmapi
+- **Glass.** The fill, ears and rim without the lens are matched to Droppy's screenshots by sampling them, and
+  compared over a vivid blue and a purple backdrop, not side by side with Droppy itself. The lens and the controls'
+  glass are drawn after macOS by eye, and have been seen running on Linux only. The live glass rests on undocumented dwmapi
   ordinals, tested on build 26300 only: another build could accept them and draw nothing (one other project reports
   that), and nothing detects it; `BREVE_GLASS=host` is the way out. No luminosity layer. The lens (the open notch's
   refraction) shows what was behind the notch as it opened unless *Live glass* is on. A live lens skips frames

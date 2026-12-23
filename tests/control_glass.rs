@@ -117,6 +117,12 @@ fn sharpest(picture: &RgbaImage, y: u32, from: u32, to: u32) -> u8 {
         .unwrap_or(0)
 }
 
+/// How often a row turns from one stripe to the other.
+fn stripes(picture: &RgbaImage, y: u32, from: u32, to: u32) -> usize {
+    let light = |x| picture.get_pixel(x, y).0[0] > 0x90;
+    (from..to).filter(|&x| light(x) != light(x + 1)).count()
+}
+
 #[test]
 fn glass_bends_what_is_behind_a_control() {
     let pictures = draw(&[scene(false), scene(true)]);
@@ -138,8 +144,12 @@ fn glass_bends_what_is_behind_a_control() {
     let corner = difference(plain, glassy, [40, 40, 6, 6]);
     assert!(corner < 0.01, "changed past the round corner by {corner}");
 
-    let middle = difference(plain, glassy, [80, 72, 20, 16]);
-    assert!(middle < 24.0, "the clear middle is not true: {middle}");
+    // Its middle shows what is under it smaller, so more of the stripes.
+    let (under, through) = (stripes(plain, 60, 70, 150), stripes(glassy, 60, 70, 150));
+    assert!(
+        through > under,
+        "{under} stripes under it, {through} through it"
+    );
     // The last px are the lit rim; just inside it the stripes are bent out of place.
     let rim = difference(plain, glassy, [44, 72, 12, 16]);
     assert!(rim > 40.0, "the rim hardly bends: {rim}");
@@ -152,12 +162,13 @@ fn glass_bends_what_is_behind_a_control() {
     // Both renderers' shaders give the same glass. The clear one's points are where the bend puts
     // a stripe's colour on the other's place.
     let expected = [
-        ((52, 60), [244, 225, 185]),
-        ((170, 78), [19, 98, 217]),
-        ((162, 54), [238, 219, 179]),
-        ((62, 110), [18, 95, 209]),
-        ((236, 76), [143, 169, 201]),
-        ((332, 64), [143, 169, 201]),
+        ((50, 80), [31, 100, 203]),
+        ((58, 80), [242, 225, 190]),
+        ((163, 80), [31, 100, 203]),
+        ((171, 80), [242, 225, 190]),
+        ((162, 54), [242, 225, 190]),
+        ((226, 80), [65, 119, 202]),
+        ((278, 80), [68, 122, 201]),
     ];
     for ((x, y), colour) in expected {
         let drawn = glassy.get_pixel(x, y).0;

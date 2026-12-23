@@ -60,7 +60,7 @@ fn placed() -> Placed {
             height: 210.0,
             radius: 30.0,
         },
-        blur: Material::Clear.blur(),
+        blur: Material::Clear.lens_blur(),
     }
 }
 
@@ -87,11 +87,10 @@ fn a_flat_backdrop_shows_through_whole_inside_and_not_at_all_outside() {
     let source = gpu.source(&solid(600, 300, [90, 90, 90])).unwrap();
     let lens = gpu.render(&source, placed()).unwrap();
     assert_eq!((lens.width, lens.height), (400, 160));
-    // The face, well in from every edge: the backdrop unchanged (it is grey, so saturating it
-    // does nothing).
+    // The face, well in from every edge: the backdrop's own grey, dimmed for the text on it.
     for channel in &pixel(&lens, 200, 80)[..3] {
         assert!(
-            (i32::from(*channel) - 90).abs() <= 2,
+            (i32::from(*channel) - 60).abs() <= 2,
             "{:?}",
             pixel(&lens, 200, 80)
         );
@@ -99,23 +98,38 @@ fn a_flat_backdrop_shows_through_whole_inside_and_not_at_all_outside() {
     assert_eq!(pixel(&lens, 200, 80)[3], 255);
     // The bottom-left corner is rounded away: nothing there for the desktop to show through.
     assert_eq!(pixel(&lens, 0, 159), [0, 0, 0, 0]);
-    // The rim is lit: brighter than the face at the bottom edge, where the light is from above left.
-    assert!(pixel(&lens, 200, 157)[1] > 90);
+    // A hairline of light runs along the very edge.
+    assert!(pixel(&lens, 200, 159)[1] > 150);
 }
 
 #[test]
-fn the_edge_bends_in_what_is_beside_the_window() {
+fn white_behind_is_dimmed_enough_for_white_text() {
     let Some(gpu) = gpu() else { return };
-    // White left of the window, black under it.
-    let beside = filled(600, 300, |x, _| if x < 100 { [255; 3] } else { [0; 3] });
-    let bent = gpu.render(&gpu.source(&beside).unwrap(), placed()).unwrap();
-    let dark = gpu
-        .render(&gpu.source(&solid(600, 300, [0; 3])).unwrap(), placed())
-        .unwrap();
-    // At the left edge the bevel pulls the white in; far from it nothing changes.
-    let at_edge = (pixel(&bent, 3, 80)[1], pixel(&dark, 3, 80)[1]);
-    assert!(at_edge.0 > at_edge.1 + 100, "{at_edge:?}");
-    assert_eq!(pixel(&bent, 200, 80), pixel(&dark, 200, 80));
+    let source = gpu.source(&solid(600, 300, [255; 3])).unwrap();
+    let lens = gpu.render(&source, placed()).unwrap();
+    // Before the notch's own fill, which darkens it further.
+    let face = pixel(&lens, 200, 80)[1];
+    assert!((100..130).contains(&face), "{face}");
+}
+
+#[test]
+fn the_edge_shows_what_is_further_in() {
+    let Some(gpu) = gpu() else { return };
+    let at_edge = |white: std::ops::Range<u32>| {
+        let behind = filled(
+            600,
+            300,
+            |x, _| {
+                if white.contains(&x) { [255; 3] } else { [0; 3] }
+            },
+        );
+        let lens = gpu.render(&gpu.source(&behind).unwrap(), placed()).unwrap();
+        pixel(&lens, 3, 80)[1]
+    };
+    // The window starts 100 px in. What is beside it stays out; what is well inside shows.
+    let (nothing, beside, inside) = (at_edge(0..0), at_edge(0..100), at_edge(115..180));
+    assert!(beside <= nothing + 10, "beside {beside}, none {nothing}");
+    assert!(inside > nothing + 60, "inside {inside}, none {nothing}");
 }
 
 #[test]
@@ -129,14 +143,13 @@ fn stripes_behind_are_blurred_and_saturated_colour_survives() {
     let source = gpu.source(&stripes).unwrap();
     let contrast = |material: Material| {
         let placed = Placed {
-            blur: material.blur(),
+            blur: material.lens_blur(),
             ..placed()
         };
         let lens = gpu.render(&source, placed).unwrap();
         let row: Vec<u8> = (150..250).map(|x| pixel(&lens, x, 80)[1]).collect();
         f32::from(row.iter().max().copied().unwrap() - row.iter().min().copied().unwrap()) / 255.0
     };
-    // The Windows lens keeps 0.21 of 6 px stripes; the same blur here.
     let clear = contrast(Material::Clear);
     assert!(clear < 0.4, "contrast {clear}");
     // Frosted keeps well under half of that.

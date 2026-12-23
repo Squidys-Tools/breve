@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use gpui::{Context, Div, PathPromptOptions, ScrollEvent, div, prelude::*, px, size};
 
 use super::controls::{LINE, PAD_Y, button, grid, pressable, row};
-use super::flip::flippable;
+use super::flips::flippable;
 use super::page::{Effect, State};
 use crate::Island;
 use crate::file_search::{self, Pace, Status};

@@ -5,6 +5,7 @@
 //! Save. The cutting is `transform::background`'s, on a worker thread; the arithmetic of the
 //! backdrops and the crop is `model::cutout`.
 
+mod parts;
 mod stage;
 mod work;
 
@@ -15,11 +16,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use gpui::{Context, PathPromptOptions, RenderImage, Task};
 
 use super::{Card, Effect, Kit, LedgeAction, MenuItem, Stage};
+use crate::flip::Flip;
 use crate::icons::Icon;
 use crate::log::LogErr;
 use crate::{Island, icon as pictures, log};
 use model::cutout::Backdrop;
-use model::flip::Flip;
 use model::ledge::Item;
 use model::transform::Kind;
 use work::{Event, Finished};

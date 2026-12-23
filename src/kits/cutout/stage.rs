@@ -2,17 +2,19 @@
 //! left, held to show the original, and the backdrops, the crop and Copy and Save beside it.
 
 use gpui::{
-    AnyElement, ClickEvent, Context, Div, FontWeight, MouseButton, MouseUpEvent, Stateful, div,
-    img, prelude::*, px, rgb, rgba,
+    AnyElement, App, ClickEvent, Context, Div, FontWeight, MouseButton, MouseDownEvent,
+    MouseUpEvent, Stateful, WeakEntity, div, img, prelude::*, px, rgb, rgba,
 };
 
+use super::parts::{button, note, round_button, swatch};
 use super::work::Deliver;
 use super::{Look, State};
+use crate::flip::{Flip, pointer};
 use crate::icons::{Icon, icon};
 use crate::kits::{Card, Effect, Kit, Stage, keep_press, panel};
 use crate::{Island, sheen};
 use model::cutout::Backdrop;
-use model::flip::Flip;
+use model::knob::Drawn;
 
 const PICTURE: (f32, f32) = (400.0, 300.0);
 const SIDE: f32 = 176.0;
@@ -20,7 +22,6 @@ const PAD: f32 = 10.0;
 const GAP: f32 = 12.0;
 const RADIUS: f32 = 16.0;
 const CARD_WIDTH: f32 = 184.0;
-const SWATCH: f32 = 30.0;
 
 impl Card for State {
     fn width(&self) -> f32 {
@@ -94,6 +95,47 @@ fn act(
 }
 
 impl State {
+    /// The crop switch was turned to `crop`, if it was.
+    fn set_crop(&mut self, crop: Option<bool>) {
+        if let Some(crop) = crop {
+            self.crop = crop;
+            self.said = None;
+        }
+    }
+
+    /// Follows the pointer while it holds the crop switch.
+    fn held_crop(&self, cx: &mut Context<Island>) -> Option<impl IntoElement + use<>> {
+        self.flip.filter(Flip::is_held)?;
+        let update = |island: &WeakEntity<Island>, cx: &mut App, change: &dyn Fn(&mut State)| {
+            // The stage may close under the pointer, and its island with it.
+            island
+                .update(cx, |island, cx| {
+                    island.update_kit(cx, |cutout: &mut State, _, cx| {
+                        change(cutout);
+                        cx.notify();
+                        None
+                    });
+                })
+                .ok();
+        };
+        let (moved, ended) = (cx.weak_entity(), cx.weak_entity());
+        Some(pointer(
+            move |x, _, cx| {
+                update(&moved, cx, &|cutout| {
+                    if let Some(flip) = &mut cutout.flip {
+                        flip.drag(x);
+                    }
+                });
+            },
+            move |_, cx| {
+                update(&ended, cx, &|cutout| {
+                    let crop = cutout.flip.as_mut().and_then(Flip::let_go);
+                    cutout.set_crop(crop);
+                });
+            },
+        ))
+    }
+
     fn ready(&self) -> bool {
         match self.current().map(|p| &p.look) {
             Some(Look::Done(_)) => true,
@@ -260,20 +302,32 @@ impl State {
             .items_center()
             .justify_between()
             .cursor_pointer()
-            .on_mouse_down(MouseButton::Left, cx.listener(keep_press))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|island, event: &MouseDownEvent, _, cx| {
+                    cx.stop_propagation();
+                    let x = event.position.x;
+                    island.update_kit(cx, |cutout: &mut State, _, cx| {
+                        match &mut cutout.flip {
+                            Some(flip) => flip.press_again(x),
+                            None => cutout.flip = Some(Flip::press(cutout.crop, x)),
+                        }
+                        cx.notify();
+                        None
+                    });
+                }),
+            )
             .on_click(cx.listener(act(|cutout, _| {
-                let mut flip = Flip::press(cutout.crop);
-                cutout.crop = !cutout.crop;
-                flip.turn(cutout.crop);
-                cutout.flip = Some(flip);
-                cutout.said = None;
+                let crop = cutout.flip.as_mut().and_then(Flip::click);
+                cutout.set_crop(crop);
                 None
             })))
             .child(div().text_size(px(12.0)).child("Crop to subject"))
-            .child(match &self.flip {
-                Some(flip) => sheen::switch(flip.at(), flip.swell()),
-                None => sheen::switch(f32::from(u8::from(self.crop)), 0.0),
-            });
+            .child(sheen::switch(self.flip.as_ref().map_or_else(
+                || Drawn::resting(f32::from(u8::from(self.crop))),
+                Flip::drawn,
+            )))
+            .children(self.held_crop(cx));
         let buttons = div()
             .flex()
             .gap(px(6.0))
@@ -348,118 +402,4 @@ fn let_go(island: &mut Island, _: &MouseUpEvent, _: &mut gpui::Window, cx: &mut 
         }
         None
     });
-}
-
-/// A line in the middle of the picture's place, with a bar under it while `progress` runs.
-fn note(text: impl Into<gpui::SharedString>, progress: Option<f32>) -> Div {
-    let mut note = div()
-        .size_full()
-        .flex()
-        .flex_col()
-        .items_center()
-        .justify_center()
-        .gap(px(10.0))
-        .px(px(40.0))
-        .child(icon(Icon::RemoveBackground, 28.0, rgba(0xffffff8c)))
-        .child(
-            div()
-                .text_size(px(12.0))
-                .text_color(rgba(0xffffffb3))
-                .text_center()
-                .child(text.into()),
-        );
-    if let Some(f) = progress {
-        note = note.child(
-            div()
-                .w(px(160.0))
-                .h(px(4.0))
-                .rounded_full()
-                .bg(rgba(0xffffff1f))
-                .child(
-                    div()
-                        .h_full()
-                        .w(px(160.0 * f.clamp(0.0, 1.0)))
-                        .rounded_full()
-                        .bg(rgba(0xffffffd9)),
-                ),
-        );
-    }
-    note
-}
-
-/// What a backdrop looks like in its swatch.
-fn swatch(backdrop: Backdrop) -> Stateful<Div> {
-    let base = div()
-        .id(backdrop.label())
-        .size(px(SWATCH))
-        .rounded_full()
-        .overflow_hidden()
-        .cursor_pointer()
-        .flex()
-        .items_center()
-        .justify_center();
-    match backdrop {
-        Backdrop::Clear => base.bg(rgb(0x484848)).child(
-            // Two grey quarters read as a checkerboard at this size.
-            div().size_full().flex().flex_wrap().children(
-                [0x343434, 0x5a5a5a, 0x5a5a5a, 0x343434].map(|c| {
-                    div()
-                        .w(px(SWATCH / 2.0 - 2.0))
-                        .h(px(SWATCH / 2.0 - 2.0))
-                        .bg(rgb(c))
-                }),
-            ),
-        ),
-        Backdrop::White => base.bg(rgb(0xffffff)),
-        Backdrop::Black => base.bg(rgb(0x000000)),
-        Backdrop::Blur => base
-            .bg(rgba(0x8aa0b8ff))
-            .child(div().size(px(12.0)).rounded_full().bg(rgba(0xffffffb3))),
-    }
-}
-
-fn round_button(id: &'static str, glyph: Icon) -> Stateful<Div> {
-    div()
-        .id(id)
-        .absolute()
-        .size(px(26.0))
-        .rounded_full()
-        .map(sheen::glass_dark)
-        .hover(sheen::glass_hover)
-        .cursor_pointer()
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(icon(glyph, 14.0, rgb(0xffffff)))
-}
-
-fn button(
-    id: &'static str,
-    label: &'static str,
-    glyph: Icon,
-    enabled: bool,
-    cx: &mut Context<Island>,
-) -> Stateful<Div> {
-    let colour = if enabled {
-        rgba(0xffffffff)
-    } else {
-        rgba(0xffffff59)
-    };
-    div()
-        .id(id)
-        .flex_1()
-        .h(px(32.0))
-        .rounded(px(10.0))
-        .map(sheen::glass_face)
-        .flex()
-        .items_center()
-        .justify_center()
-        .gap(px(6.0))
-        .text_size(px(12.0))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(colour)
-        .when(enabled, |b| b.cursor_pointer().hover(sheen::glass_hover))
-        .on_mouse_down(MouseButton::Left, cx.listener(keep_press))
-        .child(icon(glyph, 14.0, colour))
-        .child(label)
 }

@@ -7,7 +7,7 @@ use gpui::{Context, Div, FontWeight, MouseButton, div, prelude::*, px, rgb, rgba
 use super::about::about;
 use super::controls::{LINE, PAD_Y, button, dot, grid, keep_press, pressable, row, segments};
 use super::files::{FilesPage, HEIGHT as FILES_HEIGHT};
-use super::flip::{Flips, flippable};
+use super::flips::{Flips, flippable};
 use super::lock::HEIGHT as LOCK_HEIGHT;
 #[cfg(target_os = "linux")]
 use super::lock::LockPage;
@@ -253,6 +253,7 @@ impl State {
             .on_mouse_down(MouseButton::Left, cx.listener(keep_press))
             .child(self.nav(cx))
             .child(div().flex_1().min_w_0().h_full().child(content))
+            .children(self.held_switch(cx))
     }
 
     fn nav(&self, cx: &mut Context<Island>) -> Div {

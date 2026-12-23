@@ -30,15 +30,17 @@ centred on zero so it lightens nothing, keeps large flat areas from banding, as 
 
 Every glass reads its blur and tint from `model::glass::Material`, the *Glass* setting: the live and capsule
 panes, both lenses, the Linux lens and the GPUI fills over them (notch, stash, player, menu, capsule), so they
-match. *Frosted* triples the blur and takes each tint a third of the way to opaque. The setting is cached in an
+match. *Frosted* triples the blur and takes each tint a third of the way to opaque. A lens blurs less than a pane
+(`Material::lens_blur`), since what it bends has to be made out. The setting is cached in an
 atomic (`look::material`), since the panes read it on every frame of a spring; changing it reshapes every frame,
 which is what sets the new blur. One live copy can't back every pane: a DirectComposition visual sits in one place
 only, so each pane keeps its own and they share the device.
 
 ## Controls: glass inside GPUI's own window
 
-A button, and a switch's or slider's knob while it is held or moves, is a small lens over what the window has
-already drawn (`sheen::glass`). The windows' lenses can't do that: they are other windows, and only see what is
+A switch's or slider's knob, while it is held or moves, is a small lens over what the window has already drawn
+(`sheen::glass`), and solid at rest. Buttons, menus and pickers are plain fills, as macOS keeps glass off what lies
+on glass: over an even surface there is nothing to bend, and a lit rim round every button is noise. The windows' lenses can't do that: they are other windows, and only see what is
 behind breve. GPUI has no way to draw with what is under an element either, so its two renderers do it in
 [breve's fork](gpui-fork.md) (`glass.rs` in each). They bend the same way, from one shader written twice, line for line.
 
@@ -47,19 +49,28 @@ behind breve. GPUI has no way to draw with what is under an element either, so i
   frost, radius and opacity out of the rest of it. It has no corner radius or border of its own, as GPUI cuts such
   quads up. The idea, and bending inward from the edge, are
   [gpui-vitra](https://github.com/kannagi0303/gpui-vitra)'s (MIT).
-- **It samples only inside its own edges,** bending inward as macOS's does. What is next to it may not be drawn yet.
+- **It shows what is under it a little smaller,** and bends inward at the rim, as macOS's does. A knob as wide as
+  its track covers one even colour, and true to size it would look like a painted tile. So it reads a little past its
+  own edges, and what lies there has to be drawn before it.
+- **How the knob moves is `model::knob`,** springs with no clock: it swells into glass as it is pressed, follows the
+  pointer, stretches with its speed, gives a little past an end, and wobbles as it lands. `flip.rs` (switches) and
+  `slider.rs` feed it. While it is held the pointer is heard from the whole window (`flip::pointer`), as a drag
+  leaves a control this small at once.
 - **A frame with glass is drawn strictly in order.** Without any, GPUI draws opaque rectangles first, front to back,
   and a lens would show ones that belong over it.
-- **It costs a copy and a pass each time it is drawn,** and nothing at rest: a held or finished switch asks for no
-  frames.
+- **It costs a copy and a pass each time it is drawn,** and nothing at rest: a finished switch, or one held still, asks
+  for no frames.
 - **The window stays see-through.** The shader mixes the lens into the copy itself and replaces what was there, alpha
-  and all, so over the notch's glass a button is still clear to the desktop.
+  and all, so over the notch's glass a knob is still clear to the desktop.
 - *Clear* bends hard with next to no blur; *Frosted* blurs, bends less and takes a denser tint.
 
 ## The lens: the open notch bends what is behind it
 
-The open notch is Liquid Glass: what is behind it, bent by a soft round bevel toward its edge, blurred as much as
-the live glass, with a faint colour split and a lit rim (`src/backdrop/lens/`). No compositor effect displaces
+The open notch is Liquid Glass (`src/backdrop/lens/`): a flat face that shows what is behind it true, and a domed rim
+that turns light inward, so the edge shows what is further in, squeezed and mirrored, with a faint colour split and a
+hairline of light. The face darkens what is behind it by how bright that is, in the shader, so white text reads over
+a white window and a dark one keeps its colour. GPUI's fill over it is therefore light, and black only at the very
+top where the notch meets the screen's edge (`Shade::Lens`). No compositor effect displaces
 pixels, so this is a pixel shader of our own (HLSL, compiled at startup with `D3DCompile`), drawn with Direct3D 11
 into a composition swap chain. The hidden notch and the peek keep the compositor glass; so does the stash. The
 floating player has a lens of its own (below).
@@ -202,8 +213,9 @@ the contrast beside it, in five modes:
 | `host` | the lens, over the host backdrop | 0.21 (43%) |
 | `acrylic` | window-wide acrylic, the fallback | 0.05 (10%) |
 
-It samples the bottom of the open notch, where the fill has faded most, so with the lens it measures the lens: its blur
-matches the live glass's deviation, and what is left of the stripes there is the bevel gathering them. With
+It samples the bottom of the open notch, where the fill has faded most, so with the lens it measures the lens.
+The two lens rows were measured before its face darkened what is behind it and its blur came down to 3.5 px, and are
+due again; on Linux the same shader alone keeps 0.15 (`crates/glass/tests/lens.rs`). With
 `BREVE_LENS=off` the live glass keeps 0.14 (28%; the grain is part of it) and the host backdrop 0.04 (8%). The
 blur is light enough to leave some of the 6 px stripes, so the check proves there is a blur, not how light it is.
 The lens's blur is a Gaussian sampled on a spiral: a grid of taps lined up with the stripes and kept 60% of them.

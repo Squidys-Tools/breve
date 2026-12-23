@@ -1,5 +1,5 @@
-// The lens glass: what is behind the open notch, bent by a soft round bevel at its edges,
-// blurred, saturated and lit along its rim. Ported line for line from the Windows lens
+// The lens glass: what is behind the open notch, bent by the domed rim at its edges,
+// blurred, darkened and lit along its rim. Ported line for line from the Windows lens
 // (src/backdrop/lens/lens.hlsl), so the two look the same.
 @group(0) @binding(0) var behind: texture_2d<f32>;
 @group(0) @binding(1) var linear_clamp: sampler;
@@ -69,27 +69,33 @@ fn fs(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         shape(p + vec2<f32>(0.0, 1.0)) - shape(p - vec2<f32>(0.0, 1.0)),
     ) + vec2<f32>(1e-5));
 
-    // 1 at the edge, 0 where the bevel meets the flat face. A soft round bevel bends gently
-    // from far in and most at the edge.
+    // The face is flat and true; only its rim is domed. Light through a dome turns inward, hardest
+    // at the very edge, so the rim shows what is further in, squeezed and then mirrored.
     let rim = 1.0 - clamp(-d / (params.bevel * params.scale), 0.0, 1.0);
-    let bend = rim * rim;
-    let displacement = normal * bend * params.strength * params.scale;
+    let bend = 1.0 - sqrt(max(1.0 - rim * rim, 0.0));
+    let displacement = -normal * bend * params.strength * params.scale;
 
     let q = p + params.origin;
-    var color: vec3<f32>;
-    color.r = blurred(q + displacement * (1.0 + params.dispersion)).r;
-    color.g = blurred(q + displacement).g;
-    color.b = blurred(q + displacement * (1.0 - params.dispersion)).b;
+    var color = blurred(q + displacement);
+    if bend > 0.01 {
+        color.r = blurred(q + displacement * (1.0 - params.dispersion)).r;
+        color.b = blurred(q + displacement * (1.0 + params.dispersion)).b;
+    }
 
+    // Dark glass: what is behind keeps its colour, and the brighter it is the more the face holds
+    // it down, so white text reads over a white window. The rim gathers light, and stays bright.
     let luma = dot(color, vec3<f32>(0.2126, 0.7152, 0.0722));
-    color = mix(vec3<f32>(luma), color, 1.35);
+    let vivid = max(mix(vec3<f32>(luma), color, 1.5), vec3<f32>(0.0));
+    color = vivid * mix(0.92 / (1.0 + 1.05 * luma), 1.0 / (1.0 + 0.25 * luma), pow(rim, 5.0));
 
-    // Light from above left: a soft bright rim, brighter where it faces the light, and a
-    // darker inner rim on the far side for thickness.
-    let light = normalize(vec2<f32>(-0.55, -0.85));
-    let facing = clamp(dot(normal, light) * 0.5 + 0.5, 0.0, 1.0);
-    color += pow(rim, 6.0) * (0.10 + 0.35 * facing * facing);
-    color *= 1.0 - 0.15 * pow(rim, 3.0) * (1.0 - facing);
+    // A hairline of light runs round the edge, brightest where it faces the light above left and,
+    // through the glass, straight across from there, over a soft glow just inside it.
+    let facing = dot(normal, normalize(vec2<f32>(-0.6, -0.8)));
+    let inside = max(-d, 0.0) / params.scale;
+    let hairline = 1.0 - smoothstep(0.6, 1.6, inside);
+    let lit = pow(abs(facing), 3.0);
+    let light = hairline * (0.25 + 0.65 * lit) + 0.22 * exp(-inside / 3.5) * lit;
+    color = mix(color, vec3<f32>(1.0), clamp(light, 0.0, 1.0));
 
     return vec4<f32>(color * alpha, alpha);
 }
