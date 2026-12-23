@@ -6,6 +6,7 @@
 - [The ledge](./user/ledge.md): parking files on the notch
 - [The stash](./user/stash.md): jiggle a drag for a floating file tray
 - [LocalSend](./user/localsend.md): send files to phones and other computers nearby, and receive theirs
+- [Blip](./user/blip.md): hand files to Blip, to send them to any device or person
 - [Now Playing](./user/now-playing.md)
 - [Clipboard history](./user/clipboard-history.md)
 - [HUDs](./user/huds.md): volume, brightness and battery

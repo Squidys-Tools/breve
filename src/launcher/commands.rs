@@ -212,7 +212,8 @@ pub(crate) fn run(id: &str, previous: usize, cx: &mut App) {
         | Command::Camera
         | Command::Cutout
         | Command::QuickConvert(_)
-        | Command::LocalSend(_) => {
+        | Command::LocalSend(_)
+        | Command::Blip(_) => {
             let Some(island) = cx
                 .try_global::<IslandHandle>()
                 .and_then(|handle| handle.0.upgrade())
