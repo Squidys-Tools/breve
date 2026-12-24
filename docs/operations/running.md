@@ -6,7 +6,6 @@ row here.
 | Switch | What it does |
 |---|---|
 | `BREVE_DEMO=1` | Expand and collapse the island by itself. |
-| `BREVE_RING_TINT=1` | Tint the glass in Quick convert's ring with the file's colours. |
 | `BREVE_SLOW_MOTION=<n>` | Run the island's, the window switcher's and the arranging ring's springs `n` times slower, to record or judge its motion frame by frame. |
 | `BREVE_LOG=1` | Event trace on stderr. |
 | `BREVE_EXIT_AFTER_MS=<n>` | Quit after `n` ms. |

@@ -19,7 +19,7 @@ Quick convert is off until you turn it on: the *Quick convert* switch under **Ge
 - **More** opens the Transform panel with the files, for anything that needs options.
 
 The middle of the ring shows the file, or a stack for several, with how many there are and their size. Point at
-a choice and it says what you would get, such as *PNG to WebP*. Click a
+a choice and it says what you would get, such as *PNG to WebP*. The highlight takes its colours from the file's picture. Click a
 choice, or point at it and press Enter. You can also press, slide to another choice and let go there. The arrow keys and Tab move around the ring. On the second ring, Escape,
 Backspace or a click off the choices goes back; on the first, they close it. A file's choices are always in the same places, so a flick toward one soon becomes habit. Unlike
 the notch, the ring takes the keyboard while it is open, and hands it back to the window you were in when it

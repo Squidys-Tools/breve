@@ -7,7 +7,6 @@ use std::sync::Arc;
 use gpui::{AnyElement, FontWeight, ObjectFit, RenderImage, div, img, prelude::*, px};
 
 use super::petal::{HUB, white};
-use crate::config;
 use crate::icon;
 use crate::icons::{Icon, icon as glyph_of};
 use crate::transform::Options;
@@ -35,7 +34,6 @@ pub(super) fn load(files: Vec<PathBuf>, side: i32) -> async_channel::Receiver<Pr
             .and_then(|first| crate::os::with_mta(|| icon::load_cover(first, side, 1.0, None)));
         // Held as blue, green, red.
         let colours = (picture.as_ref())
-            .filter(|_| config::get().ring_tint)
             .and_then(|picture| picture.as_bytes(0))
             .and_then(|bytes| {
                 let pixels = bytes.as_chunks::<4>().0.iter();
