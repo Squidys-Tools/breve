@@ -4,7 +4,8 @@
 
 use gpui::{Context, Div, FontWeight, Stateful, div, prelude::*, px, rgb, rgba};
 
-use super::controls::{FILL_HOVER, pressable, row, switch};
+use super::controls::{FILL_HOVER, pressable, row};
+use super::flips::flippable;
 use super::page::{Effect, State};
 use crate::icons::{Icon, icon};
 use crate::kits::{CATALOG, options};
@@ -46,8 +47,7 @@ impl State {
             .items_center()
             .justify_center()
             .rounded_full()
-            .map(sheen::face)
-            .hover(sheen::face_hover)
+            .map(sheen::button)
             .child(icon(Icon::ChevronLeft, 12.0, rgb(0xffffff)));
         div()
             .flex()
@@ -68,10 +68,11 @@ impl State {
             let value = values.at(option);
             match opt.kind {
                 Kind::Switch { .. } => {
-                    let flip = pressable(div().id(("pane-switch", option)), cx, move |state| {
-                        state.set_option(at, option, usize::from(value == 0))
+                    let (id, on) = (("pane-switch", option), value != 0);
+                    let flip = flippable(id, on, cx, move |state| {
+                        state.set_option(at, option, usize::from(!on))
                     });
-                    div().child(flip.child(row(opt.label, opt.line, switch(value != 0))))
+                    div().child(flip.child(row(opt.label, opt.line, self.switch(id, on))))
                 }
                 Kind::Choice { choices, .. } => {
                     let mut segments = sheen::face(div())

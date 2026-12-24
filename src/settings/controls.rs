@@ -1,8 +1,8 @@
 //! The settings page's controls, drawn as the island draws: white on the dark glass.
 
 use gpui::{
-    ClickEvent, Context, Div, FontWeight, MouseDownEvent, Rgba, SharedString, Stateful, Window,
-    div, linear_color_stop, linear_gradient, prelude::*, px, rgb, rgba,
+    ClickEvent, Context, Div, FontWeight, MouseDownEvent, SharedString, Stateful, Window, div,
+    prelude::*, px, rgb, rgba,
 };
 
 use super::page::{Effect, State};
@@ -91,47 +91,6 @@ pub(super) fn grid(rows: Vec<Div>) -> Div {
     div().flex().flex_col().children(lines)
 }
 
-pub(super) fn switch(on: bool) -> Div {
-    switch_at(f32::from(u8::from(on)))
-}
-
-/// A switch with its knob `at` of the way from off (0) to on (1): the glass track whitens and the
-/// knob darkens as it goes, and the knob stretches on the way like a drop. A spring's overshoot carries the knob a
-/// little past either end.
-pub(super) fn switch_at(at: f32) -> Div {
-    let shade = at.clamp(0.0, 1.0);
-    let lit = |alpha: f32| Rgba {
-        r: 1.0,
-        g: 1.0,
-        b: 1.0,
-        a: alpha,
-    };
-    let knob = sheen::knob_width(12.0, at);
-    let travel = 24.0 - knob;
-    div()
-        .w(px(28.0))
-        .h(px(16.0))
-        .flex_none()
-        .relative()
-        .rounded_full()
-        .bg(linear_gradient(
-            180.0,
-            linear_color_stop(lit(0.24 + 0.76 * shade), 0.0),
-            linear_color_stop(lit(0.12 + 0.8 * shade), 1.0),
-        ))
-        .border_1()
-        .border_color(lit(0.14 + 0.3 * shade))
-        .child(
-            sheen::knob(div(), shade)
-                .absolute()
-                .top(px(1.0))
-                .left(px(1.0 + travel * at.clamp(-0.15, 1.15)))
-                .w(px(knob))
-                .h(px(12.0))
-                .rounded_full(),
-        )
-}
-
 pub(super) fn button(
     id: &'static str,
     label: impl Into<SharedString>,
@@ -148,7 +107,7 @@ pub(super) fn button(
         .cursor_pointer()
         .map(|button| match primary {
             true => sheen::chosen(button).text_color(rgb(0x000000)),
-            false => sheen::face(button).hover(sheen::face_hover),
+            false => sheen::button(button),
         })
         .child(label.into())
 }

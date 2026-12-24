@@ -14,7 +14,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   Openbox, not on KDE, Hyprland or GNOME (where XWayland hears Escape only while an X11 app is in front). On Wayland
   Escape folds nothing once another key has given the keyboard back. A palette opened over the open notch shows
   under it, and closes when Sway's focus follows the mouse to another window; on Sway a click elsewhere closes neither
-  a palette nor Quick convert's ring, only Escape does.
+  a palette nor Quick convert's ring, only Escape does. After a click that resizes the notch, a second one before the
+  pointer moves lands where the pointer was in the old size (seen on Sway: *Edit*, then *Done*, turned to the ledge).
   The settings page offers only what works there (`Setting::is_available`); each port turns its own setting back
   on. There is no share sheet to call; LocalSend stands in. Quick convert's shortcut can't read a file manager's selection, so it takes the
   copied files, which GNOME hides too; its ring opens at the top of the screen when the pointer is on another
@@ -38,7 +39,7 @@ Keep this honest: remove a gap you close, add one you find and leave.
   stand-in portal, not KDE, GNOME or Hyprland) or a compositor binding of `breve --do clipboard`, and puts an
   entry back without pasting it. It never knows which app copied. Glass depends on the desktop
   ([Glass](glass.md)): none under XWayland (GNOME) or X11, and on Sway and labwc none
-  behind the stash, the floating player, the page capsule or a closing notch. The lens takes the notch to be at
+  behind the stash or the floating player. The lens takes the notch to be at
   the very top of its output, so under a bar it shows what is a bar's height higher. Tested on headless Sway 1.12 and
   niri 26.04; KDE's, Hyprland's and COSMIC's blur, and rotated outputs, are not. The switcher's cards have pictures
   only where the compositor copies single windows (not niri), tested on Sway and labwc. On KDE the switching, and
@@ -112,7 +113,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   (tabs, a title bar). Fullscreen is only detected as a window covering the monitor, so exclusive-mode games are
   untested. A taskbar docked at the top is not handled.
 - **Glass.** The fill, ears and rim are matched to Droppy's screenshots by sampling them, and compared over a
-  vivid blue and a purple backdrop, not side by side with Droppy itself. The live glass rests on undocumented dwmapi
+  vivid blue and a purple backdrop, not side by side with Droppy itself. The page capsule's and the controls' glass
+  are drawn after stills of iOS and macOS by eye, and have been seen running on Linux only. The live glass rests on undocumented dwmapi
   ordinals, tested on build 26300 only: another build could accept them and draw nothing (one other project reports
   that), and nothing detects it; `BREVE_GLASS=host` is the way out. No luminosity layer. The lens (the open notch's
   refraction) shows what was behind the notch as it opened unless *Live glass* is on. A live lens skips frames

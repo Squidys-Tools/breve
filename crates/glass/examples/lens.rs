@@ -63,7 +63,7 @@ mod linux {
         // An open notch: 640x220 hanging from the top edge, its top corners above the window.
         let placed = Placed {
             origin: (180, 0),
-            size: (640, 220),
+            size: (640, 260),
             scale: 1.0,
             outline: Outline {
                 x: 0.0,
@@ -73,6 +73,16 @@ mod linux {
                 radius: 40.0,
             },
             blur: 4.0,
+            capsule: Outline {
+                x: 232.0,
+                y: 228.0,
+                width: 176.0,
+                height: 32.0,
+                radius: 16.0,
+            },
+            capsule_blur: 1.0,
+            drop: Outline::default(),
+            melted: 0.0,
         };
         let lens = gpu.render(&source, placed)?;
 

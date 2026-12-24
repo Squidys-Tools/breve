@@ -30,19 +30,64 @@ centred on zero so it lightens nothing, keeps large flat areas from banding, as 
 
 Every glass reads its blur and tint from `model::glass::Material`, the *Glass* setting: the live and capsule
 panes, both lenses, the Linux lens and the GPUI fills over them (notch, stash, player, menu, capsule), so they
-match. *Frosted* triples the blur and takes each tint a third of the way to opaque. The setting is cached in an
+match. *Frosted* triples the blur and takes each tint a third of the way to opaque. The page capsule's lens has a
+blur of its own (`Material::capsule_blur`): light when clear, since what it bends has to be made out. The setting is cached in an
 atomic (`look::material`), since the panes read it on every frame of a spring; changing it reshapes every frame,
 which is what sets the new blur. One live copy can't back every pane: a DirectComposition visual sits in one place
 only, so each pane keeps its own and they share the device.
 
+## Controls: glass inside GPUI's own window
+
+A switch's or slider's knob, while it is held or moves, is a small lens over what the window has already drawn
+(`sheen::glass`), and solid at rest. Buttons, menus and pickers are plain fills, as macOS keeps glass off what lies
+on glass: over an even surface there is nothing to bend, and a lit rim round every button is noise. The windows' lenses can't do that: they are other windows, and only see
+what is behind breve. GPUI has no way to draw with what is under an element either, so its two renderers do it in
+[breve's fork](gpui-fork.md) (`glass.rs` in each). They bend the same way, from one shader written twice, line for line.
+
+- **A quad stands for it.** A primitive of its own would touch GPUI's core, which upstream changes most. Instead
+  `sheen::glass` paints a plain quad whose border colour has a hue no colour has, and the renderer reads the scale,
+  frost, radius and opacity out of the rest of it. It has no corner radius or border of its own, as GPUI cuts such
+  quads up. The idea, and bending inward from the edge, are
+  [gpui-vitra](https://github.com/kannagi0303/gpui-vitra)'s (MIT).
+- **It bends as iOS's does,** measured from recordings of iOS 27: true in the middle, turning back in at the last of
+  the rim, so a slider's track runs straight through and only flares at the edge. A switch's knob covers its whole
+  track, which would look like a painted tile, so it also squeezes in what is around it (`squeeze`): the track's
+  edges show inside it. What lies round it has to be drawn before it.
+- **Its quad is larger than the glass** (`GLASS_HALO`), as the shader also draws a dark outline and a soft shadow
+  round it: a shadow of GPUI's own would be drawn under the lens, and show through it.
+- **How the knob moves is `model::knob`,** springs with no clock: it swells into glass as it is pressed, clearing through a
+  frosted white, follows the pointer, stretches with its speed, gives a little past an end, and wobbles as it lands. `flip.rs` (switches) and
+  `slider.rs` feed it. While it is held the pointer is heard from the whole window (`flip::pointer`), as a drag
+  leaves a control this small at once.
+- **A frame with glass is drawn strictly in order.** Without any, GPUI draws opaque rectangles first, front to back,
+  and a lens would show ones that belong over it.
+- **It costs a copy and a pass each time it is drawn,** and nothing at rest: a finished switch, or one held still, asks
+  for no frames.
+- **The window stays see-through.** The shader mixes the lens into the copy itself and replaces what was there, alpha
+  and all, so over the notch's glass a knob is still clear to the desktop.
+- *Clear* bends hard with next to no blur; *Frosted* blurs, bends less and takes a denser tint.
+
 ## The lens: the open notch bends what is behind it
 
-The open notch is Liquid Glass: what is behind it, bent by a soft round bevel toward its edge, blurred as much as
-the live glass, with a faint colour split and a lit rim (`src/backdrop/lens/`). No compositor effect displaces
+The open notch is Droppy's glass, bent: what is behind it through a soft round bevel, blurred as much as the live
+glass, with a faint colour split and a lit rim (`src/backdrop/lens/`), under the same black-to-glass fill. It is not
+macOS's clear glass on purpose, as it is there to look like Droppy's. No compositor effect displaces
 pixels, so this is a pixel shader of our own (HLSL, compiled at startup with `D3DCompile`), drawn with Direct3D 11
 into a composition swap chain. The hidden notch and the peek keep the compositor glass; so does the stash. The
 floating player has a lens of its own (below).
 
+- **The page capsule is clear glass,** after iOS's floating bars, in the same shader and the same draw as the notch:
+  both hang in one window, move together and read the same reading. Its face is true and smoked, darker the brighter
+  it is behind so white icons read over anything; its rim turns light inward, so what is near an edge shows twice,
+  the second time mirrored; and it is lit along the top and bottom only. *Frosted* is the same
+  with more blur, no darker. It needs no fill or border from GPUI then.
+  Without the lens it is a compositor pane with a dark fill.
+- **Its highlight is a drop of glass while held,** a `model::knob` too, dragged to another page. It is two lenses, as
+  neither side sees the whole: the lens here bends the desktop and the capsule's own edge, and `sheen::glass` over it
+  bends the icons and draws the light and shade. On
+  Linux the lens is a frame behind GPUI (`backdrop::A_FRAME_BEHIND`), which draws the drop where it was then. The
+  drop is taller than the capsule, so the window keeps room under it, which takes clicks (and on Windows shows at
+  all) only while there is a drop.
 - **A window of its own, just under the island.** GPUI owns the island's swap chain. The lens is a topmost tool
   window placed directly under the island in z-order, and the island's compositor glass is shrunk to nothing while
   it shows, so GPUI's tint and content draw over the lens. Raising the island (every reshape does) lifts it above

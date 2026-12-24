@@ -13,8 +13,8 @@ from the app you are working in.
 - The open notch has four pages: **Home**, the [Now Playing](now-playing.md)
   player, the [ledge](ledge.md), the [kits](kits.md), and the [settings](settings.md#settings-page). It
   opens on Home. The small capsule under the notch is always there: it shows
-  which page is up and how many files the ledge holds; click its icons, or swipe sideways on a touchpad
-  (Shift and the wheel, or a tilt wheel, do the same), to switch. A swipe over the ledge's files scrolls them
+  which page is up and how many files the ledge holds; click its icons, hold one and drag along
+  them, or swipe sideways on a touchpad (Shift and the wheel, or a tilt wheel, do the same), to switch. A swipe over the ledge's files scrolls them
   first, then turns the page.
 - **Drag something up to the top edge** to open the notch straight away and drop it on the ledge.
 - **Left-click the tray icon** in the notification area to open or close the notch (see

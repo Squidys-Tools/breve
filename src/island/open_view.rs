@@ -322,7 +322,9 @@ impl Island {
     pub(crate) fn step_springs(&mut self, dt: f32) -> bool {
         let size = self.width.step(dt) | self.height.step(dt);
         let size = size | self.hud.step(dt);
-        size | self.pager.step(dt) | self.kits.step(dt) | self.settings.step(dt)
+        let paged = self.pager.step(dt);
+        self.frame.hold(self.pager.held());
+        size | paged | self.kits.step(dt) | self.settings.step(dt)
     }
 
     /// Spring to the size the mode and its page want, and the page capsule out or away. The notch

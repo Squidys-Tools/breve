@@ -20,6 +20,10 @@ use crate::log::log;
 use crate::look;
 use crate::os::{self, HWND};
 
+/// Whether the glass takes a new shape a frame after the window's content that asked for it, as
+/// [`Shape::set`] has it wait to.
+pub const A_FRAME_BEHIND: bool = true;
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
     Live,
@@ -48,6 +52,8 @@ struct Panes {
     stands_in: bool,
     /// Follow the screen, which only the compositor's blur can.
     live: bool,
+    /// The lens is up, and draws the page capsule's glass too.
+    lensed: bool,
 }
 
 impl Panes {
@@ -69,24 +75,27 @@ impl Panes {
         size: (i32, i32),
         scale: f32,
         outline: Outline,
+        capsule: Bar,
         open: bool,
     ) {
         let wanted = self.lensed(outline, open);
         let lensed = self.lens.as_mut().is_some_and(|lens| {
-            let shown = wanted && lens.show(origin, size, scale, outline);
+            let shown = wanted && lens.show(origin, size, scale, outline, capsule);
             if !shown {
                 lens.hide();
             }
             shown
         });
+        self.lensed = lensed;
         if let Some(blur) = &mut self.blur {
             blur.set_body(if lensed { Outline::default() } else { outline }, scale);
         }
     }
 
     fn set_capsule(&mut self, scale: f32, outline: Outline) {
+        let lensed = self.lensed;
         if let Some(blur) = &mut self.blur {
-            blur.set_capsule(outline, scale);
+            blur.set_capsule(if lensed { Outline::default() } else { outline }, scale);
         }
     }
 }
@@ -199,15 +208,14 @@ impl Backdrop {
         Shape {
             hwnd: self.hwnd,
             panes: self.panes.clone(),
-            pane: Pane::Body,
         }
     }
 
+    /// The page capsule's: the same handle, reshaped with [`Shape::set_capsule`].
     pub fn capsule(&self) -> Shape {
         Shape {
             hwnd: self.hwnd,
             panes: self.panes.clone(),
-            pane: Pane::Capsule,
         }
     }
 }
@@ -222,10 +230,14 @@ pub struct Outline {
     pub radius: f32,
 }
 
-#[derive(Clone, Copy)]
-enum Pane {
-    Body,
-    Capsule,
+/// The page capsule under the notch, and the drop of glass its highlight is while held; what
+/// isn't there has no height.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub struct Bar {
+    pub outline: Outline,
+    pub drop: Outline,
+    /// How far the drop has melted from solid (0) to glass (1).
+    pub melted: f32,
 }
 
 /// The handle to reshape a window's glass from a task.
@@ -233,12 +245,11 @@ enum Pane {
 pub struct Shape {
     hwnd: HWND,
     panes: Rc<RefCell<Option<Panes>>>,
-    pane: Pane,
 }
 
 impl Shape {
     /// Shape the glass of a window of `size` at `origin` (physical pixels) on a monitor of
-    /// `scale`. The lens takes the glass from the blur while `open`.
+    /// `scale`. The lens takes the glass from the blur while `open`, and the page capsule's with it.
     ///
     /// What is behind is read now, but the glass changes in the window's next frame, just before
     /// it is drawn: both then reach the screen in one commit, at one size.
@@ -248,22 +259,31 @@ impl Shape {
         size: (i32, i32),
         scale: f32,
         outline: Outline,
+        capsule: Bar,
         open: bool,
     ) {
-        let (panes, pane) = (self.panes.clone(), self.pane);
-        if let (Pane::Body, Some(panes)) = (pane, panes.borrow_mut().as_mut())
+        if let Some(panes) = self.panes.borrow_mut().as_mut()
             && panes.lensed(outline, open)
             && let Some(lens) = &mut panes.lens
         {
             lens.read_behind(scale, outline);
         }
+        self.next_frame(move |panes| {
+            panes.set_body(origin, size, scale, outline, capsule, open);
+        });
+    }
+
+    /// Shape the page capsule's glass, after the window's.
+    pub fn set_capsule(&self, _origin: (i32, i32), scale: f32, outline: Outline) {
+        self.next_frame(move |panes| panes.set_capsule(scale, outline));
+    }
+
+    fn next_frame(&self, change: impl FnOnce(&mut Panes) + 'static) {
+        let panes = self.panes.clone();
         os::later(self.hwnd, move |window, _| {
             window.on_next_frame(move |window, _| {
                 if let Some(panes) = panes.borrow_mut().as_mut() {
-                    match pane {
-                        Pane::Body => panes.set_body(origin, size, scale, outline, open),
-                        Pane::Capsule => panes.set_capsule(scale, outline),
-                    }
+                    change(panes);
                     window.refresh();
                 }
             });

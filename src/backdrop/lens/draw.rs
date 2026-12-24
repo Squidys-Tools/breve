@@ -27,7 +27,7 @@ use windows::core::{Interface, PCSTR, s};
 
 use super::Placed;
 use super::capture::failed;
-use crate::backdrop::Outline;
+use crate::backdrop::{Bar, Outline};
 use crate::log::{LogErr, log};
 use model::float::Rect;
 
@@ -170,7 +170,7 @@ impl Gpu {
             let mut params = None;
             device.CreateBuffer(
                 &D3D11_BUFFER_DESC {
-                    ByteWidth: size_of::<[f32; 16]>() as u32,
+                    ByteWidth: size_of::<[f32; 24]>() as u32,
                     Usage: D3D11_USAGE_DEFAULT,
                     BindFlags: D3D11_BIND_CONSTANT_BUFFER.0 as u32,
                     ..Default::default()
@@ -318,7 +318,12 @@ impl Painter {
             height,
             radius,
         } = placed.outline;
-        let params: [f32; 16] = [
+        let Bar {
+            outline: capsule,
+            drop,
+            melted,
+        } = placed.capsule;
+        let params: [f32; 24] = [
             (source.rect.right - source.rect.left) as f32,
             (source.rect.bottom - source.rect.top) as f32,
             (placed.origin.0 - source.rect.left) as f32,
@@ -333,8 +338,16 @@ impl Painter {
             STRENGTH,
             placed.blur * placed.scale,
             DISPERSION,
-            0.0,
-            0.0,
+            placed.capsule_blur * placed.scale,
+            melted,
+            capsule.x,
+            capsule.y,
+            capsule.width,
+            capsule.height,
+            drop.x,
+            drop.y,
+            drop.width,
+            drop.height,
         ];
         let gpu = &*self.gpu;
         unsafe {
@@ -357,5 +370,16 @@ impl Painter {
             context.Draw(3, 0);
             self.swapchain.Present(0, DXGI_PRESENT(0)).ok()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_shader_compiles() {
+        compile(s!("vs"), s!("vs_5_0")).unwrap();
+        compile(s!("ps"), s!("ps_5_0")).unwrap();
     }
 }

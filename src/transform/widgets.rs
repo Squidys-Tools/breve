@@ -1,15 +1,13 @@
 //! The Transform panel's controls, drawn after Droppy's: an option row (label left, control
 //! right), a segmented control, a slider, a pop-up picker and a one-line text field.
 
-use std::cell::Cell;
 use std::rc::Rc;
 
 use crate::icons::{Icon, icon};
 use crate::sheen;
 use gpui::{
-    AnyElement, App, Bounds, Div, ElementId, FontWeight, MouseButton, MouseDownEvent,
-    MouseMoveEvent, Pixels, SharedString, Stateful, Window, canvas, div, linear_color_stop,
-    linear_gradient, prelude::*, px, rgb, rgba,
+    AnyElement, App, Div, ElementId, FontWeight, SharedString, Stateful, Window, div,
+    linear_color_stop, linear_gradient, prelude::*, px, rgb, rgba,
 };
 
 pub const ACCENT: u32 = 0x5e5ce6;
@@ -91,12 +89,10 @@ pub fn picker(
         .pr(px(6.0))
         .py(px(3.0))
         .rounded(px(6.0))
-        .map(sheen::face)
         .text_xs()
-        .when(!enabled, |s| s.text_color(rgba(0xffffff59)))
+        .when(!enabled, |s| sheen::unlit(s).text_color(rgba(0xffffff59)))
         .when(enabled, |s| {
-            s.hover(sheen::face_hover)
-                .on_click(move |_, window, cx| open(window, cx))
+            sheen::button(s).on_click(move |_, window, cx| open(window, cx))
         })
         .child(label.into())
         .child(icon(
@@ -104,107 +100,6 @@ pub fn picker(
             14.0,
             rgba(if enabled { 0xffffffff } else { 0xffffff59 }),
         ))
-}
-
-/// A slider from 0 to 1 with a round knob, `width` wide; `set` hears new values while dragged.
-pub fn slider(
-    id: impl Into<ElementId>,
-    value: f32,
-    width: f32,
-    set: impl Fn(f32, &mut Window, &mut App) + 'static,
-) -> Stateful<Div> {
-    let look = Look {
-        bar: 4.0,
-        fill: (BLUE << 8) | 0xff,
-        knob: true,
-    };
-    slider_with(id, value, width, look, set)
-}
-
-/// How a slider is drawn.
-pub struct Look {
-    /// The track's thickness.
-    pub bar: f32,
-    /// The filled part's colour, as `rgba`.
-    pub fill: u32,
-    pub knob: bool,
-}
-
-/// [`slider`] drawn its own way.
-pub fn slider_with(
-    id: impl Into<ElementId>,
-    value: f32,
-    width: f32,
-    look: Look,
-    set: impl Fn(f32, &mut Window, &mut App) + 'static,
-) -> Stateful<Div> {
-    let value = value.clamp(0.0, 1.0);
-    let track: Rc<Cell<Bounds<Pixels>>> = Rc::default();
-    let set = Rc::new(set);
-    let at = {
-        let track = track.clone();
-        move |x: Pixels| {
-            let b = track.get();
-            if b.size.width <= px(0.0) {
-                return None;
-            }
-            Some(((x - b.origin.x) / b.size.width).clamp(0.0, 1.0))
-        }
-    };
-    let (down_at, move_at) = (at.clone(), at);
-    let (down_set, move_set) = (set.clone(), set);
-    let knob = 16.0;
-    div()
-        .id(id)
-        .relative()
-        .w(px(width))
-        .h(px(knob))
-        .flex()
-        .items_center()
-        .child(
-            canvas(move |bounds, _, _| track.set(bounds), |_, _, _, _| {})
-                .absolute()
-                .size_full(),
-        )
-        .child(
-            div()
-                .w_full()
-                .h(px(look.bar))
-                .rounded_full()
-                .bg(linear_gradient(
-                    180.0,
-                    linear_color_stop(rgba(0xffffff1a), 0.0),
-                    linear_color_stop(rgba(0xffffff33), 1.0),
-                ))
-                .child(
-                    div()
-                        .w(px(width * value))
-                        .h_full()
-                        .rounded_full()
-                        .bg(rgba(look.fill)),
-                ),
-        )
-        .when(look.knob, |slider| {
-            slider.child(
-                sheen::knob(div(), 0.0)
-                    .absolute()
-                    .left(px((width - knob) * value))
-                    .size(px(knob))
-                    .rounded_full(),
-            )
-        })
-        .on_mouse_down(MouseButton::Left, move |e: &MouseDownEvent, window, cx| {
-            if let Some(v) = down_at(e.position.x) {
-                down_set(v, window, cx);
-            }
-        })
-        .on_mouse_move(move |e: &MouseMoveEvent, window, cx| {
-            if e.pressed_button == Some(MouseButton::Left)
-                && let Some(v) = move_at(e.position.x)
-            {
-                move_set(v, window, cx);
-            }
-        })
 }
 
 /// A one-line text field showing `text`, with a caret while `focused`. Typing reaches it
@@ -316,12 +211,11 @@ pub fn primary(
 pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     div()
         .id(id)
-        .px(px(10.0))
-        .py(px(3.0))
+        .px(px(9.0))
+        .py(px(2.0))
         .rounded(px(6.0))
         .text_xs()
-        .bg(rgba(FAINT))
+        .map(sheen::button)
         .cursor_pointer()
-        .hover(|s| s.bg(rgba(0xffffff24)))
         .child(label.into())
 }

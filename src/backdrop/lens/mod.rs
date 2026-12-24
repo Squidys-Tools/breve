@@ -22,8 +22,8 @@ pub(super) use self::capture::park as park_mirror;
 pub(crate) use self::capture::snapshot;
 use self::capture::{Capture, Mirror, failed};
 use self::draw::{Painter, Source};
-use super::Outline;
 use super::live::Shared;
+use super::{Bar, Outline};
 use crate::log::{LogErr, log};
 use crate::look;
 use model::float::Rect;
@@ -79,8 +79,10 @@ struct Placed {
     size: (i32, i32),
     scale: f32,
     outline: Outline,
-    /// The *Glass* setting's blur, logical pixels.
+    capsule: Bar,
+    /// The *Glass* setting's blur, logical pixels, and the capsule's.
     blur: f32,
+    capsule_blur: f32,
 }
 
 struct State {
@@ -176,7 +178,14 @@ impl Lens {
 
     /// Show the lens for a window at `origin` of `size` (physical screen pixels), shaped to
     /// `outline`. False if it can't draw, where the compositor glass should show instead.
-    pub fn show(&self, origin: (i32, i32), size: (i32, i32), scale: f32, outline: Outline) -> bool {
+    pub fn show(
+        &self,
+        origin: (i32, i32),
+        size: (i32, i32),
+        scale: f32,
+        outline: Outline,
+        capsule: Bar,
+    ) -> bool {
         if self.0.frozen.get() {
             return false;
         }
@@ -185,10 +194,17 @@ impl Lens {
             size,
             scale,
             outline,
+            capsule,
             blur: look::material().blur(),
+            capsule_blur: look::material().capsule_blur(),
         };
         self.ask(|wanted| wanted.placed = Some(placed));
         !self.0.failed.get()
+    }
+
+    /// Whether it is asked for and can draw.
+    pub fn is_up(&self) -> bool {
+        self.0.wanted.get().placed.is_some() && !self.0.failed.get()
     }
 
     /// How to show the compositor glass instead, should the lens be unable to follow the screen

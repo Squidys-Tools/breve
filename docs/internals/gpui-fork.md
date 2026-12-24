@@ -65,3 +65,6 @@ has made unnecessary, and run the live checks on both systems. Then change the u
 - **A hidden pointer on Linux.** GPUI's `CursorStyle` has no hidden style, and its hiding while typing
   (`CursorHideMode`) ends when the pointer moves. With `hide_pointer` set, a pointer entering a window gets no cursor
   image and the window's style is ignored, on Wayland and X11. Magnify uses it over its veil.
+- **Glass on controls.** Both renderers draw a lens over what is under it, asked for with a marker quad
+  ([Glass](glass.md#controls-glass-inside-gpuis-own-window)). `tests/control_glass.rs` holds the two to the same picture.
+  On a surface that can't be copied from (some OpenGL drivers) only its tint and rim show.

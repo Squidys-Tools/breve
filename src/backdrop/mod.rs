@@ -23,6 +23,9 @@ use crate::log;
 /// colour behind it rather than greying it.
 const SATURATION: f32 = 1.45;
 
+/// Whether the glass takes a new shape a frame after the window's content that asked for it.
+pub const A_FRAME_BEHIND: bool = false;
+
 /// Which compositor glass to try.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
@@ -130,14 +133,14 @@ impl Backdrop {
         }
     }
 
-    /// The page capsule's pane, the same kind of handle. The lens is the window's alone.
-    pub fn capsule(&self) -> Shape {
-        Shape {
+    /// The page capsule's pane: its glass where the window's lens doesn't draw it.
+    pub fn capsule(&self) -> CapsuleShape {
+        CapsuleShape {
             compositor: match &self.compositor {
                 Compositor::Live(live) => CompositorShape::Live(live.capsule()),
                 Compositor::Host(host) => CompositorShape::Host(host.capsule()),
             },
-            lens: None,
+            lens: self.lens.clone(),
         }
     }
 }
@@ -152,6 +155,16 @@ pub struct Outline {
     pub width: f32,
     pub height: f32,
     pub radius: f32,
+}
+
+/// The page capsule under the notch, and the drop of glass its highlight is while held; what
+/// isn't there has no height.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub struct Bar {
+    pub outline: Outline,
+    pub drop: Outline,
+    /// How far the drop has melted from solid (0) to glass (1).
+    pub melted: f32,
 }
 
 #[derive(Clone)]
@@ -177,13 +190,15 @@ pub struct Shape {
 
 impl Shape {
     /// Shape the glass of a window whose top-left corner is at `origin` and whose size is `size`
-    /// (physical screen pixels), on a monitor of `scale`. The lens takes the glass while `open`.
+    /// (physical screen pixels), on a monitor of `scale`. The lens takes the glass while `open`, and
+    /// draws the page capsule's with it.
     pub fn set(
         &self,
         origin: (i32, i32),
         size: (i32, i32),
         scale: f32,
         outline: Outline,
+        capsule: Bar,
         open: bool,
     ) {
         let lensed = open
@@ -191,7 +206,7 @@ impl Shape {
             && self
                 .lens
                 .as_ref()
-                .is_some_and(|lens| lens.show(origin, size, scale, outline));
+                .is_some_and(|lens| lens.show(origin, size, scale, outline, capsule));
         if !lensed && let Some(lens) = &self.lens {
             lens.hide();
         }
@@ -214,5 +229,21 @@ impl Shape {
         if let Some(lens) = &self.lens {
             lens.restack();
         }
+    }
+}
+
+/// The handle to reshape the page capsule's glass, after the window's.
+#[derive(Clone)]
+pub struct CapsuleShape {
+    compositor: CompositorShape,
+    lens: Option<Lens>,
+}
+
+impl CapsuleShape {
+    pub fn set_capsule(&self, origin: (i32, i32), scale: f32, outline: Outline) {
+        let lensed = self.lens.as_ref().is_some_and(Lens::is_up);
+        let height = if lensed { 0.0 } else { outline.height };
+        self.compositor
+            .set(origin, scale, Outline { height, ..outline });
     }
 }

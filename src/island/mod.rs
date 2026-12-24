@@ -148,7 +148,7 @@ impl Island {
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(after).await;
             this.update(cx, |this, cx| {
-                if this.collapse_generation != generation || this.drag_out || this.chip_menu {
+                if this.collapse_generation != generation || this.is_in_hand() {
                     return;
                 }
                 // The cursor is asked directly rather than remembered: a hover state that

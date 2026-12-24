@@ -168,13 +168,15 @@ fn pressable(
         .rounded(px(10.0))
         .flex()
         .items_center()
-        .justify_center()
-        .child(icons::icon(glyph, glyph_side, colour));
+        .justify_center();
+    let glyph = icons::icon(glyph, glyph_side, colour);
     if !enabled {
-        return base.opacity(0.3);
+        return base.child(glyph).opacity(0.3);
     }
-    base.cursor_pointer()
-        .hover(|style| style.bg(rgba(0xffffff14)))
+    base.hover(|button| button.bg(rgba(0xffffff1f)))
+        .active(|button| button.bg(rgba(0xffffff33)))
+        .child(glyph)
+        .cursor_pointer()
         .on_click(move |_: &ClickEvent, _window, cx| {
             cx.stop_propagation();
             log(&format!("media press {button:?}"));

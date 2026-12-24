@@ -13,7 +13,10 @@ cbuffer Params : register(b0) {
     float strength;      // how far the very edge bends, logical px
     float blur;          // the blur's standard deviation, px
     float dispersion;    // colour split, as a share of the bend
-    float2 unused;
+    float capsule_blur;  // the page capsule's own, px
+    float melted;        // the drop: 0 solid, not here yet, to 1 glass
+    float4 capsule;      // x, y, width, height in window px; none has no height
+    float4 drop;         // the same, of the drop held over the capsule
 };
 
 struct Vertex { float4 pos : SV_Position; };
@@ -25,10 +28,19 @@ Vertex vs(uint id : SV_VertexID) {
     return o;
 }
 
-float shape(float2 p) {
-    float2 half_size = outline.zw * 0.5;
-    float2 q = abs(p - outline.xy - half_size) - half_size + radius;
-    return length(max(q, 0)) + min(max(q.x, q.y), 0) - radius;
+float shape(float2 p, float4 box, float corner) {
+    float2 half_size = box.zw * 0.5;
+    float2 q = abs(p - box.xy - half_size) - half_size + corner;
+    return length(max(q, 0)) + min(max(q.x, q.y), 0) - corner;
+}
+
+// Out from the nearest edge.
+float2 outward(float2 p, float4 box, float corner) {
+    float2 x = float2(1, 0);
+    float2 y = float2(0, 1);
+    return normalize(float2(
+        shape(p + x, box, corner) - shape(p - x, box, corner),
+        shape(p + y, box, corner) - shape(p - y, box, corner)) + 1e-5);
 }
 
 // A Gaussian of `blur`, as taps on a golden-angle spiral out to two deviations, each read from
@@ -36,7 +48,7 @@ float shape(float2 p) {
 // patterns behind and keep them.
 static const int TAPS = 16;
 
-float3 blurred(float2 px) {
+float3 blurred(float2 px, float blur) {
     float lod = max(log2(blur * 0.5), 0);
     float3 sum = 0;
     float total = 0;
@@ -51,15 +63,13 @@ float3 blurred(float2 px) {
     return sum / total;
 }
 
-float4 ps(Vertex input) : SV_Target {
-    float2 p = input.pos.xy;
-    float d = shape(p);
+// The notch: Droppy's soft glass.
+float4 notch_glass(float2 p) {
+    float d = shape(p, outline, radius);
     float alpha = saturate(0.5 - d);
     if (alpha <= 0) return 0;
 
-    float2 normal = normalize(float2(
-        shape(p + float2(1, 0)) - shape(p - float2(1, 0)),
-        shape(p + float2(0, 1)) - shape(p - float2(0, 1))) + 1e-5);
+    float2 normal = outward(p, outline, radius);
 
     // 1 at the edge, 0 where the bevel meets the flat face. A soft round bevel bends gently
     // from far in and most at the edge.
@@ -69,9 +79,9 @@ float4 ps(Vertex input) : SV_Target {
 
     float2 q = p + origin;
     float3 color;
-    color.r = blurred(q + displacement * (1 + dispersion)).r;
-    color.g = blurred(q + displacement).g;
-    color.b = blurred(q + displacement * (1 - dispersion)).b;
+    color.r = blurred(q + displacement * (1 + dispersion), blur).r;
+    color.g = blurred(q + displacement, blur).g;
+    color.b = blurred(q + displacement * (1 - dispersion), blur).b;
 
     float luma = dot(color, float3(0.2126, 0.7152, 0.0722));
     color = lerp(luma, color, 1.35);
@@ -84,4 +94,82 @@ float4 ps(Vertex input) : SV_Target {
     color *= 1 - 0.15 * pow(rim, 3) * (1 - facing);
 
     return float4(color * alpha, alpha);
+}
+
+// The page capsule: clear glass, as iOS's bars are. Its face shows what is behind it true and
+// darker; its rim turns light inward, so what is near the edge shows again beyond it, mirrored.
+float4 capsule_glass(float2 p) {
+    float corner = capsule.w * 0.5;
+    float d = shape(p, capsule, corner);
+    float alpha = saturate(0.5 - d);
+    if (alpha <= 0) return 0;
+
+    float2 normal = outward(p, capsule, corner);
+    float rim = 1 - saturate(-d / (corner * 0.6));
+    float bend = 1 - sqrt(max(1 - rim * rim, 0));
+    float2 displacement = -normal * bend * corner * 1.1;
+
+    float2 q = p + origin;
+    float3 color = blurred(q + displacement, capsule_blur);
+    if (bend > 0.01) {
+        color.r = blurred(q + displacement * 0.95, capsule_blur).r;
+        color.b = blurred(q + displacement * 1.05, capsule_blur).b;
+    }
+
+    // The brighter it is behind, the more it is held down, so white icons read over white, and
+    // smoke evens out what is left, so they read over text too.
+    float luma = dot(color, float3(0.2126, 0.7152, 0.0722));
+    color = max(lerp(luma, color, 1.15), 0) * 0.8 / (1 + 0.45 * luma);
+    color = lerp(color, 0.17, 0.12);
+
+    // Lit from above: a hairline along the top and the bottom, giving way to shade at the ends.
+    float inside = max(-d, 0) / scale;
+    float hairline = 1 - smoothstep(0.3, 1.0, inside);
+    float lit = normal.y * normal.y;
+    color *= 1 - 0.25 * hairline * (1 - lit);
+    float light = lit * (0.38 * hairline + 0.05 * exp(-inside / 2));
+    color = lerp(color, 1, light);
+    return float4(color * alpha, alpha);
+}
+
+// The capsule over what is behind it.
+float3 under(float2 p, float amount) {
+    float4 bar = capsule_glass(p);
+    if (bar.a >= 1) return bar.rgb;
+    return bar.rgb + blurred(p + origin, amount) * (1 - bar.a);
+}
+
+// How much of what is round it the drop's edges show, as in src/island/pager.rs.
+static const float SQUEEZE = 0.11;
+
+// The drop its highlight turns into while held: a lens over the capsule and what is round it. It
+// only bends them; GPUI draws its light and shade, and bends the icons in it (sheen::glass).
+float4 drop_glass(float2 p) {
+    float corner = drop.w * 0.5;
+    float d = shape(p, drop, corner);
+    float alpha = saturate(0.5 - d) * min(melted * 4, 1);
+    if (alpha <= 0) return 0;
+
+    float along = max(-d, 0) / corner;
+    float lip = max(1 - along / 0.12, 0);
+    float squeeze = smoothstep(0, 0.32, along) * (1 - smoothstep(0.36, 0.92, along));
+    float2 reach = outward(p, drop, corner) * corner * (SQUEEZE * squeeze - 0.15 * lip * lip);
+    float amount = capsule_blur * lerp(3, 0.5, melted);
+    float3 color = under(p + reach, amount);
+    if (length(reach) > scale * 0.5) {
+        color.r = under(p + reach * 0.88, amount).r;
+        color.b = under(p + reach * 1.12, amount).b;
+    }
+    return float4(color * alpha, alpha);
+}
+
+float4 ps(Vertex input) : SV_Target {
+    float4 over = notch_glass(input.pos.xy);
+    if (over.a >= 1 || capsule.w <= 0) return over;
+    // Both slide out from under the notch.
+    float4 bar = 0;
+    float4 held = 0;
+    if (drop.w > 0) held = drop_glass(input.pos.xy);
+    if (held.a < 1) bar = capsule_glass(input.pos.xy);
+    return over + (held + bar * (1 - held.a)) * (1 - over.a);
 }

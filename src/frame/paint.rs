@@ -31,7 +31,7 @@ impl Frame {
     ) -> [AnyElement; 3] {
         // Folded away the window keeps a pixel, which a Win32 region hides; a Wayland surface
         // shows whatever is drawn in it. There that row is the top edge, as nothing else can see.
-        if self.applied.is_some_and(|(_, _, hidden, _, _)| hidden) {
+        if self.applied.is_some_and(|(_, _, hidden, _, _, _)| hidden) {
             let hwnd = self.hwnd;
             if let Some(hwnd) = hwnd {
                 os::note_hover(hwnd, false);
@@ -52,7 +52,7 @@ impl Frame {
                 div().into_any_element(),
             ];
         }
-        let (notch, Hang { strip, lift }) = self.outline(viewport);
+        let (notch, Hang { strip, room, lift }) = self.outline(viewport);
         let look = self.look();
         let black = rgba(0x000000ff);
         let body = |fill: Background| -> Div {
@@ -158,7 +158,10 @@ impl Frame {
         .h(px(notch.height));
 
         // The capsule slides out from under the notch, so it shows only below it.
+        // Over the lens it needs no fill or edge of its own: the lens darkens and lights it.
+        let clear = self.lensed && matches!(look, Glass::Blur | Glass::HostBlur);
         let capsule_fill = match look {
+            Glass::Blur | Glass::HostBlur if clear => rgba(0x00000000),
             Glass::Blur | Glass::HostBlur | Glass::Tint => rgba(self.tint(CAPSULE_FILL)),
             Glass::Solid => black,
             Glass::Acrylic | Glass::Clear => rgba(0x00000000),
@@ -170,6 +173,7 @@ impl Frame {
                 .left_0()
                 .w_full()
                 .h(px(strip))
+                .pb(px(room))
                 .overflow_hidden()
                 .flex()
                 .flex_col()
@@ -183,7 +187,7 @@ impl Frame {
                         .rounded_full()
                         .bg(capsule_fill)
                         .border_1()
-                        .border_color(rgba(CAPSULE_EDGE))
+                        .border_color(rgba(if clear { 0 } else { CAPSULE_EDGE }))
                         .child(inner),
                 )
         });

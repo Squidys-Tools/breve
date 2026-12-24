@@ -92,6 +92,13 @@ x11rb = { version = "0.13", default-features = false, features = ["randr", "shap
 [dev-dependencies]
 model = { package = "breve-model", path = "crates/model", features = ["test-support"] }
 
+# Drawing a scene to a picture, for the test of the controls' glass (tests/control_glass.rs).
+[target.'cfg(windows)'.dev-dependencies]
+gpui_renderer_d3d11 = { version = "0.3.0", features = ["headless-renderer"] }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+gpui_renderer_wgpu = { version = "0.3.0", features = ["headless-renderer"] }
+
 [workspace]
 members = ["crates/model", "crates/files", "crates/devices", "crates/icon-gen", "crates/setup", "crates/glass"]
 
@@ -119,6 +126,8 @@ strip = true
 
 # GPUI from breve's fork, every crate from one commit (docs/internals/gpui-fork.md).
 [patch.crates-io]
-gpui = { git = "https://github.com/squidys-tools/gpui", rev = "2c003130ec6e39452adf12ed0235ff5710743ad3" }
-gpui_platform = { git = "https://github.com/squidys-tools/gpui", rev = "2c003130ec6e39452adf12ed0235ff5710743ad3" }
-gpui_platform_linux = { git = "https://github.com/squidys-tools/gpui", rev = "2c003130ec6e39452adf12ed0235ff5710743ad3" }
+gpui = { git = "https://github.com/squidys-tools/gpui", rev = "e1a7574c2307cccc7846f20946333df312713d6f" }
+gpui_platform = { git = "https://github.com/squidys-tools/gpui", rev = "e1a7574c2307cccc7846f20946333df312713d6f" }
+gpui_platform_linux = { git = "https://github.com/squidys-tools/gpui", rev = "e1a7574c2307cccc7846f20946333df312713d6f" }
+gpui_renderer_d3d11 = { git = "https://github.com/squidys-tools/gpui", rev = "e1a7574c2307cccc7846f20946333df312713d6f" }
+gpui_renderer_wgpu = { git = "https://github.com/squidys-tools/gpui", rev = "e1a7574c2307cccc7846f20946333df312713d6f" }

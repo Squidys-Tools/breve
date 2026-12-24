@@ -61,6 +61,10 @@ fn placed() -> Placed {
             radius: 30.0,
         },
         blur: Material::Clear.blur(),
+        capsule: Outline::default(),
+        capsule_blur: Material::Clear.capsule_blur(),
+        drop: Outline::default(),
+        melted: 0.0,
     }
 }
 
@@ -151,4 +155,83 @@ fn stripes_behind_are_blurred_and_saturated_colour_survives() {
         .unwrap();
     let [b, _, r, _] = pixel(&red, 200, 80);
     assert!(r >= 200 && b == 0, "{:?}", pixel(&red, 200, 80));
+}
+
+#[test]
+fn the_capsule_is_clear_and_mirrors_what_is_near_its_edge() {
+    let Some(gpu) = gpu() else { return };
+    let capsule = Outline {
+        x: 100.0,
+        y: 100.0,
+        width: 200.0,
+        height: 40.0,
+        radius: 20.0,
+    };
+    let notch = Outline {
+        y: -50.0,
+        height: 130.0,
+        ..placed().outline
+    };
+    let placed = Placed {
+        outline: notch,
+        capsule,
+        ..placed()
+    };
+    let row = |behind: Image, y: u32| {
+        let lens = gpu.render(&gpu.source(&behind).unwrap(), placed).unwrap();
+        pixel(&lens, 200, y)
+    };
+    // A white line behind the capsule, 16 px below its top; the window is 20 px down the reading.
+    let line = || {
+        filled(600, 300, |_, y| {
+            if (136..140).contains(&y) {
+                [255; 3]
+            } else {
+                [0; 3]
+            }
+        })
+    };
+    let (mirrored, between, whole) = (row(line(), 100), row(line(), 108), row(line(), 118));
+    assert!(whole[1] > between[1] + 40, "{whole:?}, {between:?}");
+    assert!(mirrored[1] > between[1] + 40, "{mirrored:?}, {between:?}");
+    // White icons read over a white window.
+    let white = row(solid(600, 300, [255; 3]), 120);
+    assert!((100..145).contains(&white[1]), "{white:?}");
+    // Nothing between it and the notch.
+    assert_eq!(row(solid(600, 300, [255; 3]), 90), [0; 4]);
+}
+
+#[test]
+fn a_drop_held_over_the_capsule_shows_its_edge_and_what_is_past_it() {
+    let Some(gpu) = gpu() else { return };
+    let source = gpu.source(&solid(600, 300, [255; 3])).unwrap();
+    let outline = |x: f32, y: f32, width: f32, height: f32| Outline {
+        x,
+        y,
+        width,
+        height,
+        radius: height / 2.0,
+    };
+    let resting = Placed {
+        outline: Outline {
+            height: 130.0,
+            ..placed().outline
+        },
+        capsule: outline(100.0, 100.0, 200.0, 32.0),
+        ..placed()
+    };
+    let held = Placed {
+        drop: outline(170.0, 97.0, 60.0, 38.0),
+        melted: 1.0,
+        ..resting
+    };
+    let at = |placed: Placed, x: u32, y: u32| pixel(&gpu.render(&source, placed).unwrap(), x, y);
+    // It reaches past the capsule, whose edge it shows further in: white where the capsule was.
+    assert_eq!(at(resting, 200, 98), [0; 4]);
+    assert_eq!(at(held, 200, 98)[3], 255);
+    let (before, through) = (at(resting, 200, 101)[1], at(held, 200, 101)[1]);
+    assert!(before + 60 < through, "{before}, {through}");
+    // The capsule is as it was in the drop's middle, and beside it.
+    assert_eq!(at(held, 200, 116), at(resting, 200, 116));
+    assert_eq!(at(held, 260, 116), at(resting, 260, 116));
 }

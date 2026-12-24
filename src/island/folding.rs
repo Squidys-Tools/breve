@@ -40,7 +40,7 @@ fn settle(mode: Mode, resting: Mode, looked_at: bool) -> Settle {
 
 impl Island {
     pub(super) fn on_hover(&mut self, hovered: bool, cx: &mut Context<Self>) {
-        if self.drag_out || self.chip_menu {
+        if self.is_in_hand() {
             return;
         }
         let hud_shown = self.hud.is_shown();

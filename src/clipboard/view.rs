@@ -16,6 +16,7 @@ use super::motion::{enter, fade_in};
 use super::palette::Palette;
 use super::pictures::Want;
 use crate::icons::{Icon, icon};
+use crate::sheen;
 use model::clip_kind::{self, Kind};
 use model::clip_list::{short_ago, title};
 use model::clipboard::{Content, Entry};
@@ -192,8 +193,7 @@ impl Palette {
             .items_center()
             .justify_center()
             .rounded_full()
-            .bg(rgba(FROST))
-            .hover(|close| close.bg(rgba(SELECT)))
+            .map(sheen::button)
             .active(|close| close.opacity(0.7))
             .child(icon(Icon::Close, 12.0, rgb(0xffffff)))
             .on_click(cx.listener(|this, _, _, cx| {

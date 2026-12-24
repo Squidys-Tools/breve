@@ -6,7 +6,8 @@ use std::path::{Path, PathBuf};
 
 use gpui::{Context, Div, PathPromptOptions, ScrollEvent, div, prelude::*, px, size};
 
-use super::controls::{LINE, PAD_Y, button, grid, pressable, row, switch};
+use super::controls::{LINE, PAD_Y, button, grid, pressable, row};
+use super::flips::flippable;
 use super::page::{Effect, State};
 use crate::Island;
 use crate::file_search::{self, Pace, Status};
@@ -72,10 +73,14 @@ impl State {
             Some(Effect::PickFolder)
         });
         let hidden = self.files.places.hidden;
-        let hidden_row = pressable(div().id("files-hidden"), cx, move |state| {
+        let hidden_row = flippable("files-hidden", hidden, cx, move |state| {
             state.change_places(|places| places.hidden = !hidden)
         })
-        .child(row("Hidden files", "Search those too", switch(hidden)));
+        .child(row(
+            "Hidden files",
+            "Search those too",
+            self.switch("files-hidden", hidden),
+        ));
         let read_again = pressable(button("files-read", "Read again", false), cx, |_| {
             Some(Effect::ReadFiles)
         });
@@ -139,23 +144,27 @@ impl State {
             Place::Home => {
                 let on = places.home;
                 let home = file_search::home().unwrap_or_default();
-                let toggle = pressable(div().id(("files-place", at)), cx, move |state| {
+                let toggle = flippable(("files-place", at), on, cx, move |state| {
                     state.change_places(|places| places.home = !on)
                 });
                 div().child(toggle.child(row(
                     "Home folder",
                     home.display().to_string(),
-                    switch(on),
+                    self.switch(("files-place", at), on),
                 )))
             }
             Place::Drive(drive) => {
                 let on = places.has(drive);
                 let path = drive.to_path_buf();
-                let toggle = pressable(div().id(("files-place", at)), cx, move |state| {
+                let toggle = flippable(("files-place", at), on, cx, move |state| {
                     state.change_places(|places| places.set(&path, !on))
                 });
                 let shown = drive.display().to_string();
-                div().child(toggle.child(row(&drive_name(drive), shown, switch(on))))
+                div().child(toggle.child(row(
+                    &drive_name(drive),
+                    shown,
+                    self.switch(("files-place", at), on),
+                )))
             }
             Place::Added(folder) => row(
                 &folder_name(folder),

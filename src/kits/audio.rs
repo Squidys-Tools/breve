@@ -15,7 +15,7 @@ use super::{Card, Kit, keep_press};
 use crate::icons::{self, Icon};
 use crate::log::LogErr;
 use crate::os::mixer::{Event, Watch};
-use crate::transform::widgets::{Look, slider_with};
+use crate::slider::{Look, slider};
 use crate::{Island, icon};
 use model::mixer::{App, Mixer};
 
@@ -185,7 +185,7 @@ fn row(
         knob: false,
     };
     let shown = if app.muted { app.volume } else { level };
-    let slide = slider_with(
+    let slide = slider(
         ("audio-volume", i),
         shown,
         MIDDLE,

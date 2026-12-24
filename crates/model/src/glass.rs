@@ -25,6 +25,14 @@ impl Material {
         }
     }
 
+    /// The page capsule's: clear enough to make out what its rim bends.
+    pub fn capsule_blur(self) -> f32 {
+        match self {
+            Material::Clear => 0.7,
+            Material::Frosted => 6.0,
+        }
+    }
+
     /// A tint (0xRRGGBBAA) as this material draws it: frosted takes it part of the way to opaque.
     pub fn tint(self, rgba: u32) -> u32 {
         match self {
