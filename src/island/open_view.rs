@@ -277,7 +277,7 @@ impl Island {
     }
 
     pub(crate) fn on_hover(&mut self, hovered: bool, cx: &mut Context<Self>) {
-        if self.drag_out || self.chip_menu || self.mode == self.resting() {
+        if self.is_in_hand() || self.mode == self.resting() {
         } else if self.mode == Mode::Peek {
             // The linger re-checks the cursor itself, so it needs no "leave", which a cursor
             // flicked off the top edge doesn't always deliver.
@@ -357,7 +357,9 @@ impl Island {
     pub(crate) fn step_springs(&mut self, dt: f32) -> bool {
         let size = self.width.step(dt) | self.height.step(dt);
         let size = size | self.hud.step(dt);
-        size | self.pager.step(dt) | self.kits.step(dt) | self.settings.step(dt)
+        let paged = self.pager.step(dt);
+        self.frame.hold(self.pager.held());
+        size | paged | self.kits.step(dt) | self.settings.step(dt)
     }
 
     /// Spring to the size the mode and its page want, and the page capsule out or away. The notch

@@ -29,7 +29,7 @@ impl Material {
     pub fn capsule_blur(self) -> f32 {
         match self {
             Material::Clear => 1.0,
-            Material::Frosted => 5.0,
+            Material::Frosted => 10.0,
         }
     }
 

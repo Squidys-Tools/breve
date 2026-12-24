@@ -97,10 +97,12 @@ pub fn place_under(
             SWP_NOACTIVATE | shown(opening),
         )?;
         let region = region_of(placed.outline);
-        if placed.capsule.height > 0.0 {
-            let capsule = region_of(placed.capsule);
-            CombineRgn(Some(region), Some(region), Some(capsule), RGN_OR);
-            DeleteObject(capsule.into()).ok().log_err();
+        for part in [placed.capsule.outline, placed.capsule.drop] {
+            if part.height > 0.0 {
+                let part = region_of(part);
+                CombineRgn(Some(region), Some(region), Some(part), RGN_OR);
+                DeleteObject(part.into()).ok().log_err();
+            }
         }
         // The window owns the region from here on.
         SetWindowRgn(window, Some(region), true);

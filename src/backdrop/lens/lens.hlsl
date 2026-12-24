@@ -14,8 +14,9 @@ cbuffer Params : register(b0) {
     float blur;          // the blur's standard deviation, px
     float dispersion;    // colour split, as a share of the bend
     float capsule_blur;  // the page capsule's own, px
-    float unused;
+    float melted;        // the drop: 0 solid, not here yet, to 1 glass
     float4 capsule;      // x, y, width, height in window px; none has no height
+    float4 drop;         // the same, of the drop held over the capsule
 };
 
 struct Vertex { float4 pos : SV_Position; };
@@ -131,9 +132,42 @@ float4 capsule_glass(float2 p) {
     return float4(color * alpha, alpha);
 }
 
+// The capsule over what is behind it.
+float3 under(float2 p, float amount) {
+    float4 bar = capsule_glass(p);
+    if (bar.a >= 1) return bar.rgb;
+    return bar.rgb + blurred(p + origin, amount) * (1 - bar.a);
+}
+
+// The drop its highlight turns into while held: a lens over the capsule and what is round it. It
+// only bends them; GPUI draws its light and shade with the icons in it, by the same bend
+// (sheen::glass, and shaders.hlsl in the GPUI fork).
+float4 drop_glass(float2 p) {
+    float corner = drop.w * 0.5;
+    float d = shape(p, drop, corner);
+    float alpha = saturate(0.5 - d) * min(melted * 4, 1);
+    if (alpha <= 0) return 0;
+
+    float along = max(-d, 0) / corner;
+    float lip = max(1 - along / max(0.12, 1.9 * scale / corner), 0);
+    float squeeze = smoothstep(0, 0.32, along) * (1 - smoothstep(0.36, 0.92, along));
+    float2 reach = outward(p, drop, corner) * corner * (0.2 * squeeze - 0.45 * lip * lip);
+    float amount = capsule_blur * lerp(3, 0.5, melted);
+    float3 color = under(p + reach, amount);
+    if (length(reach) > scale * 0.5) {
+        color.r = under(p + reach * 0.82, amount).r;
+        color.b = under(p + reach * 1.18, amount).b;
+    }
+    return float4(color * alpha, alpha);
+}
+
 float4 ps(Vertex input) : SV_Target {
     float4 over = notch_glass(input.pos.xy);
     if (over.a >= 1 || capsule.w <= 0) return over;
-    // It slides out from under the notch.
-    return over + capsule_glass(input.pos.xy) * (1 - over.a);
+    // Both slide out from under the notch.
+    float4 bar = 0;
+    float4 held = 0;
+    if (drop.w > 0) held = drop_glass(input.pos.xy);
+    if (held.a < 1) bar = capsule_glass(input.pos.xy);
+    return over + (held + bar * (1 - held.a)) * (1 - over.a);
 }

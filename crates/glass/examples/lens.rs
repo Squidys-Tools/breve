@@ -81,6 +81,8 @@ mod linux {
                 radius: 16.0,
             },
             capsule_blur: 1.0,
+            drop: Outline::default(),
+            melted: 0.0,
         };
         let lens = gpu.render(&source, placed)?;
 

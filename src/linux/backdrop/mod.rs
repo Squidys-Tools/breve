@@ -20,6 +20,10 @@ use crate::log::log;
 use crate::look;
 use crate::os::{self, HWND};
 
+/// Whether the glass takes a new shape a frame after the window's content that asked for it, as
+/// [`Shape::set`] has it wait to.
+pub const A_FRAME_BEHIND: bool = true;
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
     Live,
@@ -71,7 +75,7 @@ impl Panes {
         size: (i32, i32),
         scale: f32,
         outline: Outline,
-        capsule: Outline,
+        capsule: Bar,
         open: bool,
     ) {
         let wanted = self.lensed(outline, open);
@@ -226,6 +230,16 @@ pub struct Outline {
     pub radius: f32,
 }
 
+/// The page capsule under the notch, and the drop of glass its highlight is while held; what
+/// isn't there has no height.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub struct Bar {
+    pub outline: Outline,
+    pub drop: Outline,
+    /// How far the drop has melted from solid (0) to glass (1).
+    pub melted: f32,
+}
+
 /// The handle to reshape a window's glass from a task.
 #[derive(Clone)]
 pub struct Shape {
@@ -245,7 +259,7 @@ impl Shape {
         size: (i32, i32),
         scale: f32,
         outline: Outline,
-        capsule: Outline,
+        capsule: Bar,
         open: bool,
     ) {
         if let Some(panes) = self.panes.borrow_mut().as_mut()

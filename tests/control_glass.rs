@@ -39,8 +39,12 @@ fn quad(at: [f32; 4], fill: impl Into<Hsla>) -> Quad {
     }
 }
 
-/// As `sheen::glass` paints it.
+/// As `sheen::glass` paints it: the quad reaches past the glass, for its shadow.
+const HALO: f32 = 10.0 * SCALE;
+
 fn glass(at: [f32; 4], frost: f32) -> Quad {
+    let [x, y, width, height] = at;
+    let quad_at = [x - HALO, y - HALO, width + 2.0 * HALO, height + 2.0 * HALO];
     Quad {
         border_color: Hsla {
             h: -100.0 - SCALE,
@@ -48,7 +52,7 @@ fn glass(at: [f32; 4], frost: f32) -> Quad {
             l: at[3] / 2.0,
             a: 1.0,
         },
-        ..quad(at, rgba(0xffffff05))
+        ..quad(quad_at, rgba(0xffffff05))
     }
 }
 
@@ -117,12 +121,6 @@ fn sharpest(picture: &RgbaImage, y: u32, from: u32, to: u32) -> u8 {
         .unwrap_or(0)
 }
 
-/// How often a row turns from one stripe to the other.
-fn stripes(picture: &RgbaImage, y: u32, from: u32, to: u32) -> usize {
-    let light = |x| picture.get_pixel(x, y).0[0] > 0x90;
-    (from..to).filter(|&x| light(x) != light(x + 1)).count()
-}
-
 #[test]
 fn glass_bends_what_is_behind_a_control() {
     let pictures = draw(&[scene(false), scene(true)]);
@@ -139,17 +137,22 @@ fn glass_bends_what_is_behind_a_control() {
     let picture = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("control-glass.png");
     glassy.save(&picture).expect("saving the picture");
 
-    let outside = difference(plain, glassy, [0, 0, WIDTH as u32, 38]);
-    assert!(outside < 0.01, "changed outside the glass by {outside}");
-    let corner = difference(plain, glassy, [40, 40, 6, 6]);
-    assert!(corner < 0.01, "changed past the round corner by {corner}");
-
-    // Its middle shows what is under it smaller, so more of the stripes.
-    let (under, through) = (stripes(plain, 60, 70, 150), stripes(glassy, 60, 70, 150));
+    let outside = difference(plain, glassy, [0, 0, WIDTH as u32, 28]);
     assert!(
-        through > under,
-        "{under} stripes under it, {through} through it"
+        outside < 0.01,
+        "changed out of the shadow's reach by {outside}"
     );
+    // Between two stripes: darker just under it than just over it.
+    let shadow = |y| i32::from(glassy.get_pixel(108, y).0[1]);
+    let (over, under) = (shadow(34), shadow(125));
+    assert!(
+        under + 15 < over,
+        "no shadow: {under} under it, {over} over it"
+    );
+
+    // Its middle shows what is under it where it is.
+    let middle = difference(plain, glassy, [78, 78, 22, 4]);
+    assert!(middle < 12.0, "the middle bends by {middle}");
     // The last px are the lit rim; just inside it the stripes are bent out of place.
     let rim = difference(plain, glassy, [44, 72, 12, 16]);
     assert!(rim > 40.0, "the rim hardly bends: {rim}");
@@ -162,13 +165,13 @@ fn glass_bends_what_is_behind_a_control() {
     // Both renderers' shaders give the same glass. The clear one's points are where the bend puts
     // a stripe's colour on the other's place.
     let expected = [
-        ((50, 80), [31, 100, 203]),
-        ((58, 80), [242, 225, 190]),
-        ((163, 80), [31, 100, 203]),
-        ((171, 80), [242, 225, 190]),
-        ((162, 54), [242, 225, 190]),
-        ((226, 80), [65, 119, 202]),
-        ((278, 80), [68, 122, 201]),
+        ((52, 80), [195, 181, 154]),
+        ((108, 126), [211, 197, 169]),
+        ((70, 80), [30, 96, 196]),
+        ((82, 80), [31, 100, 203]),
+        ((166, 80), [196, 182, 154]),
+        ((226, 80), [112, 137, 169]),
+        ((278, 80), [131, 159, 197]),
     ];
     for ((x, y), colour) in expected {
         let drawn = glassy.get_pixel(x, y).0;

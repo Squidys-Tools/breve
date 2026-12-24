@@ -13,6 +13,8 @@ use crate::look;
 
 /// The hue that tells GPUI's renderers in breve's fork that a quad is glass (`MARK` in their glass.rs).
 const GLASS_MARK: f32 = -100.0;
+/// How far a glass quad reaches past its glass, in logical pixels (`HALO` in their glass.rs).
+pub(crate) const GLASS_HALO: f32 = 10.0;
 
 /// What holds a choice, or is chosen among plain text: a faint even fill.
 pub(crate) fn face<E: Styled>(element: E) -> E {
@@ -34,24 +36,24 @@ pub(crate) fn chosen<E: Styled>(element: E) -> E {
 }
 
 /// A lens filling its parent, `radius` round at the corners, over a faint `tint`: what the window
-/// has drawn so far shows through it, bent at its rim. The *Glass* setting makes it clear or frosted.
-pub(crate) fn glass(radius: f32, tint: Rgba) -> impl IntoElement + Styled {
-    let frosted = look::material() == Material::Frosted;
+/// has drawn so far shows through it, bent at its rim, and it casts a shadow. `melted` from solid (0)
+/// to glass (1), it fades in; `frost` blurs what shows, from clear (0) to frosted (1).
+pub(crate) fn glass(radius: f32, tint: Rgba, melted: f32, frost: f32) -> impl IntoElement + Styled {
     canvas(
         |_, _, _| {},
         move |bounds, _, window, _| {
             let scale = window.scale_factor();
             window.paint_quad(PaintQuad {
-                bounds,
+                bounds: bounds.dilate(px(GLASS_HALO)),
                 // A plain rectangle, or GPUI would cut the quad into pieces.
                 corner_radii: Corners::default(),
                 border_widths: Edges::default(),
                 background: Hsla::from(tint).into(),
                 border_color: Hsla {
                     h: GLASS_MARK - scale,
-                    s: f32::from(u8::from(frosted)),
+                    s: frost,
                     l: radius * scale,
-                    a: 1.0,
+                    a: (melted * 4.0).min(1.0),
                 },
                 border_style: BorderStyle::Solid,
             });
@@ -106,7 +108,13 @@ pub(crate) fn switch(drawn: Drawn) -> Div {
 pub(crate) fn knob(size: (f32, f32), centre: (f32, f32), drawn: Drawn) -> Div {
     let (width, height) = (size.0 * drawn.width, size.1 * drawn.height);
     let solid = 1.0 - drawn.glass;
-    let lens = (drawn.glass > 0.0).then(|| glass(height / 2.0, rgba(0xffffff14)));
+    // It clears as it melts.
+    let frost = match look::material() {
+        Material::Clear => solid,
+        Material::Frosted => 1.0,
+    };
+    let lens =
+        (drawn.glass > 0.0).then(|| glass(height / 2.0, rgba(0xffffff14), drawn.glass, frost));
     let face = (solid > 0.0).then(|| {
         div()
             .size_full()

@@ -15,6 +15,12 @@ pub struct Outline {
     pub radius: f32,
 }
 
+impl Outline {
+    fn edges(self) -> [f32; 4] {
+        [self.x, self.y, self.width, self.height]
+    }
+}
+
 /// Where the lens window is, in physical pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Placed {
@@ -28,6 +34,10 @@ pub struct Placed {
     /// The page capsule under the notch, and its own blur; none has no height.
     pub capsule: Outline,
     pub capsule_blur: f32,
+    /// The drop of glass held over the capsule, and how far it has melted from solid (0) to
+    /// glass (1); none has no height.
+    pub drop: Outline,
+    pub melted: f32,
 }
 
 /// `Params` in lens.wgsl.
@@ -44,8 +54,9 @@ struct Params {
     blur: f32,
     dispersion: f32,
     capsule_blur: f32,
-    unused: f32,
+    melted: f32,
     capsule: [f32; 4],
+    drop: [f32; 4],
 }
 
 pub(super) fn lens_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
@@ -153,13 +164,9 @@ impl Gpu {
             blur: placed.blur * placed.scale,
             dispersion: DISPERSION,
             capsule_blur: placed.capsule_blur * placed.scale,
-            unused: 0.0,
-            capsule: [
-                placed.capsule.x,
-                placed.capsule.y,
-                placed.capsule.width,
-                placed.capsule.height,
-            ],
+            melted: placed.melted,
+            capsule: placed.capsule.edges(),
+            drop: placed.drop.edges(),
         };
         // One per draw: a lens window drawing while another is, on the one queue, can't share it.
         let uniforms = self.device.create_buffer(&wgpu::BufferDescriptor {

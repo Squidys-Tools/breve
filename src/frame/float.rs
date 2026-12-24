@@ -2,7 +2,7 @@
 
 use gpui::App;
 
-use crate::backdrop::Outline;
+use crate::backdrop::Bar;
 
 use super::{Frame, MENU_FLOOR, MENU_RADIUS, PANEL_FLOOR, Place, STASH_FLOOR};
 use crate::os;
@@ -79,8 +79,11 @@ impl Frame {
     /// behind with it. Only a move counts, at the size last asked for: a resize still on its way
     /// would read as one.
     pub fn follow_window(&mut self, cx: &mut App) {
-        let (Some(hwnd), Some((origin, size, false, notch, open)), Place::Floating { scale, .. }) =
-            (self.hwnd, self.applied, self.place)
+        let (
+            Some(hwnd),
+            Some((origin, size, false, notch, open, held)),
+            Place::Floating { scale, .. },
+        ) = (self.hwnd, self.applied, self.place)
         else {
             return;
         };
@@ -95,13 +98,11 @@ impl Frame {
             center: (moved_to.0 + size.0 / 2, moved_to.1 + size.1 / 2),
             scale,
         };
-        self.applied = Some((moved_to, size, false, notch, open));
+        self.applied = Some((moved_to, size, false, notch, open, held));
         if let (Some(backdrop), Some(glass)) = (&self.backdrop, self.glass_outline) {
             let shape = backdrop.shape();
-            cx.spawn(async move |_| {
-                shape.set(moved_to, size, scale, glass, Outline::default(), open)
-            })
-            .detach();
+            cx.spawn(async move |_| shape.set(moved_to, size, scale, glass, Bar::default(), open))
+                .detach();
         }
     }
 }

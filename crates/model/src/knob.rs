@@ -33,10 +33,10 @@ const JELLY: SpringConfig = SpringConfig {
 };
 
 /// How much bigger a held knob is.
-const GROWN: f32 = 0.5;
+const GROWN: f32 = 0.58;
 /// How much a knob stretches for each of its own widths it moves in a second, and the most.
-const STRETCH: f32 = 0.022;
-const MOST_STRETCH: f32 = 0.24;
+const STRETCH: f32 = 0.026;
+const MOST_STRETCH: f32 = 0.3;
 /// The furthest a knob is pulled past an end, in logical pixels.
 const GIVE: f32 = 5.0;
 /// A press that moves less than this, in logical pixels, is a click.
@@ -175,7 +175,7 @@ impl Knob {
             at: self.at.value / FULL,
             glass: (self.melt.value / FULL).clamp(0.0, 1.0),
             width: size * (1.0 + stretch),
-            height: size * (1.0 - stretch * 0.45),
+            height: size * (1.0 - stretch * 0.6),
         }
     }
 
@@ -217,8 +217,8 @@ mod tests {
         let held = Drawn {
             at: 0.0,
             glass: 1.0,
-            width: 1.5,
-            height: 1.5,
+            width: 1.0 + GROWN,
+            height: 1.0 + GROWN,
         };
         assert_eq!(knob.drawn(), held);
         assert!(!knob.was_dragged());
@@ -275,12 +275,12 @@ mod tests {
             widest = widest.max(knob.drawn().width);
             shortest = shortest.min(knob.drawn().height);
         }
-        assert!(widest > 1.65 && shortest < 1.45, "{widest} by {shortest}");
+        assert!(widest > 1.75 && shortest < 1.5, "{widest} by {shortest}");
         let mut narrowest = f32::MAX;
         while knob.step(FRAME) {
             narrowest = narrowest.min(knob.drawn().width);
         }
-        assert!(narrowest < 1.49, "never wobbled: {narrowest}");
+        assert!(narrowest < 1.55, "never wobbled: {narrowest}");
     }
 
     #[test]

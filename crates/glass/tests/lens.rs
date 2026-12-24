@@ -63,6 +63,8 @@ fn placed() -> Placed {
         blur: Material::Clear.blur(),
         capsule: Outline::default(),
         capsule_blur: Material::Clear.capsule_blur(),
+        drop: Outline::default(),
+        melted: 0.0,
     }
 }
 
@@ -197,4 +199,39 @@ fn the_capsule_is_clear_and_mirrors_what_is_near_its_edge() {
     assert!((60..115).contains(&white[1]), "{white:?}");
     // Nothing between it and the notch.
     assert_eq!(row(solid(600, 300, [255; 3]), 90), [0; 4]);
+}
+
+#[test]
+fn a_drop_held_over_the_capsule_shows_its_edge_and_what_is_past_it() {
+    let Some(gpu) = gpu() else { return };
+    let source = gpu.source(&solid(600, 300, [255; 3])).unwrap();
+    let outline = |x: f32, y: f32, width: f32, height: f32| Outline {
+        x,
+        y,
+        width,
+        height,
+        radius: height / 2.0,
+    };
+    let resting = Placed {
+        outline: Outline {
+            height: 130.0,
+            ..placed().outline
+        },
+        capsule: outline(100.0, 100.0, 200.0, 32.0),
+        ..placed()
+    };
+    let held = Placed {
+        drop: outline(170.0, 97.0, 60.0, 38.0),
+        melted: 1.0,
+        ..resting
+    };
+    let at = |placed: Placed, x: u32, y: u32| pixel(&gpu.render(&source, placed).unwrap(), x, y);
+    // It reaches past the capsule, whose edge it shows further in: white where the capsule was.
+    assert_eq!(at(resting, 200, 98), [0; 4]);
+    assert_eq!(at(held, 200, 98)[3], 255);
+    let (before, through) = (at(resting, 200, 102)[1], at(held, 200, 102)[1]);
+    assert!(before < 115 && through > 200, "{before}, {through}");
+    // The capsule is as it was in the drop's middle, and beside it.
+    assert_eq!(at(held, 200, 116), at(resting, 200, 116));
+    assert_eq!(at(held, 260, 116), at(resting, 260, 116));
 }

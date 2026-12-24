@@ -6,13 +6,16 @@
 use std::time::Instant;
 
 use gpui::{
-    AnyElement, ClickEvent, Context, MouseButton, MouseDownEvent, ScrollEvent, ScrollHandle,
-    Window, div, prelude::*, px, rgb, rgba,
+    AnyElement, ClickEvent, Context, Div, FontWeight, MouseButton, MouseDownEvent, Rgba,
+    ScrollEvent, ScrollHandle, Window, div, prelude::*, px, rgb, rgba,
 };
 
-use crate::frame::{CAPSULE, STRIP};
+use crate::flip::pointer;
+use crate::frame::{CAPSULE, Held, STRIP};
 use crate::icons::{Icon, icon};
-use crate::{Island, Mode, config, log};
+use crate::island::COLLAPSE_AFTER_LEAVE;
+use crate::{Island, Mode, config, log, os, sheen};
+use model::knob::{Drawn, Knob};
 use model::pager::{Page, Swipe};
 use model::spring::{Spring, SpringConfig};
 
@@ -22,8 +25,12 @@ const INNER: (f32, f32) = (
     CAPSULE.0 - 2.0 * (INSET + 1.0),
     CAPSULE.1 - 2.0 * (INSET + 1.0),
 );
-/// One page's button. The content slides by as much when the page turns, as the highlight does.
+/// One page's button. The content slides by as much when the page turns.
 const SEGMENT: f32 = INNER.0 / Page::ALL.len() as f32;
+/// How far the highlight goes from the first page to the last.
+const TRAVEL: f32 = INNER.0 - SEGMENT;
+/// The highlight widens by less than it grows taller, over its neighbours.
+const WIDENS: f32 = 0.5;
 const ACTIVE: u32 = 0xffffff2e;
 const DIM: u32 = 0xffffff8c;
 
@@ -31,6 +38,8 @@ pub struct State {
     page: Page,
     /// How far the content sits from its place, in pixels; springs back to 0 after a turn.
     slide: Spring,
+    /// The highlight under the page that is up: a drop of glass while it is held, or on its way.
+    highlight: Knob,
     /// The room under the notch for the capsule, springing out and back with it.
     strip: Spring,
     swipe: Swipe,
@@ -45,6 +54,7 @@ impl Default for State {
         Self {
             page: Page::Home,
             slide: Spring::new(0.0, SpringConfig::ISLAND),
+            highlight: resting(Page::Home),
             strip: Spring::new(0.0, SpringConfig::ISLAND),
             swipe: Swipe::default(),
             chips: ScrollHandle::new(),
@@ -68,12 +78,13 @@ impl State {
 
     /// Advance the springs; true while any still moves.
     pub fn step(&mut self, dt: f32) -> bool {
-        self.slide.step(dt) | self.strip.step(dt)
+        self.slide.step(dt) | self.strip.step(dt) | self.highlight.step(dt)
     }
 
     /// The notch opened, on `page`.
     pub fn opened(&mut self, page: Page) {
         self.page = page;
+        self.highlight = resting(page);
         self.slide = Spring::new(0.0, SpringConfig::ISLAND);
     }
 
@@ -84,8 +95,39 @@ impl State {
     /// The notch has left the screen, and the capsule with it.
     pub fn put_away(&mut self) {
         self.strip = Spring::new(0.0, SpringConfig::ISLAND);
+        self.highlight = resting(self.page);
         self.shown = false;
     }
+
+    /// The pointer holds the highlight.
+    pub fn is_held(&self) -> bool {
+        self.highlight.is_held()
+    }
+
+    /// The drop of glass the highlight is now, unless it is solid.
+    pub fn held(&self) -> Option<Held> {
+        let Drawn {
+            at,
+            glass,
+            width,
+            height,
+        } = self.highlight.drawn();
+        (glass > 0.0).then(|| Held {
+            centre: 1.0 + INSET + SEGMENT / 2.0 + TRAVEL * at,
+            width: SEGMENT * (1.0 + (width - 1.0) * WIDENS),
+            height: INNER.1 * height,
+            melted: glass,
+        })
+    }
+}
+
+/// How far along the capsule `page`'s highlight is, 0 to 1.
+fn place(page: Page) -> f32 {
+    page.index() as f32 / (Page::ALL.len() - 1) as f32
+}
+
+fn resting(page: Page) -> Knob {
+    Knob::new(place(page), TRAVEL, SEGMENT)
 }
 
 impl Island {
@@ -100,6 +142,7 @@ impl Island {
         // The new page comes in from the side it lies on.
         self.pager.slide.value = (page.index() as f32 - from.index() as f32) * SEGMENT;
         self.pager.slide.velocity = 0.0;
+        self.pager.highlight.release(place(page));
         self.retarget();
         cx.notify();
     }
@@ -142,72 +185,76 @@ impl Island {
         }
     }
 
-    /// The capsule's buttons, while it shows: a highlight under the page that is up, sliding with
-    /// the turn, and the ledge's count beside its icon.
+    /// Something of the notch's is held or has its menu up: it stays open wherever the pointer goes.
+    pub(crate) fn is_in_hand(&self) -> bool {
+        self.drag_out || self.chip_menu || self.pager.highlight.is_held()
+    }
+
+    /// The pointer let go of the highlight: dragged, it turns to the page it is nearest.
+    fn let_go_of_highlight(&mut self, cx: &mut Context<Self>) {
+        let highlight = &mut self.pager.highlight;
+        if !highlight.is_held() {
+            return;
+        }
+        let nearest = (highlight.place() * (Page::ALL.len() - 1) as f32).round() as usize;
+        let dragged = highlight.was_dragged();
+        highlight.release(place(self.pager.page));
+        if dragged && let Some(&page) = Page::ALL.get(nearest) {
+            self.turn_to(page, cx);
+        }
+        // The notch stayed open for it wherever the pointer went.
+        if !self.hwnd.is_some_and(os::cursor_over) {
+            self.schedule_collapse(COLLAPSE_AFTER_LEAVE, cx);
+        }
+        cx.notify();
+    }
+
+    /// The capsule's buttons, while it shows, with a highlight under the page that is up. Held, it
+    /// is a drop of glass over them that can be dragged to another page.
     pub(crate) fn capsule(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         if self.pager.strip() < 0.5 {
             return None;
         }
-        let at = self.pager.page.index() as f32 * SEGMENT - self.pager.slide();
-        let highlight = div()
-            .absolute()
-            .top(px(INSET))
-            .left(px(INSET + at))
-            .w(px(SEGMENT))
-            .h(px(INNER.1))
-            .rounded_full()
-            .bg(rgba(ACTIVE));
-        let count = self.ledge.len();
+        let held = self.frame.held();
+        let solid = 1.0 - held.map_or(0.0, |held| held.melted);
+        let left = match held {
+            Some(held) => held.centre - 1.0 - SEGMENT / 2.0,
+            None => INSET + TRAVEL * place(self.pager.page),
+        };
+        let highlight = (solid > 0.0).then(|| {
+            div()
+                .absolute()
+                .top(px(INSET))
+                .left(px(left))
+                .w(px(SEGMENT))
+                .h(px(INNER.1))
+                .rounded_full()
+                .bg(rgba(ACTIVE))
+                .opacity(solid)
+        });
         let buttons = Page::ALL.map(|page| {
-            let color = if page == self.pager.page {
+            let color = if page == self.pager.page && held.is_none() {
                 rgb(0xffffff)
             } else {
                 rgba(DIM)
             };
-            // The Kits button, with its page up, is Edit; while editing it is Done. Over a kit's
-            // stage it puts the stage away.
-            let done = page == Page::Kits
-                && self.pager.page == page
-                && self.kits.editing()
-                && self.kits.stage().is_none();
-            let (glyph, badge) = match page {
-                Page::Home => (Icon::Home, None),
-                Page::Ledge => (Icon::Tray, (count > 0).then(|| count.to_string())),
-                Page::Kits => (Icon::Kits, None),
-                Page::Settings => (Icon::Settings, None),
-            };
-            div()
+            self.segment(page, color)
                 .id(("page", page.index()))
-                .w(px(SEGMENT))
-                .h_full()
-                .flex()
-                .items_center()
-                .justify_center()
-                .gap(px(4.0))
                 .cursor_pointer()
-                .when(!done, |segment| segment.child(icon(glyph, 16.0, color)))
-                .when(done, |segment| {
-                    segment.child(
-                        div()
-                            .text_size(px(11.0))
-                            .font_weight(gpui::FontWeight::SEMIBOLD)
-                            .text_color(color)
-                            .child("Done"),
-                    )
-                })
-                .children(badge.map(|badge| {
-                    div()
-                        .text_xs()
-                        .font_weight(gpui::FontWeight::SEMIBOLD)
-                        .text_color(color)
-                        .child(badge)
-                }))
                 .on_mouse_down(
                     MouseButton::Left,
-                    cx.listener(|_, _: &MouseDownEvent, _window, cx| cx.stop_propagation()),
+                    cx.listener(move |this, event: &MouseDownEvent, _window, cx| {
+                        cx.stop_propagation();
+                        let x = event.position.x.into();
+                        this.pager.highlight.press(x, Some(place(page)));
+                        cx.notify();
+                    }),
                 )
                 .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                     cx.stop_propagation();
+                    if this.pager.highlight.was_dragged() {
+                        return;
+                    }
                     if page == Page::Kits && this.pager.page == page {
                         if this.kits.stage().is_some() {
                             this.update_kits(cx, |kits, _, cx| kits.unstage(cx));
@@ -232,12 +279,96 @@ impl Island {
                 .flex_row()
                 .items_center()
                 .px(px(INSET))
-                .child(highlight)
+                .children(highlight)
                 .children(buttons)
+                .children(held.map(|held| self.drop(held)))
+                .when(self.pager.is_held(), |capsule| {
+                    let (dragged, ended) = (cx.entity(), cx.entity());
+                    capsule.child(pointer(
+                        move |x, _, cx| {
+                            dragged.update(cx, |this, cx| {
+                                this.pager.highlight.drag(x.into());
+                                cx.notify();
+                            });
+                        },
+                        move |_, cx| ended.update(cx, |this, cx| this.let_go_of_highlight(cx)),
+                    ))
+                })
                 .on_scroll(cx.listener(|this, event: &ScrollEvent, window, cx| {
                     this.on_scroll(event, window, cx);
                 }))
                 .into_any_element(),
         )
+    }
+
+    /// The drop over the capsule, and what is under it lit up.
+    fn drop(&self, held: Held) -> Div {
+        // From inside the capsule's 1 px edge.
+        let left = held.centre - 1.0 - held.width / 2.0;
+        let top = (CAPSULE.1 - held.height) / 2.0 - 1.0;
+        let lit = Page::ALL.map(|page| self.segment(page, rgb(0xffffff)));
+        div()
+            .absolute()
+            .left(px(left))
+            .top(px(top))
+            .w(px(held.width))
+            .h(px(held.height))
+            .child(
+                div().absolute().size_full().overflow_hidden().child(
+                    div()
+                        .absolute()
+                        .left(px(INSET - left))
+                        .top(px(-top))
+                        .w(px(INNER.0))
+                        .h(px(CAPSULE.1 - 2.0))
+                        .flex()
+                        .flex_row()
+                        .children(lit),
+                ),
+            )
+            // The icons stay sharp under frosted glass: it blurs only what is behind them.
+            .child(sheen::glass(
+                held.height / 2.0,
+                rgba(0xffffff1c),
+                held.melted,
+                0.0,
+            ))
+    }
+
+    /// What `page`'s button shows, in `color`: its icon, and the ledge's count beside its own.
+    fn segment(&self, page: Page, color: Rgba) -> Div {
+        // The Kits button, with its page up, is Edit; while editing it is Done. Over a kit's
+        // stage it puts the stage away.
+        let done = page == Page::Kits
+            && self.pager.page == page
+            && self.kits.editing()
+            && self.kits.stage().is_none();
+        let count = self.ledge.len();
+        let (glyph, badge) = match page {
+            Page::Home => (Icon::Home, None),
+            Page::Ledge => (Icon::Tray, (count > 0).then(|| count.to_string())),
+            Page::Kits => (Icon::Kits, None),
+            Page::Settings => (Icon::Settings, None),
+        };
+        let word = |size, word: String| {
+            div()
+                .text_size(px(size))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(color)
+                .child(word)
+        };
+        div()
+            .w(px(SEGMENT))
+            .h_full()
+            .flex_shrink_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .gap(px(4.0))
+            .map(|segment| match done {
+                true => segment.child(word(11.0, "Done".into())),
+                false => segment.child(icon(glyph, 16.0, color)),
+            })
+            .children(badge.map(|badge| word(12.0, badge)))
     }
 }

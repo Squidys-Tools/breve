@@ -11,7 +11,7 @@ use gpui::{
 
 use super::paint::{self, Light, RADIUS, faded};
 use super::{Hold, ICON};
-use crate::backdrop::{Backdrop, Outline};
+use crate::backdrop::{Backdrop, Bar, Outline};
 use crate::frame::Glass;
 use crate::log::LogErr;
 use crate::os;
@@ -291,7 +291,7 @@ impl View {
         );
         cx.spawn(async move |_, _| {
             let [pane, ring] = glazed;
-            body.set(origin, size, scale, pane, Outline::default(), false);
+            body.set(origin, size, scale, pane, Bar::default(), false);
             small.set_capsule(origin, scale, ring);
         })
         .detach();

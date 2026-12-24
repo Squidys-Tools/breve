@@ -14,7 +14,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   Openbox, not on KDE, Hyprland or GNOME (where XWayland hears Escape only while an X11 app is in front). On Wayland
   Escape folds nothing once another key has given the keyboard back. A palette opened over the open notch shows
   under it, and closes when Sway's focus follows the mouse to another window; on Sway a click elsewhere closes neither
-  a palette nor Quick convert's ring, only Escape does.
+  a palette nor Quick convert's ring, only Escape does. After a click that resizes the notch, a second one before the
+  pointer moves lands where the pointer was in the old size (seen on Sway: *Edit*, then *Done*, turned to the ledge).
   The settings page offers only what works there (`Setting::is_available`); each port turns its own setting back
   on. There is no share sheet to call; LocalSend stands in. Quick convert's shortcut can't read a file manager's selection, so it takes the
   copied files, which GNOME hides too; its ring opens at the top of the screen when the pointer is on another
@@ -113,7 +114,7 @@ Keep this honest: remove a gap you close, add one you find and leave.
   untested. A taskbar docked at the top is not handled.
 - **Glass.** The fill, ears and rim are matched to Droppy's screenshots by sampling them, and compared over a
   vivid blue and a purple backdrop, not side by side with Droppy itself. The page capsule's and the controls' glass
-  are drawn after iOS and macOS by eye, and have been seen running on Linux only. The live glass rests on undocumented dwmapi
+  are drawn after stills of iOS and macOS by eye, and have been seen running on Linux only. The live glass rests on undocumented dwmapi
   ordinals, tested on build 26300 only: another build could accept them and draw nothing (one other project reports
   that), and nothing detects it; `BREVE_GLASS=host` is the way out. No luminosity layer. The lens (the open notch's
   refraction) shows what was behind the notch as it opened unless *Live glass* is on. A live lens skips frames

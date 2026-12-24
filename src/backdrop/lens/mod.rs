@@ -22,8 +22,8 @@ pub(super) use self::capture::park as park_mirror;
 pub(crate) use self::capture::snapshot;
 use self::capture::{Capture, Mirror, failed};
 use self::draw::{Painter, Source};
-use super::Outline;
 use super::live::Shared;
+use super::{Bar, Outline};
 use crate::log::{LogErr, log};
 use crate::look;
 use model::float::Rect;
@@ -79,8 +79,7 @@ struct Placed {
     size: (i32, i32),
     scale: f32,
     outline: Outline,
-    /// The page capsule under the notch; none has no height.
-    capsule: Outline,
+    capsule: Bar,
     /// The *Glass* setting's blur, logical pixels, and the capsule's.
     blur: f32,
     capsule_blur: f32,
@@ -185,7 +184,7 @@ impl Lens {
         size: (i32, i32),
         scale: f32,
         outline: Outline,
-        capsule: Outline,
+        capsule: Bar,
     ) -> bool {
         if self.0.frozen.get() {
             return false;

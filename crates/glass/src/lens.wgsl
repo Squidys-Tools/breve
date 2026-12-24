@@ -15,8 +15,9 @@ struct Params {
     blur: f32,               // the blur's standard deviation, px
     dispersion: f32,         // colour split, as a share of the bend
     capsule_blur: f32,       // the page capsule's own, px
-    unused: f32,
+    melted: f32,             // the drop: 0 solid, not here yet, to 1 glass
     capsule: vec4<f32>,      // x, y, width, height in window px; none has no height
+    drop: vec4<f32>,         // the same, of the drop held over the capsule
 }
 @group(0) @binding(2) var<uniform> params: Params;
 
@@ -138,12 +139,52 @@ fn capsule(p: vec2<f32>) -> vec4<f32> {
     return vec4<f32>(color * alpha, alpha);
 }
 
+// The capsule over what is behind it.
+fn under(p: vec2<f32>, blur: f32) -> vec3<f32> {
+    let bar = capsule(p);
+    if bar.a >= 1.0 {
+        return bar.rgb;
+    }
+    return bar.rgb + blurred(p + params.origin, blur) * (1.0 - bar.a);
+}
+
+// The drop its highlight turns into while held: a lens over the capsule and what is round it. It
+// only bends them; GPUI draws its light and shade with the icons in it, by the same bend
+// (sheen::glass, and glass.wgsl in the GPUI fork).
+fn drop(p: vec2<f32>) -> vec4<f32> {
+    let radius = params.drop.w * 0.5;
+    let d = shape(p, params.drop, radius);
+    let alpha = clamp(0.5 - d, 0.0, 1.0) * min(params.melted * 4.0, 1.0);
+    if alpha <= 0.0 {
+        return vec4<f32>(0.0);
+    }
+    let along = max(-d, 0.0) / radius;
+    let lip = max(1.0 - along / max(0.12, 1.9 * params.scale / radius), 0.0);
+    let squeeze = smoothstep(0.0, 0.32, along) * (1.0 - smoothstep(0.36, 0.92, along));
+    let reach = outward(p, params.drop, radius) * radius * (0.2 * squeeze - 0.45 * lip * lip);
+    let blur = params.capsule_blur * mix(3.0, 0.5, params.melted);
+    var color = under(p + reach, blur);
+    if length(reach) > params.scale * 0.5 {
+        color.r = under(p + reach * 0.82, blur).r;
+        color.b = under(p + reach * 1.18, blur).b;
+    }
+    return vec4<f32>(color * alpha, alpha);
+}
+
 @fragment
 fn fs(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     let over = notch(frag.xy);
     if over.a >= 1.0 || params.capsule.w <= 0.0 {
         return over;
     }
-    // It slides out from under the notch.
-    return over + capsule(frag.xy) * (1.0 - over.a);
+    // Both slide out from under the notch.
+    var bar = vec4<f32>(0.0);
+    var held = vec4<f32>(0.0);
+    if params.drop.w > 0.0 {
+        held = drop(frag.xy);
+    }
+    if held.a < 1.0 {
+        bar = capsule(frag.xy);
+    }
+    return over + (held + bar * (1.0 - held.a)) * (1.0 - over.a);
 }

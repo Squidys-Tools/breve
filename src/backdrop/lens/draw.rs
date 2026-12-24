@@ -27,7 +27,7 @@ use windows::core::{Interface, PCSTR, s};
 
 use super::Placed;
 use super::capture::failed;
-use crate::backdrop::Outline;
+use crate::backdrop::{Bar, Outline};
 use crate::log::{LogErr, log};
 use model::float::Rect;
 
@@ -170,7 +170,7 @@ impl Gpu {
             let mut params = None;
             device.CreateBuffer(
                 &D3D11_BUFFER_DESC {
-                    ByteWidth: size_of::<[f32; 20]>() as u32,
+                    ByteWidth: size_of::<[f32; 24]>() as u32,
                     Usage: D3D11_USAGE_DEFAULT,
                     BindFlags: D3D11_BIND_CONSTANT_BUFFER.0 as u32,
                     ..Default::default()
@@ -318,8 +318,12 @@ impl Painter {
             height,
             radius,
         } = placed.outline;
-        let capsule = placed.capsule;
-        let params: [f32; 20] = [
+        let Bar {
+            outline: capsule,
+            drop,
+            melted,
+        } = placed.capsule;
+        let params: [f32; 24] = [
             (source.rect.right - source.rect.left) as f32,
             (source.rect.bottom - source.rect.top) as f32,
             (placed.origin.0 - source.rect.left) as f32,
@@ -335,11 +339,15 @@ impl Painter {
             placed.blur * placed.scale,
             DISPERSION,
             placed.capsule_blur * placed.scale,
-            0.0,
+            melted,
             capsule.x,
             capsule.y,
             capsule.width,
             capsule.height,
+            drop.x,
+            drop.y,
+            drop.width,
+            drop.height,
         ];
         let gpu = &*self.gpu;
         unsafe {

@@ -23,6 +23,9 @@ use crate::log;
 /// colour behind it rather than greying it.
 const SATURATION: f32 = 1.45;
 
+/// Whether the glass takes a new shape a frame after the window's content that asked for it.
+pub const A_FRAME_BEHIND: bool = false;
+
 /// Which compositor glass to try.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
@@ -154,6 +157,16 @@ pub struct Outline {
     pub radius: f32,
 }
 
+/// The page capsule under the notch, and the drop of glass its highlight is while held; what
+/// isn't there has no height.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub struct Bar {
+    pub outline: Outline,
+    pub drop: Outline,
+    /// How far the drop has melted from solid (0) to glass (1).
+    pub melted: f32,
+}
+
 #[derive(Clone)]
 enum CompositorShape {
     Live(LiveShape),
@@ -185,7 +198,7 @@ impl Shape {
         size: (i32, i32),
         scale: f32,
         outline: Outline,
-        capsule: Outline,
+        capsule: Bar,
         open: bool,
     ) {
         let lensed = open

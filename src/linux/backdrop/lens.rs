@@ -10,9 +10,9 @@ use glass::{Gpu, Painter, Placed, Source};
 use model::float::Rect;
 use model::lens::{behind, source};
 
-use super::Outline;
 use super::link::Link;
 use super::subsurface::Subsurface;
+use super::{Bar, Outline};
 use crate::log::log;
 use crate::look;
 use crate::os::{self, HWND};
@@ -94,7 +94,7 @@ impl Lens {
         size: (i32, i32),
         scale: f32,
         outline: Outline,
-        capsule: Outline,
+        capsule: Bar,
     ) -> bool {
         let drawn = self.draw(origin, size, scale, outline, capsule);
         if let Err(why) = &drawn {
@@ -111,7 +111,7 @@ impl Lens {
         size: (i32, i32),
         scale: f32,
         outline: Outline,
-        capsule: Outline,
+        capsule: Bar,
     ) -> Result<(), String> {
         let origin = if hangs(outline) {
             // Hanging from the top edge, where the compositor centres it itself.
@@ -127,8 +127,10 @@ impl Lens {
             scale,
             outline: drawn_as(outline),
             blur: look::material().blur(),
-            capsule: drawn_as(capsule),
+            capsule: drawn_as(capsule.outline),
             capsule_blur: look::material().capsule_blur(),
+            drop: drawn_as(capsule.drop),
+            melted: capsule.melted,
         };
         if self.drawn == Some(placed) {
             return Ok(());
@@ -156,6 +158,8 @@ impl Lens {
             blur: 0.0,
             capsule: glass::Outline::default(),
             capsule_blur: 0.0,
+            drop: glass::Outline::default(),
+            melted: 0.0,
         };
         self.subsurface.show(clear.size, clear.scale);
         if let Err(why) = self.painter.draw(&read, clear) {

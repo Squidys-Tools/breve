@@ -30,8 +30,8 @@ centred on zero so it lightens nothing, keeps large flat areas from banding, as 
 
 Every glass reads its blur and tint from `model::glass::Material`, the *Glass* setting: the live and capsule
 panes, both lenses, the Linux lens and the GPUI fills over them (notch, stash, player, menu, capsule), so they
-match. *Frosted* triples the blur and takes each tint a third of the way to opaque. The page capsule's lens blurs
-less (`Material::capsule_blur`), since what it bends has to be made out. The setting is cached in an
+match. *Frosted* triples the blur and takes each tint a third of the way to opaque. The page capsule's lens has a
+blur of its own (`Material::capsule_blur`): next to none when clear, since what it bends has to be made out. The setting is cached in an
 atomic (`look::material`), since the panes read it on every frame of a spring; changing it reshapes every frame,
 which is what sets the new blur. One live copy can't back every pane: a DirectComposition visual sits in one place
 only, so each pane keeps its own and they share the device.
@@ -49,11 +49,13 @@ what is behind breve. GPUI has no way to draw with what is under an element eith
   frost, radius and opacity out of the rest of it. It has no corner radius or border of its own, as GPUI cuts such
   quads up. The idea, and bending inward from the edge, are
   [gpui-vitra](https://github.com/kannagi0303/gpui-vitra)'s (MIT).
-- **It shows what is under it a little smaller,** and bends inward at the rim, as macOS's does. A knob as wide as
-  its track covers one even colour, and true to size it would look like a painted tile. So it reads a little past its
-  own edges, and what lies there has to be drawn before it.
-- **How the knob moves is `model::knob`,** springs with no clock: it swells into glass as it is pressed, follows the
-  pointer, stretches with its speed, gives a little past an end, and wobbles as it lands. `flip.rs` (switches) and
+- **It bends as iOS's does,** measured from recordings of iOS 27: true in the middle, showing more of what is around
+  it towards the edge, squeezed, and turning back in at the last of the rim. So a track taller than the lens still shows
+  its edges in it, and they flare out to meet the rim. What lies round it has to be drawn before it.
+- **Its quad is larger than the glass** (`GLASS_HALO`), as the shader also draws a dark outline and a soft shadow
+  round it: a shadow of GPUI's own would be drawn under the lens, and show through it.
+- **How the knob moves is `model::knob`,** springs with no clock: it swells into glass as it is pressed, clearing through a
+  frosted white, follows the pointer, stretches with its speed, gives a little past an end, and wobbles as it lands. `flip.rs` (switches) and
   `slider.rs` feed it. While it is held the pointer is heard from the whole window (`flip::pointer`), as a drag
   leaves a control this small at once.
 - **A frame with glass is drawn strictly in order.** Without any, GPUI draws opaque rectangles first, front to back,
@@ -78,6 +80,12 @@ floating player has a lens of its own (below).
   it is behind so white icons read over anything; its rim turns light inward, so what is near an edge shows twice,
   the second time mirrored; and it is lit along the top and bottom only. It needs no fill or border from GPUI then.
   Without the lens it is a compositor pane with a dark fill.
+- **Its highlight is a drop of glass while held,** a `model::knob` too, dragged to another page. It is two lenses with
+  one bend, as neither side sees the whole: the lens here bends the desktop and the capsule's own edge, and
+  `sheen::glass` over it bends the icons and draws the light and shade. A change to one curve needs the other's. On
+  Linux the lens is a frame behind GPUI (`backdrop::A_FRAME_BEHIND`), which draws the drop where it was then. The
+  drop is taller than the capsule, so the window keeps room under it, which takes clicks (and on Windows shows at
+  all) only while there is a drop.
 - **A window of its own, just under the island.** GPUI owns the island's swap chain. The lens is a topmost tool
   window placed directly under the island in z-order, and the island's compositor glass is shrunk to nothing while
   it shows, so GPUI's tint and content draw over the lens. Raising the island (every reshape does) lifts it above
