@@ -98,7 +98,7 @@ impl State {
         if !self.switcher.outputs.is_choice() {
             return None;
         }
-        let (glyph, _) = self.playing()?;
+        let glyph = self.playing()?;
         let colour = match self.switcher.is_open(Place::Home) {
             true => rgb(0xebebeb),
             false => rgba(0xffffff80),
@@ -126,7 +126,7 @@ impl State {
 
     /// The icon of the output playing, at the end of the volume's line, and that it opens.
     pub(super) fn playing_glyph(&self) -> Option<Div> {
-        let (glyph, _) = self.playing()?;
+        let glyph = self.playing()?;
         let turned = self.switcher.is_open(Place::Drop);
         Some(
             div()
@@ -142,11 +142,10 @@ impl State {
         )
     }
 
-    /// The icon and the name of the output playing.
-    pub(super) fn playing(&self) -> Option<(Icon, String)> {
+    /// The icon of the output playing.
+    fn playing(&self) -> Option<Icon> {
         let outputs = &self.switcher.outputs;
-        let at = outputs.playing()?;
-        Some((glyph(outputs.list().get(at)?.kind), outputs.label(at)))
+        Some(glyph(outputs.list().get(outputs.playing()?)?.kind))
     }
 
     /// The outputs' rows, `side` in from either side, as much as shows in a notch `height` tall
@@ -171,6 +170,12 @@ impl State {
             .h(px(ROW - 2.0))
             .rounded(px(10.0))
             .bg(rgba(MARK));
+        let hover = cx.listener(|this, hovered: &bool, _window, cx| {
+            this.update_hud(cx, |hud, _, _| {
+                hud.switcher.hovered = *hovered;
+                None
+            });
+        });
         let rows = (0..switcher.outputs.list().len()).filter_map(|at| self.output_row(at, cx));
         Some(
             div()
@@ -180,6 +185,7 @@ impl State {
                 .h(px(switcher.rows()))
                 .overflow_y_scroll()
                 .track_scroll(&switcher.scroll)
+                .on_hover(hover)
                 .opacity(shown)
                 .text_size(px(12.0))
                 .child(
@@ -246,7 +252,7 @@ impl State {
     }
 }
 
-pub(super) fn name_of(name: String) -> Div {
+fn name_of(name: String) -> Div {
     div()
         .flex_1()
         .min_w(px(0.0))

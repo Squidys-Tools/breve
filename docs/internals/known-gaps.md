@@ -198,7 +198,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   to turn Caps Lock off with Shift, Caps Lock pressed while on says Off and Shift turning it off shows nothing. No
   Scroll Lock, keyboard backlight or device HUDs yet. The sound switcher lists only outputs that are on, so paired
   headphones have to be connected before they show; it doesn't switch the microphone, and an app given an output of its
-  own in Windows keeps it. Its Windows half hasn't been run on a PC with several outputs.
+  own in Windows keeps it. On Windows, letting go of its keys to
+  pick and a headset's battery in its list haven't been tried on a PC.
 - **Glance.** Only the Downloads folder is watched, so a download saved elsewhere doesn't show, and a
   file any app writes there as `.part` or `.crdownload` counts as a download. Earbuds' battery changes are
   followed with a `DeviceWatcher`, and models are recognised by product id; neither is checked with real

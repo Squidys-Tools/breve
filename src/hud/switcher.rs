@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use gpui::{App, Context, Entity, ScrollHandle, point, px};
 
-use super::{Effect, LINGER, State, volume_hud};
+use super::{Effect, LINGER, State};
 use crate::frame::Mode;
 use crate::island::PEEK_LINGER;
 use crate::kit_shortcut::KitShortcut;
@@ -31,8 +31,9 @@ const MOST_ROWS: f32 = 5.5;
 pub(super) const TOP: f32 = 4.0;
 pub(super) const BOTTOM: f32 = 8.0;
 
-/// How long the mark is seen on what was picked before the list closes.
-const PICKED: Duration = Duration::from_millis(260);
+/// How long the list stays after a click picked from it, to look or to pick another; longer while
+/// the cursor is on it.
+const PICKED: Duration = Duration::from_secs(3);
 /// How often a held shortcut is looked at, while its list is open.
 const HELD: Duration = Duration::from_millis(30);
 /// Where nothing says when the keys are let go, a pause picks.
@@ -66,8 +67,10 @@ pub(super) struct Switcher {
     pub(super) mark: Spring,
     /// The shortcut opened it, and its next tap goes on from the mark.
     tapping: bool,
+    /// The cursor is on the list.
+    pub(super) hovered: bool,
     /// The volume last heard, and whether it is muted.
-    level: (f32, bool),
+    pub(super) level: (f32, bool),
     /// Bumped by whatever outdates a pick on its way.
     generation: u64,
     pub(super) scroll: ScrollHandle,
@@ -82,6 +85,7 @@ impl Default for Switcher {
             marked: 0,
             mark: Spring::new(0.0, SpringConfig::ISLAND),
             tapping: false,
+            hovered: false,
             level: (0.0, false),
             generation: 0,
             scroll: ScrollHandle::new(),
@@ -149,30 +153,10 @@ impl Switcher {
         }
     }
 
-    /// The volume is at `level`. Whether that is only the switch just made, already on screen.
-    pub(super) fn heard(&mut self, level: (f32, bool), shown: Option<Hud>) -> bool {
-        self.level = level;
-        match shown {
-            Some(Hud::Output { level: at, muted }) => {
-                (at - level.0).abs() < 0.005 && muted == level.1
-            }
-            Some(
-                Hud::Volume { .. }
-                | Hud::Brightness(_)
-                | Hud::Battery(_)
-                | Hud::Update(_)
-                | Hud::UpdateCheck(_)
-                | Hud::Welcome
-                | Hud::Lock(_)
-                | Hud::ArchiveFailed(_),
-            )
-            | None => false,
-        }
-    }
-
     fn open(&mut self, place: Place) {
         self.open = Some(place);
         self.drawn = Some(place);
+        self.hovered = false;
         self.generation += 1;
         self.marked = self.outputs.playing().unwrap_or(0);
         self.mark = Spring::new(self.marked as f32, SpringConfig::ISLAND);
@@ -217,9 +201,8 @@ impl State {
             }
             Heard::Level { level, muted } => {
                 self.switcher.level = (level, muted);
-                match self.shown {
-                    Some(Hud::Volume { .. }) => self.shown = Some(volume_hud((level, muted))),
-                    Some(Hud::Output { .. }) => self.shown = Some(Hud::Output { level, muted }),
+                match &mut self.shown {
+                    Some(shown @ Hud::Volume { .. }) => *shown = Hud::Volume { level, muted },
                     Some(
                         Hud::Brightness(_)
                         | Hud::Battery(_)
@@ -261,7 +244,7 @@ impl State {
     /// Whether `hud`'s line opens the list: it is the volume's, and there is another output.
     pub(super) fn opens_list(&self, hud: Hud) -> bool {
         match hud {
-            Hud::Volume { .. } | Hud::Output { .. } => {
+            Hud::Volume { .. } => {
                 self.switcher.outputs.is_choice() || self.switcher.grew(Place::Drop)
             }
             Hud::Brightness(_)
@@ -297,7 +280,9 @@ impl State {
         };
         if !self.switcher.outputs.is_choice() {
             self.switcher.outputs.playing()?;
-            return self.show_output(cx);
+            self.show_level();
+            self.book(LINGER, cx);
+            return Some(Effect::Shown);
         }
         let open = self.switcher.is_open(place) && !(self.over && place == Place::Drop);
         let from = (open && self.switcher.tapping).then_some(self.switcher.marked);
@@ -312,8 +297,7 @@ impl State {
         if place == Place::Home {
             return Some(Effect::ShowHome);
         }
-        self.shown = Some(volume_hud(self.switcher.level));
-        self.over = false;
+        self.show_level();
         // It goes when the pick is made, not on a timer of its own.
         self.generation += 1;
         Some(Effect::Shown)
@@ -328,16 +312,20 @@ impl State {
                 None => PAUSE,
             },
         };
-        self.later(after, cx, move |hud, cx| {
-            match tap {
-                Tap::Held(mods) if hotkey::held(mods) == Some(true) => hud.wait_for_pick(tap, cx),
-                Tap::Held(_) | Tap::Paused => hud.pick(hud.switcher.marked, cx),
+        self.later(after, cx, move |hud, cx| match tap {
+            Tap::Held(mods) if hotkey::held(mods) == Some(true) => {
+                hud.wait_for_pick(tap, cx);
+                None
             }
-            None
+            Tap::Held(_) | Tap::Paused => {
+                hud.pick(hud.switcher.marked, cx);
+                Some(Effect::Refit)
+            }
         });
     }
 
-    /// Play the output at `at`; the list closes once the mark is seen on it.
+    /// Play the output at `at`. The list stays with the mark on it, under the volume it plays at:
+    /// for a moment when the shortcut picked, longer when a click did, to pick again.
     pub(super) fn pick(&mut self, at: usize, cx: &mut Context<Island>) {
         if self.switcher.outputs.playing() != Some(at)
             && let Some(id) = self.switcher.outputs.play(at)
@@ -346,26 +334,33 @@ impl State {
             outputs::play(id);
         }
         self.switcher.go_to(at);
+        let tapped = std::mem::take(&mut self.switcher.tapping);
+        let stay = if tapped { LINGER } else { PICKED };
         if self.switcher.is_open(Place::Drop) {
-            self.generation += 1;
+            // A pick on its way, or a list about to close, is outdated.
+            self.switcher.generation += 1;
+            self.book(stay, cx);
+        } else {
+            self.close_after(stay, cx);
         }
-        self.later(PICKED, cx, |hud, cx| {
-            let dropped = hud.switcher.is_open(Place::Drop);
-            hud.switcher.close();
-            match dropped {
-                true => hud.show_output(cx),
-                false => Some(Effect::Refit),
+    }
+
+    /// Close Home's list after `after`, or once the cursor has left it.
+    fn close_after(&mut self, after: Duration, cx: &mut Context<Island>) {
+        self.later(after, cx, move |hud, cx| {
+            if hud.switcher.hovered {
+                hud.close_after(after, cx);
+                return None;
             }
+            hud.switcher.close();
+            Some(Effect::Refit)
         });
     }
 
-    /// The line of the output now playing, for as long as any HUD.
-    fn show_output(&mut self, cx: &mut Context<Island>) -> Option<Effect> {
+    fn show_level(&mut self) {
         let (level, muted) = self.switcher.level;
-        self.shown = Some(Hud::Output { level, muted });
+        self.shown = Some(Hud::Volume { level, muted });
         self.over = false;
-        self.book(LINGER, cx);
-        Some(Effect::Shown)
     }
 
     /// Run `then` after `after`, unless the list was opened, closed or picked from since.

@@ -13,7 +13,7 @@ use crate::{Island, Mode, frame, glance, hud, now_playing, reveal, settings, upd
 use model::media;
 use model::open_cause::OpenCause;
 use model::pager::Page;
-use model::spring::SpringConfig;
+use model::spring::{Spring, SpringConfig};
 
 /// Long enough for the settings page's widest close to settle before the update starts.
 const UPDATE_CLOSE: Duration = Duration::from_millis(650);
@@ -348,6 +348,11 @@ impl Island {
             (Mode::Peek, false) if self.hud.is_shown() => self.hud.motion(),
             (Mode::Hidden | Mode::Peek, false) => SpringConfig::ISLAND,
         };
+        // A HUD drops straight down at its own width: a window that widens as it grows is seen past
+        // its sides on Windows, a frame before they are drawn.
+        if self.mode == Mode::Peek && self.hud.is_shown() && self.height.value < 1.0 {
+            self.width = Spring::new(w, motion);
+        }
         for (spring, target) in [(&mut self.width, w), (&mut self.height, h)] {
             spring.set_config(motion);
             spring.set_target(target);

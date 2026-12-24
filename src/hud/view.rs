@@ -2,23 +2,18 @@
 
 use gpui::{Div, FontWeight, div, prelude::*, px, rgb, rgba};
 
-use super::outputs_list::name_of;
 use super::{GREEN, RED};
 use crate::icons::{self, Icon};
 use crate::update;
 use model::hud::{Battery, Hud, Lock, LockKey, SEGMENTS, lit};
 use model::update::Check;
 
-/// The short bar beside an output's name.
-const OUTPUT_SEGMENTS: usize = 8;
-const OUTPUT_BAR: f32 = 64.0;
 const UNLIT: u32 = 0xffffff33;
 /// The battery cell's amber while Energy Saver is on, as Windows draws its own.
 const SAVER: u32 = 0xffd60a;
 
-/// An icon on the left, the value on the right. `playing` is the output's, for the line that
-/// names it.
-pub(super) fn row(hud: Hud, playing: Option<(Icon, String)>) -> Div {
+/// An icon on the left, the value on the right.
+pub(super) fn row(hud: Hud) -> Div {
     let base = div()
         .flex()
         .flex_row()
@@ -34,22 +29,11 @@ pub(super) fn row(hud: Hud, playing: Option<(Icon, String)>) -> Div {
                 _ => Icon::VolumeHigh,
             };
             base.child(icon(glyph))
-                .child(bar(if muted { 0.0 } else { level }, SEGMENTS).flex_1())
-        }
-        Hud::Output { level, muted } => {
-            let (glyph, name) = playing.unwrap_or((Icon::VolumeHigh, String::new()));
-            base.text_xs()
-                .child(icon(glyph))
-                .child(name_of(name))
-                .child(
-                    bar(if muted { 0.0 } else { level }, OUTPUT_SEGMENTS)
-                        .w(px(OUTPUT_BAR))
-                        .flex_none(),
-                )
+                .child(bar(if muted { 0.0 } else { level }).flex_1())
         }
         Hud::Brightness(level) => base
             .child(icon(Icon::Brightness))
-            .child(bar(level, SEGMENTS).flex_1()),
+            .child(bar(level).flex_1()),
         Hud::Battery(battery) => {
             let (label, percent, fill) = match battery {
                 Battery::Charging(p) => ("Charging", Some(p), GREEN),
@@ -161,13 +145,13 @@ pub(super) fn icon(i: Icon) -> gpui::Svg {
 }
 
 /// Droppy's bar: a row of short dashes, lit up to the level.
-fn bar(level: f32, segments: usize) -> Div {
-    let lit = lit(level, segments);
+fn bar(level: f32) -> Div {
+    let lit = lit(level);
     div()
         .flex()
         .flex_row()
         .gap(px(3.0))
-        .children((0..segments).map(|i| {
+        .children((0..SEGMENTS).map(|i| {
             div().flex_1().h(px(3.0)).rounded_full().bg(if i < lit {
                 rgba(0xffffffff)
             } else {
