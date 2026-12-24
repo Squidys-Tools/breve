@@ -38,23 +38,29 @@ only, so each pane keeps its own and they share the device.
 
 ## Controls: glass inside GPUI's own window
 
-A switch's or slider's knob, while it is held or moves, is a small lens over what the window has already drawn
-(`sheen::glass`), and solid at rest. Buttons, menus and pickers are plain fills, as macOS keeps glass off what lies
-on glass: over an even surface there is nothing to bend, and a lit rim round every button is noise. The windows' lenses can't do that: they are other windows, and only see
-what is behind breve. GPUI has no way to draw with what is under an element either, so its two renderers do it in
-[breve's fork](gpui-fork.md) (`glass.rs` in each). They bend the same way, from one shader written twice, line for line.
+Whatever a control picks out or holds can be a small lens over what the window has already drawn: a switch's or
+slider's knob, a picker's choice and a HUD's level while they are held or move, and the highlight that glides between
+the window switcher's cards, the rows of the launcher and the clipboard, and Quick convert's petals. Buttons and menus are plain
+fills, as macOS keeps glass off what lies on glass: over an even surface there is nothing to bend, and a lit rim round
+every button is noise. The windows' lenses can't do that: they are other windows, and only see
+what is behind breve. GPUI has no way to draw with what is under an element either, so
+[breve's fork](gpui-fork.md) has one: `gpui::Glass`, an element that fills its parent, and `Window::paint_glass`. Its two
+renderers bend the same way, from one shader written twice, line for line.
 
-- **A quad stands for it.** A primitive of its own would touch GPUI's core, which upstream changes most. Instead
-  `sheen::glass` paints a plain quad whose border colour has a hue no colour has, and the renderer reads the scale,
-  frost, radius and opacity out of the rest of it. It has no corner radius or border of its own, as GPUI cuts such
-  quads up. The idea, and bending inward from the edge, are
-  [gpui-vitra](https://github.com/kannagi0303/gpui-vitra)'s (MIT).
+- **It is a primitive of GPUI's scene,** so it is ordered, clipped and faded like any other, and lies over what was
+  painted before it and under what comes after. Bending inward from the edge is
+  [gpui-vitra](https://github.com/kannagi0303/gpui-vitra)'s idea (MIT).
+- **Any rounded rectangle will do.** The bend is as deep as the corners are round and the face inside it is untouched,
+  not even blurred when clear, so text and pictures under a highlight stay sharp. What is to be bent goes under the
+  glass, so a highlight's fill is painted first, then the row or card, then its lens.
+- **A highlight's leading edge runs ahead of its trailing one** (`model::glide`), so it stretches on its way and gathers
+  as it lands.
 - **It bends as iOS's does,** measured from recordings of iOS 27: true in the middle, turning back in at the last of
   the rim, so a slider's track runs straight through and only flares at the edge. A switch's knob covers its whole
   track, which would look like a painted tile, so it also squeezes in what is around it (`squeeze`): the track's
   edges show inside it. What lies round it has to be drawn before it.
-- **Its quad is larger than the glass** (`GLASS_HALO`), as the shader also draws a dark outline and a soft shadow
-  round it: a shadow of GPUI's own would be drawn under the lens, and show through it.
+- **It draws a little past its bounds**: a dark outline and a soft shadow, which are the shader's, since a shadow of
+  GPUI's own would be drawn under the lens and show through it.
 - **How the knob moves is `model::knob`,** springs with no clock: it swells into glass as it is pressed, clearing through a
   frosted white, follows the pointer, stretches with its speed, gives a little past an end, and wobbles as it lands. `flip.rs` (switches) and
   `slider.rs` feed it. While it is held the pointer is heard from the whole window (`flip::pointer`), as a drag
@@ -81,9 +87,10 @@ floating player has a lens of its own (below).
   it is behind so white icons read over anything; its rim turns light inward, so what is near an edge shows twice,
   the second time mirrored; and it is lit along the top and bottom only. *Frosted* is the same
   with more blur, no darker. It needs no fill or border from GPUI then.
-  Without the lens it is a compositor pane with a dark fill.
+  Without the lens it is a compositor pane with a dark fill. The window switcher's panel is the same glass, with
+  blur enough that a window behind it isn't taken for one of its cards (`Material::lens_blur`).
 - **Its highlight is a drop of glass while held,** a `model::knob` too, dragged to another page. It is two lenses, as
-  neither side sees the whole: the lens here bends the desktop and the capsule's own edge, and `sheen::glass` over it
+  neither side sees the whole: the lens here bends the desktop and the capsule's own edge, and GPUI's `Glass` over it
   bends the icons and draws the light and shade. On
   Linux the lens is a frame behind GPUI (`backdrop::A_FRAME_BEHIND`), which draws the drop where it was then. The
   drop is taller than the capsule, so the window keeps room under it, which takes clicks (and on Windows shows at

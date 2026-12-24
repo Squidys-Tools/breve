@@ -95,8 +95,9 @@ impl Lens {
         scale: f32,
         outline: Outline,
         capsule: Bar,
+        panel: bool,
     ) -> bool {
-        let drawn = self.draw(origin, size, scale, outline, capsule);
+        let drawn = self.draw(origin, size, scale, outline, capsule, panel);
         if let Err(why) = &drawn {
             log(&format!("lens glass failed ({why})"));
             self.hide();
@@ -112,6 +113,7 @@ impl Lens {
         scale: f32,
         outline: Outline,
         capsule: Bar,
+        panel: bool,
     ) -> Result<(), String> {
         let origin = if hangs(outline) {
             // Hanging from the top edge, where the compositor centres it itself.
@@ -126,7 +128,8 @@ impl Lens {
             size: (size.0.max(1) as u32, size.1.max(1) as u32),
             scale,
             outline: drawn_as(outline),
-            blur: look::material().blur(),
+            blur: look::material().lens_blur(panel),
+            panel,
             capsule: drawn_as(capsule.outline),
             capsule_blur: look::material().capsule_blur(),
             drop: drawn_as(capsule.drop),
@@ -156,6 +159,7 @@ impl Lens {
             scale: 1.0,
             outline: glass::Outline::default(),
             blur: 0.0,
+            panel: false,
             capsule: glass::Outline::default(),
             capsule_blur: 0.0,
             drop: glass::Outline::default(),

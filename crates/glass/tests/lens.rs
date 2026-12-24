@@ -61,6 +61,7 @@ fn placed() -> Placed {
             radius: 30.0,
         },
         blur: Material::Clear.blur(),
+        panel: false,
         capsule: Outline::default(),
         capsule_blur: Material::Clear.capsule_blur(),
         drop: Outline::default(),
@@ -199,6 +200,29 @@ fn the_capsule_is_clear_and_mirrors_what_is_near_its_edge() {
     assert!((100..145).contains(&white[1]), "{white:?}");
     // Nothing between it and the notch.
     assert_eq!(row(solid(600, 300, [255; 3]), 90), [0; 4]);
+}
+
+#[test]
+fn a_panel_is_the_capsules_clear_glass_in_its_own_outline() {
+    let Some(gpu) = gpu() else { return };
+    let placed = Placed {
+        outline: Outline {
+            x: 20.0,
+            y: 10.0,
+            width: 360.0,
+            height: 140.0,
+            radius: 26.0,
+        },
+        blur: Material::Clear.lens_blur(true),
+        panel: true,
+        ..placed()
+    };
+    let white = gpu.source(&solid(600, 300, [255; 3])).unwrap();
+    let lens = gpu.render(&white, placed).unwrap();
+    // White titles read over a white window, and nothing is drawn round it.
+    assert!((100..145).contains(&pixel(&lens, 200, 80)[1]));
+    assert_eq!(pixel(&lens, 10, 80), [0; 4]);
+    assert_eq!(pixel(&lens, 21, 11), [0; 4]);
 }
 
 #[test]

@@ -3,8 +3,8 @@
 //! is skipped, unless `BREVE_LIVE_TESTS` is set (CI). Each run leaves its picture in `target/tmp`.
 
 use gpui::{
-    BgraImage, BorderStyle, Bounds, ContentMask, Corners, DevicePixels, Edges, Hsla,
-    PlatformHeadlessRenderer, Quad, Scene, Size, point, rgb, rgba, size,
+    BgraImage, BorderStyle, Bounds, ContentMask, Corners, DevicePixels, Edges, Glass, Hsla,
+    PaintedGlass, PlatformHeadlessRenderer, Quad, Scene, Size, point, rgb, rgba, size,
 };
 use image::RgbaImage;
 
@@ -39,21 +39,10 @@ fn quad(at: [f32; 4], fill: impl Into<Hsla>) -> Quad {
     }
 }
 
-/// As `sheen::glass` paints it: the quad reaches past the glass, for its shadow.
-const HALO: f32 = 10.0 * SCALE;
-
-fn glass(at: [f32; 4], frost: f32) -> Quad {
-    let [x, y, width, height] = at;
-    let quad_at = [x - HALO, y - HALO, width + 2.0 * HALO, height + 2.0 * HALO];
-    Quad {
-        border_color: Hsla {
-            h: -100.0 - SCALE,
-            s: frost,
-            l: 0.2,
-            a: 1.0,
-        },
-        ..quad(quad_at, rgba(0xffffff05))
-    }
+fn glass(at: [f32; 4], glass: Glass) -> PaintedGlass {
+    let bounds = bounds([0.0, 0.0, WIDTH, HEIGHT]);
+    let glass = glass.tint(rgba(0xffffff05)).squeeze(0.2);
+    PaintedGlass::new(self::bounds(at), ContentMask { bounds }, SCALE, glass)
 }
 
 /// Blue stripes on a light ground, 8 px each, with the glasses over them where there are any, and
@@ -65,8 +54,8 @@ fn scene(with_glass: bool) -> Scene {
         scene.insert_primitive(quad([at as f32 * 16.0, 0.0, 8.0, HEIGHT], rgb(0x2060c0)));
     }
     if with_glass {
-        scene.insert_primitive(glass(CLEAR, 0.0));
-        scene.insert_primitive(glass(FROSTED, 1.0));
+        scene.insert_primitive(glass(CLEAR, Glass::default()));
+        scene.insert_primitive(glass(FROSTED, Glass::default().frost(1.0)));
         scene.insert_primitive(quad([104.0, 74.0, 12.0, 12.0], rgb(0x00ff00)));
     }
     scene.finish();
@@ -121,23 +110,56 @@ fn sharpest(picture: &RgbaImage, y: u32, from: u32, to: u32) -> u8 {
         .unwrap_or(0)
 }
 
-#[test]
-fn glass_bends_what_is_behind_a_control() {
-    let pictures = draw(&[scene(false), scene(true)]);
-    let (plain, glassy) = match pictures.as_deref() {
-        Ok([plain, glassy]) => (plain, glassy),
-        Ok(_) => unreachable!("two scenes make two pictures"),
+/// The drawn scenes, or none where there is nothing to draw with.
+fn drawn<const N: usize>(scenes: [Scene; N]) -> Option<[RgbaImage; N]> {
+    match draw(&scenes) {
+        Ok(pictures) => pictures.try_into().ok(),
         Err(error) => {
             let live = std::env::var_os("BREVE_LIVE_TESTS").is_some();
             assert!(!live, "nothing to draw with: {error}");
             eprintln!("skipped, nothing to draw with: {error}");
-            return;
+            None
         }
+    }
+}
+
+#[test]
+fn a_rounded_box_bends_only_its_rim() {
+    let at = [40.0, 30.0, 320.0, 100.0];
+    let boxed = |radius: Option<f32>| {
+        let mut scene = Scene::default();
+        scene.insert_primitive(quad([0.0, 0.0, WIDTH, HEIGHT], rgb(0xf0e0c0)));
+        for at in 0..(WIDTH / 16.0) as usize {
+            scene.insert_primitive(quad([at as f32 * 16.0, 0.0, 8.0, HEIGHT], rgb(0x2060c0)));
+        }
+        if let Some(radius) = radius {
+            let look = Glass::default().corner_radius(gpui::px(radius));
+            let bounds = bounds([0.0, 0.0, WIDTH, HEIGHT]);
+            let look = PaintedGlass::new(self::bounds(at), ContentMask { bounds }, SCALE, look);
+            scene.insert_primitive(look);
+        }
+        scene.finish();
+        scene
+    };
+    let Some([plain, glassy]) = drawn([boxed(None), boxed(Some(12.0))]) else {
+        return;
+    };
+    // 16 px in from its sides everything is where it was; a pill's end would bend it there.
+    let face = difference(&plain, &glassy, [56, 46, 288, 68]);
+    assert!(face < 9.0, "the face bends by {face}");
+    let rim = difference(&plain, &glassy, [42, 60, 6, 40]);
+    assert!(rim > 25.0, "the rim hardly bends: {rim}");
+}
+
+#[test]
+fn glass_bends_what_is_behind_a_control() {
+    let Some([plain, glassy]) = drawn([scene(false), scene(true)]) else {
+        return;
     };
     let picture = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("control-glass.png");
     glassy.save(&picture).expect("saving the picture");
 
-    let outside = difference(plain, glassy, [0, 0, WIDTH as u32, 28]);
+    let outside = difference(&plain, &glassy, [0, 0, WIDTH as u32, 28]);
     assert!(
         outside < 0.01,
         "changed out of the shadow's reach by {outside}"
@@ -151,14 +173,14 @@ fn glass_bends_what_is_behind_a_control() {
     );
 
     // Its middle shows what is under it where it is.
-    let middle = difference(plain, glassy, [78, 78, 22, 4]);
+    let middle = difference(&plain, &glassy, [78, 78, 22, 4]);
     assert!(middle < 12.0, "the middle bends by {middle}");
     // The last px are the lit rim; just inside it the stripes are bent out of place.
-    let rim = difference(plain, glassy, [44, 72, 12, 16]);
+    let rim = difference(&plain, &glassy, [44, 72, 12, 16]);
     assert!(rim > 40.0, "the rim hardly bends: {rim}");
 
-    let clear = sharpest(glassy, 60, 76, 100);
-    let frosted = sharpest(glassy, 60, 256, 320);
+    let clear = sharpest(&glassy, 60, 76, 100);
+    let frosted = sharpest(&glassy, 60, 256, 320);
     assert!(clear > 100, "clear glass blurs: {clear}");
     assert!(frosted < 60, "frosted glass is sharp: {frosted}");
 

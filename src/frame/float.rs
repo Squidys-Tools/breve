@@ -43,12 +43,13 @@ impl Frame {
         frame
     }
 
-    /// The same glass with the lens, for a window of at most `reach` (logical pixels), following
-    /// the screen if `live`.
-    pub fn with_floating_lens(mut self, reach: (f32, f32), live: bool, cx: &mut App) -> Self {
+    /// The same glass with a panel's clear lens, for a window of at most `reach` (logical pixels),
+    /// following the screen if `live`.
+    pub fn with_panel_lens(mut self, reach: (f32, f32), live: bool, cx: &mut App) -> Self {
         if let Some(hwnd) = self.hwnd {
             self.backdrop = (self.backdrop.take())
-                .map(|backdrop| backdrop.with_floating_lens(hwnd, reach, live, cx));
+                .map(|backdrop| backdrop.with_panel_lens(hwnd, reach, live, cx));
+            self.clear = true;
         }
         self
     }

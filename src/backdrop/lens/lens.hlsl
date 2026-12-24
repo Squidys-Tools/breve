@@ -9,7 +9,7 @@ cbuffer Params : register(b0) {
     float4 outline;      // x, y, width, height in window px
     float radius;
     float scale;
-    float bevel;         // how far in the bevel curves, logical px
+    float bevel;         // how far in the bevel curves, logical px; 0 for a clear panel
     float strength;      // how far the very edge bends, logical px
     float blur;          // the blur's standard deviation, px
     float dispersion;    // colour split, as a share of the bend
@@ -96,24 +96,24 @@ float4 notch_glass(float2 p) {
     return float4(color * alpha, alpha);
 }
 
-// The page capsule: clear glass, as iOS's bars are. Its face shows what is behind it true and
-// darker; its rim turns light inward, so what is near the edge shows again beyond it, mirrored.
-float4 capsule_glass(float2 p) {
-    float corner = capsule.w * 0.5;
-    float d = shape(p, capsule, corner);
+// The page capsule, and the window switcher's panel: clear glass, as iOS's bars are. Its face shows
+// what is behind it true and darker; its rim turns light inward, so what is near the edge shows
+// again beyond it, mirrored.
+float4 clear_glass(float2 p, float4 box, float corner, float amount) {
+    float d = shape(p, box, corner);
     float alpha = saturate(0.5 - d);
     if (alpha <= 0) return 0;
 
-    float2 normal = outward(p, capsule, corner);
+    float2 normal = outward(p, box, corner);
     float rim = 1 - saturate(-d / (corner * 0.6));
     float bend = 1 - sqrt(max(1 - rim * rim, 0));
     float2 displacement = -normal * bend * corner * 1.1;
 
     float2 q = p + origin;
-    float3 color = blurred(q + displacement, capsule_blur);
+    float3 color = blurred(q + displacement, amount);
     if (bend > 0.01) {
-        color.r = blurred(q + displacement * 0.95, capsule_blur).r;
-        color.b = blurred(q + displacement * 1.05, capsule_blur).b;
+        color.r = blurred(q + displacement * 0.95, amount).r;
+        color.b = blurred(q + displacement * 1.05, amount).b;
     }
 
     // The brighter it is behind, the more it is held down, so white icons read over white, and
@@ -132,6 +132,10 @@ float4 capsule_glass(float2 p) {
     return float4(color * alpha, alpha);
 }
 
+float4 capsule_glass(float2 p) {
+    return clear_glass(p, capsule, capsule.w * 0.5, capsule_blur);
+}
+
 // The capsule over what is behind it.
 float3 under(float2 p, float amount) {
     float4 bar = capsule_glass(p);
@@ -143,7 +147,7 @@ float3 under(float2 p, float amount) {
 static const float SQUEEZE = 0.11;
 
 // The drop its highlight turns into while held: a lens over the capsule and what is round it. It
-// only bends them; GPUI draws its light and shade, and bends the icons in it (sheen::glass).
+// only bends them; GPUI draws its light and shade, and bends the icons in it (gpui::Glass).
 float4 drop_glass(float2 p) {
     float corner = drop.w * 0.5;
     float d = shape(p, drop, corner);
@@ -164,6 +168,7 @@ float4 drop_glass(float2 p) {
 }
 
 float4 ps(Vertex input) : SV_Target {
+    if (bevel <= 0) return clear_glass(input.pos.xy, outline, radius, blur);
     float4 over = notch_glass(input.pos.xy);
     if (over.a >= 1 || capsule.w <= 0) return over;
     // Both slide out from under the notch.

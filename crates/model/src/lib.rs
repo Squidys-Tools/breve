@@ -31,6 +31,7 @@ pub mod float;
 pub mod focus;
 pub mod glance;
 pub mod glass;
+pub mod glide;
 pub mod headset;
 pub mod heif;
 pub mod highlight;

@@ -114,7 +114,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   untested. A taskbar docked at the top is not handled.
 - **Glass.** The fill, ears and rim are matched to Droppy's screenshots by sampling them, and compared over a
   vivid blue and a purple backdrop, not side by side with Droppy itself. The page capsule's and the controls' glass
-  are drawn after stills of iOS and macOS by eye, and have been seen running on Linux only. The live glass rests on undocumented dwmapi
+  are drawn after stills of iOS and macOS by eye, and have been seen running on Linux only, as has the
+  window switcher's highlight, which lies over DWM's thumbnails on Windows. The live glass rests on undocumented dwmapi
   ordinals, tested on build 26300 only: another build could accept them and draw nothing (one other project reports
   that), and nothing detects it; `BREVE_GLASS=host` is the way out. No luminosity layer. The lens (the open notch's
   refraction) shows what was behind the notch as it opened unless *Live glass* is on. A live lens skips frames

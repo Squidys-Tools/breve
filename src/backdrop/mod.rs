@@ -106,6 +106,21 @@ impl Backdrop {
         self
     }
 
+    /// The same, of clear glass: the window switcher's panel.
+    pub fn with_panel_lens(
+        self,
+        hwnd: HWND,
+        reach: (f32, f32),
+        live: bool,
+        cx: &mut gpui::App,
+    ) -> Self {
+        let made = self.with_floating_lens(hwnd, reach, live, cx);
+        if let Some(lens) = &made.lens {
+            lens.be_panel();
+        }
+        made
+    }
+
     pub fn has_lens(&self) -> bool {
         self.lens.is_some()
     }

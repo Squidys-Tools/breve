@@ -334,7 +334,7 @@ impl Painter {
             height,
             radius,
             placed.scale,
-            BEVEL,
+            if placed.panel { 0.0 } else { BEVEL },
             STRENGTH,
             placed.blur * placed.scale,
             DISPERSION,

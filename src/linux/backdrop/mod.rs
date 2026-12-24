@@ -50,6 +50,8 @@ struct Panes {
     still: Option<(Rect, f32)>,
     /// The lens is the window's only glass, whether it asked for one or not.
     stands_in: bool,
+    /// The lens is a clear panel's.
+    panel: bool,
     /// Follow the screen, which only the compositor's blur can.
     live: bool,
     /// The lens is up, and draws the page capsule's glass too.
@@ -79,8 +81,9 @@ impl Panes {
         open: bool,
     ) {
         let wanted = self.lensed(outline, open);
+        let panel = self.panel;
         let lensed = self.lens.as_mut().is_some_and(|lens| {
-            let shown = wanted && lens.show(origin, size, scale, outline, capsule);
+            let shown = wanted && lens.show(origin, size, scale, outline, capsule, panel);
             if !shown {
                 lens.hide();
             }
@@ -172,6 +175,18 @@ impl Backdrop {
         self.add_lens();
         self.set_live_lens(live);
         self
+    }
+
+    /// The same, of clear glass, for a panel that stays put.
+    pub fn with_panel_lens(
+        self,
+        hwnd: HWND,
+        reach: (f32, f32),
+        live: bool,
+        cx: &mut gpui::App,
+    ) -> Self {
+        self.with(|panes| panes.panel = true);
+        self.with_floating_lens(hwnd, reach, live, cx)
     }
 
     /// A lens for a window that floats, if it stays put. Over one that moves a reading goes stale at

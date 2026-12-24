@@ -1,11 +1,12 @@
-//! What the panel draws over its glass for each card: the chosen card's ring, a minimized window's
+//! What the panel draws over its glass for each card: the chosen card's highlight, a minimized window's
 //! stand-in picture, the title row, and the scrollbar.
 
-use gpui::{AnyElement, FontWeight, Pixels, div, img, prelude::*, px, rgba};
+use gpui::{AnyElement, Div, FontWeight, Glass, Pixels, div, img, prelude::*, px, rgba};
 
-use super::{CARD_RADIUS, RING, RING_GAP, RING_WIDTH, STAND_IN, TEXT, View};
+use super::{FACE, HIGHLIGHT_RADIUS, HIGHLIGHT_REACH, STAND_IN, TEXT, View};
 use crate::switcher::shape::{Outline, THUMB_RADIUS};
 use model::float::Rect;
+use model::glide::{Glide, Place};
 use model::switcher::{ROWS, fit};
 
 impl View {
@@ -24,18 +25,46 @@ impl View {
         }
     }
 
-    pub(super) fn ring(&self, card: Rect) -> AnyElement {
-        let out = RING_WIDTH + RING_GAP;
-        div()
-            .absolute()
-            .left(self.logical(card.left) - px(out))
-            .top(self.logical(card.top) - px(out))
-            .w(self.logical(card.right - card.left) + px(2.0 * out))
-            .h(self.logical(card.bottom - card.top) + px(2.0 * out))
-            .border(px(RING_WIDTH))
-            .border_color(rgba(RING))
-            .rounded(px(CARD_RADIUS + out))
-            .into_any_element()
+    /// Send the highlight to the chosen card.
+    pub(super) fn follow_chosen(&mut self) {
+        let slot = self.grid.chosen().and_then(|at| self.grid.slot(at));
+        let Some((column, row)) = slot else {
+            self.highlight = None;
+            return;
+        };
+        let card = self.logical_rect(self.sizes.card(column, row));
+        let place = Place {
+            left: card.left - HIGHLIGHT_REACH,
+            top: card.top - HIGHLIGHT_REACH,
+            width: card.right - card.left + 2.0 * HIGHLIGHT_REACH,
+            height: card.bottom - card.top + 2.0 * HIGHLIGHT_REACH,
+        };
+        self.highlight
+            .get_or_insert_with(|| Glide::new(place))
+            .to(place);
+    }
+
+    fn highlighted(&self) -> Option<Div> {
+        let place = self.highlight.as_ref()?.place();
+        Some(
+            div()
+                .absolute()
+                .left(px(place.left))
+                .top(px(place.top))
+                .w(px(place.width))
+                .h(px(place.height)),
+        )
+    }
+
+    /// The highlight's faint fill, under the pictures.
+    pub(super) fn face(&self) -> Option<Div> {
+        Some((self.highlighted()?.rounded(px(HIGHLIGHT_RADIUS))).bg(rgba(FACE)))
+    }
+
+    /// The highlight's glass, over the pictures and titles it glides across.
+    pub(super) fn lens(&self) -> Option<Div> {
+        let glass = Glass::default().corner_radius(px(HIGHLIGHT_RADIUS));
+        Some(self.highlighted()?.child(glass))
     }
 
     /// The picture of a window that has no live one: the one kept of it, else its program's icon

@@ -56,6 +56,7 @@ struct Inner {
     /// What the window last asked for. Starting and stopping the capture pumps messages, so
     /// GPUI can run a frame in the middle and ask again; that waits here for the running call.
     wanted: Cell<Wanted>,
+    panel: Cell<bool>,
     /// The last show failed, so the compositor glass should show instead.
     failed: Cell<bool>,
     shown: Cell<bool>,
@@ -80,6 +81,8 @@ struct Placed {
     scale: f32,
     outline: Outline,
     capsule: Bar,
+    /// Clear glass as the page capsule's, not the notch's soft bevel.
+    panel: bool,
     /// The *Glass* setting's blur, logical pixels, and the capsule's.
     blur: f32,
     capsule_blur: f32,
@@ -135,6 +138,7 @@ impl Lens {
             window,
             holder,
             wanted: Cell::new(applied),
+            panel: Cell::new(false),
             failed: Cell::new(false),
             shown: Cell::new(false),
             frozen: Cell::new(false),
@@ -195,11 +199,17 @@ impl Lens {
             scale,
             outline,
             capsule,
-            blur: look::material().blur(),
+            panel: self.0.panel.get(),
+            blur: look::material().lens_blur(self.0.panel.get()),
             capsule_blur: look::material().capsule_blur(),
         };
         self.ask(|wanted| wanted.placed = Some(placed));
         !self.0.failed.get()
+    }
+
+    /// Draw clear glass from the next [`Self::show`].
+    pub fn be_panel(&self) {
+        self.0.panel.set(true);
     }
 
     /// Whether it is asked for and can draw.

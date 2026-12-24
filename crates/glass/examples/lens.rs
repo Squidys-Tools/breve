@@ -73,6 +73,7 @@ mod linux {
                 radius: 40.0,
             },
             blur: 4.0,
+            panel: false,
             capsule: Outline {
                 x: 232.0,
                 y: 228.0,

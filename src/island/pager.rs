@@ -6,7 +6,7 @@
 use std::time::Instant;
 
 use gpui::{
-    AnyElement, ClickEvent, Context, Div, FontWeight, MouseButton, MouseDownEvent, Rgba,
+    AnyElement, ClickEvent, Context, Div, FontWeight, Glass, MouseButton, MouseDownEvent, Rgba,
     ScrollEvent, ScrollHandle, Window, div, prelude::*, px, rgb, rgba,
 };
 
@@ -327,7 +327,10 @@ impl Island {
                 ),
             )
             // The icons stay sharp under frosted glass: it blurs only what is behind them.
-            .child(sheen::glass(SQUEEZE, rgba(0xffffff14), held.melted, 0.0))
+            .child(
+                (Glass::default().tint(rgba(sheen::LENS)).squeeze(SQUEEZE))
+                    .opacity(sheen::fade_in(held.melted)),
+            )
     }
 
     /// What `page`'s button shows, in `color`: its icon, and the ledge's count beside its own.

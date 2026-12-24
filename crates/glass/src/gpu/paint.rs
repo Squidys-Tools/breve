@@ -31,6 +31,8 @@ pub struct Placed {
     pub outline: Outline,
     /// The blur's standard deviation, logical pixels.
     pub blur: f32,
+    /// Clear glass as the page capsule's, not the notch's soft bevel: the window switcher.
+    pub panel: bool,
     /// The page capsule under the notch, and its own blur; none has no height.
     pub capsule: Outline,
     pub capsule_blur: f32,
@@ -159,7 +161,7 @@ impl Gpu {
             outline: [x, y, width, height],
             radius,
             scale: placed.scale,
-            bevel: BEVEL,
+            bevel: if placed.panel { 0.0 } else { BEVEL },
             strength: STRENGTH,
             blur: placed.blur * placed.scale,
             dispersion: DISPERSION,

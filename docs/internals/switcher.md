@@ -15,11 +15,12 @@ Decisions behind the [window switcher](../user/switcher.md).
   `AttachThreadInput` to the front window's thread for the moment of the switch.
 - **The thumbnails are DWM's** (`DwmRegisterThumbnail`), live and drawn by the compositor, so breve copies no
   pixels and an open panel costs nothing per frame. Whether DWM draws them above or below GPUI's DirectComposition
-  content is not documented, so the panel paints nothing over a thumbnail: the frame's glass is one path with
-  the thumbnails cut out (even-odd fill), and the ring sits outside the thumbnail and its title. The cut-outs have
-  round corners, which round the thumbnails only if DWM draws them underneath.
-- **The panel is the frame's own glass** (`Shape::Panel`): even, lighter than the menu's, with the stash's
-  corners and the lens where the live glass is up. The lens is the floating player's kind (a child window under
+  content is not documented, so nothing the panel needs is painted over a thumbnail: the frame's glass is one path
+  with the thumbnails cut out (even-odd fill), and the highlight's fill and its bent rim lie outside the thumbnail
+  and its title. GPUI's glass can't bend a thumbnail, only what GPUI drew; on Linux, where the pictures are
+  breve's own, it can. The cut-outs have round corners, which round the thumbnails only if DWM draws them underneath.
+- **The panel is the frame's own glass** (`Shape::Panel`): the page capsule's clear glass with the stash's
+  corners where there is a lens, and an even fill lighter than the menu's where there is none. The lens is the floating player's kind (a child window under
   GPUI's drawing), but follows the screen only with *Live glass* on: the panel never moves, so a reading taken as
   it opens stays true.
 - **It moves as the notch does** (`model::switcher::Motion`): the notch's opening and folding springs, its
