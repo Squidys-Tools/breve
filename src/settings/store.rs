@@ -5,7 +5,10 @@
 //! the wheel, its rows come in one after another, a pane slides in, and a switch's knob springs
 //! across; each motion books frames only until it settles.
 
-use gpui::{Context, Div, FontWeight, ScrollEvent, Stateful, div, prelude::*, px, rgb, rgba, size};
+use gpui::{
+    Context, Div, FontWeight, ScrollEvent, Stateful, div, linear_color_stop, linear_gradient,
+    prelude::*, px, rgb, rgba, size,
+};
 
 use super::controls::{DIM, FILL, FILL_HOVER, PAD_Y, pressable};
 use super::flips::flippable;
@@ -26,6 +29,8 @@ const GAP: f32 = 8.0;
 const ROW: f32 = 44.0;
 /// The list's window onto its rows.
 const VIEWPORT: f32 = HEIGHT - 2.0 * PAD_Y - HEADER - GAP;
+/// The fade over the top of a scrolled list.
+const FADE: f32 = 14.0;
 /// How far a row rises, and a pane slides, as it comes in.
 const RISE: f32 = 10.0;
 const SLIDE: f32 = 24.0;
@@ -175,7 +180,10 @@ impl State {
                     .relative()
                     .top(px(-self.store.scroll.offset()))
                     .child(body),
-            );
+            )
+            .when(self.store.scroll.offset() > 0.5, |viewport| {
+                viewport.child(fade())
+            });
         div()
             .h_full()
             .flex()
@@ -305,6 +313,22 @@ impl State {
             .children(gear)
             .child(div().p(px(4.0)).child(self.switch(row, on)))
     }
+}
+
+/// Over the top of a scrolled list, so rows slip under the filters instead of being cut. The top
+/// of the notch is solid black in every look, so black blends into it.
+fn fade() -> Div {
+    div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .right_0()
+        .h(px(FADE))
+        .bg(linear_gradient(
+            180.0,
+            linear_color_stop(rgba(0x000000ff), 0.0),
+            linear_color_stop(rgba(0x00000000), 1.0),
+        ))
 }
 
 /// A kit's icon on a rounded tile, `size` square.

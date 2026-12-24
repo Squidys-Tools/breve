@@ -2,6 +2,8 @@
 
 use gpui::App;
 
+use crate::backdrop::Outline;
+
 use super::{Frame, MENU_FLOOR, MENU_RADIUS, PANEL_FLOOR, Place, STASH_FLOOR};
 use crate::os;
 
@@ -96,8 +98,10 @@ impl Frame {
         self.applied = Some((moved_to, size, false, notch, open));
         if let (Some(backdrop), Some(glass)) = (&self.backdrop, self.glass_outline) {
             let shape = backdrop.shape();
-            cx.spawn(async move |_| shape.set(moved_to, size, scale, glass, open))
-                .detach();
+            cx.spawn(async move |_| {
+                shape.set(moved_to, size, scale, glass, Outline::default(), open)
+            })
+            .detach();
         }
     }
 }

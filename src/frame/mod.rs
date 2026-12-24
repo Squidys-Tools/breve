@@ -44,13 +44,10 @@ pub const ACRYLIC_TINT: u32 = 0x0c101c8c;
 /// through, darkened but not greyed. The stash is filled the same way, to a darker floor.
 const BLACK_UNTIL: f32 = 0.45;
 const GLASS_FLOOR: u32 = 0x00000070;
-/// Over the lens, which darkens what is behind it itself, only the very top is black, where the
-/// notch hangs from the screen's edge: it clears to this floor within this share of the height. A
-/// floating window has no edge to hang from, and is this floor all over.
-const LENS_TOP: u32 = 0x000000d9;
-const LENS_CLEAR_AT: f32 = 0.38;
-const LENS_FLOOR: u32 = 0x0000001f;
-const FLOATING_LENS_FLOOR: u32 = 0x00000038;
+/// The open notch's floor over the lens glass: lighter, so the bend shows. A floating window's is
+/// darker, since its text sits low, over whatever is behind it.
+const LENS_FLOOR: u32 = 0x00000040;
+const FLOATING_LENS_FLOOR: u32 = 0x00000090;
 /// The tray icon's menu: one even shade of glass, dark enough that it only just shows.
 const MENU_FLOOR: u32 = 0x000000c4;
 /// The window switcher's panel: one even shade, dark enough for its titles over any backdrop
@@ -434,9 +431,10 @@ impl Frame {
         };
         self.glass_outline = Some(glass);
         cx.spawn(async move |_| {
+            let capsule = (capsule_glass.filter(|_| blur)).unwrap_or_default();
             // The lens reads the screen as it opens: before the window grows over it.
             if let Some(shape) = &shape {
-                shape.set(origin, size, s, glass, open);
+                shape.set(origin, size, s, glass, capsule, open);
             }
             let on_top = ON_TOP.load(Ordering::Relaxed);
             if appearing && on_top != 0 && on_top != hwnd.0 as usize {
@@ -450,9 +448,7 @@ impl Frame {
                 shape.restack();
             }
             if let Some(shape) = capsule_shape {
-                let none = Outline::default();
-                let capsule = capsule_glass.filter(|_| blur).unwrap_or(none);
-                shape.set(origin, size, s, capsule, false);
+                shape.set_capsule(origin, s, capsule);
             }
         })
         .detach();

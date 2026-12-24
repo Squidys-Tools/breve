@@ -3,8 +3,9 @@
 
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    CreateRoundRectRgn, GetMonitorInfoW, HMONITOR, MONITOR_DEFAULTTONEAREST,
-    MONITOR_DEFAULTTOPRIMARY, MONITORINFO, MonitorFromPoint, MonitorFromWindow, SetWindowRgn,
+    CombineRgn, CreateRoundRectRgn, DeleteObject, GetMonitorInfoW, HMONITOR, HRGN,
+    MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTOPRIMARY, MONITORINFO, MonitorFromPoint,
+    MonitorFromWindow, RGN_OR, SetWindowRgn,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -75,8 +76,8 @@ pub fn destroy(window: HWND) {
     unsafe { DestroyWindow(window) }.log_err();
 }
 
-/// Just under `island`, wherever it is in the topmost band, with a region of the notch's body,
-/// which the island covers.
+/// Just under `island`, wherever it is in the topmost band, with a region of the notch's body
+/// and the page capsule, which the island covers.
 pub fn place_under(
     window: HWND,
     island: HWND,
@@ -85,14 +86,6 @@ pub fn place_under(
 ) -> windows::core::Result<()> {
     let (x, y) = placed.origin;
     let (width, height) = placed.size;
-    let Outline {
-        x: left,
-        y: top,
-        width: body_width,
-        height: body_height,
-        radius,
-    } = placed.outline;
-    let corner = (2.0 * radius).round() as i32;
     unsafe {
         SetWindowPos(
             window,
@@ -103,18 +96,37 @@ pub fn place_under(
             height,
             SWP_NOACTIVATE | shown(opening),
         )?;
-        let region = CreateRoundRectRgn(
-            left.floor() as i32,
-            top.floor() as i32,
-            (left + body_width).ceil() as i32 + 1,
-            (top + body_height).ceil() as i32 + 1,
-            corner,
-            corner,
-        );
+        let region = region_of(placed.outline);
+        if placed.capsule.height > 0.0 {
+            let capsule = region_of(placed.capsule);
+            CombineRgn(Some(region), Some(region), Some(capsule), RGN_OR);
+            DeleteObject(capsule.into()).ok().log_err();
+        }
         // The window owns the region from here on.
         SetWindowRgn(window, Some(region), true);
     }
     Ok(())
+}
+
+fn region_of(outline: Outline) -> HRGN {
+    let Outline {
+        x,
+        y,
+        width,
+        height,
+        radius,
+    } = outline;
+    let corner = (2.0 * radius).round() as i32;
+    unsafe {
+        CreateRoundRectRgn(
+            x.floor() as i32,
+            y.floor() as i32,
+            (x + width).ceil() as i32 + 1,
+            (y + height).ceil() as i32 + 1,
+            corner,
+            corner,
+        )
+    }
 }
 
 /// A child lens fills its parent, whose region shapes it.

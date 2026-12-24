@@ -9,7 +9,7 @@ use crate::{look, os};
 
 use super::{
     BLACK_UNTIL, CAPSULE, CAPSULE_EDGE, CAPSULE_FILL, DWM_RADIUS, FLOATING_LENS_FLOOR, Frame,
-    Glass, Hang, LENS_CLEAR_AT, LENS_FLOOR, LENS_TOP, PEEK, RIM, STASH_FLOOR,
+    Glass, Hang, LENS_FLOOR, PEEK, RIM, STASH_FLOOR,
 };
 
 /// Whether the pointer is over the window. A Wayland one that shrinks from under a still pointer
@@ -82,7 +82,6 @@ impl Frame {
         } else {
             0.0
         };
-        let shade = self.shade();
         let edge_fill = |floor: u32| {
             let alpha = 255.0 - glass_share * (255.0 - (floor & 0xff) as f32);
             let bottom = (floor & 0xffffff00) | alpha.round() as u32;
@@ -92,38 +91,9 @@ impl Frame {
                 linear_color_stop(rgba(bottom), 1.0),
             )
         };
-        // Over a lens the glass is the whole body's, and only the top is dark. It clears as the body
-        // grows, from the black of the peek.
-        let floor = match shade {
-            Shade::Lens(floor) => floor,
-            Shade::Even(_) | Shade::Edge(_) => 0x000000ff,
-        };
-        let grown = ((h - PEEK.1) / (reach - PEEK.1).max(1.0)).clamp(0.0, 1.0);
-        let lens_fill = move |y: f32| {
-            let down = (y / (LENS_CLEAR_AT * reach)).min(1.0);
-            let alpha = |fill: u32| (fill & 0xff) as f32;
-            let clear = alpha(LENS_TOP) + (alpha(floor) - alpha(LENS_TOP)) * down;
-            rgba((255.0 - grown * (255.0 - clear)).round() as u32)
-        };
-        let ear_fill: Background = match shade {
-            Shade::Even(_) | Shade::Edge(_) => black.into(),
-            Shade::Lens(_) => linear_gradient(
-                180.0,
-                linear_color_stop(lens_fill(0.0), 0.0),
-                linear_color_stop(lens_fill(notch.ear), 1.0),
-            ),
-        };
-        let fill = match shade {
+        let fill = match self.shade() {
             Shade::Even(fill) => fill,
             Shade::Edge(floor) => edge_fill(floor),
-            Shade::Lens(_) => {
-                let (top, clear_at) = (lens_fill(0.0), LENS_CLEAR_AT * reach);
-                linear_gradient(
-                    180.0,
-                    linear_color_stop(top, 0.0),
-                    linear_color_stop(lens_fill(clear_at), (clear_at / h).min(1.0)),
-                )
-            }
         };
         let (body, radius) = if self.is_floating() {
             let radius = self.float_radius(h);
@@ -148,8 +118,7 @@ impl Frame {
         let ear = notch.ear;
         let slot = notch.ear_slot;
         let rim_from = black_px.min(h);
-        // The lens lights its own edge.
-        let rim = look != Glass::Solid && !self.lensed && notch.height >= PEEK.1;
+        let rim = look != Glass::Solid && notch.height >= PEEK.1;
         let hwnd = self.hwnd;
         let shapes = canvas(
             |_, _, _| {},
@@ -173,7 +142,7 @@ impl Frame {
                             p(edge + out * ear * 0.5, 0.0),
                         );
                         if let Ok(path) = path.build() {
-                            window.paint_path(path, ear_fill);
+                            window.paint_path(path, black);
                         }
                     }
                 }
@@ -189,7 +158,10 @@ impl Frame {
         .h(px(notch.height));
 
         // The capsule slides out from under the notch, so it shows only below it.
+        // Over the lens it needs no fill or edge of its own: the lens darkens and lights it.
+        let clear = self.lensed && matches!(look, Glass::Blur | Glass::HostBlur);
         let capsule_fill = match look {
+            Glass::Blur | Glass::HostBlur if clear => rgba(look::material().tint(0)),
             Glass::Blur | Glass::HostBlur | Glass::Tint => rgba(self.tint(CAPSULE_FILL)),
             Glass::Solid => black,
             Glass::Acrylic | Glass::Clear => rgba(0x00000000),
@@ -214,7 +186,7 @@ impl Frame {
                         .rounded_full()
                         .bg(capsule_fill)
                         .border_1()
-                        .border_color(rgba(CAPSULE_EDGE))
+                        .border_color(rgba(if clear { 0 } else { CAPSULE_EDGE }))
                         .child(inner),
                 )
         });
@@ -230,7 +202,6 @@ impl Frame {
     pub fn body_fill(&self, height: f32) -> Background {
         match self.shade() {
             Shade::Even(fill) => fill,
-            Shade::Lens(floor) => rgba(floor).into(),
             Shade::Edge(floor) => {
                 let knee = (height * BLACK_UNTIL).max(PEEK.1).min(height);
                 linear_gradient(
@@ -276,9 +247,9 @@ impl Frame {
                 Shade::Even(rgba(tint(self.floor)).into())
             }
             Glass::Blur | Glass::HostBlur if self.lensed && self.is_floating() => {
-                Shade::Even(rgba(tint(FLOATING_LENS_FLOOR)).into())
+                Shade::Edge(tint(FLOATING_LENS_FLOOR))
             }
-            Glass::Blur | Glass::HostBlur if self.lensed => Shade::Lens(tint(LENS_FLOOR)),
+            Glass::Blur | Glass::HostBlur if self.lensed => Shade::Edge(tint(LENS_FLOOR)),
             Glass::Blur | Glass::HostBlur | Glass::Tint => Shade::Edge(tint(self.floor)),
             Glass::Acrylic => Shade::Edge(tint(0x00000000)),
             Glass::Solid => Shade::Even(rgba(0x000000ff).into()),
@@ -287,13 +258,10 @@ impl Frame {
     }
 }
 
-/// How a body is filled: evenly, black at the top giving way to glass of this floor, or a lens's
-/// glass to nearly the top.
-#[derive(Clone, Copy)]
+/// How a body is filled: evenly, or black at the top giving way to glass of this floor.
 enum Shade {
     Even(Background),
     Edge(u32),
-    Lens(u32),
 }
 
 /// The rim along a body's sides from `rows.0` and round its bottom at `rows.1`, between `across`.

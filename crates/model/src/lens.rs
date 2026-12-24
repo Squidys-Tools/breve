@@ -3,8 +3,8 @@
 use super::float::Rect;
 
 /// How far the open notch can reach, in logical pixels: its Home page (the player over a row of
-/// every kit) with its ears and the spring's overshoot, plus the margin its blur gathers
-/// from outside the edge.
+/// every kit) with its ears and the spring's overshoot, plus the margin the bevel bends in from
+/// outside the edge.
 const REACH: (f32, f32) = (1000.0, 400.0);
 
 /// The part of the screen the glass reads, for a notch hanging from `top` and centred on
@@ -21,7 +21,7 @@ pub fn source(center_x: i32, top: i32, scale: f32, monitor: Rect) -> Rect {
     }
 }
 
-/// How far past a window's edge its glass reads, for its blur to gather, logical pixels.
+/// How far past a window's edge its bevel bends in from and its blur gathers, logical pixels.
 const MARGIN: f32 = 64.0;
 
 /// The part of the screen the glass of a window that opens at `place` and stays there reads: the
@@ -59,7 +59,7 @@ pub fn around(center: (i32, i32), reach: (i32, i32), monitor: Rect) -> Rect {
 }
 
 /// Whether `source` holds a window at `origin` of `size`, with `margin` to spare all round for
-/// what its blur gathers from beyond its edge.
+/// what the bevel bends in from beyond its edge.
 pub fn holds(source: Rect, origin: (i32, i32), size: (i32, i32), margin: i32) -> bool {
     origin.0 - margin >= source.left
         && origin.1 - margin >= source.top
@@ -144,7 +144,7 @@ mod tests {
     fn a_floating_source_holds_its_window_with_a_margin() {
         let source = around((960, 540), (600, 400), MONITOR);
         assert!(holds(source, (800, 440), (320, 200), 48));
-        // Moved so the margin would read past the source.
+        // Moved so the bevel's margin would read past the source.
         assert!(!holds(source, (660, 440), (320, 200), 48));
         assert!(!holds(source, (800, 600), (320, 200), 48));
     }

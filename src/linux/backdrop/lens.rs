@@ -94,8 +94,9 @@ impl Lens {
         size: (i32, i32),
         scale: f32,
         outline: Outline,
+        capsule: Outline,
     ) -> bool {
-        let drawn = self.draw(origin, size, scale, outline);
+        let drawn = self.draw(origin, size, scale, outline, capsule);
         if let Err(why) = &drawn {
             log(&format!("lens glass failed ({why})"));
             self.hide();
@@ -110,6 +111,7 @@ impl Lens {
         size: (i32, i32),
         scale: f32,
         outline: Outline,
+        capsule: Outline,
     ) -> Result<(), String> {
         let origin = if hangs(outline) {
             // Hanging from the top edge, where the compositor centres it itself.
@@ -123,14 +125,10 @@ impl Lens {
             origin: (origin.0 - reading.left, origin.1 - reading.top),
             size: (size.0.max(1) as u32, size.1.max(1) as u32),
             scale,
-            outline: glass::Outline {
-                x: outline.x,
-                y: outline.y,
-                width: outline.width,
-                height: outline.height,
-                radius: outline.radius,
-            },
-            blur: look::material().lens_blur(),
+            outline: drawn_as(outline),
+            blur: look::material().blur(),
+            capsule: drawn_as(capsule),
+            capsule_blur: look::material().capsule_blur(),
         };
         if self.drawn == Some(placed) {
             return Ok(());
@@ -156,11 +154,23 @@ impl Lens {
             scale: 1.0,
             outline: glass::Outline::default(),
             blur: 0.0,
+            capsule: glass::Outline::default(),
+            capsule_blur: 0.0,
         };
         self.subsurface.show(clear.size, clear.scale);
         if let Err(why) = self.painter.draw(&read, clear) {
             log(&format!("lens glass not cleared ({why})"));
         }
+    }
+}
+
+fn drawn_as(outline: Outline) -> glass::Outline {
+    glass::Outline {
+        x: outline.x,
+        y: outline.y,
+        width: outline.width,
+        height: outline.height,
+        radius: outline.radius,
     }
 }
 

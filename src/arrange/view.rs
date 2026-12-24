@@ -291,8 +291,8 @@ impl View {
         );
         cx.spawn(async move |_, _| {
             let [pane, ring] = glazed;
-            body.set(origin, size, scale, pane, false);
-            small.set(origin, size, scale, ring, false);
+            body.set(origin, size, scale, pane, Outline::default(), false);
+            small.set_capsule(origin, scale, ring);
         })
         .detach();
     }

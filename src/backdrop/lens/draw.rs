@@ -32,12 +32,12 @@ use crate::log::{LogErr, log};
 use model::float::Rect;
 
 const SHADER: &str = include_str!("lens.hlsl");
-/// The domed rim: how far in from the edge it curves and how far the very edge bends what is
-/// behind it, both in logical pixels.
-const BEVEL: f32 = 26.0;
-const STRENGTH: f32 = 56.0;
+/// The soft round bevel: how far in from the edge it curves and how far the very edge bends
+/// what is behind it, both in logical pixels.
+const BEVEL: f32 = 36.0;
+const STRENGTH: f32 = 34.0;
 /// The colour split at the edge, as a share of the bend.
-const DISPERSION: f32 = 0.06;
+const DISPERSION: f32 = 0.08;
 /// Mip levels of the screen read: enough for the blur's level and the taps around it.
 const MIPS: u32 = 6;
 /// `D3DCOMPILE_OPTIMIZATION_LEVEL3`.
@@ -170,7 +170,7 @@ impl Gpu {
             let mut params = None;
             device.CreateBuffer(
                 &D3D11_BUFFER_DESC {
-                    ByteWidth: size_of::<[f32; 16]>() as u32,
+                    ByteWidth: size_of::<[f32; 20]>() as u32,
                     Usage: D3D11_USAGE_DEFAULT,
                     BindFlags: D3D11_BIND_CONSTANT_BUFFER.0 as u32,
                     ..Default::default()
@@ -318,7 +318,8 @@ impl Painter {
             height,
             radius,
         } = placed.outline;
-        let params: [f32; 16] = [
+        let capsule = placed.capsule;
+        let params: [f32; 20] = [
             (source.rect.right - source.rect.left) as f32,
             (source.rect.bottom - source.rect.top) as f32,
             (placed.origin.0 - source.rect.left) as f32,
@@ -333,8 +334,12 @@ impl Painter {
             STRENGTH,
             placed.blur * placed.scale,
             DISPERSION,
+            placed.capsule_blur * placed.scale,
             0.0,
-            0.0,
+            capsule.x,
+            capsule.y,
+            capsule.width,
+            capsule.height,
         ];
         let gpu = &*self.gpu;
         unsafe {
@@ -366,7 +371,7 @@ mod tests {
 
     #[test]
     fn the_shader_compiles() {
-        compile(s!("vs"), s!("vs_4_0")).unwrap();
-        compile(s!("ps"), s!("ps_4_0")).unwrap();
+        compile(s!("vs"), s!("vs_5_0")).unwrap();
+        compile(s!("ps"), s!("ps_5_0")).unwrap();
     }
 }

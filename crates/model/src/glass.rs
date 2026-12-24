@@ -25,11 +25,11 @@ impl Material {
         }
     }
 
-    /// The lens's own blur, lighter: glass that bends what is behind it has to show what it bends.
-    pub fn lens_blur(self) -> f32 {
+    /// The page capsule's: clear enough to make out what its rim bends.
+    pub fn capsule_blur(self) -> f32 {
         match self {
-            Material::Clear => 3.5,
-            Material::Frosted => 10.0,
+            Material::Clear => 1.0,
+            Material::Frosted => 5.0,
         }
     }
 

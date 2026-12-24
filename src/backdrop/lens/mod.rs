@@ -1,4 +1,4 @@
-//! The lens glass: what is behind a window, bent by the domed rim at its edges
+//! The lens glass: what is behind a window, bent by a soft round bevel at its edges
 //! (docs/internals/glass.md). The compositor's effects can't displace pixels, so this glass is
 //! our own shader, drawn with Direct3D 11 into a window of its own that never takes a click. The
 //! window's compositor glass steps aside while it shows.
@@ -31,7 +31,7 @@ use model::glass::Pace;
 use model::lens::{around, holds, source};
 
 /// Room around a floating window in what its lens reads, logical pixels: moves within it only
-/// shift the reading, and the blur gathers from beyond the edge.
+/// shift the reading, and the bevel bends in from up to its strength beyond the edge.
 const SLACK: f32 = 160.0;
 const MARGIN: f32 = 48.0;
 
@@ -79,8 +79,11 @@ struct Placed {
     size: (i32, i32),
     scale: f32,
     outline: Outline,
-    /// The *Glass* setting's blur, logical pixels.
+    /// The page capsule under the notch; none has no height.
+    capsule: Outline,
+    /// The *Glass* setting's blur, logical pixels, and the capsule's.
     blur: f32,
+    capsule_blur: f32,
 }
 
 struct State {
@@ -176,7 +179,14 @@ impl Lens {
 
     /// Show the lens for a window at `origin` of `size` (physical screen pixels), shaped to
     /// `outline`. False if it can't draw, where the compositor glass should show instead.
-    pub fn show(&self, origin: (i32, i32), size: (i32, i32), scale: f32, outline: Outline) -> bool {
+    pub fn show(
+        &self,
+        origin: (i32, i32),
+        size: (i32, i32),
+        scale: f32,
+        outline: Outline,
+        capsule: Outline,
+    ) -> bool {
         if self.0.frozen.get() {
             return false;
         }
@@ -185,10 +195,17 @@ impl Lens {
             size,
             scale,
             outline,
-            blur: look::material().lens_blur(),
+            capsule,
+            blur: look::material().blur(),
+            capsule_blur: look::material().capsule_blur(),
         };
         self.ask(|wanted| wanted.placed = Some(placed));
         !self.0.failed.get()
+    }
+
+    /// Whether it is asked for and can draw.
+    pub fn is_up(&self) -> bool {
+        self.0.wanted.get().placed.is_some() && !self.0.failed.get()
     }
 
     /// How to show the compositor glass instead, should the lens be unable to follow the screen

@@ -25,6 +25,9 @@ pub struct Placed {
     pub outline: Outline,
     /// The blur's standard deviation, logical pixels.
     pub blur: f32,
+    /// The page capsule under the notch, and its own blur; none has no height.
+    pub capsule: Outline,
+    pub capsule_blur: f32,
 }
 
 /// `Params` in lens.wgsl.
@@ -40,7 +43,9 @@ struct Params {
     strength: f32,
     blur: f32,
     dispersion: f32,
-    unused: [f32; 2],
+    capsule_blur: f32,
+    unused: f32,
+    capsule: [f32; 4],
 }
 
 pub(super) fn lens_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
@@ -147,7 +152,14 @@ impl Gpu {
             strength: STRENGTH,
             blur: placed.blur * placed.scale,
             dispersion: DISPERSION,
-            unused: [0.0; 2],
+            capsule_blur: placed.capsule_blur * placed.scale,
+            unused: 0.0,
+            capsule: [
+                placed.capsule.x,
+                placed.capsule.y,
+                placed.capsule.width,
+                placed.capsule.height,
+            ],
         };
         // One per draw: a lens window drawing while another is, on the one queue, can't share it.
         let uniforms = self.device.create_buffer(&wgpu::BufferDescriptor {
