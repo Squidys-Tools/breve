@@ -41,8 +41,33 @@ It calls `build.yml`, so a nightly passes the same gates as every PR. The tag is
 `v<next patch>-nightly.<UTC date>.<run number>`, as T3 Code's nightlies are. The release carries
 `breve-setup.exe`, which people download; `breve-portable.exe`, the bare app, which a nightly downloads and puts in
 place of its own `breve.exe` (so *Start with Windows* keeps pointing at it); `breve-linux-x86_64`, the bare app on Linux,
-which updates itself the same way; the Linux packages, which an installed one downloads its own format of; and their `SHA256SUMS`. A
-nightly is never marked latest, so a stable release later takes `releases/latest` without a change here.
+which updates itself the same way; the Linux packages, which an installed one downloads its own format of; and their `SHA256SUMS` with
+its signature. A nightly is never marked latest, so a stable release later takes `releases/latest` without a change here.
+
+### The update key
+
+Breve installs only a nightly whose `SHA256SUMS.sig` matches `packaging/update-key.pem`, so a changed release file is
+refused. The private half is the secret `UPDATE_KEY` in the `release` environment, which only `main` can use, and
+in the publisher's own backup. The signature covers the version too, so an old release can't be passed off as a
+newer one. `scripts/sign-release.sh` checks it against the committed public key and stops the nightly before it is
+published if they don't match.
+
+To make the key, on your own computer (Git for Windows has `openssl` in Git Bash):
+
+```sh
+openssl genpkey -algorithm ed25519 -out breve-update-key.pem
+openssl pkey -in breve-update-key.pem -pubout
+```
+
+1. In the repository's *Settings > Environments*, make `release`, and under *Deployment branches and tags* allow
+   only `main`.
+2. Add the environment secret `UPDATE_KEY` with all of `breve-update-key.pem`, its `BEGIN` and `END` lines
+   included.
+3. Commit what the second command printed as `packaging/update-key.pem`.
+4. Move `breve-update-key.pem` to a password manager. GitHub never shows a secret again.
+
+Every installed Breve trusts only the key it was built with. If the key is lost or replaced, everyone has to install
+the next nightly by hand, so replace it only if it leaks.
 
 `scripts/package-linux.sh` makes the packages. [nfpm](https://nfpm.goreleaser.com) writes the `.deb`, `.rpm` and Arch
 package from `packaging/linux/nfpm.yaml`, and the AppImage is AppImage's own runtime, a pinned release, with a

@@ -1,5 +1,5 @@
-//! A global shortcut breve holds (the launcher's) or a kit owns (the emoji picker's, Magnify's),
-//! saved as text in a registry value of its own ("Alt+Space") and registered in its hotkey slot
+//! A global shortcut breve holds (the launcher's, the sound switcher's) or a kit owns (the emoji
+//! picker's, Magnify's), saved as text in a registry value of its own ("Alt+Space") and registered in its hotkey slot
 //! while it is on. Each press carries the window in front then to the UI thread, so what it opens
 //! can hand the focus back to it. Quick convert's shortcut is its setting's.
 
@@ -13,12 +13,13 @@ use crate::os::{self, hotkey};
 use crate::quick_convert;
 use model::hotkey::Hotkey;
 
-pub(crate) const SLOTS: [Slot; 5] = [
+pub(crate) const SLOTS: [Slot; 6] = [
     Slot::QuickConvert,
     Slot::Launcher,
     Slot::Emoji,
     Slot::Magnify,
     Slot::CopyText,
+    Slot::Sound,
 ];
 
 pub(crate) struct KitShortcut {
@@ -115,6 +116,7 @@ pub(crate) fn of(slot: Slot) -> Option<&'static KitShortcut> {
         Slot::Emoji => Some(&crate::launcher::emoji::SHORTCUT),
         Slot::Magnify => Some(&crate::kits::magnify::SHORTCUT),
         Slot::CopyText => Some(&crate::kits::copy_text::SHORTCUT),
+        Slot::Sound => Some(&crate::hud::SHORTCUT),
     }
 }
 
@@ -134,5 +136,6 @@ pub(crate) fn has_it(slot: Slot) -> &'static str {
         Slot::Emoji => "The emoji picker has this shortcut",
         Slot::Magnify => "Magnify has this shortcut",
         Slot::CopyText => "Copy text has this shortcut",
+        Slot::Sound => "The sound switcher has this shortcut",
     }
 }

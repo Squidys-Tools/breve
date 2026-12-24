@@ -51,7 +51,8 @@ KDE's KWin don't implement the protocol; their lock screens are the shell's, and
   A gradient is the four colours that stand for the photo (common, well apart, vivid counting more than grey),
   laid on the corners lightest to darkest and blended smoothly.
 - **What starts it.** The tray line and `--do lock` spawn `breve --lock` as a child, reaped by a thread. The
-  system's request is logind's `Lock` signal on this session (found with `GetSessionByPID`), heard on a thread
+  system's request is logind's `Lock` signal on this session (found with `GetSessionByPID`, or the user's
+  `Display` session when a systemd user unit started breve), heard on a thread
   that blocks on the system bus. It is opt-in (`LockOnRequest`), because an idle daemon that already runs another
   locker on that signal would race it. Switching it off only stops answering; a thread blocked on a signal costs
   nothing and the bus can't be unsubscribed from cleanly.

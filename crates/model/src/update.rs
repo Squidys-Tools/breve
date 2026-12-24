@@ -17,6 +17,8 @@ pub const DEB: &str = "breve-linux-x86_64.deb";
 pub const RPM: &str = "breve-linux-x86_64.rpm";
 pub const ARCH: &str = "breve-linux-x86_64.pkg.tar.zst";
 pub const SUMS: &str = "SHA256SUMS";
+/// The signature of [`signed`] (`scripts/sign-release.sh`).
+pub const SIGNATURE: &str = "SHA256SUMS.sig";
 
 /// How a breve gets a newer one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -162,6 +164,7 @@ pub struct Offer {
     pub version: Nightly,
     pub exe: Asset,
     pub sums: Asset,
+    pub signature: Asset,
 }
 
 #[derive(Deserialize)]
@@ -181,7 +184,7 @@ struct ReleaseAsset {
 }
 
 /// The newest published nightly in GitHub's release list newer than `current`, if one carries
-/// both `exe` and the checksums.
+/// `exe`, the checksums and their signature.
 pub fn newest(releases: &[u8], current: Nightly, exe: &str) -> Option<Offer> {
     let releases: Vec<Release> = serde_json::from_slice(releases).ok()?;
     releases
@@ -200,9 +203,16 @@ pub fn newest(releases: &[u8], current: Nightly, exe: &str) -> Option<Offer> {
                 version,
                 exe: asset(exe)?,
                 sums: asset(SUMS)?,
+                signature: asset(SIGNATURE)?,
             })
         })
         .max_by_key(|offer| offer.version)
+}
+
+/// What a release's signature covers: the version it was made for, then its checksums. Without
+/// the version, an old release's files could be published again as a newer one.
+pub fn signed(version: Nightly, sums: &[u8]) -> Vec<u8> {
+    [format!("breve {version}\n").as_bytes(), sums].concat()
 }
 
 /// `file`'s hash in a `sha256sum` listing (`<hex>  name`, or `<hex> *name` in binary mode).
@@ -285,15 +295,16 @@ mod tests {
 
     #[test]
     fn the_newest_complete_published_nightly_is_offered() {
-        let both = [PORTABLE, SUMS];
+        let all = [PORTABLE, SUMS, SIGNATURE];
         let list = format!(
-            "[{},{},{},{},{},{}]",
-            release("v0.1.1-nightly.20261121.14", true, &both),
+            "[{},{},{},{},{},{},{}]",
+            release("v0.1.1-nightly.20261121.14", true, &all),
             release("v0.1.1-nightly.20261121.13", false, &[PORTABLE]),
-            release("v0.1.1-nightly.20261121.15", false, &[EXE, SUMS]),
-            release("v0.1.1-nightly.20261121.12", false, &both),
-            release("v1.0.0", false, &both),
-            release("v0.1.1-nightly.20261120.9", false, &both),
+            release("v0.1.1-nightly.20261121.15", false, &[EXE, SUMS, SIGNATURE]),
+            release("v0.1.1-nightly.20261121.16", false, &[PORTABLE, SUMS]),
+            release("v0.1.1-nightly.20261121.12", false, &all),
+            release("v1.0.0", false, &all),
+            release("v0.1.1-nightly.20261120.9", false, &all),
         );
         let offer = newest(
             list.as_bytes(),
@@ -312,6 +323,7 @@ mod tests {
             }
         );
         assert!(offer.sums.url.ends_with("/SHA256SUMS"));
+        assert!(offer.signature.url.ends_with("/SHA256SUMS.sig"));
         assert_eq!(
             newest(
                 list.as_bytes(),

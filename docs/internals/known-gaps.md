@@ -55,7 +55,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   (PulseAudio's or PipeWire's) and also shows changes made by other apps; there is no lock-key
   HUD. The brightness HUD follows the kernel's backlight, so not an external monitor's, and hasn't been run on a
   machine with one. Battery, power-saver and Bluetooth glances are tested against stand-in UPower,
-  power-profiles-daemon and BlueZ services, not real hardware.
+  power-profiles-daemon and BlueZ services, not real hardware. The sound switcher was tried on PulseAudio's stand-in
+  sinks, not real devices or PipeWire, and picks after a pause, since letting go of its keys can't be seen.
 - **LocalSend.** Tried both ways on Linux against LocalSend's command-line app (1.19.2), its PIN against a stand-in
   written from the protocol; not against the app on a phone, nor from Windows. When the other side cancels, breve learns
   it only at the end of the file being sent. Devices with encryption off, on another port or outside our /24 aren't found.
@@ -73,8 +74,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   suspend isn't a trigger (breve takes no logind inhibitor, so the screen may not be covered before sleep). The player shows only its card (no lyrics, queue or Pomodoro and Stay Awake
   cards, which Droppy's lock screen has); the file dialog behind *Choose…* is GPUI's (the desktop portal) and was not exercised on the headless
   Sway here, a video costs about half a core on two screens while playing and has no sound, a gradient
-  doesn't animate, and the dimming is one strength for the whole screen; the clock is 24-hour and English; the pointer is the compositor's default. The password is held in a
-  `String` that is overwritten when cleared but not locked in memory. If breve dies while locked the session stays
+  doesn't animate, and the dimming is one strength for the whole screen; the clock is 24-hour and English; the pointer is the compositor's default. The password is overwritten
+  in memory once checked or cleared, but not kept out of swap, and PAM's own copy is PAM's to wipe. If breve dies while locked the session stays
   locked, as the protocol says; another locker (or `breve --lock` from a VT) takes over.
 - **Cleaner, Spotless, Magnify.** The Windows side is compiled and unit tested, not run on a real desktop: the
   keyboard hook, the Recycle Bin move and the GDI capture. Cleaner lists known cache folders only: no app
@@ -136,8 +137,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   before that it has the shell's icon.
 - **Zip.** A zip's or an extraction's progress shows only as a glance; with those off, only a failure
   shows (as a HUD), not why it failed (that goes to stderr). Quitting waits 3 s at most for a running job to
-  delete what it half-made; a slower disk can be left with the partial zip or folder. Extraction has no guard
-  against a zip bomb beyond the disk filling up.
+  delete what it half-made; a slower disk can be left with the partial zip or folder. Extraction refuses a zip
+  that says it is larger than the free space, or holds more than it says; one that just fits still fills the disk.
 - **Selection.** Chips are picked with Ctrl- and Shift-click only: no Ctrl+A (the island never takes the keys)
   and no dragging a box around them. The stash has no *Extract here* or *New folder with selection*.
 - **Open notch.** A file dragged straight into a notch already opened by a click keeps the player on screen until it
@@ -196,7 +197,9 @@ Keep this honest: remove a gap you close, add one you find and leave.
   and Energy Saver coming on more than a second apart show as two HUDs. A remapper whose hook runs after breve's
   and swallows Caps Lock or Num Lock still gets a lock HUD for a toggle that never happened, and with Windows set
   to turn Caps Lock off with Shift, Caps Lock pressed while on says Off and Shift turning it off shows nothing. No
-  Scroll Lock, keyboard backlight or device HUDs yet.
+  Scroll Lock, keyboard backlight or device HUDs yet. The sound switcher lists only outputs that are on, so paired
+  headphones have to be connected before they show; it doesn't switch the microphone, and an app given an output of its
+  own in Windows keeps it. Its Windows half hasn't been run on a PC with several outputs.
 - **Glance.** Only the Downloads folder is watched, so a download saved elsewhere doesn't show, and a
   file any app writes there as `.part` or `.crdownload` counts as a download. Earbuds' battery changes are
   followed with a `DeviceWatcher`, and models are recognised by product id; neither is checked with real
@@ -260,9 +263,9 @@ Keep this honest: remove a gap you close, add one you find and leave.
   calculator's own list of nicknames and countries.
 - **Kits** are compiled into breve: there is no way to load one someone else built. Unlike Droppy's, none can
   show on the lock screen: Windows lets no app draw there, and on Linux the lock screen is breve's own and shows the player only. Options are switches and choices only, no text.
-- **Updates.** A nightly trusts what it downloads over HTTPS from the GitHub release, and the `SHA256SUMS` beside
-  it comes from the same release: nothing is signed, so a tampered release would be installed. The check thread
-  sleeps 4 hours at a time, so after the PC sleeps the next check can come late.
+- **Updates.** Breve checks the signature on an update it installs itself. A first download, pacman and Scoop
+  don't, and whoever can push to `main` can have an update signed. The check thread sleeps 4 hours at a time, so
+  after the PC sleeps the next check can come late.
 - **The setup installs to one place**, `%LOCALAPPDATA%\Programs\breve`, and only replaces a breve there. One put
   elsewhere by hand keeps running and keeps *Start with Windows* pointed at it, while Start and Installed apps
   move to the new one.

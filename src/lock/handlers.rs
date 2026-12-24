@@ -64,7 +64,7 @@ impl SessionLockHandler for Locker {
             }
         );
         self.session_lock = None;
-        self.exit = Some(1);
+        self.exit = Some(super::NOT_OURS);
     }
 
     fn configure(

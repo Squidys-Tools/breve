@@ -37,6 +37,7 @@ pub mod mixer;
 pub mod network;
 pub mod notifications;
 pub mod ocr;
+pub mod outputs;
 pub mod paste;
 pub mod pointer;
 pub mod power;
@@ -113,6 +114,21 @@ pub fn data_home(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<std
         Some(dir) => Some(dir.into()),
         None => var("HOME").map(|home| std::path::PathBuf::from(home).join(".local/share")),
     }
+}
+
+/// Make `folder`, or an older breve's, one that only this user can look into: a home folder is open
+/// to the machine's other users on some systems.
+pub fn keep_private(folder: &std::path::Path) -> Result<()> {
+    use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+
+    std::fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(folder)?;
+    if std::fs::metadata(folder)?.permissions().mode() & 0o077 != 0 {
+        std::fs::set_permissions(folder, PermissionsExt::from_mode(0o700))?;
+    }
+    Ok(())
 }
 
 /// The panel's theme isn't read yet: the icon for a dark one.

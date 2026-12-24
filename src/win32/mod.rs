@@ -37,6 +37,7 @@ pub mod mixer;
 pub mod network;
 pub mod notifications;
 pub mod ocr;
+pub mod outputs;
 pub mod paste;
 mod picker;
 pub mod power;

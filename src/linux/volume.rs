@@ -7,6 +7,7 @@ use std::io::{BufRead, BufReader};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use super::outputs;
 use crate::log::{LogErr, log};
 
 /// The Volume HUD setting (`keys::take_volume`): off, changes are followed but not shown.
@@ -25,7 +26,7 @@ pub fn start(report: impl Fn(f32, bool) + Send + 'static) {
 }
 
 fn run(report: &dyn Fn(f32, bool)) -> std::io::Result<()> {
-    let mut child = Command::new("pactl")
+    let mut child = pactl()
         .arg("subscribe")
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -35,6 +36,9 @@ fn run(report: &dyn Fn(f32, bool)) -> std::io::Result<()> {
     let mut last = read();
     for line in BufReader::new(output).lines() {
         let line = line?;
+        if is_other_outputs(&line) {
+            outputs::changed();
+        }
         if !is_output_change(&line) {
             continue;
         }
@@ -51,15 +55,29 @@ fn run(report: &dyn Fn(f32, bool)) -> std::io::Result<()> {
     Ok(())
 }
 
+/// `pactl` in English, whose words are read here, whatever the desktop's language.
+fn pactl() -> Command {
+    let mut pactl = Command::new("pactl");
+    pactl.env("LC_ALL", "C");
+    pactl
+}
+
 /// `Event 'change' on sink #56`, or the server's default output changing.
 fn is_output_change(line: &str) -> bool {
     line.starts_with("Event 'change' on sink ") || line.starts_with("Event 'change' on server")
 }
 
+/// An output came or went, or another one plays.
+fn is_other_outputs(line: &str) -> bool {
+    line.starts_with("Event 'new' on sink ")
+        || line.starts_with("Event 'remove' on sink ")
+        || line.starts_with("Event 'change' on server")
+}
+
 /// The default output's level and mute.
-fn read() -> Option<(f32, bool)> {
+pub(super) fn read() -> Option<(f32, bool)> {
     let ask = |what: &str| {
-        let output = Command::new("pactl")
+        let output = pactl()
             .args([what, "@DEFAULT_SINK@"])
             .stderr(Stdio::null())
             .output()
@@ -94,5 +112,7 @@ mod tests {
         assert!(is_output_change("Event 'change' on sink #56"));
         assert!(!is_output_change("Event 'change' on sink-input #120"));
         assert!(!is_output_change("Event 'new' on sink #56"));
+        assert!(is_other_outputs("Event 'new' on sink #56"));
+        assert!(!is_other_outputs("Event 'new' on sink-input #56"));
     }
 }

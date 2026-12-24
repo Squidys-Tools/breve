@@ -3,6 +3,8 @@
 
 use std::time::{Duration, Instant};
 
+use zeroize::{Zeroize, Zeroizing};
+
 use crate::calendar::{Date, Weekday};
 
 /// Longest password kept; more keys are ignored rather than grown without bound.
@@ -15,6 +17,9 @@ const REFUSED: Duration = Duration::from_millis(900);
 const FREE_FAILURES: u32 = 3;
 const LOCKOUT_STEP: Duration = Duration::from_secs(5);
 const LOCKOUT_MAX: Duration = Duration::from_secs(30);
+
+/// A password, overwritten in memory when dropped.
+pub type Password = Zeroizing<String>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Key {
@@ -44,12 +49,13 @@ pub enum Effect {
     /// What shows changed.
     Redraw,
     /// Hand this password to PAM, then answer with [`Prompt::verdict`].
-    Check(String),
+    Check(Password),
 }
 
 #[derive(Debug)]
 pub struct Prompt {
-    password: String,
+    /// Never grown past what it starts with, which would leave a copy behind, and wiped when let go.
+    password: Password,
     phase: Phase,
     failures: u32,
     last_key: Option<Instant>,
@@ -64,7 +70,7 @@ impl Default for Prompt {
 impl Prompt {
     pub fn new() -> Self {
         Self {
-            password: String::new(),
+            password: empty_password(),
             phase: Phase::Resting,
             failures: 0,
             last_key: None,
@@ -107,7 +113,7 @@ impl Prompt {
             Key::Enter if self.password.is_empty() => {}
             Key::Enter => {
                 self.phase = Phase::Checking;
-                return Effect::Check(std::mem::take(&mut self.password));
+                return Effect::Check(std::mem::replace(&mut self.password, empty_password()));
             }
         }
         Effect::Redraw
@@ -161,10 +167,7 @@ impl Prompt {
     }
 
     fn clear(&mut self) {
-        // Overwrite before dropping, so a password doesn't outlive its use in freed memory.
-        self.password
-            .extend(std::iter::repeat_n('\0', self.password.len()));
-        self.password.clear();
+        self.password.zeroize();
         self.phase = Phase::Resting;
         self.last_key = None;
     }
@@ -178,6 +181,10 @@ impl Prompt {
             Phase::Resting | Phase::Typing | Phase::Checking | Phase::Refused { .. } => None,
         }
     }
+}
+
+fn empty_password() -> Password {
+    Zeroizing::new(String::with_capacity(MAX_LENGTH * char::MAX_LEN_UTF8))
 }
 
 /// `15:42`, as the clock reads.
@@ -249,7 +256,7 @@ mod tests {
         assert_eq!(prompt.dots(), 6);
         assert_eq!(
             prompt.key(Key::Enter, now),
-            Effect::Check("hunter".to_owned())
+            Effect::Check("hunter".to_owned().into())
         );
         assert_eq!(prompt.phase(), Phase::Checking);
         assert_eq!(prompt.dots(), 0);
@@ -390,5 +397,14 @@ mod tests {
         let mut prompt = Prompt::new();
         type_in(&mut prompt, &"a".repeat(MAX_LENGTH + 40), now);
         assert_eq!(prompt.dots(), MAX_LENGTH);
+    }
+
+    #[test]
+    fn a_password_never_moves_as_it_grows() {
+        let now = Instant::now();
+        let mut prompt = Prompt::new();
+        let start = prompt.password.as_ptr();
+        type_in(&mut prompt, &"\u{1F511}".repeat(MAX_LENGTH), now);
+        assert_eq!(prompt.password.as_ptr(), start, "a copy was left behind");
     }
 }

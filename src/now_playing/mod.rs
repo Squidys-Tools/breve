@@ -25,7 +25,8 @@ use std::time::Instant;
 use crate::os::HWND;
 use gpui::{
     AnyElement, App, Context, Div, Entity, FontWeight, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, Pixels, Point, RenderImage, ScrollHandle, div, point, prelude::*, px, rgba,
+    MouseUpEvent, Pixels, Point, RenderImage, ScrollHandle, Stateful, div, point, prelude::*, px,
+    rgba,
 };
 
 use crate::booking::Booking;
@@ -48,6 +49,8 @@ pub const HEIGHT: f32 = 14.0 + ART + 12.0 + 12.0 + 10.0 + BUTTON.1 + 10.0;
 const BUTTON: (f32, f32) = (48.0, 36.0);
 /// Shuffle and repeat, narrower than the media buttons beside them.
 const MODE_WIDTH: f32 = 36.0;
+/// The sound output's button, narrow enough to clear the repeat button's glyph.
+const OUTPUT_WIDTH: f32 = 32.0;
 /// How far a press on the player travels before it pulls the player out of the notch.
 const PULL: f32 = 10.0;
 
@@ -172,11 +175,12 @@ impl Media {
 
     /// The player: art, title and artist; the progress bar; the buttons. With nothing playing,
     /// the same, empty and greyed. A press on it that moves pulls it out of the notch. `badge`
-    /// follows the title, as a kit's way into what plays.
+    /// follows the title, as a kit's way into what plays; `output` stands by the float button.
     pub(crate) fn player(
         &self,
         shown: Shown,
         badge: Option<AnyElement>,
+        output: Option<Stateful<Div>>,
         cx: &mut Context<Island>,
     ) -> impl IntoElement + use<> {
         let idle = Card {
@@ -278,6 +282,15 @@ impl Media {
                     .gap(px(if modes { 6.0 } else { 14.0 }))
                     .children(buttons)
                     .children(source.map(|app| switch(app, modes, cx)))
+                    .children(output.map(|button| {
+                        div()
+                            .absolute()
+                            .top_0()
+                            .right(px(BUTTON.1))
+                            .w(px(OUTPUT_WIDTH))
+                            .h(px(BUTTON.1))
+                            .child(button)
+                    }))
                     .children(floating.map(|out| pop_out(out, cx))),
             )
             .on_mouse_down(

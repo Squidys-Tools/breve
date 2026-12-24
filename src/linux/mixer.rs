@@ -89,6 +89,7 @@ impl Drop for Watch {
 fn listen(messages: mpsc::Sender<Message>) -> Option<Child> {
     let spawned = Command::new("pactl")
         .arg("subscribe")
+        .env("LC_ALL", "C")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())

@@ -8,14 +8,14 @@ pub(crate) mod job;
 mod watch;
 
 use std::fs::{self, File, Metadata, OpenOptions};
-use std::io::{self, BufReader, BufWriter, Write};
+use std::io::{self, BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 use crate::log::{LogErr, MissingOk};
-use crate::os;
+use crate::os::{self, sysinfo::room};
 use model::archive::{entry_name, entry_path, extract_paths, zip_paths};
 pub(crate) use watch::Watch;
 use watch::copy;
@@ -32,7 +32,7 @@ pub fn compress(source: &Path, watch: &mut Watch) -> io::Result<PathBuf> {
         .zip(zip_paths(source, is_dir))
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no folder to zip it into"))?;
     let (path, file) = reserve(candidates)?;
-    let written = write(base, source, is_dir, file, watch);
+    let written = write(base, source, is_dir, (&path, file), watch);
     if written.is_err() {
         fs::remove_file(&path).missing_ok().log_err();
     }
@@ -64,13 +64,22 @@ pub fn compress_all(sources: &[PathBuf], watch: &mut Watch) -> io::Result<PathBu
 
 /// Extract the zip at `zip` into a new folder beside it, named after it (`photos`, or
 /// `photos (2)` if that is taken), and return the folder. Nothing is overwritten, and an entry
-/// that would land outside the folder fails the whole extraction; on any failure the folder is
-/// deleted again. Links inside the zip are left out, as [`compress`] leaves them out.
+/// that would land outside the folder fails the whole extraction, as does a zip with more in it
+/// than the disk has room for or than it says; on any failure the folder is deleted again. Links
+/// inside the zip are left out, as [`compress`] leaves them out.
 pub fn extract(zip: &Path, watch: &mut Watch) -> io::Result<PathBuf> {
     let mut archive = ZipArchive::new(BufReader::new(File::open(zip)?))?;
     let mut total = 0u64;
     for index in 0..archive.len() {
         total = total.saturating_add(archive.by_index_raw(index)?.size());
+    }
+    let room = zip.parent().and_then(|folder| room(folder).log_err());
+    // Some network mounts can't say, and answer with a disk of no size at all.
+    if room.is_some_and(|room| room.total > 0 && total > room.available) {
+        return Err(io::Error::new(
+            io::ErrorKind::StorageFull,
+            "not enough free space to extract it",
+        ));
     }
     watch.start(total);
     let candidates = extract_paths(zip)
@@ -111,7 +120,17 @@ fn unpack(
             .write(true)
             .create_new(true)
             .open(&target)?;
+        // One byte over what it said it holds is enough to tell a zip that lies about its size, and
+        // could fill the disk after all.
+        let said = entry.size().saturating_add(1);
+        let mut entry = (&mut entry).take(said);
         copy(&mut entry, &mut out, watch)?;
+        if entry.limit() == 0 {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("{name:?} is larger than the zip says"),
+            ));
+        }
     }
     Ok(())
 }
@@ -151,7 +170,7 @@ pub fn compress_files(sources: &[PathBuf], out: &Path, watch: &mut Watch) -> io:
             if renamed != own {
                 return Err(io::Error::other(format!("Two folders are called {own}")));
             }
-            add_dir(&mut zip, base, source, watch)?;
+            add_dir(&mut zip, base, source, out, watch)?;
         } else {
             let mut reader = File::open(source)?;
             let meta = reader.metadata()?;
@@ -199,12 +218,12 @@ fn write(
     base: &Path,
     source: &Path,
     is_dir: bool,
-    file: File,
+    (out, file): (&Path, File),
     watch: &mut Watch,
 ) -> io::Result<()> {
     let mut zip = ZipWriter::new(BufWriter::new(file));
     if is_dir {
-        add_dir(&mut zip, base, source, watch)?;
+        add_dir(&mut zip, base, source, out, watch)?;
     } else {
         add_file(&mut zip, base, source, watch)?;
     }
@@ -238,7 +257,15 @@ fn measure(sources: &[PathBuf], watch: &mut Watch) -> io::Result<u64> {
     Ok(total)
 }
 
-fn add_dir(zip: &mut Zip, base: &Path, dir: &Path, watch: &mut Watch) -> io::Result<()> {
+/// Add `dir` and all in it but `out`, the zip being written: chosen with a file inside it, a folder
+/// can hold the zip, which would then grow by its own bytes until the disk is full.
+fn add_dir(
+    zip: &mut Zip,
+    base: &Path,
+    dir: &Path,
+    out: &Path,
+    watch: &mut Watch,
+) -> io::Result<()> {
     zip.add_directory(name(base, dir)?, options(&fs::metadata(dir)?))?;
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
@@ -248,12 +275,17 @@ fn add_dir(zip: &mut Zip, base: &Path, dir: &Path, watch: &mut Watch) -> io::Res
             continue;
         }
         if kind.is_dir() {
-            add_dir(zip, base, &entry.path(), watch)?;
-        } else {
+            add_dir(zip, base, &entry.path(), out, watch)?;
+        } else if !is_out(&entry.path(), out)? {
             add_file(zip, base, &entry.path(), watch)?;
         }
     }
     Ok(())
+}
+
+/// Whether `path` is the zip `out`, though the two may spell their folder differently.
+fn is_out(path: &Path, out: &Path) -> io::Result<bool> {
+    Ok(path.file_name() == out.file_name() && fs::canonicalize(path)? == fs::canonicalize(out)?)
 }
 
 fn add_file(zip: &mut Zip, base: &Path, path: &Path, watch: &mut Watch) -> io::Result<()> {

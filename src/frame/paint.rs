@@ -12,6 +12,12 @@ use super::{
     Glass, Hang, LENS_CLEAR_AT, LENS_FLOOR, LENS_TOP, PEEK, RIM, STASH_FLOOR,
 };
 
+/// Whether the pointer is over the window. A Wayland one that shrinks from under a still pointer
+/// isn't told that it left, so where the pointer was last counts too.
+fn is_hovered(window: &Window) -> bool {
+    window.is_window_hovered() && window.mouse_position().y < window.viewport_size().height
+}
+
 impl Frame {
     /// The page capsule holding `capsule`, the body holding `content`, then the ears and rim
     /// drawn over it, for a window of `viewport`'s size on its way to a body `target_height` tall.
@@ -35,7 +41,7 @@ impl Frame {
                 move |_, (), window, cx| {
                     if let Some(hwnd) = hwnd {
                         let pressed = cx.has_active_drag();
-                        os::note_edge(hwnd, window.is_window_hovered() || pressed, pressed);
+                        os::note_edge(hwnd, is_hovered(window) || pressed, pressed);
                     }
                 },
             )
@@ -150,7 +156,7 @@ impl Frame {
             move |bounds, (), window, _| {
                 // A hover change repaints the window, so this is always current.
                 if let Some(hwnd) = hwnd {
-                    os::note_hover(hwnd, window.is_window_hovered());
+                    os::note_hover(hwnd, is_hovered(window));
                 }
                 let o = bounds.origin;
                 let width: f32 = bounds.size.width.into();

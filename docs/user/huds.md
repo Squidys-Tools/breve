@@ -22,6 +22,22 @@ On Linux the desktop keeps its volume keys. Breve shows each change of the outpu
 keys, a slider or another app, and *Volume HUD* off stops showing it. The battery's saver there is the
 *Power Saver* power profile.
 
+## Switching the sound output
+
+The volume's drop ends in the icon of what is playing the sound: speakers, headphones, earbuds or a screen. Click
+the drop and your other outputs open under it, a headset with its battery where the PC knows it. Click one and the
+sound moves there; the drop says its name and shows that output's own volume. The drop stays while the cursor is on
+it, so there is time to reach.
+
+- On Home, the same list opens under the player, from the icon beside the one that floats it.
+- **Alt+Shift+S** goes to the output that played last. Hold Alt and Shift and keep tapping S for the next one, and
+  let go to pick. Change the keys beside **Sound switcher** under **General** on the
+  [settings page](settings.md); they answer while *Volume HUD* is on.
+- *Switch Sound Output* in the [launcher](launcher.md) does what one press of the keys does.
+
+With a single output there is nothing to switch to, so the drop only shows the volume. On Linux nothing tells Breve
+that you let go of the keys, so it picks when you stop tapping.
+
 ## Caps Lock and Num Lock
 
 Pressing Caps Lock or Num Lock shows whether it is now on or off. The keys still work as they always do; Breve
@@ -34,3 +50,5 @@ only watches them. Turn *Caps Lock HUD* off in the settings to stop it.
 - Volume keys that a keyboard's own software handles without sending the standard keys don't reach Breve.
 - The volume and lock HUDs show over a fullscreen video or game.
 - A PC without a battery shows no battery HUD.
+- Switching moves every app's sound, calls included, unless you gave an app an output of its own in Windows.
+- Headphones that are paired but not connected aren't listed. Connect them first, and they are.

@@ -53,10 +53,14 @@ fn memory() -> io::Result<Capacity> {
     })
 }
 
-/// The disk the home folder is on: what is free to you, not what root keeps back.
+/// The disk the home folder is on.
 fn disk() -> io::Result<Capacity> {
-    let home = std::env::home_dir().ok_or(io::ErrorKind::NotFound)?;
-    let path = CString::new(home.as_os_str().as_bytes())?;
+    room(&std::env::home_dir().ok_or(io::ErrorKind::NotFound)?)
+}
+
+/// The disk `folder` is on: what is free to you, not what root keeps back.
+pub fn room(folder: &Path) -> io::Result<Capacity> {
+    let path = CString::new(folder.as_os_str().as_bytes())?;
     let mut info: libc::statvfs = unsafe { std::mem::zeroed() };
     // SAFETY: a NUL-terminated path and a statvfs to fill.
     if unsafe { libc::statvfs(path.as_ptr(), &raw mut info) } != 0 {

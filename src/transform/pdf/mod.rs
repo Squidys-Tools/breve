@@ -17,7 +17,9 @@ use lopdf::{Document, Object};
 
 use super::Steps;
 use super::image::Kit;
+use crate::log::LogErr;
 use model::image_geometry::Rotation;
+use model::jpeg;
 use model::pdf::{LADDER, PageSize, PdfCompress};
 
 use combine::Builder;
@@ -202,7 +204,8 @@ pub fn rotate_pages(
     Ok(pages.len() as u32)
 }
 
-/// Drops the document information (title, author, the app that made it, dates) and its XMP.
+/// Drops the document information (title, author, the app that made it, dates), every XMP packet,
+/// and what the photos in it carry of their own (where and when they were taken).
 pub fn strip_metadata(
     src: &Path,
     out: &Path,
@@ -220,6 +223,18 @@ pub fn strip_metadata(
         if let Ok(Object::Dictionary(page)) = doc.get_object_mut(id) {
             page.remove(b"Metadata");
             page.remove(b"PieceInfo");
+        }
+    }
+    for object in doc.objects.values_mut() {
+        let Object::Stream(stream) = object else {
+            continue;
+        };
+        stream.dict.remove(b"Metadata");
+        stream.dict.remove(b"PieceInfo");
+        if matches!(stream.filters().as_deref(), Ok([b"DCTDecode"]))
+            && let Some(bare) = jpeg::markers::strip_metadata(&stream.content).log_err()
+        {
+            stream.set_content(bare);
         }
     }
     doc.prune_objects();

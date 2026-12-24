@@ -220,8 +220,8 @@ fn stamp(tag: &str) -> Option<Duration> {
     let (minutes, seconds) = tag.split_once(':')?;
     let minutes: u64 = minutes.trim().parse().ok()?;
     let seconds: f64 = seconds.trim().parse().ok()?;
-    (seconds.is_finite() && seconds >= 0.0)
-        .then(|| Duration::from_secs(minutes * 60) + Duration::from_secs_f64(seconds))
+    Duration::from_secs(minutes.checked_mul(60)?)
+        .checked_add(Duration::try_from_secs_f64(seconds).ok()?)
 }
 
 #[cfg(test)]
@@ -282,6 +282,13 @@ mod tests {
             ]
         );
         assert!(Sheet::parse("[ar:x]\nplain words").is_none());
+    }
+
+    #[test]
+    fn a_stamp_past_any_clock_is_skipped() {
+        let sheet = Sheet::parse("[00:1e30]x\n[18446744073709551615:01]y\n[00:01.00]z").unwrap();
+        assert_eq!(sheet.lines().len(), 1);
+        assert_eq!(sheet.lines()[0].text, "z");
     }
 
     #[test]

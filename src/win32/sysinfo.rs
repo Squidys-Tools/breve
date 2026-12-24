@@ -1,6 +1,8 @@
 //! The system's CPU times, memory, home disk and network traffic, for the stats kit.
 //! Each is one cheap kernel call, fine on the UI thread. And Windows' build, for reports.
 
+use std::path::Path;
+
 use windows::Win32::Foundation::{ERROR_NOT_FOUND, FILETIME};
 use windows::Win32::NetworkManagement::IpHelper::{
     FreeMibTable, GetIfTable2, IF_TYPE_SOFTWARE_LOOPBACK, MIB_IF_ROW2, MIB_IF_TABLE2,
@@ -58,13 +60,17 @@ fn memory() -> windows::core::Result<Capacity> {
     })
 }
 
-/// The disk the home folder is on: what is free to you, quotas counted.
+/// The disk the home folder is on.
 fn disk() -> windows::core::Result<Capacity> {
-    let home = std::env::home_dir().ok_or(windows::core::Error::from(ERROR_NOT_FOUND))?;
+    room(&std::env::home_dir().ok_or(windows::core::Error::from(ERROR_NOT_FOUND))?)
+}
+
+/// The disk `folder` is on: what is free to you, quotas counted.
+pub fn room(folder: &Path) -> windows::core::Result<Capacity> {
     let (mut available, mut total) = (0u64, 0u64);
     unsafe {
         GetDiskFreeSpaceExW(
-            &HSTRING::from(home.as_os_str()),
+            &HSTRING::from(folder.as_os_str()),
             Some(&raw mut available),
             Some(&raw mut total),
             None,

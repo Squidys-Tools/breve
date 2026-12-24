@@ -33,4 +33,5 @@ Breve knows popular headsets by model and draws each as its shape: earbuds with 
 or a speaker. One it doesn't know gets the shape its name suggests. To have yours recognised, connect it and
 choose *Add My Headset* in the [launcher](launcher.md): if you have Claude Code, Codex or Antigravity installed, it
 opens one to add your headset to Breve and send the change for you, asking before anything leaves your
-machine. Otherwise it opens a GitHub issue with what Breve saw of it, filled in for you to check and send.
+machine. Otherwise it opens a new GitHub issue in your browser with the names and ids of your Bluetooth audio
+devices filled in, which GitHub sees as the page opens; nothing is posted until you check and send it.

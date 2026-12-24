@@ -300,8 +300,11 @@ impl State {
             (Slot::Emoji, Some("emoji"), "Emoji picker"),
             (Slot::Magnify, Some("magnify"), "Magnify"),
             (Slot::CopyText, Some("copytext"), "Copy text"),
+            (Slot::Sound, None, "Sound switcher"),
         ]
         .into_iter()
+        // The sound switcher goes with the volume HUD it opens from.
+        .filter(|(slot, _, _)| *slot != Slot::Sound || self.is_on(Setting::VolumeHud))
         .filter(|(_, kit, _)| kit.is_none_or(|kit| self.lineup.contains(kit)))
         .map(|(slot, _, label)| (slot, label))
     }

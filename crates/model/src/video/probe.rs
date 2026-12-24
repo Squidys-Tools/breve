@@ -134,13 +134,14 @@ pub fn parse(json: &str) -> Option<Probe> {
     }
     let seconds = |v: Option<&Value>| {
         v.and_then(|v| v.as_str()?.parse::<f64>().ok())
-            .filter(|s| s.is_finite() && *s > 0.0)
+            .and_then(|s| Duration::try_from_secs_f64(s).ok())
+            .filter(|s| !s.is_zero())
     };
     let duration = seconds(format.and_then(|f| f.get("duration")))
         .or_else(|| streams.iter().find_map(|s| seconds(s.get("duration"))))
-        .unwrap_or(0.0);
+        .unwrap_or_default();
     Some(Probe {
-        duration: Duration::from_secs_f64(duration),
+        duration,
         video,
         audio,
         bit_rate: number(format.and_then(|f| f.get("bit_rate"))),
@@ -283,6 +284,12 @@ mod tests {
         assert_eq!(p.video_bit_rate(), Some(1_000_000));
         assert_eq!(p.hdr(), None);
         assert_eq!(p.duration, Duration::ZERO);
+    }
+
+    #[test]
+    fn a_length_past_any_clock_is_unknown() {
+        let json = r#"{"streams": [{"codec_type": "audio"}], "format": {"duration": "1e30"}}"#;
+        assert_eq!(parse(json).unwrap().duration, Duration::ZERO);
     }
 
     #[test]

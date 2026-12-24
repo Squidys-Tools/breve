@@ -7,6 +7,7 @@ use std::path::PathBuf;
 
 use gpui::Context;
 
+use crate::hud::Tap;
 use crate::island::chip::send_with_blip;
 use crate::kits::{camera, copy_text, cutout, magnify, spotless};
 use crate::launcher::palette::{Turn, turn_to};
@@ -58,6 +59,8 @@ pub(crate) enum Command {
     Switcher { back: bool },
     /// Put Magnify's glass up, or away if it is up.
     Magnify,
+    /// Switch the sound to the output that played last, or, sent again at once, to the next.
+    Sound,
     /// Hold the screen still to copy text from it, or let it go if it is held.
     CopyText,
     /// Lock the keyboard with Spotless, for the minutes it is set to.
@@ -96,6 +99,7 @@ impl Command {
             | Command::ImportSnippets
             | Command::ExportSnippets
             | Command::Switcher { .. }
+            | Command::Sound
             // It gives the keyboard back itself, to the window in front as it starts.
             | Command::CopyText
             | Command::Spotless
@@ -132,6 +136,7 @@ impl Command {
             ["clipboard"] => Command::Clipboard,
             ["switcher"] => Command::Switcher { back: false },
             ["switcher", "back"] => Command::Switcher { back: true },
+            ["sound"] => Command::Sound,
             ["magnify"] => Command::Magnify,
             ["copy-text"] => Command::CopyText,
             ["spotless"] => Command::Spotless,
@@ -220,6 +225,9 @@ impl Command {
                 os::switcher::asked(back);
             }
             Command::Switcher { .. } => log("switcher command ignored: its kit is off"),
+            Command::Sound => {
+                island.update_hud(cx, |hud, mode, cx| hud.tap(Tap::Paused, mode, cx));
+            }
             Command::Magnify if island.kits.is_on("magnify") => {
                 island.update_kit(cx, |magnify: &mut magnify::State, _, cx| {
                     magnify.toggle(cx);

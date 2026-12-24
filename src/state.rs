@@ -25,6 +25,13 @@ pub fn start(breve_state: Option<&OsStr>) -> (Persistence, Persistence) {
         breve_state,
         crate::os::data_home(|name| std::env::var_os(name)).as_deref(),
     );
+    // The clipboard's history and the snippets are in the same folder.
+    #[cfg(target_os = "linux")]
+    if breve_state.is_none()
+        && let Some(folder) = ledge.as_deref().and_then(Path::parent)
+    {
+        crate::os::keep_private(folder).log_err();
+    }
     let stash = ledge.as_deref().map(stash_path);
     let open = |path: Option<PathBuf>| Persistence {
         ledge: path.as_deref().map(load).unwrap_or_default(),

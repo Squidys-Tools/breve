@@ -77,6 +77,12 @@ pub fn peek_shown(height: f32, peek: f32) -> f32 {
     1.0 - smoothstep(peek + 6.0, peek + 30.0, height)
 }
 
+/// How much of a list shows in a notch `height` tall, which is `base` tall without it and `full`
+/// with it: it fades in as the notch opens around it, and out as the notch closes over it.
+pub fn list_shown(height: f32, base: f32, full: f32) -> f32 {
+    smoothstep(0.35, 1.0, (height - base) / (full - base).max(1.0))
+}
+
 fn smoothstep(from: f32, to: f32, value: f32) -> f32 {
     let t = ((value - from) / (to - from)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)

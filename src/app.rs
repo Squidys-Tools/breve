@@ -122,10 +122,10 @@ impl Island {
                 })
             }
             Setting::Clipboard => cx.defer(|cx| crate::launcher::shortcuts::arm(cx)),
+            Setting::VolumeHud => self.update_hud(cx, |hud, _, cx| hud.listen(on, cx)),
             Setting::OpenOnHover
             | Setting::Autostart
             | Setting::SendTo
-            | Setting::VolumeHud
             | Setting::LockHud
             | Setting::Updates
             | Setting::QuickConvert
@@ -182,11 +182,6 @@ pub fn run() {
         return;
     }
     let config = config::get();
-    // An update's restart: the breve it replaces lets go of the hooks, the tray icon and the
-    // ledge's file first.
-    if let Some(pid) = config.replaces {
-        os::process::wait_for_exit(pid);
-    }
     match std::env::args_os().nth(1) {
         Some(arg) if arg == "--add-headset" => return headset::report::run(),
         Some(arg) if arg == "--check-selection" => return os::explorer::check(),
@@ -203,6 +198,11 @@ pub fn run() {
         }
         Some(arg) if arg == "--do" => std::process::exit(command::run(std::env::args_os().skip(2))),
         Some(_) | None => {}
+    }
+    // An update's restart: the breve it replaces lets go of the hooks, the tray icon and the
+    // ledge's file first. After `--lock`, which inherits the variable and must never wait.
+    if let Some(pid) = config.replaces {
+        os::process::wait_for_exit(pid);
     }
     // A topsy install's settings, state and place move to Breve before anything reads them.
     if !migrate::run() {

@@ -126,6 +126,8 @@ fn curl(host: &str, path: &str, extra: &[&str]) -> io::Result<Child> {
     Command::new("curl")
         .args([
             "--silent",
+            // A `[1-9]` or `{a,b}` in a link is part of its path, not nine or two requests.
+            "--globoff",
             "--include",
             "--suppress-connect-headers",
             "--proto",
