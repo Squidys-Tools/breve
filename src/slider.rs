@@ -5,7 +5,7 @@ use std::rc::Rc;
 use std::time::Instant;
 
 use gpui::{
-    App, Bounds, ElementId, MouseButton, MouseDownEvent, Pixels, Window, canvas, div,
+    App, Bounds, ElementId, Entity, MouseButton, MouseDownEvent, Pixels, Window, canvas, div,
     linear_color_stop, linear_gradient, prelude::*, px, rgba,
 };
 use model::knob::Knob;
@@ -150,6 +150,11 @@ impl RenderOnce for Slider {
                     }
                 },
             )
+            // A click so quick that no frame came between its press and its end.
+            .on_mouse_up(MouseButton::Left, {
+                let hold = hold.clone();
+                move |_, _, cx| let_go(&hold, cx)
+            })
             .when(held, |slider| {
                 let (dragged, ended) = (hold.clone(), hold);
                 slider.child(pointer(
@@ -162,14 +167,18 @@ impl RenderOnce for Slider {
                             set(place, window, cx);
                         }
                     },
-                    move |_, cx| {
-                        ended.update(cx, |hold, cx| {
-                            let place = hold.knob.place();
-                            hold.knob.release(place);
-                            cx.notify();
-                        });
-                    },
+                    move |_, cx| let_go(&ended, cx),
                 ))
             })
     }
+}
+
+fn let_go(hold: &Entity<Hold>, cx: &mut App) {
+    hold.update(cx, |hold, cx| {
+        if hold.knob.is_held() {
+            let place = hold.knob.place();
+            hold.knob.release(place);
+            cx.notify();
+        }
+    });
 }

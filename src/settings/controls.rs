@@ -1,11 +1,12 @@
 //! The settings page's controls, drawn as the island draws: white on the dark glass.
 
 use gpui::{
-    ClickEvent, Context, Div, FontWeight, MouseDownEvent, SharedString, Stateful, Window, div,
-    prelude::*, px, rgb, rgba,
+    ClickEvent, Context, Div, ElementId, FontWeight, MouseDownEvent, SharedString, Stateful,
+    Window, div, prelude::*, px, rgb, rgba,
 };
 
 use super::page::{Effect, State};
+use crate::picker::{Picker, picker};
 use crate::{Island, sheen};
 
 pub(super) const DIM: u32 = 0xffffff80;
@@ -112,39 +113,28 @@ pub(super) fn button(
         .child(label.into())
 }
 
-/// One pill per choice, the current one filled; a click on another chooses it.
+/// A picker of `choices`, `current` the chosen one.
 pub(super) fn segments<T: Copy + PartialEq + 'static>(
-    id: &'static str,
+    id: impl Into<ElementId>,
     choices: impl IntoIterator<Item = (T, SharedString)>,
     current: T,
     cx: &mut Context<Island>,
-    choose: impl Fn(&mut State, T) -> Option<Effect> + Clone + 'static,
-) -> Div {
-    let pills = choices
-        .into_iter()
-        .enumerate()
-        .map(|(at, (choice, label))| {
-            let choose = choose.clone();
-            pressable(div().id((id, at)), cx, move |state| choose(state, choice))
-                .px(px(8.0))
-                .py(px(2.0))
-                .rounded_full()
-                .text_size(px(11.0))
-                .map(|pill| match choice == current {
-                    true => sheen::chosen(pill)
-                        .text_color(rgb(0x000000))
-                        .font_weight(FontWeight::SEMIBOLD),
-                    false => pill.hover(|pill| pill.bg(rgba(0xffffff14))),
-                })
-                .child(label)
-        });
-    sheen::face(div())
-        .flex()
-        .flex_none()
-        .p(px(1.0))
-        .gap(px(2.0))
-        .rounded_full()
-        .children(pills)
+    choose: impl Fn(&mut State, T) -> Option<Effect> + 'static,
+) -> Picker {
+    let (choices, labels): (Vec<T>, Vec<SharedString>) = choices.into_iter().unzip();
+    let chosen = (choices.iter().position(|choice| *choice == current)).unwrap_or(0);
+    let island = cx.weak_entity();
+    picker(id, labels, chosen, move |at, _, cx| {
+        let Some(&choice) = choices.get(at) else {
+            return;
+        };
+        // The page may close under the pointer, and its island with it.
+        island
+            .update(cx, |island, cx| {
+                island.update_settings(cx, |state, _| choose(state, choice));
+            })
+            .ok();
+    })
 }
 
 pub(super) fn dot() -> Div {
