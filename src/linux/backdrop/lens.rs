@@ -139,7 +139,7 @@ impl Lens {
             capsule_blur: look::material().capsule_blur(),
             drop: drawn_as(capsule.drop),
             melted: capsule.melted,
-            petals: petals.map(|petals| floating(petals, scale)),
+            petals: petals.map(|petals| petals.packed(scale)),
         };
         if self.drawn == Some(placed) {
             return Ok(());
@@ -176,39 +176,6 @@ impl Lens {
         if let Err(why) = self.painter.draw(&read, clear) {
             log(&format!("lens glass not cleared ({why})"));
         }
-    }
-}
-
-fn floating(petals: &Floating, scale: f32) -> glass::Petals {
-    let mut outline_held = [[0.0; 4]; 32];
-    let corners = petals.held.iter().take(64);
-    let count = corners.len();
-    for (at, (x, y)) in corners.enumerate() {
-        outline_held[at / 2][at % 2 * 2] = x * scale;
-        outline_held[at / 2][at % 2 * 2 + 1] = y * scale;
-    }
-    let least =
-        |axis: fn(&(f32, f32)) -> f32| petals.held.iter().map(axis).fold(f32::MAX, f32::min);
-    let most = |axis: fn(&(f32, f32)) -> f32| petals.held.iter().map(axis).fold(f32::MIN, f32::max);
-    let (left, right) = (least(|at| at.0), most(|at| at.0));
-    let (top, bottom) = (least(|at| at.1), most(|at| at.1));
-    let held_round = [
-        (left + right) / 2.0,
-        (top + bottom) / 2.0,
-        (right - left).hypot(bottom - top) / 2.0,
-        0.0,
-    ];
-    glass::Petals {
-        petals: [
-            petals.count as f32,
-            petals.turn,
-            petals.band.0 * scale,
-            petals.band.1 * scale,
-        ],
-        petal: [petals.half_gap, petals.corner, petals.middle, petals.joins].map(|v| v * scale),
-        held: [count as f32, petals.runs * scale, 0.0, 0.0],
-        held_round: held_round.map(|v| v * scale),
-        outline_held,
     }
 }
 

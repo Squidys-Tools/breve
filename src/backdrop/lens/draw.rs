@@ -1,8 +1,10 @@
 //! Drawing the lens: a Direct3D 11 device and the shader that bends the screen read in
 //! [`Source`], shared by every lens, and a composition swapchain on each lens window.
 
+use std::cell::OnceCell;
 use std::ffi::c_void;
 use std::rc::Rc;
+use std::sync::OnceLock;
 
 use windows::Graphics::DirectX::Direct3D11::IDirect3DDevice;
 use windows::Win32::Foundation::{HMODULE, HWND};
@@ -30,6 +32,7 @@ use super::capture::failed;
 use crate::backdrop::{Bar, Outline};
 use crate::log::{LogErr, log};
 use model::float::Rect;
+use model::petal::Packed;
 
 const SHADER: &str = include_str!("lens.hlsl");
 /// The soft round bevel: how far in from the edge it curves and how far the very edge bends
@@ -42,6 +45,33 @@ const DISPERSION: f32 = 0.08;
 const MIPS: u32 = 6;
 /// `D3DCOMPILE_OPTIMIZATION_LEVEL3`.
 const OPTIMIZE: u32 = 1 << 15;
+
+/// The petals' shader, which only Quick convert's ring needs: compiling it takes a third of a second.
+static PETALS: OnceLock<Option<Vec<u8>>> = OnceLock::new();
+
+fn petals() -> Option<&'static [u8]> {
+    (PETALS.get_or_init(|| {
+        let code = compile(s!("ps_petals"), s!("ps_5_0")).log_err()?;
+        Some(bytes(&code).to_vec())
+    }))
+    .as_deref()
+}
+
+/// Compile the petals' shader ahead of the ring that needs it, on a thread of its own.
+pub(crate) fn ready_petals() {
+    if PETALS.get().is_none() {
+        (std::thread::Builder::new().name("breve-petals".into()))
+            .spawn(|| petals().is_some())
+            .log_err();
+    }
+}
+
+/// `Params` in lens.hlsl.
+#[repr(C)]
+struct Params {
+    lens: [f32; 24],
+    petals: Packed,
+}
 
 /// The screen read, as a mipmapped texture: its mips are the blur.
 pub struct Source {
@@ -59,6 +89,7 @@ pub struct Gpu {
     pub capture_device: IDirect3DDevice,
     vertex: ID3D11VertexShader,
     pixel: ID3D11PixelShader,
+    petals: OnceCell<ID3D11PixelShader>,
     sampler: ID3D11SamplerState,
     params: ID3D11Buffer,
 }
@@ -170,7 +201,7 @@ impl Gpu {
             let mut params = None;
             device.CreateBuffer(
                 &D3D11_BUFFER_DESC {
-                    ByteWidth: size_of::<[f32; 24]>() as u32,
+                    ByteWidth: size_of::<Params>() as u32,
                     Usage: D3D11_USAGE_DEFAULT,
                     BindFlags: D3D11_BIND_CONSTANT_BUFFER.0 as u32,
                     ..Default::default()
@@ -184,10 +215,27 @@ impl Gpu {
                 context: context.ok_or_else(failed)?,
                 vertex: vertex.ok_or_else(failed)?,
                 pixel: pixel.ok_or_else(failed)?,
+                petals: OnceCell::new(),
                 sampler: sampler.ok_or_else(failed)?,
                 params: params.ok_or_else(failed)?,
             })
         }
+    }
+
+    fn petals(&self) -> windows::core::Result<&ID3D11PixelShader> {
+        if let Some(shader) = self.petals.get() {
+            return Ok(shader);
+        }
+        let mut shader = None;
+        unsafe {
+            (self.device).CreatePixelShader(
+                petals().ok_or_else(failed)?,
+                None,
+                Some(&mut shader),
+            )?;
+        }
+        let shader = shader.ok_or_else(failed)?;
+        Ok(self.petals.get_or_init(|| shader))
     }
 
     /// A texture to hold the screen in `rect`, its mips filled by [`Gpu::filled`].
@@ -323,7 +371,7 @@ impl Painter {
             drop,
             melted,
         } = placed.capsule;
-        let params: [f32; 24] = [
+        let lens = [
             (source.rect.right - source.rect.left) as f32,
             (source.rect.bottom - source.rect.top) as f32,
             (placed.origin.0 - source.rect.left) as f32,
@@ -349,10 +397,18 @@ impl Painter {
             drop.width,
             drop.height,
         ];
+        let params = Params {
+            lens,
+            petals: placed.petals.unwrap_or([[0.0; 4]; _]),
+        };
         let gpu = &*self.gpu;
+        let pixel = match placed.petals {
+            Some(_) => gpu.petals()?,
+            None => &gpu.pixel,
+        };
         unsafe {
             let context = &gpu.context;
-            context.UpdateSubresource(&gpu.params, 0, None, params.as_ptr() as *const c_void, 0, 0);
+            context.UpdateSubresource(&gpu.params, 0, None, (&raw const params).cast(), 0, 0);
             context.ClearRenderTargetView(self.target.as_ref(), &[0.0; 4]);
             context.OMSetRenderTargets(Some(std::slice::from_ref(&self.target)), None);
             context.RSSetViewports(Some(&[D3D11_VIEWPORT {
@@ -363,7 +419,7 @@ impl Painter {
             }]));
             context.IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
             context.VSSetShader(&gpu.vertex, None);
-            context.PSSetShader(&gpu.pixel, None);
+            context.PSSetShader(pixel, None);
             context.PSSetShaderResources(0, Some(&[Some(source.view.clone())]));
             context.PSSetSamplers(0, Some(&[Some(gpu.sampler.clone())]));
             context.PSSetConstantBuffers(0, Some(&[Some(gpu.params.clone())]));
@@ -381,5 +437,6 @@ mod tests {
     fn the_shader_compiles() {
         compile(s!("vs"), s!("vs_5_0")).unwrap();
         compile(s!("ps"), s!("ps_5_0")).unwrap();
+        compile(s!("ps_petals"), s!("ps_5_0")).unwrap();
     }
 }

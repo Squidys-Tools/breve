@@ -76,7 +76,7 @@ impl Wedge {
     }
 }
 
-/// A ring with no disc: glass petals round a round one, and the drop that runs into those it passes.
+/// Glass petals round a round one, and the drop that runs into those it passes.
 /// Logical pixels from the ring's middle.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Floating {
@@ -95,13 +95,56 @@ pub struct Floating {
     pub runs: f32,
 }
 
+/// [`Floating`] as the lens's shaders take it: `petals`, `petal`, `held`, `held_round` and
+/// `outline_held` of their parameters, in physical pixels.
+pub type Packed = [[f32; 4]; 4 + HELD / 2];
+
+/// The most corners the drop can have.
+const HELD: usize = 64;
+
+impl Floating {
+    pub fn packed(&self, scale: f32) -> Packed {
+        let held: Vec<_> = (self.held.iter().take(HELD))
+            .map(|&(x, y)| (x * scale, y * scale))
+            .collect();
+        let ends = |axis: fn(&(f32, f32)) -> f32| {
+            (held.iter().map(axis)).fold((f32::MAX, f32::MIN), |(least, most), at| {
+                (least.min(at), most.max(at))
+            })
+        };
+        let ((left, right), (top, bottom)) = (ends(|at| at.0), ends(|at| at.1));
+        let mut packed = [[0.0; 4]; 4 + HELD / 2];
+        packed[0] = [
+            self.count as f32,
+            self.turn,
+            self.band.0 * scale,
+            self.band.1 * scale,
+        ];
+        packed[1] = [self.half_gap, self.corner, self.middle, self.joins].map(|v| v * scale);
+        packed[2] = [held.len() as f32, self.runs * scale, 0.0, 0.0];
+        packed[3] = [
+            (left + right) / 2.0,
+            (top + bottom) / 2.0,
+            (right - left).hypot(bottom - top) / 2.0,
+            0.0,
+        ];
+        for (pair, corners) in packed[4..].iter_mut().zip(held.chunks(2)) {
+            for (at, &(x, y)) in corners.iter().enumerate() {
+                pair[at * 2] = x;
+                pair[at * 2 + 1] = y;
+            }
+        }
+        packed
+    }
+}
+
 /// `out` from the centre at `angle`, clockwise from the top.
 pub fn polar(out: f32, angle: f32) -> (f32, f32) {
     (out * angle.sin(), -out * angle.cos())
 }
 
 /// Corners a flowing outline has, evenly apart so that it is as round everywhere: what a glass takes.
-const FLOWING: usize = 64;
+const FLOWING: usize = HELD;
 
 /// `wedge`'s outline on its way out of the ring's middle, where it is a circle of radius `drop`: how
 /// far out its inner side is and how far its outer one, 0 to 1. The one ahead of the other

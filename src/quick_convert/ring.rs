@@ -1,5 +1,6 @@
-//! The ring, after Tangerine's wheel: a disc of glass at the pointer, its petals laid clockwise
-//! from the top as `model::ring_menu` orders them, around a hub showing what it acts on. It takes
+//! The ring, after Tangerine's wheel: petals of glass at the pointer, laid clockwise from the top as
+//! `model::ring_menu` orders them, around a hub showing what it acts on. Where there is no lens to
+//! draw them apart, they are one disc of the compositor's glass with a line between each two. It takes
 //! the focus so the arrows, Enter and Escape work, and closes when it loses it. Pointing lights a
 //! petal and a click picks it; Convert turns the ring to the formats, and the hub or Escape turns
 //! it back. There is at most one.
@@ -27,7 +28,7 @@ use super::hub::{Hub, Preview, load};
 use super::petal::{INNER, OUTER, along, drop, face, fill, label, line};
 use crate::frame::{Frame, Popup, Shape, open_window, when_open};
 use crate::log::LogErr;
-use crate::{Island, config, os};
+use crate::{Island, backdrop, os};
 use model::float::{Rect, center_under};
 use model::glide::{Glide, Place};
 use model::petal::Floating;
@@ -89,7 +90,7 @@ pub struct RingView {
     /// middle its inner and outer sides are, 0 to 100. And how pressed it is.
     glide: Glide,
     press: Spring,
-    /// With no disc: the petals and the drop the lens was last given.
+    /// The petals and the drop the lens was last given.
     floating: Option<Floating>,
     /// When the petals on show began coming in, and which way they turn as they do.
     shown_at: Instant,
@@ -407,10 +408,10 @@ impl Render for RingView {
         .render((f32::from(centre.x), f32::from(centre.y)));
         let reach = REACH + SWELL * self.press.value / 100.0;
         let mut glass = drop(self.glide.place(), scale, reach, centre);
-        let bare = config::get().ring_petals && self.frame.has_petals();
-        let unlit = bare && self.floating.is_none();
+        let bare = self.frame.has_petals();
+        let unlit = bare && backdrop::A_FRAME_BEHIND && self.floating.is_none();
         if bare {
-            glass = self.float(now, glass, centre);
+            glass = self.float(now, glass, centre, cx);
         }
         let lens = Glass::default()
             .outline(glass.iter().copied())

@@ -94,8 +94,11 @@ floating player has a lens of its own (below).
   the second time mirrored; and it is lit along the top and bottom only. *Frosted* is the same
   with more blur, no darker. It needs no fill or border from GPUI then.
   Without the lens it is a compositor pane with a dark fill. The window switcher's panel is the same glass, with
-  blur enough that a window behind it isn't taken for one of its cards (`Material::lens_blur`), and so is the disc of
-  Quick convert's ring.
+  blur enough that a window behind it isn't taken for one of its cards (`Material::lens_blur`).
+- **A panel can be separate petals** (`model::petal::Floating`), Quick convert's ring, which run into the drop that
+  passes them as droplets do. They are a second entry of the shader (`ps_petals`), compiled on a thread of its own once
+  Quick convert is on, so neither the notch nor the first ring waits for it. Without the lens the ring is one disc of
+  the compositor's glass. The drop is drawn twice, here and as GPUI's `Glass`, from the same corners.
 - **Its highlight is a drop of glass while held,** a `model::knob` too, dragged to another page. It is two lenses, as
   neither side sees the whole: the lens here bends the desktop and the capsule's own edge, and GPUI's `Glass` over it
   bends the icons and draws the light and shade. On
@@ -154,7 +157,7 @@ it can't leave the ears' corners clear, so that notch has no ears and DWM's corn
 ## The lens on Linux
 
 `crates/glass` is the lens without Windows: `lens.hlsl` ported line for line to WGSL (`lens.wgsl`, so the two
-look the same, but for the petals below) and drawn with wgpu on Vulkan, which GPUI's own renderer is on Linux. It knows nothing of GPUI or a
+look the same) and drawn with wgpu on Vulkan, which GPUI's own renderer is on Linux. It knows nothing of GPUI or a
 window system: it reads the screen into an `Image`, draws it into an image (`Gpu::render`, what the tests and
 `examples/lens.rs` use) or onto a surface (`Painter`), and the platform layer owns the window.
 
@@ -172,8 +175,6 @@ window system: it reads the screen into an `Image`, draws it into an image (`Gpu
   Wayland session never falls back to it.
 - **The blur is the shader's.** wgpu has no `GenerateMips`, so a small pipeline (`mips.wgsl`) downsamples the
   reading level by level; the blur's taps read from those levels exactly as on Windows.
-- **It can be separate petals** (`Floating`, `BREVE_RING_PETALS`), which run into the drop that passes them as droplets do.
-  Only here: `lens.hlsl` has none, so on Windows the ring keeps its disc.
 - **The surface wants premultiplied alpha.** The lens is translucent at its rim. A surface without
   `CompositeAlphaMode::PreMultiplied` makes `Painter::new` fail, which is the cue to use the tinted fill.
 - **Wayland window.** The lens is a subsurface under its window's surface (a `wl_subsurface` placed below its

@@ -1,6 +1,6 @@
 // The lens glass: what is behind the open notch, bent by a soft round bevel at its edges,
 // blurred, saturated and lit along its rim. Ported line for line from the Windows lens
-// (src/backdrop/lens/lens.hlsl), so the two look the same; only the petals are this one's own.
+// (src/backdrop/lens/lens.hlsl), so the two look the same.
 @group(0) @binding(0) var behind: texture_2d<f32>;
 @group(0) @binding(1) var linear_clamp: sampler;
 
@@ -241,18 +241,19 @@ fn floating(p: vec2<f32>) -> f32 {
     let own = petal(turned(p, params.petals.y + nearest * width));
     let next = petal(turned(p, params.petals.y + (nearest + sign(off)) * width));
     let round_one = length(p) - params.petal.z;
-    let all = joined(min(own, next), round_one, params.petal.w);
+    var whole = joined(min(own, next), round_one, params.petal.w);
     let far = length(p - params.held_round.xy) - params.held_round.z;
     // Out of its reach, or deeper than any edge matters.
-    if params.held.x < 3.0 || far > all + params.held.y || all < -30.0 * params.scale {
-        return all;
+    if params.held.x >= 3.0 && far <= whole + params.held.y && whole >= -30.0 * params.scale {
+        whole = joined(whole, held(p), params.held.y);
     }
-    return joined(all, held(p), params.held.y);
+    return whole;
 }
 
 fn petals(at: vec2<f32>) -> vec4<f32> {
     let p = at - params.outline.xy - params.outline.zw * 0.5;
-    if length(p) > params.petals.w + 24.0 * params.scale {
+    let past = length(p - params.held_round.xy) > params.held_round.z + params.scale;
+    if past && length(p) > params.petals.w + 24.0 * params.scale {
         return vec4<f32>(0.0);
     }
     let d = floating(p);

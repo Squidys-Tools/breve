@@ -8,7 +8,7 @@
 
 mod host;
 mod lens;
-pub(crate) use lens::snapshot;
+pub(crate) use lens::{ready_petals, snapshot};
 mod live;
 
 use model::float::Rect;
@@ -26,9 +26,6 @@ const SATURATION: f32 = 1.45;
 
 /// Whether the glass takes a new shape a frame after the window's content that asked for it.
 pub const A_FRAME_BEHIND: bool = false;
-
-/// Whether the lens can draw separate petals of glass.
-pub const PETALS: bool = false;
 
 /// Which compositor glass to try.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -129,6 +126,11 @@ impl Backdrop {
         self.lens.is_some()
     }
 
+    /// Whether the panel's glass can be separate petals ([`Shape::set_petals`]).
+    pub fn has_petals(&self) -> bool {
+        self.lens.as_ref().is_some_and(Lens::has_petals)
+    }
+
     /// The compositor glass is behind every window that has a [`Backdrop`].
     pub fn is_bare(&self, _open: bool) -> bool {
         false
@@ -208,8 +210,13 @@ pub struct Shape {
 }
 
 impl Shape {
-    /// Only the lens on Linux draws them so far ([`PETALS`]).
-    pub fn set_petals(&self, _petals: Floating) {}
+    /// Draw `petals` in the panel's place, from a task: drawing may move the lens's window.
+    pub fn set_petals(&self, petals: Floating, cx: &mut gpui::App) {
+        if let Some(lens) = self.lens.clone() {
+            lens.set_petals(petals);
+            cx.spawn(async move |_| lens.draw_petals()).detach();
+        }
+    }
 
     /// Shape the glass of a window whose top-left corner is at `origin` and whose size is `size`
     /// (physical screen pixels), on a monitor of `scale`. The lens takes the glass while `open`, and

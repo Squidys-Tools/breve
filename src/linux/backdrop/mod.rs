@@ -25,9 +25,6 @@ use crate::os::{self, HWND};
 /// [`Shape::set`] has it wait to.
 pub const A_FRAME_BEHIND: bool = true;
 
-/// Whether the lens can draw separate petals of glass.
-pub const PETALS: bool = true;
-
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
     Live,
@@ -58,6 +55,8 @@ struct Panes {
     panel: bool,
     /// Follow the screen, which only the compositor's blur can.
     live: bool,
+    /// The lens was last wanted and couldn't draw.
+    failed: bool,
     /// The lens is up, and draws the page capsule's glass too.
     lensed: bool,
     /// Separate petals in place of the panel, and what it was last shaped to.
@@ -100,6 +99,7 @@ impl Panes {
             shown
         });
         self.lensed = lensed;
+        self.failed = wanted && !lensed;
         if let Some(blur) = &mut self.blur {
             blur.set_body(if lensed { Outline::default() } else { outline }, scale);
         }
@@ -219,6 +219,11 @@ impl Backdrop {
         self.with(|panes| panes.bends()).unwrap_or(false)
     }
 
+    /// Whether the panel's glass can be separate petals ([`Shape::set_petals`]).
+    pub fn has_petals(&self) -> bool {
+        (self.with(|panes| panes.panel && panes.bends() && !panes.failed)).unwrap_or(false)
+    }
+
     /// Whether nothing softens what is behind the window, which is drawn denser then.
     pub fn is_bare(&self, open: bool) -> bool {
         (self.with(|panes| !panes.blurs() && !(panes.bends() && (open || panes.stands_in))))
@@ -299,7 +304,7 @@ impl Shape {
     }
 
     /// Draw `petals` in the panel's place.
-    pub fn set_petals(&self, petals: Floating) {
+    pub fn set_petals(&self, petals: Floating, _cx: &mut gpui::App) {
         self.next_frame(move |panes| {
             panes.petals = Some(petals);
             if let Some((origin, size, scale, outline, capsule, open)) = panes.body {

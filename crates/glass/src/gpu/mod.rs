@@ -8,7 +8,7 @@ use std::sync::mpsc;
 use crate::Error;
 use crate::capture::Image;
 
-pub use self::paint::{Outline, Painter, Petals, Placed};
+pub use self::paint::{Outline, Painter, Placed};
 
 /// The soft round bevel: how far in from the edge it curves and how far the very edge bends
 /// what is behind it, both in logical pixels (the Windows lens's values).

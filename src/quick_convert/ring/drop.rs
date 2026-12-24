@@ -1,12 +1,13 @@
-//! Where the ring's drop of glass goes. And the ring with no disc: petals of glass of their own round
-//! the file's, which the lens draws, and the drop runs into those it passes.
+//! Where the ring's drop of glass goes, and the petals the lens draws round the file's, which the drop
+//! runs into as it passes.
 
 use std::f32::consts::TAU;
 use std::time::Instant;
 
-use gpui::{Pixels, Point, point, px};
+use gpui::{App, Pixels, Point, point, px};
 
 use super::{RingView, TO};
+use crate::backdrop::A_FRAME_BEHIND;
 use crate::quick_convert::petal::{CORNER, HALF_GAP, HUB, INNER, OUTER};
 use model::glide::{Glide, Place};
 use model::petal::Floating;
@@ -63,12 +64,13 @@ impl RingView {
     }
 
     /// Shape the lens to separate petals round the drop at `glass`, and give the drop to draw with
-    /// it: the lens is a frame behind.
+    /// it: the last one where the lens is a frame behind.
     pub(super) fn float(
         &mut self,
         now: Instant,
         glass: Vec<Point<Pixels>>,
         centre: Point<Pixels>,
+        cx: &mut App,
     ) -> Vec<Point<Pixels>> {
         let scale = self.scale();
         let count = self.ring.choices().len();
@@ -82,18 +84,18 @@ impl RingView {
         let petals = floating(count, turn, out, scale, settled, &glass, centre);
         let drawn = match &self.floating {
             Some(last) if *last == petals => return glass,
-            Some(last) => (last.held.iter())
+            Some(last) if A_FRAME_BEHIND => (last.held.iter())
                 .map(|&(x, y)| point(centre.x + px(x), centre.y + px(y)))
                 .collect(),
-            None => glass,
+            Some(_) | None => glass,
         };
-        self.frame.float_petals(petals.clone());
+        self.frame.float_petals(petals.clone(), cx);
         self.floating = Some(petals);
         drawn
     }
 }
 
-/// The ring's glass with no disc: its petals `out` of the middle (0 to 1), `held` over them at its
+/// The ring's glass: its petals `out` of the middle (0 to 1), `held` over them at its
 /// petal if `settled` (1), running into those it passes until then.
 fn floating(
     count: usize,

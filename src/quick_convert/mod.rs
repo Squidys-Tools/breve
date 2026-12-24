@@ -92,6 +92,10 @@ fn arm() {
     if PRESSES.get().is_none() || config::get().no_quick_convert {
         return;
     }
+    #[cfg(windows)]
+    if is_enabled() {
+        crate::backdrop::ready_petals();
+    }
     keys::arm(
         keys::Slot::QuickConvert,
         is_enabled().then(shortcut),

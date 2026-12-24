@@ -6,6 +6,7 @@
 
 use glass::{Gpu, Image, Outline, Placed};
 use model::glass::Material;
+use model::petal::{Floating, polar};
 
 fn live_required() -> bool {
     std::env::var_os("BREVE_LIVE_TESTS").is_some()
@@ -260,4 +261,61 @@ fn a_drop_held_over_the_capsule_shows_its_edge_and_what_is_past_it() {
     // The capsule is as it was in the drop's middle, and beside it.
     assert_eq!(at(held, 200, 116), at(resting, 200, 116));
     assert_eq!(at(held, 260, 116), at(resting, 260, 116));
+}
+
+#[test]
+fn petals_stand_apart_and_a_passing_drop_runs_into_them() {
+    let Some(gpu) = gpu() else { return };
+    let source = gpu.source(&solid(400, 400, [255; 3])).unwrap();
+    // A drop on its way between the first petal, straight up, and the next.
+    let drop = polar(99.0, std::f32::consts::FRAC_PI_4);
+    let petals = |runs: f32, held: bool| Floating {
+        count: 4,
+        turn: 0.0,
+        band: (60.0, 138.0),
+        half_gap: 2.5,
+        corner: 18.0,
+        middle: 52.0,
+        joins: 0.0,
+        held: (0..if held { 64 } else { 0 })
+            .map(|at| polar(16.0, at as f32 / 64.0 * std::f32::consts::TAU))
+            .map(|(x, y)| (drop.0 + x, drop.1 + y))
+            .collect(),
+        runs,
+    };
+    let alpha = |petals: Floating, (x, y): (f32, f32)| {
+        let placed = Placed {
+            origin: (50, 50),
+            size: (300, 300),
+            outline: Outline {
+                x: 0.0,
+                y: 0.0,
+                width: 300.0,
+                height: 300.0,
+                radius: 150.0,
+            },
+            blur: Material::Clear.lens_blur(true),
+            panel: true,
+            petals: Some(petals.packed(1.0)),
+            ..placed()
+        };
+        let lens = gpu.render(&source, placed).unwrap();
+        pixel(&lens, (150.0 + x) as u32, (150.0 + y) as u32)[3]
+    };
+    let between = |out: f32| polar(out, std::f32::consts::FRAC_PI_4);
+    // The file's in the middle, a petal, and nothing between two petals or round them.
+    assert_eq!(alpha(petals(0.0, false), (0.0, 0.0)), 255);
+    assert_eq!(alpha(petals(0.0, false), polar(99.0, 0.0)), 255);
+    assert_eq!(alpha(petals(0.0, false), between(99.0)), 0);
+    assert_eq!(alpha(petals(0.0, false), polar(145.0, 0.0)), 0);
+    // The drop fills the gap it is over, and more of it while it runs into them.
+    assert_eq!(alpha(petals(0.0, true), between(99.0)), 255);
+    assert_eq!(alpha(petals(0.0, true), between(119.0)), 0);
+    assert_eq!(alpha(petals(17.0, true), between(119.0)), 255);
+    // Still there with the petals drawn into the middle, as a new ring comes in.
+    let drawn_in = Floating {
+        band: (12.0, 48.0),
+        ..petals(17.0, true)
+    };
+    assert_eq!(alpha(drawn_in, between(99.0)), 255);
 }
