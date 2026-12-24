@@ -51,7 +51,9 @@ renderers bend the same way, from one shader written twice, line for line.
   painted before it and under what comes after. Bending inward from the edge is
   [gpui-vitra](https://github.com/kannagi0303/gpui-vitra)'s idea (MIT).
 - **It takes any shape:** a rounded rectangle, whose bend is as deep as its corners are round, or an `outline` of
-  corners, such as a petal of Quick convert's ring, where `corner_radius` is how deep it bends. The face inside the bend
+  points, such as a petal of Quick convert's ring, where `corner_radius` is how deep it bends. The shader curves through
+  the points, as straight sides between them show at the lit rim; `model::petal::curved` is the same curve, for a fill
+  under it. The face inside the bend
   is untouched, not even blurred when clear, so text and pictures under a highlight stay sharp. What is to be bent goes
   under the glass, so a highlight's fill is painted first, then the row or card, then its lens. Words it comes to rest on
   are drawn over it instead when they would reach its bend.
@@ -152,7 +154,7 @@ it can't leave the ears' corners clear, so that notch has no ears and DWM's corn
 ## The lens on Linux
 
 `crates/glass` is the lens without Windows: `lens.hlsl` ported line for line to WGSL (`lens.wgsl`, so the two
-look the same) and drawn with wgpu on Vulkan, which GPUI's own renderer is on Linux. It knows nothing of GPUI or a
+look the same, but for the petals below) and drawn with wgpu on Vulkan, which GPUI's own renderer is on Linux. It knows nothing of GPUI or a
 window system: it reads the screen into an `Image`, draws it into an image (`Gpu::render`, what the tests and
 `examples/lens.rs` use) or onto a surface (`Painter`), and the platform layer owns the window.
 
@@ -170,6 +172,8 @@ window system: it reads the screen into an `Image`, draws it into an image (`Gpu
   Wayland session never falls back to it.
 - **The blur is the shader's.** wgpu has no `GenerateMips`, so a small pipeline (`mips.wgsl`) downsamples the
   reading level by level; the blur's taps read from those levels exactly as on Windows.
+- **It can be separate petals** (`Floating`, `BREVE_RING_PETALS`), which run into the drop that passes them as droplets do.
+  Only here: `lens.hlsl` has none, so on Windows the ring keeps its disc.
 - **The surface wants premultiplied alpha.** The lens is translucent at its rim. A surface without
   `CompositeAlphaMode::PreMultiplied` makes `Painter::new` fail, which is the cue to use the tinted fill.
 - **Wayland window.** The lens is a subsurface under its window's surface (a `wl_subsurface` placed below its

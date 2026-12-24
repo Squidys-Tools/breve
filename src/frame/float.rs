@@ -2,7 +2,8 @@
 
 use gpui::App;
 
-use crate::backdrop::Bar;
+use crate::backdrop::{Bar, PETALS};
+use model::petal::Floating;
 
 use super::{Frame, MENU_FLOOR, MENU_RADIUS, PANEL_FLOOR, Place, STASH_FLOOR};
 use crate::os;
@@ -41,6 +42,17 @@ impl Frame {
         frame.floor = PANEL_FLOOR;
         frame.even = true;
         frame
+    }
+
+    /// Whether the panel's glass can be separate petals ([`Self::float_petals`]).
+    pub fn has_petals(&self) -> bool {
+        PETALS && self.lensed && self.clear
+    }
+
+    pub fn float_petals(&self, petals: Floating) {
+        if let Some(backdrop) = &self.backdrop {
+            backdrop.shape().set_petals(petals);
+        }
     }
 
     /// The same glass with a panel's clear lens, for a window of at most `reach` (logical pixels),

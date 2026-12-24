@@ -12,6 +12,7 @@ use std::convert::Infallible;
 use std::rc::{Rc, Weak};
 
 use model::float::Rect;
+use model::petal::Floating;
 
 use self::blur::Blur;
 use self::lens::Lens;
@@ -23,6 +24,9 @@ use crate::os::{self, HWND};
 /// Whether the glass takes a new shape a frame after the window's content that asked for it, as
 /// [`Shape::set`] has it wait to.
 pub const A_FRAME_BEHIND: bool = true;
+
+/// Whether the lens can draw separate petals of glass.
+pub const PETALS: bool = true;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
@@ -56,7 +60,12 @@ struct Panes {
     live: bool,
     /// The lens is up, and draws the page capsule's glass too.
     lensed: bool,
+    /// Separate petals in place of the panel, and what it was last shaped to.
+    petals: Option<Floating>,
+    body: Option<Body>,
 }
+
+type Body = ((i32, i32), (i32, i32), f32, Outline, Bar, bool);
 
 impl Panes {
     fn blurs(&self) -> bool {
@@ -80,10 +89,11 @@ impl Panes {
         capsule: Bar,
         open: bool,
     ) {
+        self.body = Some((origin, size, scale, outline, capsule, open));
         let wanted = self.lensed(outline, open);
-        let panel = self.panel;
+        let (panel, petals) = (self.panel, self.petals.as_ref());
         let lensed = self.lens.as_mut().is_some_and(|lens| {
-            let shown = wanted && lens.show(origin, size, scale, outline, capsule, panel);
+            let shown = wanted && lens.show(origin, size, scale, outline, capsule, panel, petals);
             if !shown {
                 lens.hide();
             }
@@ -285,6 +295,16 @@ impl Shape {
         }
         self.next_frame(move |panes| {
             panes.set_body(origin, size, scale, outline, capsule, open);
+        });
+    }
+
+    /// Draw `petals` in the panel's place.
+    pub fn set_petals(&self, petals: Floating) {
+        self.next_frame(move |panes| {
+            panes.petals = Some(petals);
+            if let Some((origin, size, scale, outline, capsule, open)) = panes.body {
+                panes.set_body(origin, size, scale, outline, capsule, open);
+            }
         });
     }
 

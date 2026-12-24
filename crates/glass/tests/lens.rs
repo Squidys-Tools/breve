@@ -66,6 +66,7 @@ fn placed() -> Placed {
         capsule_blur: Material::Clear.capsule_blur(),
         drop: Outline::default(),
         melted: 0.0,
+        petals: None,
     }
 }
 
@@ -247,6 +248,7 @@ fn a_drop_held_over_the_capsule_shows_its_edge_and_what_is_past_it() {
     let held = Placed {
         drop: outline(170.0, 97.0, 60.0, 38.0),
         melted: 1.0,
+        petals: None,
         ..resting
     };
     let at = |placed: Placed, x: u32, y: u32| pixel(&gpu.render(&source, placed).unwrap(), x, y);

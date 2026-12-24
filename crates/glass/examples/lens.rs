@@ -84,6 +84,7 @@ mod linux {
             capsule_blur: 1.0,
             drop: Outline::default(),
             melted: 0.0,
+            petals: None,
         };
         let lens = gpu.render(&source, placed)?;
 

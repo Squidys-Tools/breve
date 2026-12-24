@@ -1,6 +1,6 @@
 // The lens glass: what is behind the open notch, bent by a soft round bevel at its edges,
 // blurred, saturated and lit along its rim. Ported line for line from the Windows lens
-// (src/backdrop/lens/lens.hlsl), so the two look the same.
+// (src/backdrop/lens/lens.hlsl), so the two look the same; only the petals are this one's own.
 @group(0) @binding(0) var behind: texture_2d<f32>;
 @group(0) @binding(1) var linear_clamp: sampler;
 
@@ -18,6 +18,12 @@ struct Params {
     melted: f32,             // the drop: 0 solid, not here yet, to 1 glass
     capsule: vec4<f32>,      // x, y, width, height in window px; none has no height
     drop: vec4<f32>,         // the same, of the drop held over the capsule
+    petals: vec4<f32>,       // how many round the panel's middle, the first's angle, and their band, px
+    petal: vec4<f32>,        // half the gap between two, their corners, the middle's radius, px, and
+                             // how far the middle runs into them
+    held: vec4<f32>,         // corners of the drop held over them, and how far it runs into them, px
+    held_round: vec4<f32>,   // a circle that holds it: its middle and radius, px
+    outline_held: array<vec4<f32>, 32>, // those corners, from the middle, px
 }
 @group(0) @binding(2) var<uniform> params: Params;
 
@@ -107,11 +113,16 @@ fn notch(p: vec2<f32>) -> vec4<f32> {
 // again beyond it, mirrored.
 fn clear_glass(p: vec2<f32>, box: vec4<f32>, radius: f32, blur: f32) -> vec4<f32> {
     let d = shape(p, box, radius);
-    let alpha = clamp(0.5 - d, 0.0, 1.0);
-    if alpha <= 0.0 {
+    if d >= 0.5 {
         return vec4<f32>(0.0);
     }
-    let normal = outward(p, box, radius);
+    return clear_face(p, d, outward(p, box, radius), radius, blur);
+}
+
+// The same at `d` from the nearest edge, which is out along `normal`, of a shape as thick at its rim
+// as one of `radius`.
+fn clear_face(p: vec2<f32>, d: f32, normal: vec2<f32>, radius: f32, blur: f32) -> vec4<f32> {
+    let alpha = clamp(0.5 - d, 0.0, 1.0);
     let rim = 1.0 - clamp(-d / (radius * 0.6), 0.0, 1.0);
     let bend = 1.0 - sqrt(max(1.0 - rim * rim, 0.0));
     let displacement = -normal * bend * radius * 1.1;
@@ -152,6 +163,117 @@ fn under(p: vec2<f32>, blur: f32) -> vec3<f32> {
     return bar.rgb + blurred(p + params.origin, blur) * (1.0 - bar.a);
 }
 
+// Two shapes, running into each other over `by` px as two drops do.
+fn joined(one: f32, other: f32, by: f32) -> f32 {
+    let near = max(by - abs(one - other), 0.0) / max(by, 0.001);
+    return min(one, other) - near * near * by * 0.25;
+}
+
+// A petal, `p` from the ring's middle and turned so that the petal is straight up.
+fn petal(p: vec2<f32>) -> f32 {
+    let half = 3.14159265 / params.petals.x;
+    let out = length(p);
+    let corner = min(params.petal.y, (params.petals.w - params.petals.z) * 0.5);
+    let side = abs(p.x) * cos(half) + p.y * sin(half) + params.petal.x;
+    let band = max(out - params.petals.w, params.petals.z - out);
+    let q = vec2<f32>(side, band) + corner;
+    return length(max(q, vec2<f32>(0.0))) + min(max(q.x, q.y), 0.0) - corner;
+}
+
+fn turned(p: vec2<f32>, by: f32) -> vec2<f32> {
+    return vec2<f32>(p.x * cos(by) + p.y * sin(by), p.y * cos(by) - p.x * sin(by));
+}
+
+fn held_corner(at: i32) -> vec2<f32> {
+    let pair = params.outline_held[at / 2];
+    return select(pair.zw, pair.xy, at % 2 == 0);
+}
+
+// How far the outline turns at a corner, outward more than none, as the slope of a curve through it.
+// A sharp corner stays one.
+fn outline_slope(before: vec2<f32>, corner: vec2<f32>, after: vec2<f32>) -> f32 {
+    let one = corner - before;
+    let next = after - corner;
+    let turn = atan2(one.x * next.y - one.y * next.x, dot(one, next));
+    return select(turn * 0.5, 0.0, abs(turn) > 0.6);
+}
+
+// The drop, a curve through its corners as gpui::Glass draws it.
+fn held(p: vec2<f32>) -> f32 {
+    let count = i32(params.held.x);
+    var nearest = 1e12;
+    var side = -1.0;
+    var by = 0;
+    var along = 0.0;
+    var start = held_corner(count - 1);
+    for (var i = 0; i < count; i++) {
+        let to = held_corner(i);
+        let edge = to - start;
+        let w = p - start;
+        let part = clamp(dot(w, edge) / max(dot(edge, edge), 0.0001), 0.0, 1.0);
+        let off = w - edge * part;
+        let apart = dot(off, off);
+        if apart < nearest {
+            nearest = apart;
+            by = i;
+            along = part;
+        }
+        if (start.y > p.y) != (to.y > p.y) && p.x < edge.x * w.y / edge.y + start.x {
+            side = -side;
+        }
+        start = to;
+    }
+    let one = held_corner((by + count - 1) % count);
+    let other = held_corner(by);
+    let leaving = outline_slope(held_corner((by + count - 2) % count), one, other);
+    let landing = outline_slope(one, other, held_corner((by + 1) % count));
+    let back = 1.0 - along;
+    let bulge = length(other - one) * along * back * (leaving * back + landing * along);
+    return -side * sqrt(nearest) - bulge;
+}
+
+// Petals of glass round a round one, and the drop that runs into those it passes.
+fn floating(p: vec2<f32>) -> f32 {
+    let width = 6.2831853 / params.petals.x;
+    let angle = atan2(p.x, -p.y) - params.petals.y;
+    let nearest = round(angle / width);
+    let off = angle - nearest * width;
+    let own = petal(turned(p, params.petals.y + nearest * width));
+    let next = petal(turned(p, params.petals.y + (nearest + sign(off)) * width));
+    let round_one = length(p) - params.petal.z;
+    let all = joined(min(own, next), round_one, params.petal.w);
+    let far = length(p - params.held_round.xy) - params.held_round.z;
+    // Out of its reach, or deeper than any edge matters.
+    if params.held.x < 3.0 || far > all + params.held.y || all < -30.0 * params.scale {
+        return all;
+    }
+    return joined(all, held(p), params.held.y);
+}
+
+fn petals(at: vec2<f32>) -> vec4<f32> {
+    let p = at - params.outline.xy - params.outline.zw * 0.5;
+    if length(p) > params.petals.w + 24.0 * params.scale {
+        return vec4<f32>(0.0);
+    }
+    let d = floating(p);
+    if d >= 0.5 {
+        return vec4<f32>(0.0);
+    }
+    let thick = 30.0 * params.scale;
+    var normal = vec2<f32>(0.0, 1.0);
+    if d > -thick * 0.6 {
+        let x = vec2<f32>(1.0, 0.0);
+        let y = vec2<f32>(0.0, 1.0);
+        normal = normalize(vec2<f32>(
+            floating(p + x) - floating(p - x),
+            floating(p + y) - floating(p - y),
+        ) + vec2<f32>(1e-5));
+    }
+    // Darker than a panel, which GPUI fills under its words.
+    let face = clear_face(at, d, normal, thick, params.blur);
+    return vec4<f32>(face.rgb * 0.76, face.a);
+}
+
 // How much of what is round it the drop's edges show, as in src/island/pager.rs.
 const SQUEEZE: f32 = 0.11;
 
@@ -179,6 +301,9 @@ fn drop(p: vec2<f32>) -> vec4<f32> {
 
 @fragment
 fn fs(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
+    if params.petals.x > 0.0 {
+        return petals(frag.xy);
+    }
     if params.bevel <= 0.0 {
         return clear_glass(frag.xy, params.outline, params.radius, params.blur);
     }

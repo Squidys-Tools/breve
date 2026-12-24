@@ -15,7 +15,7 @@ mod kwin;
 pub mod windows;
 
 pub use self::capture::{Backend, Image};
-pub use self::gpu::{Gpu, Outline, Painter, Placed, Source};
+pub use self::gpu::{Gpu, Outline, Painter, Petals, Placed, Source};
 
 /// What can go wrong reading the screen or drawing the lens. Either way the notch falls back to a
 /// tinted fill.

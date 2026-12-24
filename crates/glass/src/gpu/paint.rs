@@ -21,6 +21,18 @@ impl Outline {
     }
 }
 
+/// Separate petals round a panel's middle instead of the whole of it, and the drop held over them:
+/// `Params`' `petals` to `outline_held`, in physical pixels.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
+pub struct Petals {
+    pub petals: [f32; 4],
+    pub petal: [f32; 4],
+    pub held: [f32; 4],
+    pub held_round: [f32; 4],
+    pub outline_held: [[f32; 4]; 32],
+}
+
 /// Where the lens window is, in physical pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Placed {
@@ -40,6 +52,7 @@ pub struct Placed {
     /// glass (1); none has no height.
     pub drop: Outline,
     pub melted: f32,
+    pub petals: Option<Petals>,
 }
 
 /// `Params` in lens.wgsl.
@@ -59,6 +72,7 @@ struct Params {
     melted: f32,
     capsule: [f32; 4],
     drop: [f32; 4],
+    petals: Petals,
 }
 
 pub(super) fn lens_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
@@ -169,6 +183,7 @@ impl Gpu {
             melted: placed.melted,
             capsule: placed.capsule.edges(),
             drop: placed.drop.edges(),
+            petals: placed.petals.unwrap_or(Petals::zeroed()),
         };
         // One per draw: a lens window drawing while another is, on the one queue, can't share it.
         let uniforms = self.device.create_buffer(&wgpu::BufferDescriptor {

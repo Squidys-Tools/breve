@@ -10,6 +10,8 @@
 //! is none. Pressed, it swells and can be slid to another petal; letting go picks. Nothing repaints
 //! once it all settles.
 
+mod drop;
+
 use std::f32::consts::TAU;
 use std::path::PathBuf;
 use std::time::Instant;
@@ -25,9 +27,10 @@ use super::hub::{Hub, Preview, load};
 use super::petal::{INNER, OUTER, along, drop, face, fill, label, line};
 use crate::frame::{Frame, Popup, Shape, open_window, when_open};
 use crate::log::LogErr;
-use crate::{Island, os};
+use crate::{Island, config, os};
 use model::float::{Rect, center_under};
 use model::glide::{Glide, Place};
+use model::petal::Floating;
 use model::ring_menu::{Choice, Click, Pick, REVEAL, Ring, middle, reveal, sector_at};
 use model::spring::{Spring, SpringConfig};
 
@@ -61,8 +64,6 @@ const REACH: f32 = 1.5;
 const SWELL: f32 = 3.5;
 /// How far in the glass bends.
 const BEND: f32 = 15.0;
-/// How near the glass comes to a petal, radians, before the petal's words show over it.
-const NEAR: f32 = 0.16;
 /// The lines between petals.
 const LINE: f32 = 0.13;
 /// How far a ring turns as it comes in, radians: the formats from the left, the first ring back
@@ -88,6 +89,8 @@ pub struct RingView {
     /// middle its inner and outer sides are, 0 to 100. And how pressed it is.
     glide: Glide,
     press: Spring,
+    /// With no disc: the petals and the drop the lens was last given.
+    floating: Option<Floating>,
     /// When the petals on show began coming in, and which way they turn as they do.
     shown_at: Instant,
     turn: f32,
@@ -158,6 +161,7 @@ pub(super) fn open(
                 pressed: false,
                 glide: Glide::new(Place::default()),
                 press: Spring::new(0.0, SWELLING),
+                floating: None,
                 ring,
                 files,
                 preview: Preview::default(),
@@ -262,47 +266,6 @@ impl RingView {
         self.lit = lit;
         self.send_glass();
         cx.notify();
-    }
-
-    /// Send the glass out to the lit petal, the short way round if it is out already, or back into
-    /// the middle.
-    fn send_glass(&mut self) {
-        let now = self.glide.place();
-        let Some(at) = self.lit else {
-            return self.glide.to(Place {
-                top: 0.0,
-                height: 0.0,
-                ..now
-            });
-        };
-        let count = self.ring.choices().len().max(1);
-        let turn = TAU * 100.0;
-        let width = turn / count as f32;
-        let mut place = Place {
-            left: middle(at, count) * 100.0 - width / 2.0,
-            top: 100.0,
-            width,
-            height: 0.0,
-        };
-        if now.top + now.height < 15.0 {
-            self.glide = Glide::new(Place {
-                top: now.top,
-                height: now.height,
-                ..place
-            });
-        } else {
-            let off = now.left + now.width / 2.0 - (place.left + width / 2.0);
-            place.left += (off / turn).round() * turn;
-        }
-        self.glide.to(place);
-    }
-
-    /// How nearly the glass is over the petal round `angle`, 0 to 1.
-    fn settled(&self, angle: f32) -> f32 {
-        let place = self.glide.place();
-        let off = (place.left + place.width / 2.0) / 100.0 - angle;
-        let off = off - (off / TAU).round() * TAU;
-        (1.0 - off.abs() / NEAR).clamp(0.0, 1.0) * (place.top / 100.0).clamp(0.0, 1.0)
     }
 
     fn press(&mut self, pressed: bool, cx: &mut Context<Self>) {
@@ -443,7 +406,12 @@ impl Render for RingView {
         }
         .render((f32::from(centre.x), f32::from(centre.y)));
         let reach = REACH + SWELL * self.press.value / 100.0;
-        let glass = drop(self.glide.place(), scale, reach, centre);
+        let mut glass = drop(self.glide.place(), scale, reach, centre);
+        let bare = config::get().ring_petals && self.frame.has_petals();
+        let unlit = bare && self.floating.is_none();
+        if bare {
+            glass = self.float(now, glass, centre);
+        }
         let lens = Glass::default()
             .outline(glass.iter().copied())
             .corner_radius(px(BEND))
@@ -453,7 +421,7 @@ impl Render for RingView {
         let fills = canvas(
             |_, _, _| {},
             move |_, (), window, _| {
-                for (_, angle, _, shown) in petals {
+                for (_, angle, _, shown) in petals.into_iter().filter(|_| !bare) {
                     line(centre, angle + half, scale, LINE * shown, window);
                 }
                 fill(&glass, face, window);
@@ -470,6 +438,14 @@ impl Render for RingView {
             .children(over)
             .child(hub)
             .into_any_element();
+        let drawn = if unlit {
+            // The lens is there with the next frame.
+            Vec::new()
+        } else if bare {
+            vec![content]
+        } else {
+            self.frame.draw(viewport, side, content, None).into()
+        };
         div()
             .id("quick-convert")
             .relative()
@@ -484,6 +460,6 @@ impl Render for RingView {
                 MouseButton::Left,
                 cx.listener(|ring, _, _, cx| ring.press(false, cx)),
             )
-            .children(self.frame.draw(viewport, side, content, None))
+            .children(drawn)
     }
 }

@@ -12,6 +12,7 @@ pub(crate) use lens::snapshot;
 mod live;
 
 use model::float::Rect;
+use model::petal::Floating;
 use windows::Win32::Foundation::HWND;
 
 use self::host::{Host, HostShape};
@@ -25,6 +26,9 @@ const SATURATION: f32 = 1.45;
 
 /// Whether the glass takes a new shape a frame after the window's content that asked for it.
 pub const A_FRAME_BEHIND: bool = false;
+
+/// Whether the lens can draw separate petals of glass.
+pub const PETALS: bool = false;
 
 /// Which compositor glass to try.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -204,6 +208,9 @@ pub struct Shape {
 }
 
 impl Shape {
+    /// Only the lens on Linux draws them so far ([`PETALS`]).
+    pub fn set_petals(&self, _petals: Floating) {}
+
     /// Shape the glass of a window whose top-left corner is at `origin` and whose size is `size`
     /// (physical screen pixels), on a monitor of `scale`. The lens takes the glass while `open`, and
     /// draws the page capsule's with it.
