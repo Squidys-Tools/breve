@@ -13,17 +13,17 @@ use std::time::Instant;
 
 use crate::os::HWND;
 use gpui::{
-    App, Context, FocusHandle, FontWeight, Global, KeyDownEvent, MouseButton, MouseDownEvent,
-    MouseMoveEvent, Pixels, Point, Size, Subscription, WeakEntity, Window, WindowHandle, canvas,
-    div, point, prelude::*, px,
+    App, Context, Div, FocusHandle, FontWeight, Glass, Global, KeyDownEvent, MouseButton,
+    MouseDownEvent, MouseMoveEvent, Pixels, Point, Size, Subscription, WeakEntity, Window,
+    WindowHandle, canvas, div, point, prelude::*, px, rgba,
 };
 
 use super::hub::{Hub, Preview, glyph, load, words};
-use super::petal::{INNER, OUTER, PUSH, Petal, ink};
+use super::petal::{INNER, OUTER, PUSH, Petal, white};
 use crate::frame::{Frame, Popup, Shape, open_window, when_open};
 use crate::icons::icon;
 use crate::log::LogErr;
-use crate::{Island, os};
+use crate::{Island, os, sheen};
 use model::float::{Rect, center_under};
 use model::ring_menu::{Choice, Click, Pick, REVEAL, Ring, middle, reveal, sector_at};
 use model::spring::{Spring, SpringConfig};
@@ -53,6 +53,14 @@ const LIGHT: SpringConfig = SpringConfig {
     damping: 42.0,
     mass: 1.0,
 };
+/// The drop going round, and swelling: springs of hundredths, of a radian and of itself.
+const GLIDE: SpringConfig = SpringConfig {
+    stiffness: 420.0,
+    damping: 32.0,
+    mass: 1.0,
+};
+/// The drop's diameter: a little more than the petals' band.
+const DROP: f32 = OUTER - INNER + 12.0;
 /// How far a ring turns as it comes in, radians: the formats from the left, the first ring back
 /// from the right.
 const TURN: f32 = 0.35;
@@ -71,6 +79,8 @@ pub struct RingView {
     /// The disc's diameter, and how lit each petal is.
     disc: Spring,
     lights: Vec<Spring>,
+    /// The drop of glass over the lit petal: the way it points, and how much of it there is.
+    drop: (Spring, Spring),
     /// When the petals on show began coming in, and which way they turn as they do.
     shown_at: Instant,
     turn: f32,
@@ -139,6 +149,7 @@ pub(super) fn open(
             RingView {
                 island,
                 lights: lights(&ring),
+                drop: (Spring::new(0.0, GLIDE), Spring::new(0.0, GLIDE)),
                 ring,
                 files,
                 preview: Preview::default(),
@@ -195,6 +206,7 @@ impl RingView {
         self.lights = lights(&ring);
         self.ring = ring;
         self.lit = None;
+        self.send_drop();
         self.shown_at = Instant::now();
         self.turn = turn;
         cx.notify();
@@ -248,10 +260,48 @@ impl RingView {
             return;
         }
         self.lit = lit;
+        self.send_drop();
         for (at, light) in self.lights.iter_mut().enumerate() {
             light.set_target(if Some(at) == lit { 100.0 } else { 0.0 });
         }
         cx.notify();
+    }
+
+    /// Send the drop the short way round to the lit petal, or let it shrink away where it is.
+    fn send_drop(&mut self) {
+        let (angle, size) = &mut self.drop;
+        let Some(lit) = self.lit else {
+            size.set_target(0.0);
+            return;
+        };
+        let to = middle(lit, self.ring.choices().len()) * 100.0;
+        let turn = std::f32::consts::TAU * 100.0;
+        let round = ((angle.value - to) / turn).round() * turn;
+        angle.set_target(to + round);
+        if size.value < 5.0 {
+            angle.value = angle.target;
+            angle.velocity = 0.0;
+        }
+        size.set_target(100.0);
+    }
+
+    fn drop(&self, centre: Point<Pixels>) -> Option<Div> {
+        let (angle, size) = &self.drop;
+        let side = DROP * self.scale() * size.value / 100.0;
+        if side < 2.0 {
+            return None;
+        }
+        let out = ((INNER + OUTER) / 2.0 + PUSH) * self.scale();
+        let at = super::petal::along(centre, out, angle.value / 100.0);
+        let glass =
+            (Glass::default().tint(rgba(sheen::LENS))).opacity((size.value / 40.0).clamp(0.0, 1.0));
+        Some(
+            (div().absolute().left(at.x - px(side / 2.0)))
+                .top(at.y - px(side / 2.0))
+                .size(px(side))
+                .opacity(fade(self.scale()))
+                .child(glass),
+        )
     }
 
     fn on_move(&mut self, event: &MouseMoveEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -307,6 +357,7 @@ impl RingView {
         for light in &mut self.lights {
             moving |= light.step(dt);
         }
+        moving |= self.drop.0.step(dt) | self.drop.1.step(dt);
         moving |= !self.closing && now.duration_since(self.shown_at).as_secs_f32() < REVEAL;
         self.last_frame = moving.then_some(now);
         if moving {
@@ -349,7 +400,7 @@ impl RingView {
             petal.middle,
         );
         let (name, second) = words(choice);
-        let colour = ink(petal.lit, petal.shown);
+        let colour = white(petal.shown);
         let (width, height) = (76.0, 46.0);
         div()
             .absolute()
@@ -377,7 +428,7 @@ impl RingView {
                     .text_size(px(9.0))
                     .line_height(px(10.0))
                     .font_weight(FontWeight::MEDIUM)
-                    .text_color(ink(petal.lit, petal.shown * 0.62))
+                    .text_color(white(petal.shown * 0.62))
                     .whitespace_nowrap()
                     .child(second)
             }))
@@ -425,6 +476,7 @@ impl Render for RingView {
             .size_full()
             .child(bands)
             .children(labels)
+            .children(self.drop(centre))
             .child(hub)
             .into_any_element();
         div()

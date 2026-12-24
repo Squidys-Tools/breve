@@ -16,7 +16,7 @@ const GAP: f32 = 6.0;
 const CORNER: f32 = 12.0;
 /// A petal at rest and lit: its fill's alpha, and its edge's.
 const REST: f32 = 0.085;
-const LIT: f32 = 0.93;
+const LIT: f32 = 0.2;
 const EDGE: f32 = 0.07;
 
 pub(super) fn white(alpha: f32) -> Rgba {
@@ -24,17 +24,6 @@ pub(super) fn white(alpha: f32) -> Rgba {
         r: 1.0,
         g: 1.0,
         b: 1.0,
-        a: alpha.clamp(0.0, 1.0),
-    }
-}
-
-/// White text at rest, near black on a lit petal, `faded` by how far the petal is in.
-pub(super) fn ink(lit: f32, alpha: f32) -> Rgba {
-    let shade = 1.0 - 0.93 * lit.clamp(0.0, 1.0);
-    Rgba {
-        r: shade,
-        g: shade,
-        b: shade,
         a: alpha.clamp(0.0, 1.0),
     }
 }
