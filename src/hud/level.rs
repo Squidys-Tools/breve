@@ -1,20 +1,23 @@
-//! The volume's or the brightness' bar: a track filled up to a bead, which is a drop of glass while
-//! the level changes and solid once it has held still.
+//! The volume's or the brightness' bar: Droppy's row of short dashes, lit up to the level. While it
+//! changes, a drop of glass runs along with it and the dashes swell under it; then it melts away.
 
 use std::time::{Duration, Instant};
 
-use gpui::{App, Context, Task, Window, div, prelude::*, px, relative, rgba};
+use gpui::{App, Context, Glass, Task, Window, div, prelude::*, px, relative, rgba};
+use model::hud::{SEGMENTS, lit, swell};
 use model::knob::Knob;
 
 use crate::sheen;
 
-/// The solid bead's size, and the track's thickness.
-const BEAD: (f32, f32) = (20.0, 13.0);
-const TRACK: f32 = 5.0;
-/// About how far the bead goes, which only its stretch depends on.
+/// The drop's size before it swells, and the dashes' thickness, bare and under it.
+const DROP: (f32, f32) = (17.0, 11.0);
+const DASH: (f32, f32) = (3.0, 7.0);
+const HEIGHT: f32 = 13.0;
+/// About how far the drop goes, which only its stretch depends on.
 const TRAVEL: f32 = 200.0;
-/// How long the bead stays glass after the last change.
+/// How long the drop stays after the last change.
 const SETTLE: Duration = Duration::from_millis(420);
+const LIT: u32 = 0xffffffff;
 const UNLIT: u32 = 0xffffff33;
 
 #[derive(IntoElement)]
@@ -28,16 +31,16 @@ pub(super) fn level(name: &'static str, value: f32) -> Level {
     Level { name, value }
 }
 
-struct Bead {
+struct Drop {
     knob: Knob,
     moving: Option<Instant>,
     settles: Option<Task<()>>,
 }
 
-impl Bead {
+impl Drop {
     fn new(value: f32) -> Self {
         Self {
-            knob: Knob::new(value, TRAVEL, BEAD.0),
+            knob: Knob::new(value, TRAVEL, DROP.0),
             moving: None,
             settles: None,
         }
@@ -47,12 +50,12 @@ impl Bead {
     fn step(&mut self, value: f32, cx: &mut Context<Self>) -> bool {
         if self.settles.is_none() || self.knob.place() != value {
             self.knob.press(0.0, Some(value));
-            self.settles = Some(cx.spawn(async move |bead, cx| {
+            self.settles = Some(cx.spawn(async move |drop, cx| {
                 cx.background_executor().timer(SETTLE).await;
                 // The HUD may have gone by then.
-                bead.update(cx, |bead, cx| {
-                    let place = bead.knob.place();
-                    bead.knob.release(place);
+                drop.update(cx, |drop, cx| {
+                    let place = drop.knob.place();
+                    drop.knob.release(place);
                     cx.notify();
                 })
                 .ok();
@@ -68,54 +71,44 @@ impl Bead {
 impl RenderOnce for Level {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let Self { name, value } = self;
-        let bead = window.use_keyed_state(name, cx, |_, _| Bead::new(value));
-        let drawn = bead.update(cx, |bead, cx| {
-            if bead.step(value, cx) {
+        let drop = window.use_keyed_state(name, cx, |_, _| Drop::new(value));
+        let drawn = drop.update(cx, |drop, cx| {
+            if drop.step(value, cx) {
                 window.request_animation_frame();
             }
-            bead.knob.drawn()
+            drop.knob.drawn()
         });
-        let at = relative(drawn.at.clamp(0.0, 1.0));
-        let track = div()
-            .absolute()
-            .top(px((BEAD.1 - TRACK) / 2.0))
-            .w_full()
-            .h(px(TRACK))
-            .rounded_full()
-            .bg(rgba(UNLIT));
-        let middle = BEAD.0 / 2.0;
-        // The bead's middle goes from half its width in to as far from the other end.
-        let along = div()
-            .absolute()
-            .top_0()
-            .left(px(middle))
-            .right(px(middle))
-            .h(px(BEAD.1))
-            .child(
-                (div().absolute().top_0().left(at).size_0()).child(sheen::knob(
-                    BEAD,
-                    (0.0, BEAD.1 / 2.0),
-                    drawn,
-                    0.0,
-                )),
-            );
-        let filled = div()
-            .absolute()
-            .top(px((BEAD.1 - TRACK) / 2.0))
-            .left_0()
-            .right(px(middle))
-            .h(px(TRACK))
-            .child(
-                (div().h_full().rounded_full().min_w(px(middle)))
-                    .w(at)
-                    .bg(rgba(0xffffffff)),
-            );
+        let at = drawn.at.clamp(0.0, 1.0);
+        let dashes = (0..SEGMENTS).map(|dash| {
+            let swelled = swell(dash, at) * drawn.glass;
+            let height = DASH.0 + (DASH.1 - DASH.0) * swelled;
+            let color = if dash < lit(at) { LIT } else { UNLIT };
+            div().flex_1().h(px(height)).rounded_full().bg(rgba(color))
+        });
+        let (width, height) = (DROP.0 * drawn.width, DROP.1 * drawn.height);
+        let glass = (drawn.glass > 0.0).then(|| {
+            (div().absolute().left(relative(at)).top(px(HEIGHT / 2.0))).child(
+                div()
+                    .absolute()
+                    .left(px(-width / 2.0))
+                    .top(px(-height / 2.0))
+                    .w(px(width))
+                    .h(px(height))
+                    .child(
+                        Glass::default()
+                            .tint(rgba(sheen::LENS))
+                            .opacity(drawn.glass),
+                    ),
+            )
+        });
         div()
             .flex_1()
             .relative()
-            .h(px(BEAD.1))
-            .child(track)
-            .child(filled)
-            .child(along)
+            .h(px(HEIGHT))
+            .flex()
+            .items_center()
+            .gap(px(3.0))
+            .children(dashes)
+            .children(glass)
     }
 }
