@@ -7,9 +7,13 @@ use gpui::{
 };
 use model::glass::Material;
 use model::knob::Drawn;
+use model::spring::Spring;
 
 use crate::look;
 
+/// How much a sliding highlight trails, for each logical pixel a second, and the most.
+const TRAIL: f32 = 0.014;
+const MOST_TRAIL: f32 = 14.0;
 
 /// The faint white of a lens.
 pub(crate) const LENS: u32 = 0xffffff14;
@@ -37,6 +41,19 @@ pub(crate) fn chosen<E: Styled>(element: E) -> E {
 /// solid face that still clears.
 pub(crate) fn fade_in(melted: f32) -> f32 {
     (melted * 4.0).min(1.0)
+}
+
+/// The highlight of a list's chosen row while it slides there as `cursor` does, `height` tall: how
+/// far down it is and how tall, stretched back the way it came.
+pub(crate) fn trailing(cursor: &Spring, height: f32) -> (f32, f32) {
+    let trail = (cursor.velocity * TRAIL).clamp(-MOST_TRAIL, MOST_TRAIL);
+    (cursor.value - trail.max(0.0), height + trail.abs())
+}
+
+/// The clear glass of a list's chosen row: it bends the rows it slides over at its rim, and only
+/// lights its edge at rest.
+pub(crate) fn row_lens(corner_radius: f32) -> Glass {
+    Glass::default().corner_radius(px(corner_radius))
 }
 
 /// A button: an even, faint fill with no edge, as macOS's are on a dark panel. Glass is for what

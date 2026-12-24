@@ -255,14 +255,13 @@ impl Palette {
 
     fn rows(&self, now: u64, cx: &mut Context<Self>) -> Vec<AnyElement> {
         // The highlight slides under the rows, so it is drawn first.
-        let highlight = div()
-            .absolute()
-            .top(px(self.cursor.value))
-            .left_0()
-            .w(px(LIST))
-            .h(px(ROW))
-            .rounded_full()
-            .bg(rgba(SELECT));
+        let (top, height) = sheen::trailing(&self.cursor, ROW);
+        let place = || {
+            (div().absolute().top(px(top)).left_0())
+                .w(px(LIST))
+                .h(px(height))
+        };
+        let highlight = place().rounded(px(ROW / 2.0)).bg(rgba(SELECT));
         let arrives = ROW_DELAY + ROW_STAGGER * self.selected.min(10) as u32;
         let mut children = vec![fade_in(highlight, "highlight", arrives).into_any_element()];
         let mut last = None;
@@ -342,6 +341,8 @@ impl Palette {
             let row = enter(row, ("enter", entry.id as usize), delay, 6.0);
             children.push(row.into_any_element());
         }
+        let lens = place().child(sheen::row_lens(ROW / 2.0));
+        children.push(fade_in(lens, "lens", arrives).into_any_element());
         children
     }
 
