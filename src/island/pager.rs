@@ -31,6 +31,8 @@ const SEGMENT: f32 = INNER.0 / Page::ALL.len() as f32;
 const TRAVEL: f32 = INNER.0 - SEGMENT;
 /// The highlight widens by less than it grows taller, over its neighbours.
 const WIDENS: f32 = 0.5;
+/// How much of what is round it the drop's edges show: `SQUEEZE` in the lens's shaders.
+const SQUEEZE: f32 = 0.11;
 const ACTIVE: u32 = 0xffffff2e;
 const DIM: u32 = 0xffffff8c;
 
@@ -327,12 +329,7 @@ impl Island {
                 ),
             )
             // The icons stay sharp under frosted glass: it blurs only what is behind them.
-            .child(sheen::glass(
-                held.height / 2.0,
-                rgba(0xffffff1c),
-                held.melted,
-                0.0,
-            ))
+            .child(sheen::glass(SQUEEZE, rgba(0xffffff14), held.melted, 0.0))
     }
 
     /// What `page`'s button shows, in `color`: its icon, and the ledge's count beside its own.

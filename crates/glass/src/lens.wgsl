@@ -112,9 +112,9 @@ fn capsule(p: vec2<f32>) -> vec4<f32> {
         return vec4<f32>(0.0);
     }
     let normal = outward(p, params.capsule, radius);
-    let rim = 1.0 - clamp(-d / (radius * 0.8), 0.0, 1.0);
+    let rim = 1.0 - clamp(-d / (radius * 0.6), 0.0, 1.0);
     let bend = 1.0 - sqrt(max(1.0 - rim * rim, 0.0));
-    let displacement = -normal * bend * radius * 1.5;
+    let displacement = -normal * bend * radius * 1.1;
 
     let q = p + params.origin;
     var color = blurred(q + displacement, params.capsule_blur);
@@ -133,8 +133,8 @@ fn capsule(p: vec2<f32>) -> vec4<f32> {
     let inside = max(-d, 0.0) / params.scale;
     let hairline = 1.0 - smoothstep(0.3, 1.0, inside);
     let lit = normal.y * normal.y;
-    color *= 1.0 - 0.45 * hairline * (1.0 - lit);
-    let light = lit * (0.55 * hairline + 0.10 * exp(-inside / 2.0));
+    color *= 1.0 - 0.25 * hairline * (1.0 - lit);
+    let light = lit * (0.38 * hairline + 0.05 * exp(-inside / 2.0));
     color = mix(color, vec3<f32>(1.0), light);
     return vec4<f32>(color * alpha, alpha);
 }
@@ -148,9 +148,11 @@ fn under(p: vec2<f32>, blur: f32) -> vec3<f32> {
     return bar.rgb + blurred(p + params.origin, blur) * (1.0 - bar.a);
 }
 
+// How much of what is round it the drop's edges show, as in src/island/pager.rs.
+const SQUEEZE: f32 = 0.11;
+
 // The drop its highlight turns into while held: a lens over the capsule and what is round it. It
-// only bends them; GPUI draws its light and shade with the icons in it, by the same bend
-// (sheen::glass, and glass.wgsl in the GPUI fork).
+// only bends them; GPUI draws its light and shade, and bends the icons in it (sheen::glass).
 fn drop(p: vec2<f32>) -> vec4<f32> {
     let radius = params.drop.w * 0.5;
     let d = shape(p, params.drop, radius);
@@ -159,14 +161,14 @@ fn drop(p: vec2<f32>) -> vec4<f32> {
         return vec4<f32>(0.0);
     }
     let along = max(-d, 0.0) / radius;
-    let lip = max(1.0 - along / max(0.12, 1.9 * params.scale / radius), 0.0);
+    let lip = max(1.0 - along / 0.12, 0.0);
     let squeeze = smoothstep(0.0, 0.32, along) * (1.0 - smoothstep(0.36, 0.92, along));
-    let reach = outward(p, params.drop, radius) * radius * (0.2 * squeeze - 0.45 * lip * lip);
+    let reach = outward(p, params.drop, radius) * radius * (SQUEEZE * squeeze - 0.15 * lip * lip);
     let blur = params.capsule_blur * mix(3.0, 0.5, params.melted);
     var color = under(p + reach, blur);
     if length(reach) > params.scale * 0.5 {
-        color.r = under(p + reach * 0.82, blur).r;
-        color.b = under(p + reach * 1.18, blur).b;
+        color.r = under(p + reach * 0.88, blur).r;
+        color.b = under(p + reach * 1.12, blur).b;
     }
     return vec4<f32>(color * alpha, alpha);
 }

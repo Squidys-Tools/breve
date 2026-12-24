@@ -131,7 +131,7 @@ impl RenderOnce for Slider {
             .child(track)
             .when(look.knob, |slider| {
                 let centre = (knob / 2.0 + travel * drawn.at, HEIGHT / 2.0);
-                slider.child(sheen::knob(KNOB, centre, drawn))
+                slider.child(sheen::knob(KNOB, centre, drawn, 0.0))
             })
             .on_mouse_down(
                 MouseButton::Left,

@@ -191,7 +191,7 @@ fn the_capsule_is_clear_and_mirrors_what_is_near_its_edge() {
             }
         })
     };
-    let (mirrored, between, whole) = (row(line(), 101), row(line(), 108), row(line(), 118));
+    let (mirrored, between, whole) = (row(line(), 100), row(line(), 108), row(line(), 118));
     assert!(whole[1] > between[1] + 40, "{whole:?}, {between:?}");
     assert!(mirrored[1] > between[1] + 40, "{mirrored:?}, {between:?}");
     // White icons read over a white window.
@@ -229,8 +229,8 @@ fn a_drop_held_over_the_capsule_shows_its_edge_and_what_is_past_it() {
     // It reaches past the capsule, whose edge it shows further in: white where the capsule was.
     assert_eq!(at(resting, 200, 98), [0; 4]);
     assert_eq!(at(held, 200, 98)[3], 255);
-    let (before, through) = (at(resting, 200, 102)[1], at(held, 200, 102)[1]);
-    assert!(before < 115 && through > 200, "{before}, {through}");
+    let (before, through) = (at(resting, 200, 101)[1], at(held, 200, 101)[1]);
+    assert!(before + 60 < through, "{before}, {through}");
     // The capsule is as it was in the drop's middle, and beside it.
     assert_eq!(at(held, 200, 116), at(resting, 200, 116));
     assert_eq!(at(held, 260, 116), at(resting, 260, 116));

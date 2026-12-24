@@ -28,7 +28,7 @@ impl Material {
     /// The page capsule's: clear enough to make out what its rim bends.
     pub fn capsule_blur(self) -> f32 {
         match self {
-            Material::Clear => 1.0,
+            Material::Clear => 1.6,
             Material::Frosted => 10.0,
         }
     }

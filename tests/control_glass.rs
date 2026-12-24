@@ -49,7 +49,7 @@ fn glass(at: [f32; 4], frost: f32) -> Quad {
         border_color: Hsla {
             h: -100.0 - SCALE,
             s: frost,
-            l: at[3] / 2.0,
+            l: 0.2,
             a: 1.0,
         },
         ..quad(quad_at, rgba(0xffffff05))
@@ -166,7 +166,7 @@ fn glass_bends_what_is_behind_a_control() {
     // a stripe's colour on the other's place.
     let expected = [
         ((52, 80), [195, 181, 154]),
-        ((108, 126), [211, 197, 169]),
+        ((108, 126), [221, 206, 177]),
         ((70, 80), [30, 96, 196]),
         ((82, 80), [31, 100, 203]),
         ((166, 80), [196, 182, 154]),

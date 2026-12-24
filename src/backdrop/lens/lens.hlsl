@@ -105,9 +105,9 @@ float4 capsule_glass(float2 p) {
     if (alpha <= 0) return 0;
 
     float2 normal = outward(p, capsule, corner);
-    float rim = 1 - saturate(-d / (corner * 0.8));
+    float rim = 1 - saturate(-d / (corner * 0.6));
     float bend = 1 - sqrt(max(1 - rim * rim, 0));
-    float2 displacement = -normal * bend * corner * 1.5;
+    float2 displacement = -normal * bend * corner * 1.1;
 
     float2 q = p + origin;
     float3 color = blurred(q + displacement, capsule_blur);
@@ -126,8 +126,8 @@ float4 capsule_glass(float2 p) {
     float inside = max(-d, 0) / scale;
     float hairline = 1 - smoothstep(0.3, 1.0, inside);
     float lit = normal.y * normal.y;
-    color *= 1 - 0.45 * hairline * (1 - lit);
-    float light = lit * (0.55 * hairline + 0.10 * exp(-inside / 2));
+    color *= 1 - 0.25 * hairline * (1 - lit);
+    float light = lit * (0.38 * hairline + 0.05 * exp(-inside / 2));
     color = lerp(color, 1, light);
     return float4(color * alpha, alpha);
 }
@@ -139,9 +139,11 @@ float3 under(float2 p, float amount) {
     return bar.rgb + blurred(p + origin, amount) * (1 - bar.a);
 }
 
+// How much of what is round it the drop's edges show, as in src/island/pager.rs.
+static const float SQUEEZE = 0.11;
+
 // The drop its highlight turns into while held: a lens over the capsule and what is round it. It
-// only bends them; GPUI draws its light and shade with the icons in it, by the same bend
-// (sheen::glass, and shaders.hlsl in the GPUI fork).
+// only bends them; GPUI draws its light and shade, and bends the icons in it (sheen::glass).
 float4 drop_glass(float2 p) {
     float corner = drop.w * 0.5;
     float d = shape(p, drop, corner);
@@ -149,14 +151,14 @@ float4 drop_glass(float2 p) {
     if (alpha <= 0) return 0;
 
     float along = max(-d, 0) / corner;
-    float lip = max(1 - along / max(0.12, 1.9 * scale / corner), 0);
+    float lip = max(1 - along / 0.12, 0);
     float squeeze = smoothstep(0, 0.32, along) * (1 - smoothstep(0.36, 0.92, along));
-    float2 reach = outward(p, drop, corner) * corner * (0.2 * squeeze - 0.45 * lip * lip);
+    float2 reach = outward(p, drop, corner) * corner * (SQUEEZE * squeeze - 0.15 * lip * lip);
     float amount = capsule_blur * lerp(3, 0.5, melted);
     float3 color = under(p + reach, amount);
     if (length(reach) > scale * 0.5) {
-        color.r = under(p + reach * 0.82, amount).r;
-        color.b = under(p + reach * 1.18, amount).b;
+        color.r = under(p + reach * 0.88, amount).r;
+        color.b = under(p + reach * 1.12, amount).b;
     }
     return float4(color * alpha, alpha);
 }
