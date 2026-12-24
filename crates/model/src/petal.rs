@@ -121,7 +121,7 @@ pub fn flowing(wedge: Wedge, drop: f32, (inner, outer): (f32, f32)) -> Vec<(f32,
 }
 
 /// The sides of a smooth outline through `points`, clockwise, from the last of them: each a cubic
-/// Bézier's two handles and its end. It is the curve `gpui::Glass` makes of an outline.
+/// Bézier's two handles and its end. It is the curve a glass makes of its outline.
 pub fn curved(points: &[(f32, f32)]) -> impl Iterator<Item = [(f32, f32); 3]> + '_ {
     let count = points.len();
     let at = move |index: usize| points[index % count];
