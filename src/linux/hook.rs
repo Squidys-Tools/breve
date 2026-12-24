@@ -23,6 +23,11 @@ static EVENTS: OnceLock<async_channel::Sender<HookEvent>> = OnceLock::new();
 /// The edge is wherever the island's surface is: nothing to move.
 pub fn set_edge(_zone: EdgeZone) {}
 
+/// No drag is refused here, so none needs telling from the next.
+pub fn press() -> u32 {
+    0
+}
+
 /// Nothing listens to the mouse over other windows here, so there is nothing to stop.
 pub fn pause_gestures(_paused: bool) {}
 

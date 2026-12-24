@@ -72,25 +72,22 @@ impl OpenCause {
     }
 }
 
-/// The held drag, as far as the open notch or the stash is concerned. Once the drop target has refused
-/// it, its payload can never land, so nothing reopens them for it until the button comes up: the
-/// stash opens under the pointer, and would otherwise flash on every jiggle.
+/// The drag the drop target last refused, by the button press that held it. Its payload can never land, so
+/// nothing reopens the open notch or the stash for that press: the stash opens under the pointer, and
+/// would otherwise flash on every jiggle. A refusal can be heard after the button is up, so it names
+/// its press rather than waiting for a release to clear it.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct HeldDrag {
-    refused: bool,
+    refused: Option<u32>,
 }
 
 impl HeldDrag {
-    pub fn refuse(&mut self) {
-        self.refused = true;
+    pub fn refuse(&mut self, press: u32) {
+        self.refused = Some(press);
     }
 
-    pub fn release(&mut self) {
-        self.refused = false;
-    }
-
-    pub fn may_open_tray(self) -> bool {
-        !self.refused
+    pub fn may_open_tray(self, press: u32) -> bool {
+        self.refused != Some(press)
     }
 }
 
@@ -147,12 +144,11 @@ mod tests {
     }
 
     #[test]
-    fn a_refused_drag_cannot_reopen_the_tray_until_released() {
+    fn a_refused_drag_cannot_reopen_the_tray_but_the_next_one_can() {
         let mut drag = HeldDrag::default();
-        assert!(drag.may_open_tray());
-        drag.refuse();
-        assert!(!drag.may_open_tray(), "a further jiggle of the same drag");
-        drag.release();
-        assert!(drag.may_open_tray(), "the next drag starts fresh");
+        assert!(drag.may_open_tray(1));
+        drag.refuse(1);
+        assert!(!drag.may_open_tray(1), "a further jiggle of the same drag");
+        assert!(drag.may_open_tray(2), "however late the refusal was heard");
     }
 }

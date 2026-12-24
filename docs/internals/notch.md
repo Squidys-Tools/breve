@@ -8,8 +8,10 @@ and re-centred every frame as the spring moves (see [Glass](glass.md)). User-fac
 - **Reaching for it needs the hook.** Nothing on screen could notice the cursor on the top row above a hidden
   notch, so the mouse hook watches for it (`crates/model/src/edge.rs`). It reports only arriving and leaving, so there is
   still no polling. The 150 ms dwell keeps a sweep across the top from flashing it.
-- **Folding asks the OS where the cursor is.** The 400 ms fold timer reads the cursor position rather than
-  waiting for a hover "leave", which a cursor flicked off the edge doesn't always deliver.
+- **Folding asks the OS where the cursor is.** The fold timers read the cursor position rather than
+  waiting for a hover "leave", which a cursor flicked off the edge doesn't always deliver. So one stays booked for as
+  long as the notch is out, under the cursor too: cancelling it when the cursor arrives leaves only the "leave" to
+  fold the notch.
 - **Escape needs a keyboard hook.** The island has no focus to hear Escape, so a low-level keyboard hook
   (`src/win32/escape.rs`) is installed only while a notch opened by a click or the tray icon is open. It takes
   Escape from the app in front unless a mouse button is down (Escape then cancels a drag), a menu is up, or a

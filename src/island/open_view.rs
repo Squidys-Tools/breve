@@ -9,7 +9,7 @@ use gpui::Context;
 
 use crate::island::{COLLAPSE_AFTER_LEAVE, PEEK_LINGER, REVEAL_AFTER};
 use crate::kits::{self, Effect, Kit};
-use crate::{Island, Mode, frame, glance, hud, now_playing, os, reveal, settings, update};
+use crate::{Island, Mode, frame, glance, hud, now_playing, reveal, settings, update};
 use model::media;
 use model::open_cause::OpenCause;
 use model::pager::Page;
@@ -186,15 +186,10 @@ impl Island {
                 self.collapse_generation += 1;
                 self.set_mode(Mode::Peek, cx);
             }
-            Some(hud::Effect::Done) if self.mode != Mode::Peek => cx.notify(),
-            Some(hud::Effect::Done)
-                if self.resting() != Mode::Peek && self.hwnd.is_some_and(os::cursor_over) =>
-            {
-                // Being looked at: back to the plain peek, which folds once the cursor leaves.
-                self.set_mode(Mode::Peek, cx);
-                self.schedule_collapse(PEEK_LINGER, cx);
+            Some(hud::Effect::Done) => {
+                self.settle(cx);
+                cx.notify();
             }
-            Some(hud::Effect::Done) => self.set_mode(self.resting(), cx),
             Some(hud::Effect::Refit) if self.mode == Mode::Hidden => {}
             Some(hud::Effect::Refit) => {
                 self.retarget();
@@ -232,23 +227,9 @@ impl Island {
         let hwnd = self.hwnd;
         let hidden = self.rest == Mode::Hidden;
         (self.glance).refresh(now, hidden, || frame::fullscreen(hwnd), cx);
-        match self.mode {
-            // Each folds back to `resting` when it is done; the open notch shows no glances.
-            Mode::Open => {}
-            _ if self.hud.is_shown() => {}
-            // Being looked at: keep the peek, sized to what it now shows.
-            Mode::Peek if self.hwnd.is_some_and(os::cursor_over) => self.set_mode(Mode::Peek, cx),
-            _ => {
-                let resting = self.resting();
-                if self.mode == resting && resting != Mode::Peek {
-                    // Hidden, so nothing of it is on screen to redraw.
-                    return;
-                }
-                if self.mode != resting {
-                    self.collapse_generation += 1;
-                }
-                self.set_mode(resting, cx);
-            }
+        // A HUD settles the notch itself when it is done.
+        if !self.hud.is_shown() {
+            self.settle(cx);
         }
     }
 
@@ -274,22 +255,6 @@ impl Island {
             .ok();
         })
         .detach();
-    }
-
-    pub(crate) fn on_hover(&mut self, hovered: bool, cx: &mut Context<Self>) {
-        if self.drag_out || self.chip_menu || self.mode == self.resting() {
-        } else if self.mode == Mode::Peek {
-            // The linger re-checks the cursor itself, so it needs no "leave", which a cursor
-            // flicked off the top edge doesn't always deliver.
-            if !hovered && !self.hud.is_shown() {
-                self.schedule_collapse(PEEK_LINGER, cx);
-            }
-        } else if hovered && self.hwnd.is_some_and(os::cursor_over) {
-            // Here: don't fold. Asked, as GPUI hit-tests a stale point after a Wayland leave.
-            self.collapse_generation += 1;
-        } else {
-            self.schedule_collapse(COLLAPSE_AFTER_LEAVE, cx);
-        }
     }
 
     /// Folded away, or held down in the peek by a glance: either way a drag up here opens it.
