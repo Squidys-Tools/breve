@@ -46,7 +46,7 @@ pub enum Setting {
     Frosted,
     /// A nightly checks for a newer one and downloads it (`update`).
     Updates,
-    /// A shortcut opens a ring of conversions for Explorer's selection (`quick_convert`).
+    /// A shortcut opens a menu of conversions for Explorer's selection (`quick_convert`).
     QuickConvert,
     /// A snippet's keyword gives way to it in any app (`snippets`).
     Snippets,

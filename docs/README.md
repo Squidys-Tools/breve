@@ -14,7 +14,7 @@
 - [Kits](./user/kits.md): the Kits page and the Kit Store: calendar, Focus mode, stats, weather, audio,
   Stay Awake, lyrics, notifications, AI stats, Checksum, the app launcher, the window switcher and Arrange windows
 - [Transform](./user/transform.md): compress, convert, resize, trim
-- [Quick convert](./user/quick-convert.md): a shortcut opens a ring of conversions for Explorer's selection
+- [Quick convert](./user/quick-convert.md): a shortcut opens a menu of conversions for Explorer's selection
 - [App launcher](./user/launcher.md): Alt+Space opens apps, files and Breve's commands, and an emoji search
 - [Snippets](./user/snippets.md): saved text that expands when you type its keyword
 - [Window switcher](./user/switcher.md): Alt+Tab as a grid of live window pictures

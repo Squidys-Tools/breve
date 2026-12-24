@@ -32,8 +32,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{BOOL, Interface, PWSTR, w};
 
 use super::with_com;
+use model::convert_menu::Menu;
 use model::explorer::Selected;
-use model::ring_menu::Ring;
 
 /// Why nothing was read.
 #[derive(Debug)]
@@ -419,7 +419,7 @@ pub fn check() {
     match selection(&mut trace) {
         Ok(Selected::Files(files)) => {
             println!("files: {files:?}");
-            println!("ring 1: {:?}", Ring::new(&files).choices());
+            println!("first choices: {:?}", Menu::new(&files).choices());
         }
         Ok(Selected::Nothing) => println!("nothing selected"),
         Ok(Selected::Virtual) => println!("only virtual items"),

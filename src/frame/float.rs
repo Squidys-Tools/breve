@@ -4,7 +4,7 @@ use gpui::App;
 
 use crate::backdrop::Bar;
 
-use super::{Frame, MENU_FLOOR, MENU_RADIUS, PANEL_FLOOR, Place, STASH_FLOOR};
+use super::{BAR_RADIUS, Frame, MENU_FLOOR, MENU_RADIUS, PANEL_FLOOR, Place, STASH_FLOOR};
 use crate::os;
 
 impl Frame {
@@ -28,18 +28,18 @@ impl Frame {
         frame
     }
 
-    /// Floating, evenly glazed, and round: Quick convert's ring.
-    pub fn disc(self) -> Self {
-        let mut frame = self.menu();
-        frame.radius = f32::MAX;
-        frame
-    }
-
     /// Floating, evenly glazed and lighter, with the stash's corners: the window switcher.
     pub fn panel(self) -> Self {
         let mut frame = self.floating();
         frame.floor = PANEL_FLOOR;
         frame.even = true;
+        frame
+    }
+
+    /// A panel whose bar is a capsule, and which keeps those corners as it grows: Quick convert's menu.
+    pub fn bar(self) -> Self {
+        let mut frame = self.panel();
+        frame.radius = BAR_RADIUS;
         frame
     }
 

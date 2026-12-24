@@ -112,17 +112,17 @@ try {
         Select-Exact $window1 @('photo.png'); Bring-Front $hwnd1
         $text = Read-Selection $hwnd1 'one PNG'
         Expect-Files $text @("$dir1\photo.png") 'one PNG'
-        Expect-Line $text 'ring 1: [Convert(Image), Pick(Zip), Pick(More)]' 'one PNG'
+        Expect-Line $text 'first choices: [Convert(Image), Pick(Zip), Pick(More)]' 'one PNG'
 
         Select-Exact $window1 @('archive.zip'); Bring-Front $hwnd1
         $text = Read-Selection $hwnd1 'one zip'
         Expect-Files $text @("$dir1\archive.zip") 'one zip'
-        Expect-Line $text 'ring 1: [Pick(Extract), Pick(More)]' 'one zip'
+        Expect-Line $text 'first choices: [Pick(Extract), Pick(More)]' 'one zip'
 
         Select-Exact $window1 @('photo.png', 'notes.txt', 'archive.zip'); Bring-Front $hwnd1
         $text = Read-Selection $hwnd1 'three files'
         Expect-Files $text @("$dir1\photo.png", "$dir1\notes.txt", "$dir1\archive.zip") 'three files'
-        Expect-Line $text 'ring 1: [Pick(Zip), Pick(More)]' 'three files'
+        Expect-Line $text 'first choices: [Pick(Zip), Pick(More)]' 'three files'
 
         Select-Exact $window1 @(); Bring-Front $hwnd1
         Expect-Line (Read-Selection $hwnd1 'nothing') 'nothing selected' 'nothing'
@@ -160,7 +160,7 @@ try {
         Select-Exact $window2 @('other.png'); Bring-Front $hwnd2
         $text = Read-Selection $hwnd2 'second window'
         Expect-Files $text @("$dir2\other.png") 'second window'
-        Expect-Line $text 'ring 1: [Convert(Image), Pick(Zip), Pick(More)]' 'second window'
+        Expect-Line $text 'first choices: [Convert(Image), Pick(Zip), Pick(More)]' 'second window'
     }
 
     if ($Only -contains 'desktop') {

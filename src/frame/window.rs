@@ -22,8 +22,8 @@ pub(crate) enum Shape {
     Floating,
     /// Hanging from the top edge of the monitor it opens on, a notch of its own.
     Hanging,
-    /// A round disc centred where it opens: Quick convert's ring.
-    Disc,
+    /// A panel that takes the keyboard, as round as a capsule: Quick convert's menu.
+    Bar,
     /// Centred where it opens, evenly glazed with the stash's corners, and with the open notch's
     /// lens where the glass has one: the window switcher.
     Panel,
@@ -90,7 +90,7 @@ pub(crate) fn open_window<V: 'static + Render>(
         kind: match shape {
             Shape::Panel => os::panel_kind(at),
             Shape::Hanging => os::window_kind(true, at, activate),
-            Shape::Disc => os::free_kind(at),
+            Shape::Bar => os::free_kind(at),
             Shape::Floating => os::window_kind(false, at, activate),
         },
         is_movable: false,
@@ -144,14 +144,13 @@ pub(crate) fn open_window<V: 'static + Render>(
                 frame.float_at(center, scale);
                 frame
             }
-            Shape::Disc => {
-                let mut frame = frame.disc();
-                frame.float_at(center, scale);
-                frame
-            }
             Shape::Hanging => frame.hanging(),
-            Shape::Panel => {
-                let mut frame = frame.panel();
+            Shape::Panel | Shape::Bar => {
+                let mut frame = if shape == Shape::Bar {
+                    frame.bar()
+                } else {
+                    frame.panel()
+                };
                 if let Some(live) = look::lens() {
                     frame = frame.with_panel_lens(size_px, live, cx);
                 }
