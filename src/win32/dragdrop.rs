@@ -17,6 +17,7 @@ use windows::Win32::UI::Shell::{
 use windows::Win32::UI::WindowsAndMessaging::GetPropW;
 use windows::core::{Interface, PCWSTR, Ref, implement, w};
 
+use super::hook::press;
 use super::wide;
 
 use crate::log::LogErr;
@@ -84,7 +85,8 @@ impl Drop for PausedDropTarget {
 pub enum DropEvent {
     /// The drag crossing the island was refused: the payload can't be dropped here
     /// (the hook that fired the jiggle can't tell a text selection from files).
-    Refused,
+    /// `press`: the button press that was dragging, as [`press`] counts them.
+    Refused { press: u32 },
 }
 
 /// A drop target that forwards everything to GPUI's and reports refusals.
@@ -120,7 +122,9 @@ impl IDropTarget_Impl for WatchingDropTarget_Impl {
         self.accepted
             .store(result.is_ok() && !refused, Ordering::Relaxed);
         if refused {
-            self.tx.try_send(DropEvent::Refused).log_err();
+            self.tx
+                .try_send(DropEvent::Refused { press: press() })
+                .log_err();
         }
         result
     }

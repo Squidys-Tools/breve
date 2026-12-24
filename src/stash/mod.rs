@@ -138,7 +138,6 @@ impl Stash {
         match event {
             HookEvent::Jiggle => self.summon(cx),
             HookEvent::ButtonUp => {
-                self.held.release();
                 if self.open && self.files.is_empty() && !self.drag_out {
                     self.fold_if_still_empty(cx);
                 }
@@ -148,7 +147,7 @@ impl Stash {
     }
 
     fn summon(&mut self, cx: &mut Context<Self>) {
-        if self.held.may_open_tray() {
+        if self.held.may_open_tray(os::press()) {
             self.show(cx);
         }
     }
@@ -219,7 +218,8 @@ impl Stash {
     /// so an empty stash has nothing to wait for, and the drag doesn't bring it back.
     pub fn on_drop_event(&mut self, event: DropEvent, cx: &mut Context<Self>) {
         log(&format!("stash drop-target {event:?}"));
-        self.held.refuse();
+        let DropEvent::Refused { press } = event;
+        self.held.refuse(press);
         if self.open && self.files.is_empty() {
             self.close(cx);
         }

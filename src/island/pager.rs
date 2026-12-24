@@ -14,7 +14,7 @@ use crate::flip::pointer;
 use crate::frame::{CAPSULE, Held, STRIP};
 use crate::icons::{Icon, icon};
 use crate::island::COLLAPSE_AFTER_LEAVE;
-use crate::{Island, Mode, config, log, os, sheen};
+use crate::{Island, Mode, config, log, sheen};
 use model::knob::{Drawn, Knob};
 use model::pager::{Page, Swipe};
 use model::spring::{Spring, SpringConfig};
@@ -204,10 +204,8 @@ impl Island {
         if dragged && let Some(&page) = Page::ALL.get(nearest) {
             self.turn_to(page, cx);
         }
-        // The notch stayed open for it wherever the pointer went.
-        if !self.hwnd.is_some_and(os::cursor_over) {
-            self.schedule_collapse(COLLAPSE_AFTER_LEAVE, cx);
-        }
+        // The notch stayed open for it wherever the pointer went: look again whether to fold.
+        self.schedule_collapse(COLLAPSE_AFTER_LEAVE, cx);
         cx.notify();
     }
 

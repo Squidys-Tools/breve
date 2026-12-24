@@ -5,6 +5,7 @@
 
 pub(crate) mod chip;
 mod content;
+mod folding;
 mod leaving;
 mod ledge_keeping;
 mod open_view;
@@ -174,7 +175,7 @@ impl Island {
                 if at_edge && self.at_rest() && !frame::fullscreen(self.hwnd) {
                     if pressed {
                         // Something is being dragged up here: give it somewhere to land.
-                        if self.held.may_open_tray() {
+                        if self.held.may_open_tray(os::press()) {
                             self.open_tray(OpenCause::Drag, cx);
                         }
                     } else if self.mode == Mode::Hidden {
@@ -183,7 +184,6 @@ impl Island {
                 }
             }
             HookEvent::ButtonUp => {
-                self.held.release();
                 if self.mode == Mode::Open && !self.drag_out {
                     self.schedule_collapse(COLLAPSE_AFTER_RELEASE, cx);
                 }
@@ -195,10 +195,8 @@ impl Island {
     /// for that drag (one brought to the edge), its payload can never land: fold it away.
     pub(crate) fn on_drop_event(&mut self, event: DropEvent, cx: &mut Context<Self>) {
         log(&format!("drop-target {event:?} (mode {:?})", self.mode));
-        if event != DropEvent::Refused {
-            return;
-        }
-        self.held.refuse();
+        let DropEvent::Refused { press } = event;
+        self.held.refuse(press);
         if self.mode == Mode::Open && self.open_cause.closed_by_refusal() {
             self.fold(cx);
         }
