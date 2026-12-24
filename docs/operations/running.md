@@ -61,7 +61,7 @@ that exe, 2 no such command. A script or an agent drives the island with it, and
 | `magnify`, `spotless`, `camera`, `cutout` | *Magnify the screen*, *Wipe the keyboard*, *Camera* and *Remove background…* in the tray icon's menu, when their kits are on (otherwise logged and ignored). Magnify and Camera toggle; Spotless starts a lock for the chosen minutes; Remove background asks for pictures. |
 | `copy-text` | Alt+Shift+T: holds the displays still to drag over text on them, or lets them go if they are held, when the Copy text kit is on (otherwise logged and ignored). |
 | `sound` | Alt+Shift+S, tapped once: opens the sound outputs on the one that played last, or steps on if they are open, and picks after a pause. |
-| `quick-convert [file...]` | Quick convert's shortcut, or its menu for these files, when it is on (otherwise logged and ignored). On Linux the file managers' menu entries run it. |
+| `quick-convert [file...]` | Quick convert's shortcut, or its ring for these files, when it is on (otherwise logged and ignored). On Linux the file managers' menu entries run it. |
 | `localsend <file...>` | *Send with LocalSend…* for these files. |
 | `blip <file...>` | *Send with Blip…* for these files. |
 | `set <setting> on\|off` | The switch on the settings page. Settings: `black`, `frosted`, `live-glass`, `open-on-hover`, `autostart`, `send-to`, `receive`, `clipboard`, `quick-convert`, `snippets`, `volume-hud`, `lock-hud`, `glance`, `updates`, `lock-screen` (Linux). |

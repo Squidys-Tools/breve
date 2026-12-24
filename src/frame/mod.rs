@@ -38,8 +38,6 @@ const CAPSULE_EDGE: u32 = 0xffffff24;
 const DWM_RADIUS: f32 = 8.0;
 /// The stash's corners, rounded all round.
 const FLOAT_RADIUS: f32 = 26.0;
-/// Quick convert's menu's corners: a capsule while it is only a bar.
-const BAR_RADIUS: f32 = 32.0;
 /// The tray icon's menu's corners.
 const MENU_RADIUS: f32 = 12.0;
 

@@ -39,8 +39,8 @@ only, so each pane keeps its own and they share the device.
 ## Controls: glass inside GPUI's own window
 
 Whatever a control picks out or holds can be a small lens over what the window has already drawn: a switch's or
-slider's knob, a picker's choice while they are held or move, a HUD's level while it changes, and the highlight that glides between
-the window switcher's cards, the rows of the launcher and the clipboard, and Quick convert's choices. Buttons and menus are plain
+slider's knob, a picker's choice and a HUD's level while they are held or move, and the highlight that glides between
+the window switcher's cards, the rows of the launcher and the clipboard, and Quick convert's petals. Buttons and menus are plain
 fills, as macOS keeps glass off what lies on glass: over an even surface there is nothing to bend, and a lit rim round
 every button is noise. The windows' lenses can't do that: they are other windows, and only see
 what is behind breve. GPUI has no way to draw with what is under an element either, so
@@ -50,11 +50,13 @@ renderers bend the same way, from one shader written twice, line for line.
 - **It is a primitive of GPUI's scene,** so it is ordered, clipped and faded like any other, and lies over what was
   painted before it and under what comes after. Bending inward from the edge is
   [gpui-vitra](https://github.com/kannagi0303/gpui-vitra)'s idea (MIT).
-- **Any rounded rectangle will do.** The bend is as deep as the corners are round and the face inside it is untouched,
-  not even blurred when clear, so text and pictures under a highlight stay sharp. What is to be bent goes under the
-  glass, so a highlight's fill is painted first, then the row or card, then its lens.
-- **Text that rests under a drop goes over it.** A drop hardly bigger than its label bends the label at its rim even
-  at rest, so Quick convert draws the choice its drop has settled on above the glass, and only what it crosses under.
+- **It takes any shape:** a rounded rectangle, whose bend is as deep as its corners are round, or an `outline` of
+  corners, such as a petal of Quick convert's ring, where `corner_radius` is how deep it bends. The face inside the bend
+  is untouched, not even blurred when clear, so text and pictures under a highlight stay sharp. What is to be bent goes
+  under the glass, so a highlight's fill is painted first, then the row or card, then its lens. Words it comes to rest on
+  are drawn over it instead when they would reach its bend.
+- **It magnifies when asked** (`magnify`), as the drop on a HUD's level does. Only the edge bends otherwise, and over
+  something as thin as the level's steps an edge alone doesn't read as glass.
 - **A highlight's leading edge runs ahead of its trailing one** (`model::glide`), so it stretches on its way and gathers
   as it lands.
 - **It bends as iOS's does,** measured from recordings of iOS 27: true in the middle, turning back in at the last of
@@ -89,8 +91,9 @@ floating player has a lens of its own (below).
   it is behind so white icons read over anything; its rim turns light inward, so what is near an edge shows twice,
   the second time mirrored; and it is lit along the top and bottom only. *Frosted* is the same
   with more blur, no darker. It needs no fill or border from GPUI then.
-  Without the lens it is a compositor pane with a dark fill. The window switcher's panel and Quick convert's menu are the same glass, with
-  blur enough that a window behind isn't taken for a part of it (`Material::lens_blur`).
+  Without the lens it is a compositor pane with a dark fill. The window switcher's panel is the same glass, with
+  blur enough that a window behind it isn't taken for one of its cards (`Material::lens_blur`), and so is the disc of
+  Quick convert's ring.
 - **Its highlight is a drop of glass while held,** a `model::knob` too, dragged to another page. It is two lenses, as
   neither side sees the whole: the lens here bends the desktop and the capsule's own edge, and GPUI's `Glass` over it
   bends the icons and draws the light and shade. On

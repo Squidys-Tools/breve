@@ -1,7 +1,7 @@
 # Quick convert
 
 Quick convert turns the files you have selected into another format without opening anything first. Select
-files in Explorer or on the desktop, press **Alt+F**, and a menu of what they can become opens at the pointer.
+files in Explorer or on the desktop, press **Alt+F**, and a ring of what they can become opens at the pointer.
 On Linux, right-click them and choose *Quick convert*; see [On Linux](#on-linux).
 
 ## Turning it on
@@ -9,20 +9,20 @@ On Linux, right-click them and choose *Quick convert*; see [On Linux](#on-linux)
 Quick convert is off until you turn it on: the *Quick convert* switch under **General** on the
 [settings page](settings.md). Off, Breve holds no shortcut.
 
-## The menu
+## The ring
 
-- **Convert** grows the menu into the formats files of that kind convert to, the same list as
+- **Convert** opens a second ring with the formats files of that kind convert to, the same list as
   [Transform](transform.md)'s Convert, less the one they all already are. It shows when all the files are of
   one kind.
 - **Zip** puts the files in one zip beside them.
 - **Extract** unpacks each zip into a folder beside it. It shows when every file is a zip.
 - **More** opens the Transform panel with the files, for anything that needs options.
 
-The left of the menu shows the file, or a stack for several, with its name or how many there are, and their size.
-It opens with its first choice under the pointer. Click a choice, or press and slide to it and let go; the arrow keys, Tab and
-Enter work too. On the formats, the back button, Escape or Backspace goes back; before them, Escape or a click
-outside closes the menu. Unlike the notch, the menu takes the keyboard while it is open, and hands it back to the
-window you were in when it closes.
+The middle of the ring shows the file, or a stack for several, with how many there are and their size. Click a
+choice, or point at it and press Enter. You can also press, slide to another choice and let go there. The arrow keys and Tab move around the ring. On the second ring, Escape,
+Backspace or a click off the choices goes back; on the first, they close it. A file's choices are always in the same places, so a flick toward one soon becomes habit. Unlike
+the notch, the ring takes the keyboard while it is open, and hands it back to the window you were in when it
+closes.
 
 The work runs as a Transform job: its cards show in the bottom-right corner, the results are saved beside the
 originals and parked on the [ledge](ledge.md). With no Explorer window in front, the shortcut uses the chips you

@@ -118,7 +118,8 @@ impl Frame {
         let ear = notch.ear;
         let slot = notch.ear_slot;
         let rim_from = black_px.min(h);
-        let rim = look != Glass::Solid && notch.height >= PEEK.1 && !(self.lensed && self.clear);
+        let clear_panel = self.lensed && self.clear;
+        let rim = look != Glass::Solid && notch.height >= PEEK.1 && !clear_panel;
         let hwnd = self.hwnd;
         let shapes = canvas(
             |_, _, _| {},

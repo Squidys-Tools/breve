@@ -33,7 +33,7 @@ pub fn veil_kind(keyboard: bool) -> WindowKind {
     })
 }
 
-/// A window that takes the keyboard (Quick convert's menu, the Transform panel), `at` from the
+/// A window that takes the keyboard (Quick convert's ring, the Transform panel), `at` from the
 /// display's top left. Not a menu's popup: it may open from a key or a file manager's menu, with
 /// no click on breve to grab with.
 pub fn free_kind(at: Point<Pixels>) -> WindowKind {

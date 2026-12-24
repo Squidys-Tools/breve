@@ -299,7 +299,7 @@ impl Panel {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use model::convert_menu;
+    use model::ring_menu;
 
     #[test]
     fn without_the_panel_only_trim_and_gif_wait_for_a_clip() {
@@ -322,7 +322,7 @@ mod tests {
     fn quick_convert_offers_each_format_the_panel_lists() {
         for kind in [Kind::Image, Kind::Video, Kind::Audio, Kind::Pdf] {
             let listed = Options::conversions(kind).len();
-            assert_eq!(convert_menu::formats(kind), listed, "{kind:?}");
+            assert_eq!(ring_menu::formats(kind), listed, "{kind:?}");
         }
     }
 }

@@ -45,10 +45,10 @@ Win32, and the decisions that follow from it.
 - **No primary display.** GPUI's Wayland backend has none, so the island's output stands in, or the first one
   before the island is up. The pointer's position is known only over one of breve's own surfaces; elsewhere
   `cursor_monitor` answers with the top centre, which is where the notch is.
-- **The pointer is asked for by covering the screen.** Quick convert's menu opens at the pointer, from a key or
+- **The pointer is asked for by covering the screen.** Quick convert's ring opens at the pointer, from a key or
   another app's menu. `src/linux/pointer.rs` puts unseen surfaces over the whole display until the compositor says
   the pointer entered one, a few milliseconds, off the UI thread. A window with no click of breve's behind it can't
-  be a grabbing popup either, so the menu and the Transform panel are layer surfaces (`free_kind`).
+  be a grabbing popup either, so the ring and the Transform panel are layer surfaces (`free_kind`).
 - **Quick convert and Send to are offered by the file managers.** None tells another program what is selected in it,
   so `src/linux/file_menus.rs` writes each one's own kind of menu entry into the user's folders, which runs `breve
   --do quick-convert`, or for Send to plain `breve`, with the files. Not an *Open with* entry: a desktop with no

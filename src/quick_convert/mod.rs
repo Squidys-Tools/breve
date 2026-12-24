@@ -1,12 +1,13 @@
 //! Quick convert, after Zest and Tangerine: a shortcut (Alt+F unless changed) reads the files
-//! selected in the Explorer window in front, or on the desktop, and opens a menu of what they can
+//! selected in the Explorer window in front, or on the desktop, and opens a ring of what they can
 //! become at the pointer. A pick runs as a Transform job, whose result cards show it and whose
 //! results land beside the originals and on the ledge. Off until turned on. With no Explorer in
-//! front, the ledge's selected chips are used. The menu's rules are in `model::convert_menu`, the
+//! front, the ledge's selected chips are used. The ring's rules are in `model::ring_menu`, the
 //! shortcut's in `model::hotkey`, the selection is read by `os::explorer`.
 
-mod menu;
-mod preview;
+mod hub;
+mod petal;
+mod ring;
 
 use std::path::PathBuf;
 use std::sync::OnceLock;
@@ -20,9 +21,9 @@ use crate::os::{self, hotkey as keys};
 use crate::transform::{self, Options};
 use crate::{Island, archive, config, log};
 use model::archive::Verb;
-use model::convert_menu::Pick;
 use model::explorer::Selected;
 use model::hotkey::{DEFAULT, Hotkey};
+use model::ring_menu::Pick;
 use model::transform::Action;
 
 const ENABLED: RegString<'static> = RegString::new(r"Software\breve", "QuickConvert");
@@ -30,7 +31,7 @@ const SHORTCUT: RegString<'static> = RegString::new(r"Software\breve", "QuickCon
 
 /// A press of the shortcut, read on its thread.
 struct Pressed {
-    /// The window in front, which gets the foreground back when the menu closes.
+    /// The window in front, which gets the foreground back when the ring closes.
     front: usize,
     selected: Result<Selected, Unread>,
     /// The files last copied, for a desktop that doesn't tell what is selected.
@@ -103,7 +104,7 @@ fn pressed() {
     send(None);
 }
 
-/// Open the menu for `files`, or as the shortcut does if there are none.
+/// Open the ring for `files`, or as the shortcut does if there are none.
 pub fn ask(files: Vec<PathBuf>) {
     let spawned = std::thread::Builder::new()
         .name("breve-quick-convert".into())
@@ -194,12 +195,12 @@ fn on_press(cx: &mut App, island: &WeakEntity<Island>, pressed: Pressed) {
         #[cfg(windows)]
         let place = os::cursor_monitor();
         if let Some(place) = place {
-            menu::open(cx, island.downgrade(), files, pressed.front, place);
+            ring::open(cx, island.downgrade(), files, pressed.front, place);
         }
     }
 }
 
-/// Run what was picked in the menu.
+/// Run what was picked on the ring.
 fn run(cx: &mut App, island: &Entity<Island>, files: Vec<PathBuf>, pick: Pick) {
     log(&format!("quick convert {pick:?}"));
     match pick {

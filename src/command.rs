@@ -69,7 +69,7 @@ pub(crate) enum Command {
     Camera,
     /// Ask for pictures to remove the background of.
     Cutout,
-    /// Open Quick convert's menu for these files, or for what its shortcut takes if there are none.
+    /// Open Quick convert's ring for these files, or for what its shortcut takes if there are none.
     QuickConvert(Vec<PathBuf>),
     /// Open the LocalSend panel to send these files.
     LocalSend(Vec<PathBuf>),
