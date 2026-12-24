@@ -161,7 +161,7 @@ impl Frame {
         // Over the lens it needs no fill or edge of its own: the lens darkens and lights it.
         let clear = self.lensed && matches!(look, Glass::Blur | Glass::HostBlur);
         let capsule_fill = match look {
-            Glass::Blur | Glass::HostBlur if clear => rgba(look::material().tint(0)),
+            Glass::Blur | Glass::HostBlur if clear => rgba(0x00000000),
             Glass::Blur | Glass::HostBlur | Glass::Tint => rgba(self.tint(CAPSULE_FILL)),
             Glass::Solid => black,
             Glass::Acrylic | Glass::Clear => rgba(0x00000000),

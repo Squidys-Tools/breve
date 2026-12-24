@@ -126,8 +126,8 @@ fn capsule(p: vec2<f32>) -> vec4<f32> {
     // The brighter it is behind, the more it is held down, so white icons read over white, and
     // smoke evens out what is left, so they read over text too.
     let luma = dot(color, vec3<f32>(0.2126, 0.7152, 0.0722));
-    color = max(mix(vec3<f32>(luma), color, 1.15), vec3<f32>(0.0)) * 0.64 / (1.0 + 0.6 * luma);
-    color = mix(color, vec3<f32>(0.17), 0.3);
+    color = max(mix(vec3<f32>(luma), color, 1.15), vec3<f32>(0.0)) * 0.8 / (1.0 + 0.45 * luma);
+    color = mix(color, vec3<f32>(0.17), 0.12);
 
     // Lit from above: a hairline along the top and the bottom, giving way to shade at the ends.
     let inside = max(-d, 0.0) / params.scale;

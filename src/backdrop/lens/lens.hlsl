@@ -119,8 +119,8 @@ float4 capsule_glass(float2 p) {
     // The brighter it is behind, the more it is held down, so white icons read over white, and
     // smoke evens out what is left, so they read over text too.
     float luma = dot(color, float3(0.2126, 0.7152, 0.0722));
-    color = max(lerp(luma, color, 1.15), 0) * 0.64 / (1 + 0.6 * luma);
-    color = lerp(color, 0.17, 0.3);
+    color = max(lerp(luma, color, 1.15), 0) * 0.8 / (1 + 0.45 * luma);
+    color = lerp(color, 0.17, 0.12);
 
     // Lit from above: a hairline along the top and the bottom, giving way to shade at the ends.
     float inside = max(-d, 0) / scale;

@@ -79,7 +79,8 @@ floating player has a lens of its own (below).
 - **The page capsule is clear glass,** after iOS's floating bars, in the same shader and the same draw as the notch:
   both hang in one window, move together and read the same reading. Its face is true and smoked, darker the brighter
   it is behind so white icons read over anything; its rim turns light inward, so what is near an edge shows twice,
-  the second time mirrored; and it is lit along the top and bottom only. It needs no fill or border from GPUI then.
+  the second time mirrored; and it is lit along the top and bottom only. *Frosted* is the same
+  with more blur, no darker. It needs no fill or border from GPUI then.
   Without the lens it is a compositor pane with a dark fill.
 - **Its highlight is a drop of glass while held,** a `model::knob` too, dragged to another page. It is two lenses, as
   neither side sees the whole: the lens here bends the desktop and the capsule's own edge, and `sheen::glass` over it

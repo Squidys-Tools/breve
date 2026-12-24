@@ -34,7 +34,7 @@ const WIDENS: f32 = 0.5;
 /// How much of what is round it the drop's edges show: `SQUEEZE` in the lens's shaders.
 const SQUEEZE: f32 = 0.11;
 const ACTIVE: u32 = 0xffffff2e;
-const DIM: u32 = 0xffffff8c;
+const DIM: u32 = 0xffffffb3;
 
 pub struct State {
     page: Page,

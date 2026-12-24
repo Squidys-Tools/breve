@@ -196,7 +196,7 @@ fn the_capsule_is_clear_and_mirrors_what_is_near_its_edge() {
     assert!(mirrored[1] > between[1] + 40, "{mirrored:?}, {between:?}");
     // White icons read over a white window.
     let white = row(solid(600, 300, [255; 3]), 120);
-    assert!((60..115).contains(&white[1]), "{white:?}");
+    assert!((100..145).contains(&white[1]), "{white:?}");
     // Nothing between it and the notch.
     assert_eq!(row(solid(600, 300, [255; 3]), 90), [0; 4]);
 }
