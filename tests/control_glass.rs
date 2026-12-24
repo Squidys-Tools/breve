@@ -4,7 +4,7 @@
 
 use gpui::{
     BgraImage, BorderStyle, Bounds, ContentMask, Corners, DevicePixels, Edges, Glass, Hsla,
-    PaintedGlass, PlatformHeadlessRenderer, Quad, Scene, Size, point, rgb, rgba, size,
+    PaintedGlass, PlatformHeadlessRenderer, Quad, Scene, Size, point, px, rgb, rgba, size,
 };
 use image::RgbaImage;
 
@@ -123,25 +123,27 @@ fn drawn<const N: usize>(scenes: [Scene; N]) -> Option<[RgbaImage; N]> {
     }
 }
 
+/// The stripes, under `look` filling `at` where there is one.
+fn striped(at: [f32; 4], look: Option<Glass>) -> Scene {
+    let mut scene = Scene::default();
+    scene.insert_primitive(quad([0.0, 0.0, WIDTH, HEIGHT], rgb(0xf0e0c0)));
+    for at in 0..(WIDTH / 16.0) as usize {
+        scene.insert_primitive(quad([at as f32 * 16.0, 0.0, 8.0, HEIGHT], rgb(0x2060c0)));
+    }
+    if let Some(look) = look {
+        let bounds = bounds([0.0, 0.0, WIDTH, HEIGHT]);
+        let look = PaintedGlass::new(self::bounds(at), ContentMask { bounds }, SCALE, look);
+        scene.insert_primitive(look);
+    }
+    scene.finish();
+    scene
+}
+
 #[test]
 fn a_rounded_box_bends_only_its_rim() {
     let at = [40.0, 30.0, 320.0, 100.0];
-    let boxed = |radius: Option<f32>| {
-        let mut scene = Scene::default();
-        scene.insert_primitive(quad([0.0, 0.0, WIDTH, HEIGHT], rgb(0xf0e0c0)));
-        for at in 0..(WIDTH / 16.0) as usize {
-            scene.insert_primitive(quad([at as f32 * 16.0, 0.0, 8.0, HEIGHT], rgb(0x2060c0)));
-        }
-        if let Some(radius) = radius {
-            let look = Glass::default().corner_radius(gpui::px(radius));
-            let bounds = bounds([0.0, 0.0, WIDTH, HEIGHT]);
-            let look = PaintedGlass::new(self::bounds(at), ContentMask { bounds }, SCALE, look);
-            scene.insert_primitive(look);
-        }
-        scene.finish();
-        scene
-    };
-    let Some([plain, glassy]) = drawn([boxed(None), boxed(Some(12.0))]) else {
+    let look = Glass::default().corner_radius(px(12.0));
+    let Some([plain, glassy]) = drawn([striped(at, None), striped(at, Some(look))]) else {
         return;
     };
     // 16 px in from its sides everything is where it was; a pill's end would bend it there.
@@ -149,6 +151,52 @@ fn a_rounded_box_bends_only_its_rim() {
     assert!(face < 9.0, "the face bends by {face}");
     let rim = difference(&plain, &glassy, [42, 60, 6, 40]);
     assert!(rim > 25.0, "the rim hardly bends: {rim}");
+}
+
+#[test]
+fn glass_takes_any_outline() {
+    let at = [40.0, 10.0, 320.0, 140.0];
+    // An L, in the glass's own logical pixels: down its left side and along its bottom.
+    let corners = [
+        (0.0, 0.0),
+        (54.0, 0.0),
+        (54.0, 40.0),
+        (160.0, 40.0),
+        (160.0, 70.0),
+        (0.0, 70.0),
+    ];
+    let look = Glass::default()
+        .outline(corners.map(|(x, y)| point(px(x), px(y))))
+        .corner_radius(px(12.0));
+    let Some([plain, glassy]) = drawn([striped(at, None), striped(at, Some(look))]) else {
+        return;
+    };
+    let picture = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("outline-glass.png");
+    glassy.save(&picture).expect("saving the picture");
+
+    let notch = difference(&plain, &glassy, [180, 12, 170, 40]);
+    assert!(notch < 0.5, "glass where the L has none: {notch}");
+    let face = difference(&plain, &glassy, [66, 38, 40, 84]);
+    assert!(face < 6.0, "the face bends by {face}");
+    // The end of each of its arms.
+    for side in [[136, 36, 14, 40], [344, 100, 12, 40]] {
+        let rim = difference(&plain, &glassy, side);
+        assert!(rim > 12.0, "the rim at {side:?} hardly bends: {rim}");
+    }
+}
+
+#[test]
+fn magnifying_widens_what_is_in_the_middle() {
+    let at = [100.0, 30.0, 200.0, 100.0];
+    let look = Glass::default().corner_radius(px(12.0)).magnify(2.0);
+    let Some([plain, glassy]) = drawn([striped(at, None), striped(at, Some(look))]) else {
+        return;
+    };
+    // The stripe from 192 to 200 ends at the middle, so it is drawn from 184.
+    let red = |picture: &RgbaImage, x| picture.get_pixel(x, 80).0[0];
+    assert!(red(&plain, 188) > 200 && red(&plain, 196) < 60);
+    assert!(red(&glassy, 187) < 60 && red(&glassy, 196) < 60);
+    assert!(red(&glassy, 204) > 200 && red(&glassy, 212) > 200);
 }
 
 #[test]
