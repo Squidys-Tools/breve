@@ -370,7 +370,7 @@ impl Frame {
         }
         // The capsule springs out from under the notch: its glass is whole, its clicks only
         // below the notch.
-        let hung = (strip >= 0.5).then(|| Hung {
+        let hung = (strip >= 0.5).then_some(Hung {
             left: (w - CAPSULE.0) / 2.0,
             top: h + strip - room - lift - CAPSULE.1,
             held: self.held,

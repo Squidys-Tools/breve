@@ -114,7 +114,7 @@ impl State {
             width,
             height,
         } = self.highlight.drawn();
-        (glass > 0.0).then(|| Held {
+        (glass > 0.0).then_some(Held {
             centre: 1.0 + INSET + SEGMENT / 2.0 + TRAVEL * at,
             width: SEGMENT * (1.0 + (width - 1.0) * WIDENS),
             height: INNER.1 * height,
