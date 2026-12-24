@@ -7,8 +7,6 @@ use std::time::{Duration, Instant};
 use crate::archive::Verb;
 use crate::update::{Check, Nightly};
 
-/// Segments in a HUD's bar, as in Droppy's.
-pub const SEGMENTS: usize = 16;
 /// A battery running down is low below each of these.
 const LOW: [u8; 2] = [20, 10];
 /// A battery HUD and a saver change this close together are one event, shown as one HUD.
@@ -88,13 +86,6 @@ pub enum Battery {
 pub enum Saver {
     EnergySaver(bool),
     BatterySaver(bool),
-}
-
-/// How many of the bar's segments a level lights. Any sound or light at all lights one.
-pub fn lit(level: f32) -> usize {
-    let level = level.clamp(0.0, 1.0);
-    let lit = (level * SEGMENTS as f32).round() as usize;
-    if level > 0.0 { lit.max(1) } else { 0 }
 }
 
 /// One reading of the battery.
@@ -196,16 +187,6 @@ pub fn fell_low(was: u8, now: u8) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_bar_lights_a_segment_per_sixteenth_and_one_for_any_level() {
-        assert_eq!(lit(0.0), 0);
-        assert_eq!(lit(0.01), 1);
-        assert_eq!(lit(0.5), 8);
-        assert_eq!(lit(1.0), SEGMENTS);
-        assert_eq!(lit(1.7), SEGMENTS);
-        assert_eq!(lit(-1.0), 0);
-    }
 
     #[test]
     fn plugging_in_low_and_full_show_and_nothing_else_does() {

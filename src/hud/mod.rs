@@ -4,6 +4,7 @@
 //! Over the open notch the HUD sits on top of it instead. The rules are in `model::hud`.
 //! The volume's opens into the list of sound outputs ([`switcher`]).
 
+mod level;
 mod outputs_list;
 mod switcher;
 mod view;
