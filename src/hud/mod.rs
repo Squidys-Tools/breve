@@ -100,7 +100,6 @@ impl State {
             Some(
                 Hud::UpdateCheck(_)
                 | Hud::Volume { .. }
-                | Hud::Output { .. }
                 | Hud::Brightness(_)
                 | Hud::Battery(_)
                 | Hud::Welcome
@@ -149,10 +148,6 @@ pub fn set_volume_keys(on: bool) -> crate::os::Result<()> {
     }
     keys::take_volume(on && !config::get().no_keys);
     Ok(())
-}
-
-fn volume_hud((level, muted): (f32, bool)) -> Hud {
-    Hud::Volume { level, muted }
 }
 
 /// Caps Lock and Num Lock show a HUD unless switched off (`LockKeys` = `off`).
@@ -211,14 +206,8 @@ impl State {
     ) -> Option<Effect> {
         let hud = match event {
             Event::Volume { level, muted } => {
-                let level = (level, muted);
-                if self
-                    .switcher
-                    .heard(level, self.shown.filter(|_| !self.over))
-                {
-                    return None;
-                }
-                let hud = volume_hud(level);
+                self.switcher.level = (level, muted);
+                let hud = Hud::Volume { level, muted };
                 if self.list_is_down() {
                     self.shown = Some(hud);
                     return Some(Effect::Refit);
@@ -238,11 +227,7 @@ impl State {
             Hud::Update(_) | Hud::UpdateCheck(_) | Hud::Welcome | Hud::ArchiveFailed(_) => {
                 ONCE_LINGER
             }
-            Hud::Volume { .. }
-            | Hud::Output { .. }
-            | Hud::Brightness(_)
-            | Hud::Battery(_)
-            | Hud::Lock(_) => LINGER,
+            Hud::Volume { .. } | Hud::Brightness(_) | Hud::Battery(_) | Hud::Lock(_) => LINGER,
         };
         log(&format!("hud {hud:?} (mode {mode:?})"));
         self.switcher.put_away(Place::Drop);
@@ -260,7 +245,11 @@ impl State {
             cx.background_executor().timer(after).await;
             this.update(cx, |island, cx| {
                 let looked_at = island.hwnd.is_some_and(os::cursor_over);
-                island.update_hud(cx, |hud, _, cx| hud.expire(generation, looked_at, cx));
+                island.update_hud(cx, |hud, mode, cx| {
+                    // Over the open notch it can't be clicked, so it goes on time.
+                    let looked_at = looked_at && mode != Mode::Open;
+                    hud.expire(generation, looked_at, cx)
+                });
             })
             .ok();
         })
@@ -289,18 +278,13 @@ impl State {
     /// The HUD in the dropped notch, `height` tall this frame, if one is showing.
     pub(crate) fn peek(&self, height: f32, cx: &mut Context<Island>) -> Option<AnyElement> {
         let hud = self.shown?;
-        let line = row(hud, self.playing())
+        let line = row(hud)
             .w(px(SIZE.0))
             .h(px(SIZE.1))
             .flex_shrink_0()
             .px(px(16.0));
-        // The output's own line has its icon already.
-        let end = match hud {
-            Hud::Volume { .. } => self.playing_glyph(),
-            _ => None,
-        };
         Some(match self.opens_list(hud) {
-            true => self.volume_drop(line.children(end), height, cx),
+            true => self.volume_drop(line.children(self.playing_glyph()), height, cx),
             false => line.into_any_element(),
         })
     }
@@ -317,7 +301,7 @@ impl State {
                 .flex()
                 .justify_center()
                 .child(
-                    row(hud, self.playing())
+                    row(hud)
                         .w(px(SIZE.0 - 24.0))
                         .h(px(SIZE.1))
                         .px(px(14.0))

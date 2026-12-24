@@ -26,8 +26,8 @@ keys, a slider or another app, and *Volume HUD* off stops showing it. The batter
 
 The volume's drop ends in the icon of what is playing the sound: speakers, headphones, earbuds or a screen. Click
 the drop and your other outputs open under it, a headset with its battery where the PC knows it. Click one and the
-sound moves there; the drop says its name and shows that output's own volume. The drop stays while the cursor is on
-it, so there is time to reach.
+sound moves there; the drop then shows that output's own volume. The list stays for three seconds after a click, and
+for as long as the cursor is on it, so you can check it or pick another.
 
 - On Home, the same list opens under the player, from the icon beside the one that floats it.
 - **Alt+Shift+S** goes to the output that played last. Hold Alt and Shift and keep tapping S for the next one, and

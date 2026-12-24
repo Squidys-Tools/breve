@@ -17,7 +17,9 @@ Decisions behind [the HUDs](../user/huds.md). None of them polls.
   30 ms whether its modifiers are still down, and stops with it. Nothing on Wayland can say, so there a pause of
   750 ms picks; so does the command, which no key is held for.
 - **The volume's drop stays while the cursor is on it**, unlike other HUDs, since it can be clicked. With a single
-  output it can't, and goes on time.
+  output it can't, and goes on time; nor can the pill over the open notch.
+- **A pick leaves the list where it is**, for 3 s after a click and 1.5 s after the shortcut, with the volume's own line
+  above it. A line of its own that named the output in place of the list read as a broken volume bar.
 - **Caps Lock and Num Lock** go through the same hook (`win32/keys.rs`), which is in while the *Volume HUD* or the
   *Caps Lock HUD* setting wants it; only the volume keys are ever swallowed. The hook runs before Windows applies
   the key, so the HUD shows the lock's state read there, inverted, on the first key-down; reading it on the UI

@@ -21,11 +21,6 @@ pub enum Hud {
         level: f32,
         muted: bool,
     },
-    /// The sound has just moved to another output, which plays at this volume.
-    Output {
-        level: f32,
-        muted: bool,
-    },
     /// The screen's brightness, 0 to 1.
     Brightness(f32),
     Battery(Battery),
@@ -95,10 +90,10 @@ pub enum Saver {
     BatterySaver(bool),
 }
 
-/// How many of a bar's `segments` a level lights. Any sound or light at all lights one.
-pub fn lit(level: f32, segments: usize) -> usize {
+/// How many of the bar's segments a level lights. Any sound or light at all lights one.
+pub fn lit(level: f32) -> usize {
     let level = level.clamp(0.0, 1.0);
-    let lit = (level * segments as f32).round() as usize;
+    let lit = (level * SEGMENTS as f32).round() as usize;
     if level > 0.0 { lit.max(1) } else { 0 }
 }
 
@@ -204,13 +199,12 @@ mod tests {
 
     #[test]
     fn the_bar_lights_a_segment_per_sixteenth_and_one_for_any_level() {
-        assert_eq!(lit(0.0, SEGMENTS), 0);
-        assert_eq!(lit(0.01, SEGMENTS), 1);
-        assert_eq!(lit(0.5, SEGMENTS), 8);
-        assert_eq!(lit(1.0, SEGMENTS), SEGMENTS);
-        assert_eq!(lit(1.7, SEGMENTS), SEGMENTS);
-        assert_eq!(lit(-1.0, SEGMENTS), 0);
-        assert_eq!(lit(0.38, 8), 3);
+        assert_eq!(lit(0.0), 0);
+        assert_eq!(lit(0.01), 1);
+        assert_eq!(lit(0.5), 8);
+        assert_eq!(lit(1.0), SEGMENTS);
+        assert_eq!(lit(1.7), SEGMENTS);
+        assert_eq!(lit(-1.0), 0);
     }
 
     #[test]
