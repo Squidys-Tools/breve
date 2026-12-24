@@ -97,12 +97,6 @@ pub fn lit(level: f32) -> usize {
     if level > 0.0 { lit.max(1) } else { 0 }
 }
 
-/// How much segment `at` swells, 0 to 1, under a drop of glass standing at `level`.
-pub fn swell(at: usize, level: f32) -> f32 {
-    let away = at as f32 + 0.5 - level * SEGMENTS as f32;
-    (-(away / 1.1).powi(2)).exp()
-}
-
 /// One reading of the battery.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Power {

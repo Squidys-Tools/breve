@@ -1,17 +1,20 @@
 //! The volume's or the brightness' bar: Droppy's row of short dashes, lit up to the level. While it
-//! changes, a drop of glass runs along with it and the dashes swell under it; then it melts away.
+//! changes, a drop of glass runs along with it and magnifies the dashes under it; then it melts away.
 
 use std::time::{Duration, Instant};
 
 use gpui::{App, Context, Glass, Task, Window, div, prelude::*, px, relative, rgba};
-use model::hud::{SEGMENTS, lit, swell};
+use model::hud::{SEGMENTS, lit};
 use model::knob::Knob;
 
 use crate::sheen;
 
-/// The drop's size before it swells, and the dashes' thickness, bare and under it.
-const DROP: (f32, f32) = (17.0, 11.0);
-const DASH: (f32, f32) = (3.0, 7.0);
+/// The drop's size before it swells, how much it magnifies and squeezes in, and the dashes'
+/// thickness.
+const DROP: (f32, f32) = (21.0, 12.5);
+const MAGNIFY: f32 = 2.0;
+const SQUEEZE: f32 = 0.5;
+const DASH: f32 = 3.0;
 const HEIGHT: f32 = 13.0;
 /// About how far the drop goes, which only its stretch depends on.
 const TRAVEL: f32 = 200.0;
@@ -80,14 +83,19 @@ impl RenderOnce for Level {
         });
         let at = drawn.at.clamp(0.0, 1.0);
         let dashes = (0..SEGMENTS).map(|dash| {
-            let swelled = swell(dash, at) * drawn.glass;
-            let height = DASH.0 + (DASH.1 - DASH.0) * swelled;
             let color = if dash < lit(at) { LIT } else { UNLIT };
-            div().flex_1().h(px(height)).rounded_full().bg(rgba(color))
+            div().flex_1().h(px(DASH)).rounded_full().bg(rgba(color))
         });
+        // Over the last step that is lit, so that this is what it magnifies.
+        let step = 1.0 / SEGMENTS as f32;
+        let middle = (at - step / 2.0).max(step / 2.0);
         let (width, height) = (DROP.0 * drawn.width, DROP.1 * drawn.height);
         let glass = (drawn.glass > 0.0).then(|| {
-            (div().absolute().left(relative(at)).top(px(HEIGHT / 2.0))).child(
+            (div()
+                .absolute()
+                .left(relative(middle))
+                .top(px(HEIGHT / 2.0)))
+            .child(
                 div()
                     .absolute()
                     .left(px(-width / 2.0))
@@ -97,6 +105,8 @@ impl RenderOnce for Level {
                     .child(
                         Glass::default()
                             .tint(rgba(sheen::LENS))
+                            .magnify(1.0 + (MAGNIFY - 1.0) * drawn.glass)
+                            .squeeze(SQUEEZE)
                             .opacity(drawn.glass),
                     ),
             )
