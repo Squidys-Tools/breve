@@ -20,6 +20,8 @@ Decisions behind [the HUDs](../user/huds.md). None of them polls.
   output it can't, and goes on time; nor can the pill over the open notch.
 - **A pick leaves the list where it is**, for 3 s after a click and 1.5 s after the shortcut, with the volume's own line
   above it. A line of its own that named the output in place of the list read as a broken volume bar.
+- **A HUD drops at its full width.** Springing out from the peek's 200 px, the window showed past its sides on Windows
+  for a few frames, most with the tall list the shortcut opens.
 - **Caps Lock and Num Lock** go through the same hook (`win32/keys.rs`), which is in while the *Volume HUD* or the
   *Caps Lock HUD* setting wants it; only the volume keys are ever swallowed. The hook runs before Windows applies
   the key, so the HUD shows the lock's state read there, inverted, on the first key-down; reading it on the UI
