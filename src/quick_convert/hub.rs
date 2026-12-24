@@ -1,16 +1,18 @@
 //! The ring's middle, after Tangerine's: the files' picture (a card behind it for several) over how
-//! many there are and how big. Also each petal's words.
+//! many there are and how big, or what the petal pointed at makes of them. Also each petal's words.
 
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use gpui::{AnyElement, FontWeight, ObjectFit, RenderImage, div, img, prelude::*, px, rgba};
+use gpui::{AnyElement, FontWeight, ObjectFit, RenderImage, div, img, prelude::*, px};
 
 use super::petal::{HUB, white};
+use crate::config;
 use crate::icon;
 use crate::icons::{Icon, icon as glyph_of};
 use crate::transform::Options;
 use model::ring_menu::{Choice, Pick};
+use model::tint::colours;
 use model::transform::{Kind, size};
 
 /// The picture's side, logical pixels.
@@ -21,6 +23,8 @@ const PICTURE: f32 = 46.0;
 pub(super) struct Preview {
     pub picture: Option<Arc<RenderImage>>,
     pub bytes: Option<u64>,
+    /// The picture's main colours.
+    pub colours: Option<[[f32; 3]; 2]>,
 }
 
 /// Read the preview on a thread of its own: the shell's thumbnail can take a while.
@@ -29,6 +33,14 @@ pub(super) fn load(files: Vec<PathBuf>, side: i32) -> async_channel::Receiver<Pr
     let work = move || {
         let picture = (files.first())
             .and_then(|first| crate::os::with_mta(|| icon::load_cover(first, side, 1.0, None)));
+        // Held as blue, green, red.
+        let colours = (picture.as_ref())
+            .filter(|_| config::get().ring_tint)
+            .and_then(|picture| picture.as_bytes(0))
+            .and_then(|bytes| {
+                let pixels = bytes.as_chunks::<4>().0.iter();
+                colours(pixels.map(|&[blue, green, red, alpha]| [red, green, blue, alpha]))
+            });
         let bytes = (files.iter())
             .filter_map(|file| file.metadata().ok())
             .map(|meta| meta.len())
@@ -36,6 +48,7 @@ pub(super) fn load(files: Vec<PathBuf>, side: i32) -> async_channel::Receiver<Pr
         tx.send_blocking(Preview {
             picture,
             bytes: Some(bytes),
+            colours,
         })
         .ok();
     };
@@ -71,6 +84,22 @@ pub(super) fn words(choice: Choice) -> (String, Option<String>) {
     }
 }
 
+/// What `choice` does with `count` files of extension `own`, for the middle.
+fn outcome(choice: Choice, own: Option<&str>, count: usize) -> String {
+    let from = match (count, own) {
+        (1, Some(own)) => own.to_uppercase(),
+        (1, None) => "File".into(),
+        (count, _) => format!("{count} files"),
+    };
+    match choice {
+        Choice::Convert(_) => format!("Convert {from}"),
+        Choice::Pick(Pick::Zip) => format!("{from} to ZIP"),
+        Choice::Pick(Pick::Extract) => format!("Unpack {from}"),
+        Choice::Pick(Pick::More) => "All options".into(),
+        Choice::Pick(Pick::Convert { .. }) => format!("{from} to {}", words(choice).0),
+    }
+}
+
 pub(super) fn glyph(choice: Choice) -> Option<Icon> {
     match choice {
         Choice::Convert(_) => Some(Icon::Convert),
@@ -84,6 +113,9 @@ pub(super) fn glyph(choice: Choice) -> Option<Icon> {
 /// What the hub shows this frame.
 pub(super) struct Hub<'a> {
     pub count: usize,
+    pub own: Option<&'a str>,
+    /// The petal pointed at.
+    pub lit: Option<Choice>,
     pub preview: &'a Preview,
     /// The disc's scale, and how far its contents are in.
     pub scale: f32,
@@ -94,14 +126,15 @@ impl Hub<'_> {
     pub fn render(self, centre: (f32, f32)) -> AnyElement {
         let side = HUB * 2.0 * self.scale;
         let bytes = self.preview.bytes.map(size);
-        let words = match (self.count, bytes) {
-            (1, bytes) => bytes.unwrap_or_default(),
-            (count, Some(bytes)) => format!("{count} · {bytes}"),
-            (count, None) => format!("{count} files"),
+        let words = match (self.lit, self.count, bytes) {
+            (Some(choice), count, _) => outcome(choice, self.own, count),
+            (None, 1, bytes) => bytes.unwrap_or_default(),
+            (None, count, Some(bytes)) => format!("{count} · {bytes}"),
+            (None, count, None) => format!("{count} files"),
         };
         let caption = div()
             .h(px(14.0))
-            .max_w(px(side - 24.0))
+            .max_w(px(side - 8.0))
             .truncate()
             .text_size(px(11.0))
             .line_height(px(14.0))
@@ -114,7 +147,6 @@ impl Hub<'_> {
             .top(px(centre.1 - side / 2.0))
             .size(px(side))
             .rounded_full()
-            .bg(rgba(0x0000002e))
             .flex()
             .flex_col()
             .items_center()

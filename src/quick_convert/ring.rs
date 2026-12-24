@@ -5,9 +5,10 @@
 //! it back. There is at most one.
 //!
 //! It springs open from the pointer, its petals coming in clockwise; the formats turn in like a
-//! dial; a pick or a dismissal folds the disc away. A petal of clear glass goes round to what is
-//! pointed at, its leading side ahead of the other. Pressed, it swells and can be slid to another
-//! petal; letting go picks. Nothing repaints once it all settles.
+//! dial; a pick or a dismissal folds the disc away. A drop of clear glass rests round the file in
+//! the middle. It flows out into the petal pointed at, goes round to the next, and back when there
+//! is none. Pressed, it swells and can be slid to another petal; letting go picks. Nothing repaints
+//! once it all settles.
 
 use std::f32::consts::TAU;
 use std::path::PathBuf;
@@ -21,13 +22,13 @@ use gpui::{
 };
 
 use super::hub::{Hub, Preview, load};
-use super::petal::{INNER, OUTER, along, corners, fill, label, petal};
+use super::petal::{INNER, OUTER, along, drop, face, fill, label, line};
 use crate::frame::{Frame, Popup, Shape, open_window, when_open};
 use crate::log::LogErr;
 use crate::{Island, os};
 use model::float::{Rect, center_under};
 use model::glide::{Glide, Place};
-use model::ring_menu::{Choice, Click, Pick, REVEAL, Ring, Wedge, middle, reveal, sector_at};
+use model::ring_menu::{Choice, Click, Pick, REVEAL, Ring, middle, reveal, sector_at};
 use model::spring::{Spring, SpringConfig};
 
 /// The disc's diameter, logical pixels: the petals and an even edge round them.
@@ -49,8 +50,8 @@ const FOLD: SpringConfig = SpringConfig {
     damping: 75.0,
     mass: 1.0,
 };
-/// The glass petal showing and swelling: quick, not bouncing. These springs run 0 to 100.
-const FADE: SpringConfig = SpringConfig {
+/// The glass swelling: quick, not bouncing, from 0 to 100.
+const SWELLING: SpringConfig = SpringConfig {
     stiffness: 700.0,
     damping: 50.0,
     mass: 1.0,
@@ -62,9 +63,8 @@ const SWELL: f32 = 3.5;
 const BEND: f32 = 15.0;
 /// How near the glass comes to a petal, radians, before the petal's words show over it.
 const NEAR: f32 = 0.16;
-/// Petals' fill, and what the glass adds under itself.
-const REST: f32 = 0.07;
-const FACE: f32 = 0.17;
+/// The lines between petals.
+const LINE: f32 = 0.13;
 /// How far a ring turns as it comes in, radians: the formats from the left, the first ring back
 /// from the right.
 const TURN: f32 = 0.35;
@@ -84,10 +84,9 @@ pub struct RingView {
     pressed: bool,
     /// The disc's diameter.
     disc: Spring,
-    /// The glass petal: its sides' angles in hundredths of a radian (none before it was first
-    /// anywhere), how much of it shows, and how pressed it is.
-    glide: Option<Glide>,
-    glass: Spring,
+    /// The glass: across, its sides' angles in hundredths of a radian; down, how far out of the
+    /// middle its inner and outer sides are, 0 to 100. And how pressed it is.
+    glide: Glide,
     press: Spring,
     /// When the petals on show began coming in, and which way they turn as they do.
     shown_at: Instant,
@@ -157,9 +156,8 @@ pub(super) fn open(
             RingView {
                 island,
                 pressed: false,
-                glide: None,
-                glass: Spring::new(0.0, FADE),
-                press: Spring::new(0.0, FADE),
+                glide: Glide::new(Place::default()),
+                press: Spring::new(0.0, SWELLING),
                 ring,
                 files,
                 preview: Preview::default(),
@@ -208,8 +206,7 @@ impl RingView {
     /// Put `ring` on show, its petals turning in from `turn`.
     fn show(&mut self, ring: Ring, turn: f32, cx: &mut Context<Self>) {
         self.ring = ring;
-        self.lit = None;
-        self.glass = Spring::new(0.0, FADE);
+        self.light(None, cx);
         self.shown_at = Instant::now();
         self.turn = turn;
         cx.notify();
@@ -263,56 +260,49 @@ impl RingView {
             return;
         }
         self.lit = lit;
-        if let Some(lit) = lit {
-            self.send_glass(lit);
-        }
-        self.glass
-            .set_target(if lit.is_some() { 100.0 } else { 0.0 });
+        self.send_glass();
         cx.notify();
     }
 
-    /// Send the glass the short way round to petal `at`.
-    fn send_glass(&mut self, at: usize) {
+    /// Send the glass out to the lit petal, the short way round if it is out already, or back into
+    /// the middle.
+    fn send_glass(&mut self) {
+        let now = self.glide.place();
+        let Some(at) = self.lit else {
+            return self.glide.to(Place {
+                top: 0.0,
+                height: 0.0,
+                ..now
+            });
+        };
         let count = self.ring.choices().len().max(1);
         let turn = TAU * 100.0;
         let width = turn / count as f32;
         let mut place = Place {
             left: middle(at, count) * 100.0 - width / 2.0,
-            top: 0.0,
+            top: 100.0,
             width,
             height: 0.0,
         };
-        match &mut self.glide {
-            Some(glide) if self.glass.value > 5.0 => {
-                let now = glide.place();
-                let off = now.left + now.width / 2.0 - (place.left + width / 2.0);
-                place.left += (off / turn).round() * turn;
-                glide.to(place);
-            }
-            Some(_) | None => self.glide = Some(Glide::new(place)),
+        if now.top + now.height < 15.0 {
+            self.glide = Glide::new(Place {
+                top: now.top,
+                height: now.height,
+                ..place
+            });
+        } else {
+            let off = now.left + now.width / 2.0 - (place.left + width / 2.0);
+            place.left += (off / turn).round() * turn;
         }
-    }
-
-    /// The glass petal this frame.
-    fn glass(&self) -> Option<Wedge> {
-        let place = self.glide.as_ref()?.place();
-        let sides = (place.left / 100.0, (place.left + place.width) / 100.0);
-        let reach = REACH + SWELL * self.press.value / 100.0;
-        (self.glass.value > 0.0).then(|| petal(sides, self.scale()).grown(reach * self.scale()))
+        self.glide.to(place);
     }
 
     /// How nearly the glass is over the petal round `angle`, 0 to 1.
     fn settled(&self, angle: f32) -> f32 {
-        let Some(place) = self.glide.as_ref().map(Glide::place) else {
-            return 0.0;
-        };
+        let place = self.glide.place();
         let off = (place.left + place.width / 2.0) / 100.0 - angle;
         let off = off - (off / TAU).round() * TAU;
-        (1.0 - off.abs() / NEAR).clamp(0.0, 1.0) * self.shows()
-    }
-
-    fn shows(&self) -> f32 {
-        (self.glass.value / 100.0).clamp(0.0, 1.0) * fade(self.scale())
+        (1.0 - off.abs() / NEAR).clamp(0.0, 1.0) * (place.top / 100.0).clamp(0.0, 1.0)
     }
 
     fn press(&mut self, pressed: bool, cx: &mut Context<Self>) {
@@ -384,8 +374,7 @@ impl RingView {
         let dt = (self.last_frame).map_or(1.0 / 120.0, |t| now.duration_since(t).as_secs_f32());
         let folded = self.closing && fade(self.scale()) <= 0.0;
         let mut moving = !folded && self.disc.step(dt);
-        moving |= self.glass.step(dt) | self.press.step(dt);
-        moving |= self.glide.as_mut().is_some_and(|glide| glide.step(dt));
+        moving |= self.glide.step(dt) | self.press.step(dt);
         moving |= !self.closing && now.duration_since(self.shown_at).as_secs_f32() < REVEAL;
         self.last_frame = moving.then_some(now);
         if moving {
@@ -399,19 +388,17 @@ impl RingView {
         }
     }
 
-    /// Each petal as drawn this frame: its shape, its middle, and how far in it is.
-    fn petals(&self, now: Instant) -> Vec<(Choice, Wedge, f32, f32)> {
+    /// Each petal as drawn this frame: the angle and distance of its middle, and how far in it is.
+    fn petals(&self, now: Instant) -> Vec<(Choice, f32, f32, f32)> {
         let count = self.ring.choices().len();
         let elapsed = now.duration_since(self.shown_at).as_secs_f32();
-        let half = TAU / count.max(1) as f32 / 2.0;
         let disc = self.scale();
         (self.ring.choices().iter().copied().enumerate())
             .map(|(at, choice)| {
                 let shown = reveal(elapsed, at, count);
-                let middle = middle(at, count) + self.turn * (1.0 - shown);
-                let scale = disc * (0.86 + 0.14 * shown);
-                let wedge = petal((middle - half, middle + half), scale);
-                (choice, wedge, middle, shown * fade(disc))
+                let angle = middle(at, count) + self.turn * (1.0 - shown);
+                let out = (INNER + OUTER) / 2.0 * disc * (0.86 + 0.14 * shown);
+                (choice, angle, out, shown * fade(disc))
             })
             .collect()
     }
@@ -435,9 +422,9 @@ impl Render for RingView {
         // What the glass has settled on shows its words over it, clear of its bent rim; what it goes
         // across is under it.
         let (mut under, mut over) = (Vec::new(), Vec::new());
-        for &(choice, wedge, middle, shown) in &petals {
-            let at = along(centre, (wedge.inner + wedge.outer) / 2.0, middle);
-            let settled = self.settled(middle);
+        for &(choice, angle, out, shown) in &petals {
+            let at = along(centre, out, angle);
+            let settled = self.settled(angle);
             if settled < 1.0 {
                 under.push(label(choice, at, shown * (1.0 - settled)));
             }
@@ -445,38 +432,41 @@ impl Render for RingView {
                 over.push(label(choice, at, shown * settled));
             }
         }
-        let (glass, shows) = (self.glass(), self.shows());
+        let (scale, shows) = (self.scale(), fade(self.scale()));
         let hub = Hub {
             count: self.files.len(),
+            own: self.ring.own(),
+            lit: self.lit.and_then(|at| self.ring.choices().get(at).copied()),
             preview: &self.preview,
-            scale: self.scale(),
-            shown: fade(self.scale()),
+            scale,
+            shown: shows,
         }
         .render((f32::from(centre.x), f32::from(centre.y)));
+        let reach = REACH + SWELL * self.press.value / 100.0;
+        let glass = drop(self.glide.place(), scale, reach, centre);
+        let lens = Glass::default()
+            .outline(glass.iter().copied())
+            .corner_radius(px(BEND))
+            .opacity(shows);
+        let face = face(self.preview.colours, shows);
+        let half = TAU / petals.len().max(1) as f32 / 2.0;
         let fills = canvas(
             |_, _, _| {},
-            move |bounds, (), window, _| {
-                let centre = bounds.center();
-                for (_, wedge, _, shown) in petals {
-                    fill(wedge, centre, REST * shown, window);
+            move |_, (), window, _| {
+                for (_, angle, _, shown) in petals {
+                    line(centre, angle + half, scale, LINE * shown, window);
                 }
-                if let Some(glass) = glass {
-                    fill(glass, centre, FACE * shows, window);
-                }
+                fill(&glass, face, window);
             },
         )
         .absolute()
         .size_full();
-        let lens = glass.map(|glass| {
-            let glass = Glass::default().outline(corners(glass, centre));
-            glass.corner_radius(px(BEND)).opacity(shows)
-        });
         let content = div()
             .relative()
             .size_full()
             .child(fills)
             .children(under)
-            .children(lens)
+            .child(lens)
             .children(over)
             .child(hub)
             .into_any_element();

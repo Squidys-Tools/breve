@@ -1,10 +1,14 @@
-//! The ring's petals: rounded wedges with even gaps between them, after Tangerine's wheel, faint on
-//! the disc's glass. The one pointed at lies under a wedge of clear glass of the same shape.
+//! The ring's petals: words on the disc's bare glass with a faint line between each two. The one
+//! pointed at lies under a petal of clear glass, which rests as a round drop in the ring's middle
+//! and flows out of it.
 
 use gpui::{
-    AnyElement, FontWeight, PathBuilder, Pixels, Point, Rgba, Window, div, point, prelude::*, px,
+    AnyElement, Background, FontWeight, PathBuilder, Pixels, Point, Rgba, Window, div,
+    linear_color_stop, linear_gradient, point, prelude::*, px,
 };
-use model::ring_menu::{Choice, Wedge, polar};
+use model::glide::Place;
+use model::petal::{Wedge, flowing, polar};
+use model::ring_menu::Choice;
 
 use super::hub::{glyph, words};
 use crate::icons::icon;
@@ -16,6 +20,9 @@ pub(super) const HUB: f32 = 52.0;
 /// Half the even gap between petals, and their corners.
 const HALF_GAP: f32 = 2.5;
 const CORNER: f32 = 18.0;
+/// How much the glass's face adds: white, or the file's colours.
+const FACE: f32 = 0.22;
+const TINTED: f32 = 0.34;
 
 pub(super) fn white(alpha: f32) -> Rgba {
     Rgba {
@@ -27,7 +34,7 @@ pub(super) fn white(alpha: f32) -> Rgba {
 }
 
 /// The petal between two angles, radians clockwise from the top, on a ring at `scale`.
-pub(super) fn petal((from, to): (f32, f32), scale: f32) -> Wedge {
+fn petal((from, to): (f32, f32), scale: f32) -> Wedge {
     Wedge {
         from,
         to,
@@ -38,13 +45,55 @@ pub(super) fn petal((from, to): (f32, f32), scale: f32) -> Wedge {
     }
 }
 
-pub(super) fn corners(wedge: Wedge, centre: Point<Pixels>) -> impl Iterator<Item = Point<Pixels>> {
-    (wedge.outline().into_iter()).map(move |(x, y)| point(centre.x + px(x), centre.y + px(y)))
+/// The glass at `place`, whose sides are hundredths of a radian across and hundredths of the way out
+/// down, reaching `reach` past its petal.
+pub(super) fn drop(
+    place: Place,
+    scale: f32,
+    reach: f32,
+    centre: Point<Pixels>,
+) -> Vec<Point<Pixels>> {
+    let sides = (place.left / 100.0, (place.left + place.width) / 100.0);
+    let out = (place.top / 100.0, (place.top + place.height) / 100.0);
+    let wedge = petal(sides, scale).grown(reach * scale);
+    (flowing(wedge, (HUB + reach) * scale, out).into_iter())
+        .map(|(x, y)| point(centre.x + px(x), centre.y + px(y)))
+        .collect()
 }
 
-pub(super) fn fill(wedge: Wedge, centre: Point<Pixels>, alpha: f32, window: &mut Window) {
+/// The glass's face: white, or the file's colours from one end to the other.
+pub(super) fn face(colours: Option<[[f32; 3]; 2]>, alpha: f32) -> Background {
+    match colours {
+        None => white(alpha * FACE).into(),
+        Some(colours) => {
+            let [from, to] = colours.map(|[r, g, b]| Rgba {
+                r,
+                g,
+                b,
+                a: alpha * TINTED,
+            });
+            linear_gradient(
+                135.0,
+                linear_color_stop(from, 0.1),
+                linear_color_stop(to, 0.9),
+            )
+        }
+    }
+}
+
+pub(super) fn fill(corners: &[Point<Pixels>], face: Background, window: &mut Window) {
     let mut path = PathBuilder::fill();
-    path.add_polygon(&corners(wedge, centre).collect::<Vec<_>>(), true);
+    path.add_polygon(corners, true);
+    if let Ok(path) = path.build() {
+        window.paint_path(path, face);
+    }
+}
+
+/// The line between two petals, at `angle`.
+pub(super) fn line(centre: Point<Pixels>, angle: f32, scale: f32, alpha: f32, window: &mut Window) {
+    let mut path = PathBuilder::stroke(px(1.0));
+    path.move_to(along(centre, (INNER + 8.0) * scale, angle));
+    path.line_to(along(centre, (OUTER - 8.0) * scale, angle));
     if let Ok(path) = path.build() {
         window.paint_path(path, white(alpha));
     }

@@ -57,6 +57,8 @@ pub struct Config {
     pub no_kits: bool,
     /// `BREVE_NO_QUICK_CONVERT`: never register Quick convert's shortcut, whatever the setting says.
     pub no_quick_convert: bool,
+    /// `BREVE_RING_TINT`: Quick convert's glass takes the file's colours, to judge that look.
+    pub ring_tint: bool,
     /// `BREVE_PLAYER=mini|player|expanded`: open the floating player at startup at this size,
     /// in the middle of the screen, leaving the saved one alone.
     pub player: Option<Size>,
@@ -152,6 +154,7 @@ impl Config {
             no_lock_hud: var("BREVE_NO_LOCK_HUD").is_some(),
             no_kits: var("BREVE_NO_KITS").is_some(),
             no_quick_convert: var("BREVE_NO_QUICK_CONVERT").is_some(),
+            ring_tint: var("BREVE_RING_TINT").is_some(),
             player: text("BREVE_PLAYER").and_then(|v| Size::parse(&v)),
             demo: var("BREVE_DEMO").is_some(),
             slow_motion: text("BREVE_SLOW_MOTION")

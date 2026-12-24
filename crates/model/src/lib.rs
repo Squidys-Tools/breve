@@ -75,6 +75,7 @@ pub mod paste_keys;
 pub mod pdf;
 pub mod pdf_image;
 pub mod pdf_place;
+pub mod petal;
 pub mod player;
 pub mod ring_menu;
 pub mod screen_text;
@@ -93,6 +94,7 @@ pub mod switcher;
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_paths;
 pub mod text_field;
+pub mod tint;
 pub mod transform;
 pub mod transform_card;
 pub mod update;
