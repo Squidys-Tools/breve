@@ -7,7 +7,7 @@ use gpui::{
     linear_color_stop, linear_gradient, point, prelude::*, px,
 };
 use model::glide::Place;
-use model::petal::{Wedge, flowing, polar};
+use model::petal::{Wedge, curved, flowing, polar};
 use model::ring_menu::Choice;
 
 use super::hub::{glyph, words};
@@ -18,8 +18,8 @@ pub(super) const INNER: f32 = 60.0;
 pub(super) const OUTER: f32 = 138.0;
 pub(super) const HUB: f32 = 52.0;
 /// Half the even gap between petals, and their corners.
-const HALF_GAP: f32 = 2.5;
-const CORNER: f32 = 18.0;
+pub(super) const HALF_GAP: f32 = 2.5;
+pub(super) const CORNER: f32 = 18.0;
 /// How much the glass's face adds: white, or the file's colours.
 const FACE: f32 = 0.22;
 const TINTED: f32 = 0.34;
@@ -81,9 +81,21 @@ pub(super) fn face(colours: Option<[[f32; 3]; 2]>, alpha: f32) -> Background {
     }
 }
 
+/// Fill the glass's outline as the glass itself curves through it.
 pub(super) fn fill(corners: &[Point<Pixels>], face: Background, window: &mut Window) {
+    let points: Vec<_> = (corners.iter())
+        .map(|at| (f32::from(at.x), f32::from(at.y)))
+        .collect();
     let mut path = PathBuilder::fill();
-    path.add_polygon(corners, true);
+    let Some(last) = corners.last() else {
+        return;
+    };
+    path.move_to(*last);
+    for curve in curved(&points) {
+        let [one, other, to] = curve.map(|(x, y)| point(px(x), px(y)));
+        path.cubic_bezier_to(to, one, other);
+    }
+    path.close();
     if let Ok(path) = path.build() {
         window.paint_path(path, face);
     }

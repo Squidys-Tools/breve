@@ -186,6 +186,25 @@ fn glass_takes_any_outline() {
 }
 
 #[test]
+fn an_outline_of_few_points_is_round() {
+    let at = [140.0, 20.0, 120.0, 120.0];
+    let round = Glass::default().corner_radius(px(12.0));
+    let points = |count: u32| {
+        (0..count).map(move |at| {
+            let angle = at as f32 / count as f32 * std::f32::consts::TAU;
+            point(px(30.0 + 30.0 * angle.cos()), px(30.0 + 30.0 * angle.sin()))
+        })
+    };
+    let few = round.clone().outline(points(16));
+    let many = round.outline(points(64));
+    let Some([few, many]) = drawn([striped(at, Some(few)), striped(at, Some(many))]) else {
+        return;
+    };
+    let apart = difference(&many, &few, [136, 16, 128, 128]);
+    assert!(apart < 1.0, "flat sides: {apart}");
+}
+
+#[test]
 fn magnifying_widens_what_is_in_the_middle() {
     let at = [100.0, 30.0, 200.0, 100.0];
     let look = Glass::default().corner_radius(px(12.0)).magnify(2.0);

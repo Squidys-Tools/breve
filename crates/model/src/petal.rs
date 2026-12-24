@@ -76,6 +76,25 @@ impl Wedge {
     }
 }
 
+/// A ring with no disc: glass petals round a round one, and the drop that runs into those it passes.
+/// Logical pixels from the ring's middle.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Floating {
+    pub count: usize,
+    /// The first petal's angle.
+    pub turn: f32,
+    /// The petals' band, and half the gap between two and their corners.
+    pub band: (f32, f32),
+    pub half_gap: f32,
+    pub corner: f32,
+    /// The middle one's radius, and how far it runs into the petals.
+    pub middle: f32,
+    pub joins: f32,
+    /// The drop's outline, and how far it runs into what is round it.
+    pub held: Vec<(f32, f32)>,
+    pub runs: f32,
+}
+
 /// `out` from the centre at `angle`, clockwise from the top.
 pub fn polar(out: f32, angle: f32) -> (f32, f32) {
     (out * angle.sin(), -out * angle.cos())
@@ -88,12 +107,8 @@ const FLOWING: usize = 64;
 /// far out its inner side is and how far its outer one, 0 to 1. The one ahead of the other
 /// stretches it, as a drop is drawn out.
 pub fn flowing(wedge: Wedge, drop: f32, (inner, outer): (f32, f32)) -> Vec<(f32, f32)> {
-    let outline = wedge.outline();
-    if inner == 1.0 && outer == 1.0 {
-        return outline;
-    }
     let middle = (wedge.from + wedge.to) / 2.0;
-    (evenly(&outline, FLOWING).into_iter().enumerate())
+    (evenly(&wedge.outline(), FLOWING).into_iter().enumerate())
         .map(|(at, (x, y))| {
             // The outline starts at its outer middle, so that is the circle's side nearest to it.
             let round = at as f32 / FLOWING as f32 * TAU;
@@ -103,6 +118,38 @@ pub fn flowing(wedge: Wedge, drop: f32, (inner, outer): (f32, f32)) -> Vec<(f32,
             (start.0 + (x - start.0) * out, start.1 + (y - start.1) * out)
         })
         .collect()
+}
+
+/// The sides of a smooth outline through `points`, clockwise, from the last of them: each a cubic
+/// Bézier's two handles and its end. It is the curve `gpui::Glass` makes of an outline.
+pub fn curved(points: &[(f32, f32)]) -> impl Iterator<Item = [(f32, f32); 3]> + '_ {
+    let count = points.len();
+    let at = move |index: usize| points[index % count];
+    (0..count).map(move |index| {
+        let [before, from, to, after] = [2, 1, 0, count - 1].map(|back| at(index + count - back));
+        let (x, y) = (to.0 - from.0, to.1 - from.1);
+        let (leaving, landing) = (slope(before, from, to), slope(from, to, after));
+        [
+            (
+                from.0 + (x + y * leaving) / 3.0,
+                from.1 + (y - x * leaving) / 3.0,
+            ),
+            (
+                to.0 - (x - y * landing) / 3.0,
+                to.1 - (y + x * landing) / 3.0,
+            ),
+            to,
+        ]
+    })
+}
+
+/// The slope at a point of the curve through it, against the side that leaves or lands there;
+/// none at a corner, where it turns more than the glass's shader rounds.
+fn slope(before: (f32, f32), at: (f32, f32), after: (f32, f32)) -> f32 {
+    let one = (at.0 - before.0, at.1 - before.1);
+    let next = (after.0 - at.0, after.1 - at.1);
+    let turn = (one.0 * next.1 - one.1 * next.0).atan2(one.0 * next.0 + one.1 * next.1);
+    if turn.abs() > 0.6 { 0.0 } else { turn / 2.0 }
 }
 
 /// `count` points along a polygon's sides, evenly apart from its first corner.
@@ -178,7 +225,10 @@ mod tests {
             let side = (next.0 - x).hypot(next.1 - y);
             assert!(side < 4.1, "a flat side of {side}");
         }
-        assert_eq!(flowing(wedge, 40.0, (1.0, 1.0)), wedge.outline());
+        for (x, y) in flowing(wedge, 40.0, (1.0, 1.0)) {
+            let out = x.hypot(y);
+            assert!((BAND.0 - 0.6..=BAND.1 + 0.1).contains(&out), "{out}");
+        }
 
         // How far it reaches toward the petal and away from it.
         let reach = |out| {
@@ -192,5 +242,27 @@ mod tests {
         let (back, front) = reach((0.2, 0.8));
         assert!(front > 90.0, "its outer side lags: {front}");
         assert!(back < -15.0, "its inner side has left: {back}");
+    }
+
+    #[test]
+    fn a_curve_through_a_few_points_of_a_circle_is_round() {
+        let points: Vec<_> = (0..16)
+            .map(|at| polar(100.0, at as f32 / 16.0 * TAU))
+            .collect();
+        let mut from = points[15];
+        for [one, other, to] in curved(&points) {
+            // The middle of a cubic.
+            let half = |a: f32, b: f32, c: f32, d: f32| (a + 3.0 * b + 3.0 * c + d) / 8.0;
+            let (x, y) = (
+                half(from.0, one.0, other.0, to.0),
+                half(from.1, one.1, other.1, to.1),
+            );
+            assert!((x.hypot(y) - 100.0).abs() < 0.05, "flat: {}", x.hypot(y));
+            from = to;
+        }
+        let square = [(0.0, 0.0), (9.0, 0.0), (9.0, 9.0), (0.0, 9.0)];
+        for [one, _, _] in curved(&square) {
+            assert!((0.0..=9.0).contains(&one.0) && (0.0..=9.0).contains(&one.1));
+        }
     }
 }
