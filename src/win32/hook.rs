@@ -1,6 +1,6 @@
 //! The global low-level mouse hook that watches for the jiggle gesture and the top edge.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::Instant;
 
@@ -36,6 +36,7 @@ static HOOK_STATE: Mutex<Option<HookState>> = Mutex::new(None);
 static STARTED: OnceLock<()> = OnceLock::new();
 /// A window of breve's covers the screen and has the mouse: see [`pause_gestures`].
 static PAUSED: AtomicBool = AtomicBool::new(false);
+static PRESSES: AtomicU32 = AtomicU32::new(0);
 
 unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if code >= 0 {
@@ -43,6 +44,7 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
         let now = Instant::now();
         if wparam.0 as u32 == WM_LBUTTONDOWN {
             typing::clicked();
+            PRESSES.fetch_add(1, Ordering::Relaxed);
         }
         if let Ok(mut guard) = HOOK_STATE.try_lock()
             && let Some(state) = guard.as_mut()
@@ -73,6 +75,12 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
         }
     }
     unsafe { CallNextHookEx(None, code, wparam, lparam) }
+}
+
+/// Which press of the left button is the latest, so that what is learnt about one drag is never taken
+/// for the next.
+pub fn press() -> u32 {
+    PRESSES.load(Ordering::Relaxed)
 }
 
 /// Stop hearing the jiggle and the top edge, or hear them again: a drag over a window that covers

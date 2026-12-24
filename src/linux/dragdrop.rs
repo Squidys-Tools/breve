@@ -24,7 +24,7 @@ pub enum DragOutcome {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DropEvent {
-    Refused,
+    Refused { press: u32 },
 }
 
 pub fn watch_drop_refusals(_hwnd: HWND, _tx: async_channel::Sender<DropEvent>) {}
