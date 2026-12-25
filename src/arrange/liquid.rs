@@ -1,7 +1,5 @@
-//! The ring in clear glass, where the lens can be had. *Petals*: a petal a side, each showing the
-//! place it is for, and a drop in the accent that flows from the middle into the one pointed at.
-//! *Map* (`BREVE_ARRANGE=map`, to try): the screen in small as four panes round the window's icon,
-//! and the drop flows over as much of it as the window will take.
+//! The ring in clear glass, where the lens can be had: a petal a side, each showing the place it is
+//! for, and a drop in the accent that flows from the middle into the one pointed at.
 
 use std::f32::consts::TAU;
 
@@ -10,12 +8,10 @@ use gpui::{AnyElement, Glass, ObjectFit, Pixels, Point, canvas, div, img, point,
 use super::paint::faded;
 use super::{Hold, ICON};
 use crate::backdrop::A_FRAME_BEHIND;
-use crate::config::ArrangeLook;
 use crate::quick_convert::petal;
-use model::arrange::{Edges, Session, Slot, middle, turned_to};
+use model::arrange::{Session, Slot, middle, turned_to};
 use model::float::Rect;
 use model::glide::{Glide, Place};
-use model::panes::Panes;
 use model::petal::{Floating, Wedge, flowing, polar};
 use model::spring::{Spring, SpringConfig};
 
@@ -26,12 +22,6 @@ const HALF_GAP: f32 = 2.0;
 const CORNER: f32 = 14.0;
 /// How far they run into the middle as they leave it.
 const JOINS: f32 = 22.0;
-/// The map: the most it is wide and tall, its middle, and its icon.
-const MAP: (f32, f32) = (216.0, 150.0);
-const MAP_HUB: f32 = 22.0;
-const MAP_ICON: f32 = 28.0;
-/// The drop as it leaves the middle of the map, in hundredths of it.
-const SMALL: [f32; 4] = [46.0, 44.0, 54.0, 56.0];
 /// How far in the drop bends, and how much of the accent is in it.
 const BEND: f32 = 12.0;
 const ACCENT: f32 = 0.62;
@@ -44,25 +34,13 @@ const LIT: SpringConfig = SpringConfig {
 const FULL: f32 = 100.0;
 
 pub(super) struct Liquid {
-    look: ArrangeLook,
     /// The drop: across, its sides' angles in hundredths of a radian; down, how far out of the
     /// middle its inner and outer sides are, 0 to 100.
     drop: Glide,
     /// How much of the accent shows, 0 to 100.
     lit: Spring,
-    /// The drop on the map, in hundredths of it, and where it is going.
-    place: Edges,
-    to: [f32; 4],
-    /// Half the map's size.
-    map: (f32, f32),
     /// The drop as the lens was last given it.
     given: Vec<(f32, f32)>,
-}
-
-/// What the lens draws: a box round the ring's middle, and what is in it instead of a panel.
-pub(super) struct Behind {
-    pub half: (f32, f32),
-    pub petals: Option<Floating>,
 }
 
 /// `rect`'s sides as shares of `work`.
@@ -78,37 +56,21 @@ fn shares(rect: Rect, work: Rect) -> [f32; 4] {
 }
 
 impl Liquid {
-    pub(super) fn new(look: ArrangeLook, session: &Session) -> Self {
-        let work = session.ring_screen().1.work;
-        let size = |from: i32, to: i32| (to - from).max(1) as f32;
-        let (width, height) = (size(work.left, work.right), size(work.top, work.bottom));
-        let fit = (MAP.0 / width).min(MAP.1 / height) / 2.0;
+    /// How far it reaches from its middle.
+    pub(super) const REACH: f32 = BAND.1 + 2.0;
+
+    pub(super) fn new() -> Self {
         Self {
-            look,
             drop: Glide::new(Place::default()),
             lit: Spring::new(0.0, LIT),
-            place: Edges::new(SMALL),
-            to: SMALL,
-            map: (width * fit, height * fit),
             given: Vec::new(),
-        }
-    }
-
-    /// How far it reaches from its middle.
-    pub(super) fn reach(&self) -> f32 {
-        match self.look {
-            ArrangeLook::Petals => BAND.1 + 2.0,
-            ArrangeLook::Map => self.map.0.max(self.map.1) + 2.0,
         }
     }
 
     /// Send the drop where the hold now has it go.
     pub(super) fn aim(&mut self, session: &Session) {
-        let placement = session.placement();
-        (self.lit).set_target(placement.map_or(0.0, |_| FULL));
-        let work = session.target_screen().1.work;
-        self.to = placement.map_or(SMALL, |to| shares(to.rect(), work).map(|side| side * FULL));
-        self.place.glide_to(self.to);
+        let lit = session.placement().map_or(0.0, |_| FULL);
+        self.lit.set_target(lit);
 
         let now = self.drop.place();
         let Some(sector) = session.slot().and_then(Slot::sector) else {
@@ -143,7 +105,7 @@ impl Liquid {
     }
 
     pub(super) fn step(&mut self, dt: f32) -> bool {
-        self.drop.step(dt) | self.lit.step(dt) | self.place.step(dt)
+        self.drop.step(dt) | self.lit.step(dt)
     }
 
     /// The drop's outline from the middle, on a ring `share` of its size.
@@ -151,36 +113,20 @@ impl Liquid {
         let place = self.drop.place();
         let sides = (place.left / FULL, (place.left + place.width) / FULL);
         let out = (place.top / FULL, (place.top + place.height) / FULL);
-        match self.look {
-            ArrangeLook::Petals => {
-                let wedge = Wedge {
-                    from: sides.0,
-                    to: sides.1,
-                    inner: BAND.0 * share,
-                    outer: BAND.1 * share,
-                    half_gap: HALF_GAP * share,
-                    corner: CORNER * share,
-                };
-                flowing(wedge.grown(share), (HUB + 1.0) * share, out)
-            }
-            ArrangeLook::Map => {
-                (self.panes(share)).drop(self.place.sides().map(|side| side / FULL))
-            }
-        }
-    }
-
-    fn panes(&self, share: f32) -> Panes {
-        Panes {
-            half: (self.map.0 * share, self.map.1 * share),
+        let wedge = Wedge {
+            from: sides.0,
+            to: sides.1,
+            inner: BAND.0 * share,
+            outer: BAND.1 * share,
             half_gap: HALF_GAP * share,
             corner: CORNER * share,
-            middle: MAP_HUB * share,
-        }
+        };
+        flowing(wedge.grown(share), (HUB + 1.0) * share, out)
     }
 
     /// What the lens is to draw round the middle of a ring `share` of its size, and the drop to draw
     /// with it, where it is a frame behind.
-    pub(super) fn behind(&mut self, share: f32) -> (Behind, Vec<(f32, f32)>) {
+    pub(super) fn behind(&mut self, share: f32) -> (Floating, Vec<(f32, f32)>) {
         let held = self.outline(share);
         let given = std::mem::replace(&mut self.given, held.clone());
         let drawn = match A_FRAME_BEHIND && !given.is_empty() {
@@ -190,49 +136,18 @@ impl Liquid {
         let between = |from: f32, to: f32| (from + (to - from) * share) * share;
         let place = self.drop.place();
         let moving = 1.0 - (place.top / FULL).clamp(0.0, 1.0);
-        let petals = match self.look {
-            ArrangeLook::Petals => Floating {
-                count: 8,
-                turn: 0.0,
-                band: (between(8.0, BAND.0), between(HUB - 4.0, BAND.1)),
-                half_gap: HALF_GAP * share,
-                corner: CORNER * share,
-                middle: HUB * share,
-                joins: JOINS * (1.0 - share.min(1.0)),
-                held,
-                runs: 12.0 * (1.0 - (2.0 * moving - 1.0).abs()).max(0.0),
-                panes: (0.0, 0.0),
-            },
-            ArrangeLook::Map => {
-                let Panes {
-                    half,
-                    half_gap,
-                    corner,
-                    middle,
-                } = self.panes(share);
-                let left = (self.place.sides().iter().zip(self.to))
-                    .map(|(at, to)| (at - to).abs())
-                    .fold(0.0, f32::max);
-                Floating {
-                    count: 0,
-                    turn: 0.0,
-                    band: (0.0, 0.0),
-                    half_gap,
-                    corner,
-                    middle,
-                    joins: JOINS * (1.0 - share.min(1.0)),
-                    held,
-                    runs: 10.0 * (left / 20.0).min(1.0),
-                    panes: half,
-                }
-            }
+        let petals = Floating {
+            count: 8,
+            turn: 0.0,
+            band: (between(8.0, BAND.0), between(HUB - 4.0, BAND.1)),
+            half_gap: HALF_GAP * share,
+            corner: CORNER * share,
+            middle: HUB * share,
+            joins: JOINS * (1.0 - share.min(1.0)),
+            held,
+            runs: 12.0 * (1.0 - (2.0 * moving - 1.0).abs()).max(0.0),
         };
-        let half = self.reach() * share;
-        let behind = Behind {
-            half: (half, half),
-            petals: Some(petals),
-        };
-        (behind, drawn)
+        (petals, drawn)
     }
 
     /// What is drawn over the lens, round `centre`.
@@ -266,11 +181,6 @@ impl Liquid {
         });
         let side = session.slot().and_then(Slot::sector);
         let mut parts = vec![fill.into_any_element()];
-        if self.look == ArrangeLook::Map {
-            parts.push(lens.into_any_element());
-            parts.extend(app_icon(hold, centre, MAP_ICON, shown));
-            return parts;
-        }
         let out = (BAND.0 + BAND.1) / 2.0 * share;
         for (sector, slot) in Slot::ROUND.iter().enumerate() {
             let first = slot.spots().first().and_then(|spot| spot.share());

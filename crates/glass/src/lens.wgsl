@@ -21,8 +21,7 @@ struct Params {
     petals: vec4<f32>,       // how many round the panel's middle, the first's angle, and their band, px
     petal: vec4<f32>,        // half the gap between two, their corners, the middle's radius, px, and
                              // how far the middle runs into them
-    held: vec4<f32>,         // corners of the drop held over them, how far it runs into them, and
-                             // half the size of four panes in the petals' place, px
+    held: vec4<f32>,         // corners of the drop held over them, and how far it runs into them, px
     held_round: vec4<f32>,   // a circle that holds it: its middle and radius, px
     outline_held: array<vec4<f32>, 32>, // those corners, from the middle, px
 }
@@ -234,28 +233,16 @@ fn held(p: vec2<f32>) -> f32 {
     return -side * sqrt(nearest) - bulge;
 }
 
-// One of four panes, which goes round the middle.
-fn pane(p: vec2<f32>) -> f32 {
-    let half_size = (params.held.zw - params.petal.x) * 0.5;
-    let q = abs(abs(p) - params.petal.x - half_size) - half_size + params.petal.y;
-    let box = length(max(q, vec2<f32>(0.0))) + min(max(q.x, q.y), 0.0) - params.petal.y;
-    return -joined(-box, length(p) - params.petal.z - 2.0 * params.petal.x, params.petal.y * 0.9);
-}
-
-// Petals of glass round a round one, or panes, and the drop that runs into those it passes.
+// Petals of glass round a round one, and the drop that runs into those it passes.
 fn floating(p: vec2<f32>) -> f32 {
     var whole = length(p) - params.petal.z;
-    if params.petals.x > 0.0 {
-        let width = 6.2831853 / params.petals.x;
-        let angle = atan2(p.x, -p.y) - params.petals.y;
-        let nearest = round(angle / width);
-        let off = angle - nearest * width;
-        let own = petal(turned(p, params.petals.y + nearest * width));
-        let next = petal(turned(p, params.petals.y + (nearest + sign(off)) * width));
-        whole = joined(min(own, next), whole, params.petal.w);
-    } else if params.held.z > 0.0 {
-        whole = joined(pane(p), whole, params.petal.w);
-    }
+    let width = 6.2831853 / params.petals.x;
+    let angle = atan2(p.x, -p.y) - params.petals.y;
+    let nearest = round(angle / width);
+    let off = angle - nearest * width;
+    let own = petal(turned(p, params.petals.y + nearest * width));
+    let next = petal(turned(p, params.petals.y + (nearest + sign(off)) * width));
+    whole = joined(min(own, next), whole, params.petal.w);
     let far = length(p - params.held_round.xy) - params.held_round.z;
     // Out of its reach, or deeper than any edge matters.
     if params.held.x >= 3.0 && far <= whole + params.held.y && whole >= -30.0 * params.scale {

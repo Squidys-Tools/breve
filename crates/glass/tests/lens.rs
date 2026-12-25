@@ -282,7 +282,6 @@ fn petals_stand_apart_and_a_passing_drop_runs_into_them() {
             .map(|(x, y)| (drop.0 + x, drop.1 + y))
             .collect(),
         runs,
-        panes: (0.0, 0.0),
     };
     let alpha = |petals: Floating, (x, y): (f32, f32)| {
         let placed = Placed {

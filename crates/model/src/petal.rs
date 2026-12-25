@@ -80,7 +80,6 @@ impl Wedge {
 /// Logical pixels from the ring's middle.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Floating {
-    /// None is only the middle one and the drop.
     pub count: usize,
     /// The first petal's angle.
     pub turn: f32,
@@ -94,8 +93,6 @@ pub struct Floating {
     /// The drop's outline, and how far it runs into what is round it.
     pub held: Vec<(f32, f32)>,
     pub runs: f32,
-    /// Half the size of four panes round the middle in place of petals ([`crate::panes`]), or none.
-    pub panes: (f32, f32),
 }
 
 /// [`Floating`] as the lens's shaders take it: `petals`, `petal`, `held`, `held_round` and
@@ -103,13 +100,7 @@ pub struct Floating {
 pub type Packed = [[f32; 4]; 4 + HELD / 2];
 
 /// The most corners the drop can have.
-pub(crate) const HELD: usize = 64;
-
-/// Two distances, running into each other over `by` as two drops do; the shaders' `joined`.
-pub(crate) fn joined(one: f32, other: f32, by: f32) -> f32 {
-    let near = (by - (one - other).abs()).max(0.0) / by.max(0.001);
-    one.min(other) - near * near * by * 0.25
-}
+const HELD: usize = 64;
 
 impl Floating {
     pub fn packed(&self, scale: f32) -> Packed {
@@ -127,11 +118,10 @@ impl Floating {
             self.count as f32,
             self.turn,
             self.band.0 * scale,
-            self.band.1.max(self.panes.0.hypot(self.panes.1)) * scale,
+            self.band.1 * scale,
         ];
-        let (wide, tall) = (self.panes.0 * scale, self.panes.1 * scale);
         packed[1] = [self.half_gap, self.corner, self.middle, self.joins].map(|v| v * scale);
-        packed[2] = [held.len() as f32, self.runs * scale, wide, tall];
+        packed[2] = [held.len() as f32, self.runs * scale, 0.0, 0.0];
         packed[3] = [
             (left + right) / 2.0,
             (top + bottom) / 2.0,

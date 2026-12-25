@@ -109,18 +109,18 @@ impl View {
                     .ok()
                     .map(|made| (hwnd, made))
             });
-        let look = look::lens().map(|_| config::get().arrange);
-        let backdrop = backdrop.map(|(hwnd, made)| match look {
-            // Read once: the ring is up for a moment.
-            Some(_) => {
-                let reach = |from: i32, to: i32| (to - from) as f32 / scale;
-                let reach = (reach(area.left, area.right), reach(area.top, area.bottom));
-                made.with_panel_lens(hwnd, reach, false, cx)
+        let lensed = look::lens().is_some();
+        let backdrop = backdrop.map(|(hwnd, made)| {
+            if !lensed {
+                return made;
             }
-            None => made,
+            let reach = |from: i32, to: i32| (to - from) as f32 / scale;
+            let reach = (reach(area.left, area.right), reach(area.top, area.bottom));
+            // Read once: the ring is up for a moment.
+            made.with_panel_lens(hwnd, reach, false, cx)
         });
-        let liquid = (look.filter(|_| backdrop.as_ref().is_some_and(Backdrop::has_petals)))
-            .map(|look| Liquid::new(look, &hold.read(cx).session));
+        let petals = lensed && backdrop.as_ref().is_some_and(Backdrop::has_petals);
+        let liquid = petals.then(Liquid::new);
         let pointer = hold.read(cx).pointer;
         let changes = cx.observe(&hold, |_, _, cx| cx.notify());
         if hold.read(cx).session.ring_screen().0 == at {
@@ -270,7 +270,7 @@ impl View {
     /// The middle of the ring as drawn, and its size as a share of the whole.
     fn ring_at(&self) -> (Point<Pixels>, f32) {
         let (width, height) = self.size();
-        let reach = self.liquid.as_ref().map_or(RADIUS, Liquid::reach) + MARGIN;
+        let reach = self.liquid.as_ref().map_or(RADIUS, |_| Liquid::REACH) + MARGIN;
         let keep = |at: f32, end: f32| at.max(reach).min((end - reach).max(reach));
         let share = self.ring.value / FULL;
         (

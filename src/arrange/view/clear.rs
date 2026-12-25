@@ -3,6 +3,7 @@
 use gpui::{AnyElement, Context, div, prelude::*, px};
 
 use super::{FULL, View};
+use crate::arrange::liquid::Liquid;
 use crate::arrange::paint::faded;
 use crate::backdrop::{A_FRAME_BEHIND, Bar, Outline};
 
@@ -21,7 +22,7 @@ impl View {
             return;
         };
         let scale = self.scale;
-        let (behind, drop) = liquid.behind(share);
+        let (petals, drop) = liquid.behind(share);
         self.drop = drop;
         let shape = |[left, top, right, bottom]: [f32; 4]| Outline {
             x: left * scale,
@@ -34,8 +35,8 @@ impl View {
             .filter(|_| self.pane.target > 0.0)
             .map(|edges| shape(edges.sides()));
         let (x, y) = (f32::from(centre.x), f32::from(centre.y));
-        let (wide, tall) = behind.half;
-        let ring = (share > 0.05).then(|| shape([x - wide, y - tall, x + wide, y + tall]));
+        let reach = Liquid::REACH * share;
+        let ring = (share > 0.05).then(|| shape([x - reach, y - reach, x + reach, y + reach]));
         // With no ring here, the lens's panel is nowhere to be seen.
         let body = ring.unwrap_or(Outline {
             x: -1000.0,
@@ -44,7 +45,7 @@ impl View {
         });
         let under = pane.unwrap_or_default();
         let handle = backdrop.shape();
-        let petals = behind.petals.filter(|_| ring.is_some());
+        let petals = ring.map(|_| petals);
         // Setting them draws the window again.
         if petals != self.floated {
             self.floated.clone_from(&petals);

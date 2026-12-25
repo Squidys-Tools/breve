@@ -119,6 +119,5 @@ fn floating(
             .map(|at| (f32::from(at.x - centre.x), f32::from(at.y - centre.y)))
             .collect(),
         runs: RUNS * (1.0 - settled),
-        panes: (0.0, 0.0),
     }
 }
