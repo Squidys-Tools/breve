@@ -127,6 +127,9 @@ Keep this honest: remove a gap you close, add one you find and leave.
   than 100%. Not verified: Windows 10
   (falls back to acrylic with square corners), behaviour with "Transparency effects" turned off, and light
   backdrops.
+- **Update signature.** A nightly is signed with Ed25519 only, which a large enough quantum computer could forge. A
+  second ML-DSA or SLH-DSA signature needs its own key, and its public half in the builds installed before the old
+  key is given up.
 - **Commands.** `breve --do` reaches the tray icon's menu, the notch's pages and the settings, not yet a kit's own
   menu lines and cards, a chip's right-click menu, the stash's tiles or putting it away, or Transform.
   It says only whether the command was taken, not what the island shows.
