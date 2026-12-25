@@ -13,9 +13,12 @@ Decisions behind [sending and receiving with LocalSend](../user/localsend.md) (`
 - **A fingerprint is the identity.** Every certificate is self-signed, so none is checked against an authority. The one
   seen when a device was found is the only one accepted when files are sent to it.
 - **rustls, in the one place it is needed.** Neither WinHTTP nor `curl` both presents a certificate made at run time
-  and pins a self-signed one the same way on every system. Its *ring* provider is deprecated in favour of one that
-  builds a large C library for post-quantum key exchange, which no LocalSend offers. Everything else over https
-  still goes through the system's client.
+  and pins a self-signed one the same way on every system. Everything else over https still goes through the
+  system's client.
+- **aws-lc-rs, for the post-quantum key exchange.** It offers X25519MLKEM768 first, so traffic recorded today stays
+  private from a later quantum computer when the other end offers it too; otherwise the two agree on X25519. It builds
+  a large C library with the gcc the build already needs, and on Windows without NASM. The certificate stays ECDSA,
+  as LocalSend has no post-quantum one that devices would accept.
 - **An offer waits without a timeout**, since a person answers it. Cancelling shuts the socket and also posts a
   `cancel` without a session, because older versions don't notice the hang-up.
 - **Receiving is off until turned on**, because it listens: Windows' firewall asks about that, and everyone on the

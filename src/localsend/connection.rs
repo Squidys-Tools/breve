@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
-use rustls::crypto::{CryptoProvider, ring, verify_tls12_signature, verify_tls13_signature};
+use rustls::crypto::{CryptoProvider, aws_lc_rs, verify_tls12_signature, verify_tls13_signature};
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use rustls::{
     CertificateError, ClientConfig, ClientConnection, DigitallySignedStruct, SignatureScheme,
@@ -55,12 +55,9 @@ impl Stop {
     }
 }
 
-#[expect(
-    deprecated,
-    reason = "its successor builds a large C library, for a post-quantum exchange no LocalSend offers"
-)]
+/// Offers the hybrid post-quantum key exchange (X25519MLKEM768) first. A device without it gets X25519.
 pub fn provider() -> Arc<CryptoProvider> {
-    Arc::new(ring::default_provider())
+    Arc::new(aws_lc_rs::default_provider())
 }
 
 pub struct Client {
@@ -214,7 +211,51 @@ pub fn tell(client: &Client, host: Ipv4Addr, path: &str) {
 
 #[cfg(test)]
 mod tests {
+    use rustls::{NamedGroup, ServerConfig, ServerConnection};
+
     use super::*;
+
+    #[test]
+    fn the_key_exchange_is_post_quantum_when_the_device_knows_it() {
+        let identity = Identity::make().unwrap();
+        let client = Client::new(&identity, None).unwrap();
+        let agreed = |server: CryptoProvider| {
+            let server = ServerConfig::builder_with_provider(Arc::new(server))
+                .with_safe_default_protocol_versions()
+                .unwrap()
+                .with_no_client_auth()
+                .with_single_cert(vec![identity.certificate.clone()], identity.key.clone_key())
+                .unwrap();
+            let name = ServerName::from(Ipv4Addr::LOCALHOST);
+            let mut client = ClientConnection::new(client.config.clone(), name).unwrap();
+            let mut server = ServerConnection::new(Arc::new(server)).unwrap();
+            while client.is_handshaking() || server.is_handshaking() {
+                let mut wire = Vec::new();
+                while client.wants_write() {
+                    client.write_tls(&mut wire).unwrap();
+                }
+                server.read_tls(&mut wire.as_slice()).unwrap();
+                server.process_new_packets().unwrap();
+                wire.clear();
+                while server.wants_write() {
+                    server.write_tls(&mut wire).unwrap();
+                }
+                client.read_tls(&mut wire.as_slice()).unwrap();
+                client.process_new_packets().unwrap();
+            }
+            client.negotiated_key_exchange_group().unwrap().name()
+        };
+        // A device without the hybrid exchange, as LocalSend's own Dart server is.
+        let classical = CryptoProvider {
+            kx_groups: vec![aws_lc_rs::kx_group::X25519],
+            ..aws_lc_rs::default_provider()
+        };
+        assert_eq!(
+            agreed(aws_lc_rs::default_provider()),
+            NamedGroup::X25519MLKEM768
+        );
+        assert_eq!(agreed(classical), NamedGroup::X25519);
+    }
 
     #[test]
     fn a_device_is_held_to_its_certificate() {

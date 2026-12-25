@@ -39,11 +39,11 @@ serde_json = "1"
 # LocalSend: the addresses to look for devices at, a certificate of breve's own, and TLS that knows a device by its
 # certificate, which neither WinHTTP nor curl can be asked for.
 if-addrs = "0.15"
-rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring"] }
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "crypto", "pem"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 sha2 = "0.11"
 # The signature on an update. rustls already brings it.
-ring = "0.17"
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
 # Compress to .zip: deflate only, through flate2 and zlib-rs (pure Rust).
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
