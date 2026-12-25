@@ -44,7 +44,12 @@ impl View {
         });
         let under = pane.unwrap_or_default();
         let handle = backdrop.shape();
-        handle.set_petals(behind.petals.filter(|_| ring.is_some()), cx);
+        let petals = behind.petals.filter(|_| ring.is_some());
+        // Setting them draws the window again.
+        if petals != self.floated {
+            self.floated.clone_from(&petals);
+            handle.set_petals(petals, cx);
+        }
         let glazed = [body, under];
         if self.glazed == Some(glazed) {
             self.washed = under;

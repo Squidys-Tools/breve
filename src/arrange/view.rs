@@ -22,6 +22,7 @@ use crate::veil::Display;
 use crate::{config, log, look};
 use model::arrange::{Edges, Slot, middle, turned_to};
 use model::float::Rect;
+use model::petal::Floating;
 use model::spring::{Spring, SpringConfig};
 
 /// Left between the pane and the edges of the place it stands for, logical pixels; its corners;
@@ -74,6 +75,7 @@ pub(super) struct View {
     /// The ring in clear glass, and its drop as this frame draws it.
     liquid: Option<Liquid>,
     drop: Vec<(f32, f32)>,
+    floated: Option<Floating>,
     /// Where the pane's glass is on screen, in physical pixels.
     washed: Outline,
     ring: Spring,
@@ -138,6 +140,7 @@ impl View {
             glazed: None,
             liquid,
             drop: Vec::new(),
+            floated: None,
             washed: Outline::default(),
             ring: Spring::new(0.0, OPEN),
             light: Spring::new(0.0, LEAVE),
