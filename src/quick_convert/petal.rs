@@ -82,7 +82,7 @@ pub(super) fn face(colours: Option<[[f32; 3]; 2]>, alpha: f32) -> Background {
 }
 
 /// Fill the glass's outline as the glass itself curves through it.
-pub(super) fn fill(corners: &[Point<Pixels>], face: Background, window: &mut Window) {
+pub(crate) fn fill(corners: &[Point<Pixels>], face: Background, window: &mut Window) {
     let points: Vec<_> = (corners.iter())
         .map(|at| (f32::from(at.x), f32::from(at.y)))
         .collect();

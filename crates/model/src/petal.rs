@@ -80,6 +80,7 @@ impl Wedge {
 /// Logical pixels from the ring's middle.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Floating {
+    /// None is only the middle one and the drop.
     pub count: usize,
     /// The first petal's angle.
     pub turn: f32,

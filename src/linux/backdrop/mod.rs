@@ -303,10 +303,10 @@ impl Shape {
         });
     }
 
-    /// Draw `petals` in the panel's place.
-    pub fn set_petals(&self, petals: Floating, _cx: &mut gpui::App) {
+    /// Draw `petals` in the panel's place, if any.
+    pub fn set_petals(&self, petals: Option<Floating>, _cx: &mut gpui::App) {
         self.next_frame(move |panes| {
-            panes.petals = Some(petals);
+            panes.petals = petals;
             if let Some((origin, size, scale, outline, capsule, open)) = panes.body {
                 panes.set_body(origin, size, scale, outline, capsule, open);
             }

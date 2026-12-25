@@ -9,6 +9,14 @@ use std::time::Duration;
 use crate::frame::{Glass, Mode};
 use model::player::Size;
 
+/// A look for the arranging ring in clear glass, to choose from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ArrangeLook {
+    Petals,
+    Map,
+    Bud,
+}
+
 /// The open notch's lens glass, as `BREVE_LENS` asks.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Lens {
@@ -60,6 +68,8 @@ pub struct Config {
     /// `BREVE_PLAYER=mini|player|expanded`: open the floating player at startup at this size,
     /// in the middle of the screen, leaving the saved one alone.
     pub player: Option<Size>,
+    /// `BREVE_ARRANGE=petals|map|bud`: the arranging ring in clear glass, to choose a look.
+    pub arrange: Option<ArrangeLook>,
     /// `BREVE_DEMO`: open and fold on a timer, to watch the motion without a mouse.
     pub demo: bool,
     /// `BREVE_SLOW_MOTION`: the island's, the window switcher's and the arranging ring's
@@ -153,6 +163,12 @@ impl Config {
             no_kits: var("BREVE_NO_KITS").is_some(),
             no_quick_convert: var("BREVE_NO_QUICK_CONVERT").is_some(),
             player: text("BREVE_PLAYER").and_then(|v| Size::parse(&v)),
+            arrange: match text("BREVE_ARRANGE").as_deref() {
+                Some("petals") => Some(ArrangeLook::Petals),
+                Some("map") => Some(ArrangeLook::Map),
+                Some("bud") => Some(ArrangeLook::Bud),
+                _ => None,
+            },
             demo: var("BREVE_DEMO").is_some(),
             slow_motion: text("BREVE_SLOW_MOTION")
                 .and_then(|v| v.parse::<f32>().ok())

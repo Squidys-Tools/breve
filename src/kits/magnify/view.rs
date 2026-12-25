@@ -1,23 +1,56 @@
-//! What Magnify puts over a display: the screen as it was when it was asked for, held still, and
-//! the glass over it where the pointer is, with the pointer itself hidden. The rules, and the
-//! drawing of the glass, are in `model::magnify`; every move of the pointer or turn of the wheel
-//! draws it again, and nothing else does.
+//! What Magnify puts over a display: the screen as it was when it was asked for, held still, and a
+//! drop of glass over it where the pointer is, with the pointer itself hidden. It swells out of the
+//! pointer and shrinks back into it, eases to a new zoom or size, and stretches a little as it is
+//! thrown (`model::magnify`). GPUI's glass does the magnifying; nothing repaints while it rests.
 
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Instant;
 
 use gpui::{
-    Context, FocusHandle, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, ObjectFit,
-    Pixels, Point, Render, RenderImage, ScrollEvent, Window, div, img, prelude::*, px, size,
+    Context, FocusHandle, Glass, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
+    ObjectFit, Pixels, Point, Render, RenderImage, ScrollEvent, Window, div, img, point,
+    prelude::*, px, size,
 };
 use image::{Frame, RgbaImage};
 
-use crate::os;
-use model::magnify::{Lens, Screen, margin, render};
+use crate::log::LogErr;
+use crate::{config, os};
+use model::magnify::{Lens, outline};
+use model::spring::{Spring, SpringConfig};
 
 /// One wheel notch, as the pixels a smooth wheel reports for it.
 const NOTCH: f32 = 20.0;
+/// How far in the edge bends, as a share of the glass across: the middle past it is even.
+const BEND: f32 = 0.17;
+/// The glass opens from this share of its size.
+const FROM: f32 = 0.35;
+
+/// Springs run in hundredths. A little overshoot opening; none closing.
+const OPEN: SpringConfig = SpringConfig {
+    stiffness: 420.0,
+    damping: 28.0,
+    mass: 1.0,
+};
+const CLOSE: SpringConfig = SpringConfig {
+    stiffness: 1400.0,
+    damping: 75.0,
+    mass: 1.0,
+};
+/// The zoom and the size easing to where the wheel put them.
+const EASE: SpringConfig = SpringConfig {
+    stiffness: 600.0,
+    damping: 46.0,
+    mass: 1.0,
+};
+/// What trails behind the glass, whose lag stretches it: a wobble as it stops.
+const TRAIL: SpringConfig = SpringConfig {
+    stiffness: 380.0,
+    damping: 22.0,
+    mass: 1.0,
+};
+const FULL: f32 = 100.0;
 
 /// The pointer stays hidden for as long as the glass is up: the glass shows where it is, and the
 /// pointer's own crosshair would sit over the middle of what it magnifies.
@@ -37,16 +70,18 @@ impl Drop for HiddenPointer {
 }
 
 pub(super) struct View {
-    /// The whole display, as a picture to lay down, and as pixels to draw the glass from.
+    /// The whole display, laid down under the glass.
     picture: Arc<RenderImage>,
-    pixels: Vec<u8>,
-    width: u32,
-    height: u32,
-    scale: f32,
     /// Kept in the kit, so the next time starts where this one ended.
     lens: Rc<Cell<Lens>>,
-    pointer: Option<Point<Pixels>>,
-    glass: Option<Arc<RenderImage>>,
+    pointer: Point<Pixels>,
+    /// How far open it is, its zoom, its size, and where what trails behind it is.
+    open: Spring,
+    zoom: Spring,
+    diameter: Spring,
+    trail: [Spring; 2],
+    last_frame: Option<Instant>,
+    closing: bool,
     focus: FocusHandle,
     _hidden: HiddenPointer,
 }
@@ -54,7 +89,6 @@ pub(super) struct View {
 impl View {
     pub(super) fn new(
         shot: (u32, u32, Vec<u8>),
-        scale: f32,
         start: Point<Pixels>,
         lens: Rc<Cell<Lens>>,
         window: &mut Window,
@@ -63,57 +97,42 @@ impl View {
         let (width, height, pixels) = shot;
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
-        let picture = RgbaImage::from_raw(width, height, pixels.clone())
+        let picture = RgbaImage::from_raw(width, height, pixels)
             .map(|buffer| Arc::new(RenderImage::new(vec![Frame::new(buffer)])))
             .unwrap_or_else(|| Arc::new(RenderImage::new(vec![Frame::new(RgbaImage::new(1, 1))])));
+        let mut open = Spring::new(0.0, OPEN);
+        open.set_target(FULL);
         View {
             picture,
-            pixels,
-            width,
-            height,
-            scale,
+            pointer: start,
+            open,
+            zoom: Spring::new(lens.get().zoom() * FULL, EASE),
+            diameter: Spring::new(lens.get().diameter(), EASE),
+            trail: [start.x, start.y].map(|at| Spring::new(f32::from(at), TRAIL)),
             lens,
-            pointer: Some(start),
-            glass: None,
+            last_frame: None,
+            closing: false,
             focus,
             _hidden: HiddenPointer::new(),
         }
     }
 
-    /// Draw the glass again, where the pointer is, and let the last one's texture go.
-    fn refresh(&mut self, cx: &mut Context<Self>) {
-        let Some(at) = self.pointer else {
-            return;
-        };
-        let lens = self.lens.get();
-        let (side, full) = self.sides(lens);
-        let screen = Screen {
-            width: self.width,
-            height: self.height,
-            bgra: &self.pixels,
-        };
-        let center = (f32::from(at.x) * self.scale, f32::from(at.y) * self.scale);
-        let drawn = render(&screen, center, lens.zoom(), side);
-        let Some(buffer) = RgbaImage::from_raw(full, full, drawn) else {
-            return;
-        };
-        let made = Arc::new(RenderImage::new(vec![Frame::new(buffer)]));
-        if let Some(old) = self.glass.replace(made) {
-            crate::icon::forget(vec![old], cx);
-        }
+    /// Shrink the glass into the pointer; the window goes once it has.
+    pub(super) fn close(&mut self, cx: &mut Context<Self>) {
+        self.closing = true;
+        self.open.set_config(CLOSE);
+        self.open.set_target(0.0);
         cx.notify();
     }
 
-    /// Across the glass, and across its picture with the glass that spills past it, in physical
-    /// pixels.
-    fn sides(&self, lens: Lens) -> (u32, u32) {
-        let side = (lens.diameter() * self.scale).round().max(1.0) as u32;
-        (side, side + 2 * margin(side))
-    }
-
     fn moved(&mut self, event: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
-        self.pointer = Some(event.position);
-        self.refresh(cx);
+        if self.closing {
+            return;
+        }
+        self.pointer = event.position;
+        self.trail[0].set_target(f32::from(event.position.x));
+        self.trail[1].set_target(f32::from(event.position.y));
+        cx.notify();
     }
 
     fn scrolled(&mut self, event: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
@@ -125,35 +144,64 @@ impl View {
         let mut lens = self.lens.get();
         lens.scroll(notches, event.modifiers.control);
         self.lens.set(lens);
-        self.refresh(cx);
+        self.zoom.set_target(lens.zoom() * FULL);
+        self.diameter.set_target(lens.diameter());
+        cx.notify();
     }
 
-    fn pressed(&mut self, _: &MouseDownEvent, window: &mut Window, _: &mut Context<Self>) {
-        window.remove_window();
+    fn pressed(&mut self, _: &MouseDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        self.close(cx);
     }
 
-    fn key(&mut self, event: &KeyDownEvent, window: &mut Window, _: &mut Context<Self>) {
+    fn key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
         if event.keystroke.key == "escape" {
-            window.remove_window();
+            self.close(cx);
         }
+    }
+
+    /// Step the springs, asking for another frame while any moves. Once it has closed, the window
+    /// goes, from outside this draw.
+    fn step(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let now = Instant::now();
+        let dt = self.last_frame.map_or(1.0 / 120.0, |then| {
+            now.duration_since(then).as_secs_f32() / config::get().slow_motion
+        });
+        let mut moving = self.open.step(dt) | self.zoom.step(dt) | self.diameter.step(dt);
+        for trail in &mut self.trail {
+            moving |= trail.step(dt);
+        }
+        self.last_frame = moving.then_some(now);
+        if self.closing && self.open.value < 1.0 {
+            cx.spawn_in(window, async move |_, cx| {
+                cx.update(|window, _| window.remove_window()).log_err();
+            })
+            .detach();
+        } else if moving {
+            window.request_animation_frame();
+        }
+    }
+
+    fn glass(&self) -> Glass {
+        let share = (self.open.value / FULL).max(0.0);
+        let across = self.diameter.value * (FROM + (1.0 - FROM) * share);
+        let at = self.pointer;
+        let lag = (
+            f32::from(at.x) - self.trail[0].value,
+            f32::from(at.y) - self.trail[1].value,
+        );
+        let outline =
+            (outline(across, lag).into_iter()).map(move |(x, y)| point(at.x + px(x), at.y + px(y)));
+        Glass::default()
+            .outline(outline)
+            .corner_radius(px(across * BEND))
+            .magnify(1.0 + (self.zoom.value / FULL - 1.0) * share)
+            .opacity((share * 2.5).min(1.0))
     }
 }
 
 impl Render for View {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        // The first frame: the glass where the pointer was when it was asked for.
-        if self.glass.is_none() {
-            self.refresh(cx);
-        }
-        let across = self.sides(self.lens.get()).1 as f32 / self.scale;
-        let glass = self.glass.clone().zip(self.pointer).map(|(glass, at)| {
-            img(glass)
-                .absolute()
-                .left(at.x - px(across / 2.0))
-                .top(at.y - px(across / 2.0))
-                .size(px(across))
-                .object_fit(ObjectFit::Fill)
-        });
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.step(window, cx);
         div()
             .id("magnify")
             .size_full()
@@ -169,6 +217,6 @@ impl Render for View {
                     .size_full()
                     .object_fit(ObjectFit::Fill),
             )
-            .children(glass)
+            .child(self.glass())
     }
 }

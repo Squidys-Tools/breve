@@ -51,7 +51,7 @@ impl Frame {
 
     pub fn float_petals(&self, petals: Floating, cx: &mut App) {
         if let Some(backdrop) = &self.backdrop {
-            backdrop.shape().set_petals(petals, cx);
+            backdrop.shape().set_petals(Some(petals), cx);
         }
     }
 

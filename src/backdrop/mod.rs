@@ -210,8 +210,8 @@ pub struct Shape {
 }
 
 impl Shape {
-    /// Draw `petals` in the panel's place, from a task: drawing may move the lens's window.
-    pub fn set_petals(&self, petals: Floating, cx: &mut gpui::App) {
+    /// Draw `petals` in the panel's place, if any, from a task: drawing may move the lens's window.
+    pub fn set_petals(&self, petals: Option<Floating>, cx: &mut gpui::App) {
         if let Some(lens) = self.lens.clone() {
             lens.set_petals(petals);
             cx.spawn(async move |_| lens.draw_petals()).detach();

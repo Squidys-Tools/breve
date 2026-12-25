@@ -5,6 +5,7 @@
 
 mod actions;
 mod rename;
+mod tiles;
 mod view;
 
 use std::collections::HashMap;
@@ -19,11 +20,12 @@ use crate::frame::{self, Frame};
 use crate::gone::is_gone;
 use crate::os::{self, DragOutcome, DropEvent, HookEvent};
 use crate::state::{Persistence, Writer};
-use crate::{Island, log, tray};
+use crate::{Island, log, look, tray};
 use model::float::{self, MARGIN};
 use model::ledge::{self, Ledge};
 use model::open_cause::HeldDrag;
 use model::spring::{Spring, SpringConfig};
+use tiles::Lit;
 
 /// The closed stash, measured from Droppy's: the card with its handle, buttons, stack and pill.
 pub const CARD: (f32, f32) = (208.0, 228.0);
@@ -60,6 +62,7 @@ pub struct Stash {
     /// Bumped whenever the stash opens or closes, so a stale fold does nothing.
     generation: u64,
     press: Option<(Grip, Point<Pixels>)>,
+    lit: Lit,
     drag_out: bool,
     menu: bool,
     /// A file's new name being typed, in place of the pill.
@@ -79,6 +82,11 @@ impl Stash {
         cx: &mut Context<Self>,
     ) -> Self {
         tray::set_stash_count(saved.ledge.len());
+        let mut frame = frame.panel();
+        if look::lens().is_some() {
+            // It moves and stays up, where a reading would go stale: only a lens that follows.
+            frame = frame.with_panel_lens(LIST, true, cx);
+        }
         Self {
             hwnd,
             frame,
@@ -93,6 +101,7 @@ impl Stash {
             held: HeldDrag::default(),
             generation: 0,
             press: None,
+            lit: Lit::new(),
             drag_out: false,
             menu: false,
             rename: None,

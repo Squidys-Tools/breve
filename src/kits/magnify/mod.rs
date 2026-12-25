@@ -123,7 +123,7 @@ impl State {
         };
         let lens = Rc::clone(&self.lens);
         let opening = crate::veil::open(cx, display, true, move |window, cx| {
-            View::new(shot, scale, start, lens, window, cx)
+            View::new(shot, start, lens, window, cx)
         });
         cx.spawn(async move |this, cx| {
             let Some(handle) = opening.await.log_err() else {
@@ -140,14 +140,12 @@ impl State {
         .detach();
     }
 
-    /// Close the glass's window if it is open; whether there was one.
+    /// Close the glass if it is open; whether it was.
     fn close(&mut self, cx: &mut Context<Island>) -> bool {
         let Some(handle) = self.open.take() else {
             return false;
         };
         // A click or Esc closes the window itself: then there is nothing left to close.
-        handle
-            .update(cx, |_, window, _| window.remove_window())
-            .is_ok()
+        handle.update(cx, |view, _, cx| view.close(cx)).is_ok()
     }
 }

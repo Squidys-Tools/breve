@@ -6,7 +6,7 @@
 //! shortcut's in `model::hotkey`, the selection is read by `os::explorer`.
 
 mod hub;
-mod petal;
+pub(crate) mod petal;
 mod ring;
 
 use std::path::PathBuf;

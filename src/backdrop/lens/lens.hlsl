@@ -106,7 +106,7 @@ float4 notch_glass(float2 p) {
 // what is behind it true and darker; its rim turns light inward, so what is near the edge shows
 // again beyond it, mirrored. At `d` from the nearest edge, which is out along `normal`, of a shape
 // as thick at its rim as one of `corner`.
-float4 clear_face(float2 p, float d, float2 normal, float corner, float amount) {
+float4 clear_face(float2 p, float d, float2 normal, float corner, float amount, float held) {
     float alpha = saturate(0.5 - d);
     float rim = 1 - saturate(-d / (corner * 0.6));
     float bend = 1 - sqrt(max(1 - rim * rim, 0));
@@ -120,10 +120,11 @@ float4 clear_face(float2 p, float d, float2 normal, float corner, float amount) 
     }
 
     // The brighter it is behind, the more it is held down, so white icons read over white, and
-    // smoke evens out what is left, so they read over text too.
+    // smoke evens out what is left, so they read over text too. `held` is how much of both.
     float luma = dot(color, float3(0.2126, 0.7152, 0.0722));
-    color = max(lerp(luma, color, 1.15), 0) * 0.8 / (1 + 0.45 * luma);
-    color = lerp(color, 0.17, 0.12);
+    color = max(lerp(luma, color, 1.15), 0);
+    color *= lerp(1, 0.8 / (1 + 0.45 * luma), held);
+    color = lerp(color, 0.17, 0.12 * held);
 
     // Lit from above: a hairline along the top and the bottom, giving way to shade at the ends.
     float inside = max(-d, 0) / scale;
@@ -135,14 +136,14 @@ float4 clear_face(float2 p, float d, float2 normal, float corner, float amount) 
     return float4(color * alpha, alpha);
 }
 
-float4 clear_glass(float2 p, float4 box, float corner, float amount) {
+float4 clear_glass(float2 p, float4 box, float corner, float amount, float held) {
     float d = shape(p, box, corner);
     if (d >= 0.5) return 0;
-    return clear_face(p, d, outward(p, box, corner), corner, amount);
+    return clear_face(p, d, outward(p, box, corner), corner, amount, held);
 }
 
 float4 capsule_glass(float2 p) {
-    return clear_glass(p, capsule, capsule.w * 0.5, capsule_blur);
+    return clear_glass(p, capsule, capsule.w * 0.5, capsule_blur, 1);
 }
 
 // The capsule over what is behind it.
@@ -221,14 +222,16 @@ float held_shape(float2 p) {
 
 // Petals of glass round a round one, and the drop that runs into those it passes.
 float floating(float2 p) {
-    float width = 6.2831853 / petals.x;
-    float angle = atan2(p.x, -p.y) - petals.y;
-    float nearest = round(angle / width);
-    float off = angle - nearest * width;
-    float own = petal_shape(turned(p, petals.y + nearest * width));
-    float next = petal_shape(turned(p, petals.y + (nearest + sign(off)) * width));
-    float round_one = length(p) - petal.z;
-    float whole = joined(min(own, next), round_one, petal.w);
+    float whole = length(p) - petal.z;
+    if (petals.x > 0) {
+        float width = 6.2831853 / petals.x;
+        float angle = atan2(p.x, -p.y) - petals.y;
+        float nearest = round(angle / width);
+        float off = angle - nearest * width;
+        float own = petal_shape(turned(p, petals.y + nearest * width));
+        float next = petal_shape(turned(p, petals.y + (nearest + sign(off)) * width));
+        whole = joined(min(own, next), whole, petal.w);
+    }
     float far = length(p - held_round.xy) - held_round.z;
     // Out of its reach, or deeper than any edge matters.
     if (held.x >= 3 && far <= whole + held.y && whole >= -30 * scale) {
@@ -240,7 +243,7 @@ float floating(float2 p) {
 float4 petal_glass(float2 at) {
     float2 p = at - outline.xy - outline.zw * 0.5;
     bool past = length(p - held_round.xy) > held_round.z + scale;
-    if (past && length(p) > petals.w + 24 * scale) return 0;
+    if (past && length(p) > max(petals.w, petal.z) + 24 * scale) return 0;
     float d = floating(p);
     if (d >= 0.5) return 0;
     float thick = 30 * scale;
@@ -253,7 +256,7 @@ float4 petal_glass(float2 at) {
             floating(p + y) - floating(p - y)) + 1e-5);
     }
     // Darker than a panel, which GPUI fills under its words.
-    float4 face = clear_face(at, d, normal, thick, blur);
+    float4 face = clear_face(at, d, normal, thick, blur, 1);
     return float4(face.rgb * 0.76, face.a);
 }
 
@@ -281,8 +284,16 @@ float4 drop_glass(float2 p) {
     return float4(color * alpha, alpha);
 }
 
+// A panel, or the petals in its place, over the pane its window can have too: the capsule, with the
+// panel's corners. Nothing is read off it, so it is held down far less.
+static const float PANE_HELD = 0.3;
+float4 over_pane(float4 over, float2 p) {
+    if (over.a >= 1 || capsule.w <= 0) return over;
+    return over + clear_glass(p, capsule, radius, blur, PANE_HELD) * (1 - over.a);
+}
+
 float4 ps(Vertex input) : SV_Target {
-    if (bevel <= 0) return clear_glass(input.pos.xy, outline, radius, blur);
+    if (bevel <= 0) return over_pane(clear_glass(input.pos.xy, outline, radius, blur, 1), input.pos.xy);
     float4 over = notch_glass(input.pos.xy);
     if (over.a >= 1 || capsule.w <= 0) return over;
     // Both slide out from under the notch.
@@ -295,5 +306,5 @@ float4 ps(Vertex input) : SV_Target {
 
 // Separate petals in a panel's place, an entry of its own: the others needn't wait for its compile.
 float4 ps_petals(Vertex input) : SV_Target {
-    return petal_glass(input.pos.xy);
+    return over_pane(petal_glass(input.pos.xy), input.pos.xy);
 }

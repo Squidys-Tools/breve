@@ -224,8 +224,8 @@ impl Lens {
         self.0.panel.get() && !self.0.failed.get() && !self.0.frozen.get()
     }
 
-    pub fn set_petals(&self, petals: Floating) {
-        self.0.petals.replace(Some(petals));
+    pub fn set_petals(&self, petals: Option<Floating>) {
+        self.0.petals.replace(petals);
     }
 
     /// Draw the petals last set, if the lens is up.

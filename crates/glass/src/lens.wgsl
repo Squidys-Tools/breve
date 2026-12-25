@@ -111,17 +111,17 @@ fn notch(p: vec2<f32>) -> vec4<f32> {
 // The page capsule, and the window switcher's panel: clear glass, as iOS's bars are. Its face shows
 // what is behind it true and darker; its rim turns light inward, so what is near the edge shows
 // again beyond it, mirrored.
-fn clear_glass(p: vec2<f32>, box: vec4<f32>, radius: f32, blur: f32) -> vec4<f32> {
+fn clear_glass(p: vec2<f32>, box: vec4<f32>, radius: f32, blur: f32, held: f32) -> vec4<f32> {
     let d = shape(p, box, radius);
     if d >= 0.5 {
         return vec4<f32>(0.0);
     }
-    return clear_face(p, d, outward(p, box, radius), radius, blur);
+    return clear_face(p, d, outward(p, box, radius), radius, blur, held);
 }
 
 // The same at `d` from the nearest edge, which is out along `normal`, of a shape as thick at its rim
 // as one of `radius`.
-fn clear_face(p: vec2<f32>, d: f32, normal: vec2<f32>, radius: f32, blur: f32) -> vec4<f32> {
+fn clear_face(p: vec2<f32>, d: f32, normal: vec2<f32>, radius: f32, blur: f32, held: f32) -> vec4<f32> {
     let alpha = clamp(0.5 - d, 0.0, 1.0);
     let rim = 1.0 - clamp(-d / (radius * 0.6), 0.0, 1.0);
     let bend = 1.0 - sqrt(max(1.0 - rim * rim, 0.0));
@@ -135,10 +135,11 @@ fn clear_face(p: vec2<f32>, d: f32, normal: vec2<f32>, radius: f32, blur: f32) -
     }
 
     // The brighter it is behind, the more it is held down, so white icons read over white, and
-    // smoke evens out what is left, so they read over text too.
+    // smoke evens out what is left, so they read over text too. `held` is how much of both.
     let luma = dot(color, vec3<f32>(0.2126, 0.7152, 0.0722));
-    color = max(mix(vec3<f32>(luma), color, 1.15), vec3<f32>(0.0)) * 0.8 / (1.0 + 0.45 * luma);
-    color = mix(color, vec3<f32>(0.17), 0.12);
+    color = max(mix(vec3<f32>(luma), color, 1.15), vec3<f32>(0.0));
+    color *= mix(1.0, 0.8 / (1.0 + 0.45 * luma), held);
+    color = mix(color, vec3<f32>(0.17), 0.12 * held);
 
     // Lit from above: a hairline along the top and the bottom, giving way to shade at the ends.
     let inside = max(-d, 0.0) / params.scale;
@@ -151,7 +152,7 @@ fn clear_face(p: vec2<f32>, d: f32, normal: vec2<f32>, radius: f32, blur: f32) -
 }
 
 fn capsule(p: vec2<f32>) -> vec4<f32> {
-    return clear_glass(p, params.capsule, params.capsule.w * 0.5, params.capsule_blur);
+    return clear_glass(p, params.capsule, params.capsule.w * 0.5, params.capsule_blur, 1.0);
 }
 
 // The capsule over what is behind it.
@@ -234,14 +235,16 @@ fn held(p: vec2<f32>) -> f32 {
 
 // Petals of glass round a round one, and the drop that runs into those it passes.
 fn floating(p: vec2<f32>) -> f32 {
-    let width = 6.2831853 / params.petals.x;
-    let angle = atan2(p.x, -p.y) - params.petals.y;
-    let nearest = round(angle / width);
-    let off = angle - nearest * width;
-    let own = petal(turned(p, params.petals.y + nearest * width));
-    let next = petal(turned(p, params.petals.y + (nearest + sign(off)) * width));
-    let round_one = length(p) - params.petal.z;
-    var whole = joined(min(own, next), round_one, params.petal.w);
+    var whole = length(p) - params.petal.z;
+    if params.petals.x > 0.0 {
+        let width = 6.2831853 / params.petals.x;
+        let angle = atan2(p.x, -p.y) - params.petals.y;
+        let nearest = round(angle / width);
+        let off = angle - nearest * width;
+        let own = petal(turned(p, params.petals.y + nearest * width));
+        let next = petal(turned(p, params.petals.y + (nearest + sign(off)) * width));
+        whole = joined(min(own, next), whole, params.petal.w);
+    }
     let far = length(p - params.held_round.xy) - params.held_round.z;
     // Out of its reach, or deeper than any edge matters.
     if params.held.x >= 3.0 && far <= whole + params.held.y && whole >= -30.0 * params.scale {
@@ -253,7 +256,7 @@ fn floating(p: vec2<f32>) -> f32 {
 fn petals(at: vec2<f32>) -> vec4<f32> {
     let p = at - params.outline.xy - params.outline.zw * 0.5;
     let past = length(p - params.held_round.xy) > params.held_round.z + params.scale;
-    if past && length(p) > params.petals.w + 24.0 * params.scale {
+    if past && length(p) > max(params.petals.w, params.petal.z) + 24.0 * params.scale {
         return vec4<f32>(0.0);
     }
     let d = floating(p);
@@ -271,7 +274,7 @@ fn petals(at: vec2<f32>) -> vec4<f32> {
         ) + vec2<f32>(1e-5));
     }
     // Darker than a panel, which GPUI fills under its words.
-    let face = clear_face(at, d, normal, thick, params.blur);
+    let face = clear_face(at, d, normal, thick, params.blur, 1.0);
     return vec4<f32>(face.rgb * 0.76, face.a);
 }
 
@@ -300,13 +303,23 @@ fn drop(p: vec2<f32>) -> vec4<f32> {
     return vec4<f32>(color * alpha, alpha);
 }
 
+// A panel, or the petals in its place, over the pane its window can have too: the capsule, with the
+// panel's corners. Nothing is read off it, so it is held down far less.
+const PANE_HELD: f32 = 0.3;
+fn over_pane(over: vec4<f32>, p: vec2<f32>) -> vec4<f32> {
+    if over.a >= 1.0 || params.capsule.w <= 0.0 {
+        return over;
+    }
+    return over + clear_glass(p, params.capsule, params.radius, params.blur, PANE_HELD) * (1.0 - over.a);
+}
+
 @fragment
 fn fs(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
-    if params.petals.x > 0.0 {
-        return petals(frag.xy);
+    if params.petal.z > 0.0 {
+        return over_pane(petals(frag.xy), frag.xy);
     }
     if params.bevel <= 0.0 {
-        return clear_glass(frag.xy, params.outline, params.radius, params.blur);
+        return over_pane(clear_glass(frag.xy, params.outline, params.radius, params.blur, 1.0), frag.xy);
     }
     let over = notch(frag.xy);
     if over.a >= 1.0 || params.capsule.w <= 0.0 {

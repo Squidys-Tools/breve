@@ -57,7 +57,7 @@ renderers bend the same way, from one shader written twice, line for line.
   is untouched, not even blurred when clear, so text and pictures under a highlight stay sharp. What is to be bent goes
   under the glass, so a highlight's fill is painted first, then the row or card, then its lens. Words it comes to rest on
   are drawn over it instead when they would reach its bend.
-- **It magnifies when asked** (`magnify`), as the drop on a HUD's level does. Only the edge bends otherwise, and over
+- **It magnifies when asked** (`magnify`), as the drop on a HUD's level and the Magnify kit do. Only the edge bends otherwise, and over
   something as thin as the level's steps an edge alone doesn't read as glass.
 - **A highlight's leading edge runs ahead of its trailing one** (`model::glide`), so it stretches on its way and gathers
   as it lands.
@@ -85,8 +85,8 @@ The open notch is Droppy's glass, bent: what is behind it through a soft round b
 glass, with a faint colour split and a lit rim (`src/backdrop/lens/`), under the same black-to-glass fill. It is not
 macOS's clear glass on purpose, as it is there to look like Droppy's. No compositor effect displaces
 pixels, so this is a pixel shader of our own (HLSL, compiled at startup with `D3DCompile`), drawn with Direct3D 11
-into a composition swap chain. The hidden notch and the peek keep the compositor glass; so does the stash. The
-floating player has a lens of its own (below).
+into a composition swap chain. The hidden notch and the peek keep the compositor glass. The
+stash is clear glass like the page capsule, read live, and the floating player has a lens of its own (below).
 
 - **The page capsule is clear glass,** after iOS's floating bars, in the same shader and the same draw as the notch:
   both hang in one window, move together and read the same reading. Its face is true and smoked, darker the brighter
@@ -99,6 +99,9 @@ floating player has a lens of its own (below).
   passes them as droplets do. They are a second entry of the shader (`ps_petals`), compiled on a thread of its own once
   Quick convert is on, so neither the notch nor the first ring waits for it. Without the lens the ring is one disc of
   the compositor's glass. The drop is drawn twice, here and as GPUI's `Glass`, from the same corners.
+- **A lens can draw a second pane** under its panel or petals: the capsule's box with the panel's corners. The arranging
+  ring's prototypes (`BREVE_ARRANGE`) use it for the place the window would go, held down far less than a panel, as
+  nothing is read off it and it can cover the whole screen. It can't fade, so it goes as soon as the hold ends.
 - **Its highlight is a drop of glass while held,** a `model::knob` too, dragged to another page. It is two lenses, as
   neither side sees the whole: the lens here bends the desktop and the capsule's own edge, and GPUI's `Glass` over it
   bends the icons and draws the light and shade. On
@@ -201,7 +204,7 @@ the counterpart of the live glass, behind every window, with the lens over it wh
 - **Where there is no such blur (Sway, labwc), the lens stands in**, for windows that stay put until they close: the
   switcher, the palettes and the menus. It has to read the screen before the window first shows, so it is given where
   the window opens as its glass is made. The stash and the floating player move and stay up, where a reading would go
-  stale, so there they are only filled darker.
+  stale, so there they are only filled darker, and on Linux the stash keeps the compositor's blur everywhere.
 
 ## Consequences, and the GPUI details that had to be got right
 

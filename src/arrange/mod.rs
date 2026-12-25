@@ -4,6 +4,7 @@
 //! the pointer over a veil that covers the display ([`view`]), up only while the key is held. The
 //! rules are `model::arrange`; the kit that turns it on is `kits::arrange`.
 
+mod liquid;
 mod paint;
 mod view;
 
@@ -53,6 +54,10 @@ struct Hold {
 
 /// Arrange windows with the key held until the task is dropped and [`stop`] is called.
 pub(crate) fn listen(cx: &mut App) -> Task<()> {
+    #[cfg(windows)]
+    if crate::config::get().arrange.is_some() {
+        crate::backdrop::ready_petals();
+    }
     let heard = native::heard();
     // KWin would keep the key for a breve that is gone.
     cx.on_app_quit(|_| {
