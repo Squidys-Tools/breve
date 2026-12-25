@@ -109,7 +109,7 @@ impl View {
                     .ok()
                     .map(|made| (hwnd, made))
             });
-        let look = config::get().arrange.filter(|_| look::lens().is_some());
+        let look = look::lens().map(|_| config::get().arrange);
         let backdrop = backdrop.map(|(hwnd, made)| match look {
             // Read once: the ring is up for a moment.
             Some(_) => {

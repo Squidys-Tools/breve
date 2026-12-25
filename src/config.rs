@@ -9,12 +9,11 @@ use std::time::Duration;
 use crate::frame::{Glass, Mode};
 use model::player::Size;
 
-/// A look for the arranging ring in clear glass, to choose from.
+/// A look for the arranging ring in clear glass.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ArrangeLook {
     Petals,
     Map,
-    Bud,
 }
 
 /// The open notch's lens glass, as `BREVE_LENS` asks.
@@ -68,8 +67,10 @@ pub struct Config {
     /// `BREVE_PLAYER=mini|player|expanded`: open the floating player at startup at this size,
     /// in the middle of the screen, leaving the saved one alone.
     pub player: Option<Size>,
-    /// `BREVE_ARRANGE=petals|map|bud`: the arranging ring in clear glass, to choose a look.
-    pub arrange: Option<ArrangeLook>,
+    /// `BREVE_ARRANGE=map`: another look for the arranging ring in clear glass, to try.
+    pub arrange: ArrangeLook,
+    /// `BREVE_MAGNIFY=soft`: the magnifier's soft edge in place of its glass one, to compare.
+    pub soft_magnifier: bool,
     /// `BREVE_DEMO`: open and fold on a timer, to watch the motion without a mouse.
     pub demo: bool,
     /// `BREVE_SLOW_MOTION`: the island's, the window switcher's and the arranging ring's
@@ -164,11 +165,10 @@ impl Config {
             no_quick_convert: var("BREVE_NO_QUICK_CONVERT").is_some(),
             player: text("BREVE_PLAYER").and_then(|v| Size::parse(&v)),
             arrange: match text("BREVE_ARRANGE").as_deref() {
-                Some("petals") => Some(ArrangeLook::Petals),
-                Some("map") => Some(ArrangeLook::Map),
-                Some("bud") => Some(ArrangeLook::Bud),
-                _ => None,
+                Some("map") => ArrangeLook::Map,
+                Some(_) | None => ArrangeLook::Petals,
             },
+            soft_magnifier: text("BREVE_MAGNIFY").as_deref() == Some("soft"),
             demo: var("BREVE_DEMO").is_some(),
             slow_motion: text("BREVE_SLOW_MOTION")
                 .and_then(|v| v.parse::<f32>().ok())

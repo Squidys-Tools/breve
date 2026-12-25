@@ -6,9 +6,9 @@
 use std::time::Instant;
 
 use gpui::{
-    AnyElement, ClickEvent, Context, Div, ExternalPaths, FontWeight, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, ObjectFit, Stateful, Window, div, hsla, img, prelude::*, px, rgb,
-    rgba,
+    AnyElement, ClickEvent, Context, Div, ElementId, ExternalPaths, FontWeight, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, ObjectFit, Stateful, Window, div, hsla, img,
+    prelude::*, px, rgb, rgba,
 };
 
 use super::rename::Rename;
@@ -20,17 +20,20 @@ use model::ledge::Item;
 use model::spring::stretched;
 use model::stash::{shows_content, stack_depth, summary};
 
-/// Over clear glass: the handle, and the hint and the pill's words.
-const HANDLE: u32 = 0xffffff5c;
-const GREY: u32 = 0xffffffc4;
+/// Sampled from Droppy's: the round buttons, the handle and the pill are white over the black,
+/// the hint and the pill's words a mid grey.
+const HANDLE: u32 = 0xffffff3e;
+const GREY: u32 = 0x8b8b8bff;
 /// The rename field's ring and selection: Windows' default accent.
-pub(super) const ACCENT: u32 = 0x0a84ffff;
+const ACCENT: u32 = 0x0a84ffff;
 /// A name that can't be used.
 const WARN: u32 = 0xff9f0aff;
 /// The top strip: buttons, handle, and room to move the stash by.
-pub(super) const HEADER: f32 = 52.0;
+const HEADER: f32 = 52.0;
 const BUTTON_SIZE: f32 = 28.0;
 const BUTTON_INSET: f32 = 13.0;
+const TILE: (f32, f32) = (64.0, 78.0);
+const TILE_THUMB: f32 = 48.0;
 
 impl Render for Stash {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -39,14 +42,14 @@ impl Render for Stash {
             .last_frame
             .map(|t| now.duration_since(t).as_secs_f32())
             .unwrap_or(1.0 / 120.0);
-        let moving = self.width.step(dt) | self.height.step(dt) | self.lit.step(dt);
+        let moving = self.width.step(dt) | self.height.step(dt);
         self.last_frame = moving.then_some(now);
         if moving {
             window.request_animation_frame();
         }
         let (width, height) = stretched(&self.width, &self.height);
         self.frame
-            .sync(width, height, 0.0, window.scale_factor(), true, cx);
+            .sync(width, height, 0.0, window.scale_factor(), false, cx);
         let viewport = window.viewport_size();
         let content = if self.open {
             self.card(cx).into_any_element()
@@ -94,11 +97,7 @@ fn button(id: &'static str, glyph: Icon, left: bool) -> Stateful<Div> {
 
 /// A file's picture: the shell's thumbnail filling a rounded square, or its icon whole inside
 /// one; a coloured type badge until it arrives.
-pub(super) fn picture(
-    item: &Item,
-    icon: Option<&std::sync::Arc<gpui::RenderImage>>,
-    side: f32,
-) -> Div {
+fn picture(item: &Item, icon: Option<&std::sync::Arc<gpui::RenderImage>>, side: f32) -> Div {
     let radius = side / 8.0;
     let frame = div().size(px(side)).flex_shrink_0().rounded(px(radius));
     match icon {
@@ -258,12 +257,7 @@ impl Stash {
     }
 
     /// Press-and-move on `el` drags `grip`'s files out; a click without moving is left to `el`.
-    pub(super) fn grip(
-        &self,
-        el: Stateful<Div>,
-        grip: Grip,
-        cx: &mut Context<Self>,
-    ) -> Stateful<Div> {
+    fn grip(&self, el: Stateful<Div>, grip: Grip, cx: &mut Context<Self>) -> Stateful<Div> {
         let stash = cx.entity().downgrade();
         let paths = move |cx: &gpui::App| {
             let stash = stash.upgrade();
@@ -339,6 +333,66 @@ impl Stash {
                         this.toggle_list(cx);
                     })),
             )
+    }
+
+    /// Every file as a tile: drag one out, click to open it, right-click for its actions.
+    fn tiles(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let renaming = self.rename.as_ref().map(|r| r.path.clone());
+        let tiles: Vec<_> = (self.files.items().iter().enumerate())
+            .map(|(i, item)| {
+                let lit = renaming.as_ref() == Some(&item.path);
+                self.grip(
+                    div().id(ElementId::NamedInteger("tile".into(), i as u64)),
+                    Grip::Tile(i),
+                    cx,
+                )
+                .w(px(TILE.0))
+                .h(px(TILE.1))
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap(px(5.0))
+                .pt(px(6.0))
+                .rounded(px(10.0))
+                .cursor_pointer()
+                .hover(|style| style.bg(rgba(0xffffff1a)))
+                .when(lit, |tile| tile.bg(rgba(ACCENT & 0xffffff00 | 0x55)))
+                .child(picture(item, self.icons.get(&item.path), TILE_THUMB))
+                .child(
+                    div()
+                        .w(px(TILE.0 - 6.0))
+                        .text_xs()
+                        .text_center()
+                        .truncate()
+                        .child(item.name()),
+                )
+                .on_click({
+                    let item = item.clone();
+                    move |_: &ClickEvent, _window, _cx| crate::island::chip::open(item.clone())
+                })
+                .on_mouse_up(
+                    MouseButton::Right,
+                    cx.listener(move |this, _: &MouseUpEvent, window, cx| {
+                        cx.stop_propagation();
+                        this.tile_menu(i, window, cx);
+                    }),
+                )
+            })
+            .collect();
+        div()
+            .id("stash-tiles")
+            .absolute()
+            .top(px(HEADER))
+            .left(px(10.0))
+            .right(px(10.0))
+            .bottom(px(50.0))
+            .overflow_y_scroll()
+            .flex()
+            .flex_row()
+            .flex_wrap()
+            .content_start()
+            .gap(px(6.0))
+            .children(tiles)
     }
 
     /// The new name being typed, where the pill was: the selection lit, the caret where it is

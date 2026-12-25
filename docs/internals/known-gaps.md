@@ -96,8 +96,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   by choice: a jiggled text or link drag still opens the stash (the hook can't tell what is being dragged), the
   drop target refuses the payload at once, the stash closes itself, and further jiggles of that drag are ignored
   until the button is released.
-- **Arrange windows.** The looks in clear glass (`BREVE_ARRANGE`) are prototypes, seen only on headless Sway with the
-  key and the window played by a script. On Linux only on X11 and KDE's Wayland: elsewhere Wayland lets no app move another's windows, and
+- **Arrange windows.** The ring in clear glass is seen only on headless Sway, with the key and the window played by a
+  script. On Linux only on X11 and KDE's Wayland: elsewhere Wayland lets no app move another's windows, and
   the ways round that (Sway's and Hyprland's own sockets) aren't built. On KDE the window in front loses the focus while the
   key is held, which closes its menus. Tested on KWin 6.6 and 6.7 without a graphics card, so not the blur behind the
   ring, on two screens at 100% and 150%; not on Plasma 6.8, a whole Plasma desktop with panels, or a real keyboard. Under XWayland (GNOME) it reaches X11 apps only. X11
@@ -146,7 +146,7 @@ Keep this honest: remove a gap you close, add one you find and leave.
   and no dragging a box around them. The stash has no *Extract here* or *New folder with selection*.
 - **Open notch.** A file dragged straight into a notch already opened by a click keeps the player on screen until it
   lands. The drop lands anywhere on the open notch.
-- **Stash.** Its lens on Windows, and dropping files through the lens's window, are not tried on a real desktop. Droppy's stash settings are not copied. A hidden stash shows nothing on screen until the next
+- **Stash.** Droppy's stash settings are not copied. A hidden stash shows nothing on screen until the next
   jiggle or *Show stash*. The rename field draws no blinking caret (nothing repaints at idle), can't be clicked
   to place the caret, and shows the end of a long name while typing there rather than scrolling. The ledge still
   has no rename: the island never takes focus. After the share sheet closes, the stash or island it was opened

@@ -9,12 +9,13 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use gpui::{
-    Context, FocusHandle, Glass, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
-    ObjectFit, Pixels, Point, Render, RenderImage, ScrollEvent, Window, div, img, point,
-    prelude::*, px, size,
+    AnyElement, Context, FocusHandle, Glass, KeyDownEvent, MouseButton, MouseDownEvent,
+    MouseMoveEvent, ObjectFit, Pixels, Point, Render, RenderImage, ScrollEvent, Window, div, img,
+    point, prelude::*, px, size,
 };
 use image::{Frame, RgbaImage};
 
+use super::soft::Soft;
 use crate::log::LogErr;
 use crate::{config, os};
 use model::magnify::{Lens, outline};
@@ -72,6 +73,7 @@ impl Drop for HiddenPointer {
 pub(super) struct View {
     /// The whole display, laid down under the glass.
     picture: Arc<RenderImage>,
+    soft: Option<Soft>,
     /// Kept in the kit, so the next time starts where this one ended.
     lens: Rc<Cell<Lens>>,
     pointer: Point<Pixels>,
@@ -97,6 +99,12 @@ impl View {
         let (width, height, pixels) = shot;
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
+        let soft = config::get().soft_magnifier.then(|| Soft {
+            width,
+            height,
+            pixels: pixels.clone(),
+            drawn: None,
+        });
         let picture = RgbaImage::from_raw(width, height, pixels)
             .map(|buffer| Arc::new(RenderImage::new(vec![Frame::new(buffer)])))
             .unwrap_or_else(|| Arc::new(RenderImage::new(vec![Frame::new(RgbaImage::new(1, 1))])));
@@ -104,6 +112,7 @@ impl View {
         open.set_target(FULL);
         View {
             picture,
+            soft,
             pointer: start,
             open,
             zoom: Spring::new(lens.get().zoom() * FULL, EASE),
@@ -181,27 +190,35 @@ impl View {
         }
     }
 
-    fn glass(&self) -> Glass {
+    fn glass(&mut self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let share = (self.open.value / FULL).max(0.0);
         let across = self.diameter.value * (FROM + (1.0 - FROM) * share);
+        let zoom = 1.0 + (self.zoom.value / FULL - 1.0) * share;
+        let shown = (share * 2.5).min(1.0);
         let at = self.pointer;
+        if let Some(soft) = &mut self.soft {
+            let glass = soft.glass(at, across, zoom, window.scale_factor(), cx)?;
+            return Some(glass.opacity(shown).into_any_element());
+        }
         let lag = (
             f32::from(at.x) - self.trail[0].value,
             f32::from(at.y) - self.trail[1].value,
         );
         let outline =
             (outline(across, lag).into_iter()).map(move |(x, y)| point(at.x + px(x), at.y + px(y)));
-        Glass::default()
+        let glass = Glass::default()
             .outline(outline)
             .corner_radius(px(across * BEND))
-            .magnify(1.0 + (self.zoom.value / FULL - 1.0) * share)
-            .opacity((share * 2.5).min(1.0))
+            .magnify(zoom)
+            .opacity(shown);
+        Some(glass.into_any_element())
     }
 }
 
 impl Render for View {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.step(window, cx);
+        let glass = self.glass(window, cx);
         div()
             .id("magnify")
             .size_full()
@@ -217,6 +234,6 @@ impl Render for View {
                     .size_full()
                     .object_fit(ObjectFit::Fill),
             )
-            .child(self.glass())
+            .children(glass)
     }
 }

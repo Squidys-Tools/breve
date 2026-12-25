@@ -4,6 +4,7 @@
 //! and the wheel resizes, and a click or Esc puts it away. The rules are in `model::magnify`.
 //! It has no card: the shortcut and the menu line are all of it, and nothing runs while it is off.
 
+mod soft;
 mod view;
 
 use std::cell::Cell;

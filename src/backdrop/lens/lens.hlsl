@@ -20,7 +20,8 @@ cbuffer Params : register(b0) {
     float4 petals;       // how many round the panel's middle, the first's angle, and their band, px
     float4 petal;        // half the gap between two, their corners, the middle's radius, px, and
                          // how far the middle runs into them
-    float4 held;         // corners of the drop held over them, and how far it runs into them, px
+    float4 held;         // corners of the drop held over them, how far it runs into them, and
+                         // half the size of four panes in the petals' place, px
     float4 held_round;   // a circle that holds it: its middle and radius, px
     float4 outline_held[32]; // those corners, from the middle, px
 };
@@ -220,7 +221,15 @@ float held_shape(float2 p) {
     return -side * sqrt(nearest) - bulge;
 }
 
-// Petals of glass round a round one, and the drop that runs into those it passes.
+// One of four panes, which goes round the middle.
+float pane(float2 p) {
+    float2 half_size = (held.zw - petal.x) * 0.5;
+    float2 q = abs(abs(p) - petal.x - half_size) - half_size + petal.y;
+    float box = length(max(q, 0)) + min(max(q.x, q.y), 0) - petal.y;
+    return -joined(-box, length(p) - petal.z - 2 * petal.x, petal.y * 0.9);
+}
+
+// Petals of glass round a round one, or panes, and the drop that runs into those it passes.
 float floating(float2 p) {
     float whole = length(p) - petal.z;
     if (petals.x > 0) {
@@ -231,6 +240,8 @@ float floating(float2 p) {
         float own = petal_shape(turned(p, petals.y + nearest * width));
         float next = petal_shape(turned(p, petals.y + (nearest + sign(off)) * width));
         whole = joined(min(own, next), whole, petal.w);
+    } else if (held.z > 0) {
+        whole = joined(pane(p), whole, petal.w);
     }
     float far = length(p - held_round.xy) - held_round.z;
     // Out of its reach, or deeper than any edge matters.

@@ -21,7 +21,7 @@ impl View {
             return;
         };
         let scale = self.scale;
-        let (behind, drop) = liquid.behind(&self.hold.read(cx).session, share);
+        let (behind, drop) = liquid.behind(share);
         self.drop = drop;
         let shape = |[left, top, right, bottom]: [f32; 4]| Outline {
             x: left * scale,

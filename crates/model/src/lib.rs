@@ -71,6 +71,7 @@ pub mod open_cause;
 pub mod orientation;
 pub mod outputs;
 pub mod pager;
+pub mod panes;
 pub mod paste_keys;
 pub mod pdf;
 pub mod pdf_image;
