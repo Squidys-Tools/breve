@@ -2,8 +2,6 @@
 //! larger. The scroll wheel zooms it and, with Control, resizes it. It is a drop of glass: moved, it
 //! stretches the way it goes.
 
-pub mod soft;
-
 use std::f32::consts::TAU;
 
 const ZOOM: (f32, f32, f32) = (1.5, 2.0, 8.0);

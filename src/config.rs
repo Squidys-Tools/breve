@@ -60,8 +60,6 @@ pub struct Config {
     /// `BREVE_PLAYER=mini|player|expanded`: open the floating player at startup at this size,
     /// in the middle of the screen, leaving the saved one alone.
     pub player: Option<Size>,
-    /// `BREVE_MAGNIFY=soft`: the magnifier's soft edge in place of its glass one, to compare.
-    pub soft_magnifier: bool,
     /// `BREVE_DEMO`: open and fold on a timer, to watch the motion without a mouse.
     pub demo: bool,
     /// `BREVE_SLOW_MOTION`: the island's, the window switcher's and the arranging ring's
@@ -155,7 +153,6 @@ impl Config {
             no_kits: var("BREVE_NO_KITS").is_some(),
             no_quick_convert: var("BREVE_NO_QUICK_CONVERT").is_some(),
             player: text("BREVE_PLAYER").and_then(|v| Size::parse(&v)),
-            soft_magnifier: text("BREVE_MAGNIFY").as_deref() == Some("soft"),
             demo: var("BREVE_DEMO").is_some(),
             slow_motion: text("BREVE_SLOW_MOTION")
                 .and_then(|v| v.parse::<f32>().ok())
