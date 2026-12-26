@@ -65,6 +65,11 @@ impl Ring {
         &self.choices
     }
 
+    /// The extension every file shares, if they do.
+    pub fn own(&self) -> Option<&str> {
+        self.own.as_deref()
+    }
+
     pub fn click(&mut self, sector: usize) -> Click {
         match self.choices.get(sector).copied() {
             None => Click::Miss,

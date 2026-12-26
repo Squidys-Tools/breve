@@ -126,8 +126,8 @@ strip = true
 
 # GPUI from breve's fork, every crate from one commit (docs/internals/gpui-fork.md).
 [patch.crates-io]
-gpui = { git = "https://github.com/squidys-tools/gpui", rev = "e1a7574c2307cccc7846f20946333df312713d6f" }
-gpui_platform = { git = "https://github.com/squidys-tools/gpui", rev = "e1a7574c2307cccc7846f20946333df312713d6f" }
-gpui_platform_linux = { git = "https://github.com/squidys-tools/gpui", rev = "e1a7574c2307cccc7846f20946333df312713d6f" }
-gpui_renderer_d3d11 = { git = "https://github.com/squidys-tools/gpui", rev = "e1a7574c2307cccc7846f20946333df312713d6f" }
-gpui_renderer_wgpu = { git = "https://github.com/squidys-tools/gpui", rev = "e1a7574c2307cccc7846f20946333df312713d6f" }
+gpui = { git = "https://github.com/squidys-tools/gpui", rev = "abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf" }
+gpui_platform = { git = "https://github.com/squidys-tools/gpui", rev = "abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf" }
+gpui_platform_linux = { git = "https://github.com/squidys-tools/gpui", rev = "abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf" }
+gpui_renderer_d3d11 = { git = "https://github.com/squidys-tools/gpui", rev = "abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf" }
+gpui_renderer_wgpu = { git = "https://github.com/squidys-tools/gpui", rev = "abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf" }

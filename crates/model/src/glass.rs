@@ -33,6 +33,15 @@ impl Material {
         }
     }
 
+    /// A lens's: a clear `panel`'s is lighter than the notch's, but not so light that what is behind
+    /// is read along with its titles.
+    pub fn lens_blur(self, panel: bool) -> f32 {
+        match self {
+            Material::Clear if panel => 2.0,
+            Material::Clear | Material::Frosted => self.blur(),
+        }
+    }
+
     /// A tint (0xRRGGBBAA) as this material draws it: frosted takes it part of the way to opaque.
     pub fn tint(self, rgba: u32) -> u32 {
         match self {

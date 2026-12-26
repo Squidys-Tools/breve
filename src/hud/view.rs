@@ -2,13 +2,13 @@
 
 use gpui::{Div, FontWeight, div, prelude::*, px, rgb, rgba};
 
+use super::level::level as level_bar;
 use super::{GREEN, RED};
 use crate::icons::{self, Icon};
 use crate::update;
-use model::hud::{Battery, Hud, Lock, LockKey, SEGMENTS, lit};
+use model::hud::{Battery, Hud, Lock, LockKey};
 use model::update::Check;
 
-const UNLIT: u32 = 0xffffff33;
 /// The battery cell's amber while Energy Saver is on, as Windows draws its own.
 const SAVER: u32 = 0xffd60a;
 
@@ -29,11 +29,11 @@ pub(super) fn row(hud: Hud) -> Div {
                 _ => Icon::VolumeHigh,
             };
             base.child(icon(glyph))
-                .child(bar(if muted { 0.0 } else { level }).flex_1())
+                .child(level_bar("volume", if muted { 0.0 } else { level }))
         }
         Hud::Brightness(level) => base
             .child(icon(Icon::Brightness))
-            .child(bar(level).flex_1()),
+            .child(level_bar("brightness", level)),
         Hud::Battery(battery) => {
             let (label, percent, fill) = match battery {
                 Battery::Charging(p) => ("Charging", Some(p), GREEN),
@@ -142,22 +142,6 @@ pub(super) fn row(hud: Hud) -> Div {
 
 pub(super) fn icon(i: Icon) -> gpui::Svg {
     icons::icon(i, 16.0, rgb(0xffffff))
-}
-
-/// Droppy's bar: a row of short dashes, lit up to the level.
-fn bar(level: f32) -> Div {
-    let lit = lit(level);
-    div()
-        .flex()
-        .flex_row()
-        .gap(px(3.0))
-        .children((0..SEGMENTS).map(|i| {
-            div().flex_1().h(px(3.0)).rounded_full().bg(if i < lit {
-                rgba(0xffffffff)
-            } else {
-                rgba(UNLIT)
-            })
-        }))
 }
 
 /// A battery drawn as a cell filled to its charge, with the terminal on its right.

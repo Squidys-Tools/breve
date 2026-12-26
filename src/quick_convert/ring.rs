@@ -1,35 +1,42 @@
-//! The ring, after Tangerine's wheel: a disc of glass at the pointer, its petals laid clockwise
-//! from the top as `model::ring_menu` orders them, around a hub showing what it acts on. It takes
+//! The ring, after Tangerine's wheel: petals of glass at the pointer, laid clockwise from the top as
+//! `model::ring_menu` orders them, around a hub showing what it acts on. Where there is no lens to
+//! draw them apart, they are one disc of the compositor's glass with a line between each two. It takes
 //! the focus so the arrows, Enter and Escape work, and closes when it loses it. Pointing lights a
 //! petal and a click picks it; Convert turns the ring to the formats, and the hub or Escape turns
 //! it back. There is at most one.
 //!
 //! It springs open from the pointer, its petals coming in clockwise; the formats turn in like a
-//! dial; a lit petal springs out; a pick or a dismissal folds the disc away. Nothing repaints once
-//! it all settles.
+//! dial; a pick or a dismissal folds the disc away. A drop of clear glass rests round the file in
+//! the middle. It flows out into the petal pointed at, goes round to the next, and back when there
+//! is none. Pressed, it swells and can be slid to another petal; letting go picks. Nothing repaints
+//! once it all settles.
 
+mod drop;
+
+use std::f32::consts::TAU;
 use std::path::PathBuf;
 use std::time::Instant;
 
 use crate::os::HWND;
 use gpui::{
-    App, Context, FocusHandle, FontWeight, Global, KeyDownEvent, MouseButton, MouseDownEvent,
-    MouseMoveEvent, Pixels, Point, Size, Subscription, WeakEntity, Window, WindowHandle, canvas,
-    div, point, prelude::*, px,
+    App, Context, FocusHandle, Glass, Global, KeyDownEvent, MouseButton, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, Pixels, Point, Size, Subscription, WeakEntity, Window,
+    WindowHandle, canvas, div, point, prelude::*, px,
 };
 
-use super::hub::{Hub, Preview, glyph, load, words};
-use super::petal::{INNER, OUTER, PUSH, Petal, ink};
+use super::hub::{Hub, Preview, load};
+use super::petal::{INNER, OUTER, along, drop, face, fill, label, line};
 use crate::frame::{Frame, Popup, Shape, open_window, when_open};
-use crate::icons::icon;
 use crate::log::LogErr;
-use crate::{Island, os};
+use crate::{Island, backdrop, os};
 use model::float::{Rect, center_under};
+use model::glide::{Glide, Place};
+use model::petal::Floating;
 use model::ring_menu::{Choice, Click, Pick, REVEAL, Ring, middle, reveal, sector_at};
 use model::spring::{Spring, SpringConfig};
 
-/// The disc's diameter, logical pixels: the petals and the room a lit one moves out into.
-const SIZE: f32 = 2.0 * (OUTER + PUSH + 8.0);
+/// The disc's diameter, logical pixels: the petals and an even edge round them.
+const SIZE: f32 = 2.0 * (OUTER + 8.0);
 /// Kept between the disc and the work area's edge.
 const MARGIN: f32 = 8.0;
 /// The disc opens from this share of its size, and folds toward `TO`; it goes once its contents
@@ -47,12 +54,19 @@ const FOLD: SpringConfig = SpringConfig {
     damping: 75.0,
     mass: 1.0,
 };
-/// A petal lighting: fast, barely bouncing. Its spring runs 0 to 100.
-const LIGHT: SpringConfig = SpringConfig {
+/// The glass swelling: quick, not bouncing, from 0 to 100.
+const SWELLING: SpringConfig = SpringConfig {
     stiffness: 700.0,
-    damping: 42.0,
+    damping: 50.0,
     mass: 1.0,
 };
+/// How far the glass reaches past its petal, and how much further pressed, logical pixels.
+const REACH: f32 = 1.5;
+const SWELL: f32 = 3.5;
+/// How far in the glass bends.
+const BEND: f32 = 15.0;
+/// The lines between petals.
+const LINE: f32 = 0.13;
 /// How far a ring turns as it comes in, radians: the formats from the left, the first ring back
 /// from the right.
 const TURN: f32 = 0.35;
@@ -68,9 +82,16 @@ pub struct RingView {
     preview: Preview,
     /// The petal under the pointer or the arrows.
     lit: Option<usize>,
-    /// The disc's diameter, and how lit each petal is.
+    /// Whether the pointer is down on it.
+    pressed: bool,
+    /// The disc's diameter.
     disc: Spring,
-    lights: Vec<Spring>,
+    /// The glass: across, its sides' angles in hundredths of a radian; down, how far out of the
+    /// middle its inner and outer sides are, 0 to 100. And how pressed it is.
+    glide: Glide,
+    press: Spring,
+    /// The petals and the drop the lens was last given.
+    floating: Option<Floating>,
     /// When the petals on show began coming in, and which way they turn as they do.
     shown_at: Instant,
     turn: f32,
@@ -122,7 +143,7 @@ pub(super) fn open(
                         ring.close(false, cx);
                     }
                 });
-            let previews = load(files.clone(), (96.0 * scale).round() as i32);
+            let previews = load(files.clone(), (160.0 * scale).round() as i32);
             cx.spawn(async move |ring, cx| {
                 if let Ok(preview) = previews.recv().await {
                     ring.update(cx, |ring, cx| {
@@ -138,7 +159,10 @@ pub(super) fn open(
             disc.set_target(SIZE);
             RingView {
                 island,
-                lights: lights(&ring),
+                pressed: false,
+                glide: Glide::new(Place::default()),
+                press: Spring::new(0.0, SWELLING),
+                floating: None,
                 ring,
                 files,
                 preview: Preview::default(),
@@ -160,12 +184,6 @@ pub(super) fn open(
         Ok(handle) => cx.set_global(Open(handle)),
         Err(err) => eprintln!("breve: could not open Quick convert's ring: {err}"),
     });
-}
-
-fn lights(ring: &Ring) -> Vec<Spring> {
-    (ring.choices().iter())
-        .map(|_| Spring::new(0.0, LIGHT))
-        .collect()
 }
 
 impl RingView {
@@ -192,9 +210,8 @@ impl RingView {
 
     /// Put `ring` on show, its petals turning in from `turn`.
     fn show(&mut self, ring: Ring, turn: f32, cx: &mut Context<Self>) {
-        self.lights = lights(&ring);
         self.ring = ring;
-        self.lit = None;
+        self.light(None, cx);
         self.shown_at = Instant::now();
         self.turn = turn;
         cx.notify();
@@ -240,7 +257,7 @@ impl RingView {
             (f32::from(position.y) - f32::from(viewport.height) / 2.0) / scale,
         );
         let count = self.ring.choices().len();
-        sector_at(offset, count, (INNER, OUTER + PUSH))
+        sector_at(offset, count, (INNER, OUTER + 8.0))
     }
 
     fn light(&mut self, lit: Option<usize>, cx: &mut Context<Self>) {
@@ -248,9 +265,13 @@ impl RingView {
             return;
         }
         self.lit = lit;
-        for (at, light) in self.lights.iter_mut().enumerate() {
-            light.set_target(if Some(at) == lit { 100.0 } else { 0.0 });
-        }
+        self.send_glass();
+        cx.notify();
+    }
+
+    fn press(&mut self, pressed: bool, cx: &mut Context<Self>) {
+        self.pressed = pressed;
+        self.press.set_target(if pressed { 100.0 } else { 0.0 });
         cx.notify();
     }
 
@@ -267,8 +288,21 @@ impl RingView {
             return;
         }
         match self.hit(event.position, window.viewport_size()) {
-            Some(sector) => self.choose(sector, cx),
+            Some(sector) => {
+                self.light(Some(sector), cx);
+                self.press(true, cx);
+            }
             None => self.back_or_close(cx),
+        }
+    }
+
+    fn on_up(&mut self, event: &MouseUpEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if self.closing || !self.pressed {
+            return;
+        }
+        self.press(false, cx);
+        if let Some(sector) = self.hit(event.position, window.viewport_size()) {
+            self.choose(sector, cx);
         }
     }
 
@@ -304,9 +338,7 @@ impl RingView {
         let dt = (self.last_frame).map_or(1.0 / 120.0, |t| now.duration_since(t).as_secs_f32());
         let folded = self.closing && fade(self.scale()) <= 0.0;
         let mut moving = !folded && self.disc.step(dt);
-        for light in &mut self.lights {
-            moving |= light.step(dt);
-        }
+        moving |= self.glide.step(dt) | self.press.step(dt);
         moving |= !self.closing && now.duration_since(self.shown_at).as_secs_f32() < REVEAL;
         self.last_frame = moving.then_some(now);
         if moving {
@@ -320,67 +352,19 @@ impl RingView {
         }
     }
 
-    /// Each petal as drawn this frame.
-    fn petals(&self, now: Instant) -> Vec<(Choice, Petal)> {
+    /// Each petal as drawn this frame: the angle and distance of its middle, and how far in it is.
+    fn petals(&self, now: Instant) -> Vec<(Choice, f32, f32, f32)> {
         let count = self.ring.choices().len();
         let elapsed = now.duration_since(self.shown_at).as_secs_f32();
-        let width = std::f32::consts::TAU / count.max(1) as f32;
         let disc = self.scale();
         (self.ring.choices().iter().copied().enumerate())
             .map(|(at, choice)| {
                 let shown = reveal(elapsed, at, count);
-                let lit = self.lights.get(at).map_or(0.0, |light| light.value / 100.0);
-                let petal = Petal {
-                    middle: middle(at, count) + self.turn * (1.0 - shown),
-                    width,
-                    scale: disc * (0.86 + 0.14 * shown),
-                    lit,
-                    shown: shown * fade(disc),
-                };
-                (choice, petal)
+                let angle = middle(at, count) + self.turn * (1.0 - shown);
+                let out = (INNER + OUTER) / 2.0 * disc * (0.86 + 0.14 * shown);
+                (choice, angle, out, shown * fade(disc))
             })
             .collect()
-    }
-
-    fn label(choice: Choice, petal: &Petal, centre: Point<Pixels>) -> impl IntoElement + use<> {
-        let at = super::petal::along(
-            petal.centre(centre),
-            (INNER + OUTER) / 2.0 * petal.scale,
-            petal.middle,
-        );
-        let (name, second) = words(choice);
-        let colour = ink(petal.lit, petal.shown);
-        let (width, height) = (76.0, 46.0);
-        div()
-            .absolute()
-            .left(at.x - px(width / 2.0))
-            .top(at.y - px(height / 2.0))
-            .w(px(width))
-            .h(px(height))
-            .flex()
-            .flex_col()
-            .items_center()
-            .justify_center()
-            .gap(px(3.0))
-            .text_color(colour)
-            .children(glyph(choice).map(|glyph| icon(glyph, 18.0, colour)))
-            .child(
-                div()
-                    .text_size(px(12.0))
-                    .line_height(px(14.0))
-                    .font_weight(FontWeight::BOLD)
-                    .whitespace_nowrap()
-                    .child(name.to_uppercase()),
-            )
-            .children(second.map(|second| {
-                div()
-                    .text_size(px(9.0))
-                    .line_height(px(10.0))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(ink(petal.lit, petal.shown * 0.62))
-                    .whitespace_nowrap()
-                    .child(second)
-            }))
     }
 }
 
@@ -395,27 +379,53 @@ impl Render for RingView {
         self.step(now, window, cx);
         let side = self.disc.value.max(1.0);
         self.frame
-            .sync(side, side, 0.0, window.scale_factor(), false, cx);
+            .sync(side, side, 0.0, window.scale_factor(), true, cx);
         let viewport = window.viewport_size();
         let centre = point(viewport.width / 2.0, viewport.height / 2.0);
         let petals = self.petals(now);
-        let labels: Vec<_> = (petals.iter())
-            .map(|(choice, petal)| Self::label(*choice, petal, centre).into_any_element())
-            .collect();
+        // What the glass has settled on shows its words over it, clear of its bent rim; what it goes
+        // across is under it.
+        let (mut under, mut over) = (Vec::new(), Vec::new());
+        for &(choice, angle, out, shown) in &petals {
+            let at = along(centre, out, angle);
+            let settled = self.settled(angle);
+            if settled < 1.0 {
+                under.push(label(choice, at, shown * (1.0 - settled)));
+            }
+            if settled > 0.0 {
+                over.push(label(choice, at, shown * settled));
+            }
+        }
+        let (scale, shows) = (self.scale(), fade(self.scale()));
         let hub = Hub {
             count: self.files.len(),
+            own: self.ring.own(),
+            lit: self.lit.and_then(|at| self.ring.choices().get(at).copied()),
             preview: &self.preview,
-            scale: self.scale(),
-            shown: fade(self.scale()),
+            scale,
+            shown: shows,
         }
         .render((f32::from(centre.x), f32::from(centre.y)));
-        let shapes: Vec<Petal> = petals.into_iter().map(|(_, petal)| petal).collect();
-        let bands = canvas(
+        let reach = REACH + SWELL * self.press.value / 100.0;
+        let mut glass = drop(self.glide.place(), scale, reach, centre);
+        let bare = self.frame.has_petals();
+        let unlit = bare && backdrop::A_FRAME_BEHIND && self.floating.is_none();
+        if bare {
+            glass = self.float(now, glass, centre, cx);
+        }
+        let lens = Glass::default()
+            .outline(glass.iter().copied())
+            .corner_radius(px(BEND))
+            .opacity(shows);
+        let face = face(self.preview.colours, shows);
+        let half = TAU / petals.len().max(1) as f32 / 2.0;
+        let fills = canvas(
             |_, _, _| {},
-            move |bounds, (), window, _| {
-                for petal in &shapes {
-                    petal.paint(bounds.center(), window);
+            move |_, (), window, _| {
+                for (_, angle, _, shown) in petals.into_iter().filter(|_| !bare) {
+                    line(centre, angle + half, scale, LINE * shown, window);
                 }
+                fill(&glass, face, window);
             },
         )
         .absolute()
@@ -423,10 +433,20 @@ impl Render for RingView {
         let content = div()
             .relative()
             .size_full()
-            .child(bands)
-            .children(labels)
+            .child(fills)
+            .children(under)
+            .child(lens)
+            .children(over)
             .child(hub)
             .into_any_element();
+        let drawn = if unlit {
+            // The lens is there with the next frame.
+            Vec::new()
+        } else if bare {
+            vec![content]
+        } else {
+            self.frame.draw(viewport, side, content, None).into()
+        };
         div()
             .id("quick-convert")
             .relative()
@@ -436,6 +456,11 @@ impl Render for RingView {
             .on_key_down(cx.listener(Self::on_key))
             .on_mouse_move(cx.listener(Self::on_move))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::on_down))
-            .children(self.frame.draw(viewport, side, content, None))
+            .on_mouse_up(MouseButton::Left, cx.listener(Self::on_up))
+            .on_mouse_up_out(
+                MouseButton::Left,
+                cx.listener(|ring, _, _, cx| ring.press(false, cx)),
+            )
+            .children(drawn)
     }
 }

@@ -21,6 +21,7 @@ use windows::Win32::Foundation::HWND;
 pub(super) use self::capture::park as park_mirror;
 pub(crate) use self::capture::snapshot;
 use self::capture::{Capture, Mirror, failed};
+pub(crate) use self::draw::ready_petals;
 use self::draw::{Painter, Source};
 use super::live::Shared;
 use super::{Bar, Outline};
@@ -29,6 +30,7 @@ use crate::look;
 use model::float::Rect;
 use model::glass::Pace;
 use model::lens::{around, holds, source};
+use model::petal::{Floating, Packed};
 
 /// Room around a floating window in what its lens reads, logical pixels: moves within it only
 /// shift the reading, and the bevel bends in from up to its strength beyond the edge.
@@ -56,6 +58,9 @@ struct Inner {
     /// What the window last asked for. Starting and stopping the capture pumps messages, so
     /// GPUI can run a frame in the middle and ask again; that waits here for the running call.
     wanted: Cell<Wanted>,
+    panel: Cell<bool>,
+    /// Separate petals in a panel's place, from the next [`Lens::show`].
+    petals: RefCell<Option<Floating>>,
     /// The last show failed, so the compositor glass should show instead.
     failed: Cell<bool>,
     shown: Cell<bool>,
@@ -80,6 +85,9 @@ struct Placed {
     scale: f32,
     outline: Outline,
     capsule: Bar,
+    /// Clear glass as the page capsule's, not the notch's soft bevel.
+    panel: bool,
+    petals: Option<Packed>,
     /// The *Glass* setting's blur, logical pixels, and the capsule's.
     blur: f32,
     capsule_blur: f32,
@@ -135,6 +143,8 @@ impl Lens {
             window,
             holder,
             wanted: Cell::new(applied),
+            panel: Cell::new(false),
+            petals: RefCell::new(None),
             failed: Cell::new(false),
             shown: Cell::new(false),
             frozen: Cell::new(false),
@@ -195,11 +205,40 @@ impl Lens {
             scale,
             outline,
             capsule,
-            blur: look::material().blur(),
+            panel: self.0.panel.get(),
+            petals: self.packed(scale),
+            blur: look::material().lens_blur(self.0.panel.get()),
             capsule_blur: look::material().capsule_blur(),
         };
         self.ask(|wanted| wanted.placed = Some(placed));
         !self.0.failed.get()
+    }
+
+    /// Draw clear glass from the next [`Self::show`].
+    pub fn be_panel(&self) {
+        self.0.panel.set(true);
+    }
+
+    /// Whether a panel's glass can be separate petals: not where the compositor glass stands in.
+    pub fn has_petals(&self) -> bool {
+        self.0.panel.get() && !self.0.failed.get() && !self.0.frozen.get()
+    }
+
+    pub fn set_petals(&self, petals: Option<Floating>) {
+        self.0.petals.replace(petals);
+    }
+
+    /// Draw the petals last set, if the lens is up.
+    pub fn draw_petals(&self) {
+        self.ask(|wanted| {
+            if let Some(placed) = &mut wanted.placed {
+                placed.petals = self.packed(placed.scale);
+            }
+        });
+    }
+
+    fn packed(&self, scale: f32) -> Option<Packed> {
+        (self.0.petals.borrow().as_ref()).map(|petals| petals.packed(scale))
     }
 
     /// Whether it is asked for and can draw.

@@ -144,16 +144,15 @@ pub(crate) fn open_window<V: 'static + Render>(
                 frame.float_at(center, scale);
                 frame
             }
-            Shape::Disc => {
-                let mut frame = frame.disc();
-                frame.float_at(center, scale);
-                frame
-            }
             Shape::Hanging => frame.hanging(),
-            Shape::Panel => {
-                let mut frame = frame.panel();
+            Shape::Panel | Shape::Disc => {
+                let mut frame = if shape == Shape::Disc {
+                    frame.disc()
+                } else {
+                    frame.panel()
+                };
                 if let Some(live) = look::lens() {
-                    frame = frame.with_floating_lens(size_px, live, cx);
+                    frame = frame.with_panel_lens(size_px, live, cx);
                 }
                 frame.float_at(center, scale);
                 frame

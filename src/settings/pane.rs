@@ -2,9 +2,9 @@
 //! A gear on its row opens it, sliding in over the list; the chevron goes back. A change is saved
 //! at once and handed to the kit.
 
-use gpui::{Context, Div, FontWeight, Stateful, div, prelude::*, px, rgb, rgba};
+use gpui::{Context, Div, FontWeight, div, prelude::*, px, rgb};
 
-use super::controls::{FILL_HOVER, pressable, row};
+use super::controls::{pressable, row, segments};
 use super::flips::flippable;
 use super::page::{Effect, State};
 use crate::icons::{Icon, icon};
@@ -75,41 +75,19 @@ impl State {
                     div().child(flip.child(row(opt.label, opt.line, self.switch(id, on))))
                 }
                 Kind::Choice { choices, .. } => {
-                    let mut segments = sheen::face(div())
-                        .flex()
-                        .flex_none()
-                        .p(px(1.0))
-                        .gap(px(2.0))
-                        .rounded_full();
-                    for (choice, label) in choices.iter().enumerate() {
-                        let id = ("pane-choice", option * 8 + choice);
-                        segments = segments.child(pressable(
-                            segment(id, label, choice == value),
-                            cx,
-                            move |state| state.set_option(at, option, choice),
-                        ));
-                    }
+                    let choices = (choices.iter().enumerate())
+                        .map(|(choice, label)| (choice, (*label).into()));
+                    let segments = segments(
+                        ("pane-choice", at * 16 + option),
+                        choices,
+                        value,
+                        cx,
+                        move |state, choice| state.set_option(at, option, choice),
+                    );
                     row(opt.label, opt.line, segments)
                 }
             }
         });
         div().flex().flex_col().children(rows)
     }
-}
-
-/// One of a choice's segments: the chosen one white.
-fn segment(id: (&'static str, usize), label: &'static str, chosen: bool) -> Stateful<Div> {
-    div()
-        .id(id)
-        .px(px(8.0))
-        .py(px(2.0))
-        .rounded_full()
-        .text_size(px(11.0))
-        .map(|segment| match chosen {
-            true => sheen::chosen(segment)
-                .text_color(rgb(0x000000))
-                .font_weight(FontWeight::SEMIBOLD),
-            false => segment.hover(|segment| segment.bg(rgba(FILL_HOVER))),
-        })
-        .child(label)
 }

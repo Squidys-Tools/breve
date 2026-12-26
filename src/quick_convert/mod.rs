@@ -6,7 +6,7 @@
 //! shortcut's in `model::hotkey`, the selection is read by `os::explorer`.
 
 mod hub;
-mod petal;
+pub(crate) mod petal;
 mod ring;
 
 use std::path::PathBuf;
@@ -91,6 +91,10 @@ pub fn taken() -> bool {
 fn arm() {
     if PRESSES.get().is_none() || config::get().no_quick_convert {
         return;
+    }
+    #[cfg(windows)]
+    if is_enabled() {
+        crate::backdrop::ready_petals();
     }
     keys::arm(
         keys::Slot::QuickConvert,

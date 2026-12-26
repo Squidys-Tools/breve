@@ -2,6 +2,8 @@
 //! the pane of glass where the window would go. All of it springs, and nothing repaints once it
 //! has settled. The veil closes itself once the hold is over and both have faded.
 
+mod clear;
+
 use std::time::Instant;
 
 use gpui::{
@@ -9,6 +11,7 @@ use gpui::{
     Point, Render, Rgba, Subscription, Window, canvas, div, img, point, prelude::*, px, rgba,
 };
 
+use super::liquid::Liquid;
 use super::paint::{self, Light, RADIUS, faded};
 use super::{Hold, ICON};
 use crate::backdrop::{Backdrop, Bar, Outline};
@@ -19,6 +22,7 @@ use crate::veil::Display;
 use crate::{config, log, look};
 use model::arrange::{Edges, Slot, middle, turned_to};
 use model::float::Rect;
+use model::petal::Floating;
 use model::spring::{Spring, SpringConfig};
 
 /// Left between the pane and the edges of the place it stands for, logical pixels; its corners;
@@ -68,6 +72,12 @@ pub(super) struct View {
     backdrop: Option<Backdrop>,
     /// The panes of glass as last set, to leave them alone while nothing moves.
     glazed: Option<[Outline; 2]>,
+    /// The ring in clear glass, and its drop as this frame draws it.
+    liquid: Option<Liquid>,
+    drop: Vec<(f32, f32)>,
+    floated: Option<Floating>,
+    /// Where the pane's glass is on screen, in physical pixels.
+    washed: Outline,
     ring: Spring,
     light: Spring,
     turn: Spring,
@@ -97,7 +107,20 @@ impl View {
                 Backdrop::new(hwnd, kind, Some((area, scale)), cx)
                     .map_err(|err| log(&format!("no glass to arrange over: {err}")))
                     .ok()
+                    .map(|made| (hwnd, made))
             });
+        let lensed = look::lens().is_some();
+        let backdrop = backdrop.map(|(hwnd, made)| {
+            if !lensed {
+                return made;
+            }
+            let reach = |from: i32, to: i32| (to - from) as f32 / scale;
+            let reach = (reach(area.left, area.right), reach(area.top, area.bottom));
+            // Read once: the ring is up for a moment.
+            made.with_panel_lens(hwnd, reach, false, cx)
+        });
+        let petals = lensed && backdrop.as_ref().is_some_and(Backdrop::has_petals);
+        let liquid = petals.then(Liquid::new);
         let pointer = hold.read(cx).pointer;
         let changes = cx.observe(&hold, |_, _, cx| cx.notify());
         if hold.read(cx).session.ring_screen().0 == at {
@@ -115,6 +138,10 @@ impl View {
             ),
             backdrop,
             glazed: None,
+            liquid,
+            drop: Vec::new(),
+            floated: None,
+            washed: Outline::default(),
             ring: Spring::new(0.0, OPEN),
             light: Spring::new(0.0, LEAVE),
             turn: Spring::new(0.0, TURN),
@@ -151,6 +178,9 @@ impl View {
         let from = self.local(session.window().frame);
         go(&mut self.ring, ringed);
         self.shine(slot);
+        if let Some(liquid) = &mut self.liquid {
+            liquid.aim(session);
+        }
         go(&mut self.pane, to.is_some());
         let Some([left, top, right, bottom]) = to else {
             return;
@@ -219,6 +249,9 @@ impl View {
         if let Some(edges) = &mut self.edges {
             moving |= edges.step(dt);
         }
+        if let Some(liquid) = &mut self.liquid {
+            moving |= liquid.step(dt);
+        }
         self.last_frame = moving.then_some(now);
         let faded = self.ring.value < 1.0 && self.pane.value < 1.0;
         if self.hold.read(cx).over && faded {
@@ -237,7 +270,7 @@ impl View {
     /// The middle of the ring as drawn, and its size as a share of the whole.
     fn ring_at(&self) -> (Point<Pixels>, f32) {
         let (width, height) = self.size();
-        let reach = RADIUS + MARGIN;
+        let reach = self.liquid.as_ref().map_or(RADIUS, |_| Liquid::REACH) + MARGIN;
         let keep = |at: f32, end: f32| at.max(reach).min((end - reach).max(reach));
         let share = self.ring.value / FULL;
         (
@@ -420,7 +453,11 @@ impl Render for View {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.aim(cx);
         self.step(window, cx);
-        self.glaze(cx);
+        if self.liquid.is_some() {
+            self.glaze_liquid(cx);
+        } else {
+            self.glaze(cx);
+        }
         let accent = self.hold.read(cx).accent;
         div()
             .id("arrange")
@@ -429,7 +466,9 @@ impl Render for View {
             .on_mouse_move(cx.listener(Self::moved))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::clicked))
             .on_mouse_down(MouseButton::Right, cx.listener(Self::called_off))
-            .children(self.pane(accent))
-            .children(self.ring(accent, cx))
+            .map(|veil| match self.liquid {
+                Some(_) => veil.children(self.liquid(accent, cx)),
+                None => (veil.children(self.pane(accent))).children(self.ring(accent, cx)),
+            })
     }
 }

@@ -47,9 +47,8 @@ sideways or click a dot to turn to another page of kits; a swipe past the first 
   beside the other shortcuts on the settings page) or choose *Magnify the screen* in the tray icon's menu. The
   display holding the pointer freezes, and a round lens follows the pointer over it. Scroll to zoom from 1.5× to
   8×, Ctrl+scroll to change its size, click or press Esc to put it away. The pointer hides while the lens is up.
-  The lens zooms evenly across its middle, and at its edge squeezes the screen in, so text streaks round it, then
-  carries on a little under a soft haze and fades into the screen, with no line round it. Breve remembers the zoom
-  and size.
+  It is a drop of clear glass: even across its middle, bending the screen at its edge, and stretching a little as you
+  move it. Breve remembers the zoom and size.
 - **Copy text**: copies text you can't select, from a video, a picture, an error box or a locked PDF, after Droppy's
   Text Capture. Press Alt+Shift+T (changed beside the other shortcuts on the settings page), or choose *Copy text from
   the screen* in the tray icon's menu or *Copy Text from Screen* in the launcher. Every display holds still: drag

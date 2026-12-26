@@ -2,19 +2,21 @@
 //! flat buttons, and the knobs of switches and sliders, which are lenses while they are held.
 
 use gpui::{
-    BorderStyle, BoxShadow, Corners, Div, Edges, Hsla, IntoElement, PaintQuad, ParentElement, Rgba,
-    StatefulInteractiveElement, Styled, canvas, div, hsla, linear_color_stop, linear_gradient,
-    point, px, rgb, rgba,
+    BoxShadow, Div, Glass, ParentElement, Rgba, StatefulInteractiveElement, Styled, div, hsla,
+    linear_color_stop, linear_gradient, point, px, rgb, rgba,
 };
 use model::glass::Material;
 use model::knob::Drawn;
+use model::spring::Spring;
 
 use crate::look;
 
-/// The hue that tells GPUI's renderers in breve's fork that a quad is glass (`MARK` in their glass.rs).
-const GLASS_MARK: f32 = -100.0;
-/// How far a glass quad reaches past its glass, in logical pixels (`HALO` in their glass.rs).
-pub(crate) const GLASS_HALO: f32 = 10.0;
+/// How much a sliding highlight trails, for each logical pixel a second, and the most.
+const TRAIL: f32 = 0.014;
+const MOST_TRAIL: f32 = 14.0;
+
+/// The faint white of a lens.
+pub(crate) const LENS: u32 = 0xffffff14;
 
 /// What holds a choice, or is chosen among plain text: a faint even fill.
 pub(crate) fn face<E: Styled>(element: E) -> E {
@@ -35,38 +37,23 @@ pub(crate) fn chosen<E: Styled>(element: E) -> E {
         .shadow(vec![lift(0.35)])
 }
 
-/// A round-ended lens filling its parent, over a faint `tint`: what the window has drawn so far
-/// shows through it, bent at its rim, and it casts a shadow. `squeeze` is how much its edges show of
-/// what is around it, as a share of half its height. `melted` from solid (0)
-/// to glass (1), it fades in; `frost` blurs what shows, from clear (0) to frosted (1).
-pub(crate) fn glass(
-    squeeze: f32,
-    tint: Rgba,
-    melted: f32,
-    frost: f32,
-) -> impl IntoElement + Styled {
-    canvas(
-        |_, _, _| {},
-        move |bounds, _, window, _| {
-            let scale = window.scale_factor();
-            window.paint_quad(PaintQuad {
-                bounds: bounds.dilate(px(GLASS_HALO)),
-                // A plain rectangle, or GPUI would cut the quad into pieces.
-                corner_radii: Corners::default(),
-                border_widths: Edges::default(),
-                background: Hsla::from(tint).into(),
-                border_color: Hsla {
-                    h: GLASS_MARK - scale,
-                    s: frost,
-                    l: squeeze,
-                    a: (melted * 4.0).min(1.0),
-                },
-                border_style: BorderStyle::Solid,
-            });
-        },
-    )
-    .absolute()
-    .inset_0()
+/// How much of a lens shows, `melted` from solid (0) to glass (1): it is there early, under the
+/// solid face that still clears.
+pub(crate) fn fade_in(melted: f32) -> f32 {
+    (melted * 4.0).min(1.0)
+}
+
+/// The highlight of a list's chosen row while it slides there as `cursor` does, `height` tall: how
+/// far down it is and how tall, stretched back the way it came.
+pub(crate) fn trailing(cursor: &Spring, height: f32) -> (f32, f32) {
+    let trail = (cursor.velocity * TRAIL).clamp(-MOST_TRAIL, MOST_TRAIL);
+    (cursor.value - trail.max(0.0), height + trail.abs())
+}
+
+/// The clear glass of a list's chosen row: it bends the rows it slides over at its rim, and only
+/// lights its edge at rest.
+pub(crate) fn row_lens(corner_radius: f32) -> Glass {
+    Glass::default().corner_radius(px(corner_radius))
 }
 
 /// A button: an even, faint fill with no edge, as macOS's are on a dark panel. Glass is for what
@@ -126,7 +113,13 @@ pub(crate) fn knob(size: (f32, f32), centre: (f32, f32), drawn: Drawn, squeeze: 
         Material::Clear => solid,
         Material::Frosted => 1.0,
     };
-    let lens = (drawn.glass > 0.0).then(|| glass(squeeze, rgba(0xffffff14), drawn.glass, frost));
+    let lens = (drawn.glass > 0.0).then(|| {
+        (Glass::default()
+            .tint(rgba(LENS))
+            .squeeze(squeeze)
+            .frost(frost))
+        .opacity(fade_in(drawn.glass))
+    });
     let face = (solid > 0.0).then(|| {
         div()
             .size_full()

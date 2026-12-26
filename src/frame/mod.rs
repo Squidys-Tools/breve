@@ -57,6 +57,8 @@ const MENU_FLOOR: u32 = 0x000000c4;
 /// The window switcher's panel: one even shade, dark enough for its titles over any backdrop
 /// while the glass (and its lens) still shows.
 const PANEL_FLOOR: u32 = 0x0000008c;
+/// The same over its clear lens, which darkens what is bright behind it itself.
+const PANEL_LENS_FLOOR: u32 = 0x00000040;
 /// The stash's floor, sampled from Droppy's: about 88% black at the bottom edge.
 pub const STASH_FLOOR: u32 = 0x000000e0;
 /// A light rim along the bottom edge, fading out up the sides where the notch turns black.
@@ -199,6 +201,8 @@ pub struct Frame {
     radius: f32,
     /// One shade of glass at the floor all the way down, without the black band at the top.
     even: bool,
+    /// Its lens is a clear panel's, lit along its own rim.
+    clear: bool,
 }
 
 impl Frame {
@@ -229,6 +233,7 @@ impl Frame {
             glass_outline: None,
             radius: FLOAT_RADIUS,
             even: false,
+            clear: false,
         }
     }
 

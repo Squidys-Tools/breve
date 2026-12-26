@@ -81,7 +81,7 @@ Keep this honest: remove a gap you close, add one you find and leave.
 - **Cleaner, Spotless, Magnify.** The Windows side is compiled and unit tested, not run on a real desktop: the
   keyboard hook, the Recycle Bin move and the GDI capture. Cleaner lists known cache folders only: no app
   uninstall or leftovers, and no sizes while it cleans. Spotless on Wayland leaves compositor shortcuts working.
-  Magnify is a frozen picture, not live, with no pass-through mode that keeps clicks for the app below; on Wayland
+  Magnify's glass is not yet seen on Windows. It is a frozen picture, not live, with no pass-through mode that keeps clicks for the app below; on Wayland
   it opens at the top centre of the primary display, and its picture and zoom are untested with scroll and pointer
   input there. Wayland capture is tested on wlroots only.
 - **Copy text.** On Windows the reading is tested on a CI runner; the held screen, the drag and the focus going back
@@ -96,7 +96,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   by choice: a jiggled text or link drag still opens the stash (the hook can't tell what is being dragged), the
   drop target refuses the payload at once, the stash closes itself, and further jiggles of that drag are ignored
   until the button is released.
-- **Arrange windows.** On Linux only on X11 and KDE's Wayland: elsewhere Wayland lets no app move another's windows, and
+- **Arrange windows.** The ring in clear glass is seen only on headless Sway, with the key and the window played by a
+  script. On Linux only on X11 and KDE's Wayland: elsewhere Wayland lets no app move another's windows, and
   the ways round that (Sway's and Hyprland's own sockets) aren't built. On KDE the window in front loses the focus while the
   key is held, which closes its menus. Tested on KWin 6.6 and 6.7 without a graphics card, so not the blur behind the
   ring, on two screens at 100% and 150%; not on Plasma 6.8, a whole Plasma desktop with panels, or a real keyboard. Under XWayland (GNOME) it reaches X11 apps only. X11
@@ -114,7 +115,8 @@ Keep this honest: remove a gap you close, add one you find and leave.
   untested. A taskbar docked at the top is not handled.
 - **Glass.** The fill, ears and rim are matched to Droppy's screenshots by sampling them, and compared over a
   vivid blue and a purple backdrop, not side by side with Droppy itself. The page capsule's and the controls' glass
-  are drawn after stills of iOS and macOS by eye, and have been seen running on Linux only. The live glass rests on undocumented dwmapi
+  are drawn after stills of iOS and macOS by eye, and have been seen running on Linux only, as has the
+  window switcher's highlight, which lies over DWM's thumbnails on Windows. The live glass rests on undocumented dwmapi
   ordinals, tested on build 26300 only: another build could accept them and draw nothing (one other project reports
   that), and nothing detects it; `BREVE_GLASS=host` is the way out. No luminosity layer. The lens (the open notch's
   refraction) shows what was behind the notch as it opened unless *Live glass* is on. A live lens skips frames

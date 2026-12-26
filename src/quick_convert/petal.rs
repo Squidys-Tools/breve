@@ -1,23 +1,28 @@
-//! The ring's petals: rounded wedges with even gaps between them, after Tangerine's wheel. Each is
-//! faint glass at rest and lights to near white under the pointer, pushed out a little toward it.
+//! The ring's petals: words on the disc's bare glass with a faint line between each two. The one
+//! pointed at lies under a petal of clear glass, which rests as a round drop in the ring's middle
+//! and flows out of it.
 
-use std::f32::consts::{PI, TAU};
+use gpui::{
+    AnyElement, Background, FontWeight, PathBuilder, Pixels, Point, Rgba, Window, div,
+    linear_color_stop, linear_gradient, point, prelude::*, px,
+};
+use model::glide::Place;
+use model::petal::{Wedge, curved, flowing, polar};
+use model::ring_menu::Choice;
 
-use gpui::{PathBuilder, Pixels, Point, Rgba, Window, point, px};
+use super::hub::{glyph, words};
+use crate::icons::icon;
 
 /// The band the petals fill and the hub inside it, in logical pixels at full size.
 pub(super) const INNER: f32 = 60.0;
-pub(super) const OUTER: f32 = 136.0;
+pub(super) const OUTER: f32 = 138.0;
 pub(super) const HUB: f32 = 52.0;
-/// How far a lit petal moves out toward the pointer.
-pub(super) const PUSH: f32 = 5.0;
-/// The even gap between petals, and their corners.
-const GAP: f32 = 6.0;
-const CORNER: f32 = 12.0;
-/// A petal at rest and lit: its fill's alpha, and its edge's.
-const REST: f32 = 0.085;
-const LIT: f32 = 0.93;
-const EDGE: f32 = 0.07;
+/// Half the even gap between petals, and their corners.
+pub(super) const HALF_GAP: f32 = 2.5;
+pub(super) const CORNER: f32 = 18.0;
+/// How much the glass's face adds: white, or the file's colours.
+const FACE: f32 = 0.22;
+const TINTED: f32 = 0.34;
 
 pub(super) fn white(alpha: f32) -> Rgba {
     Rgba {
@@ -28,108 +33,122 @@ pub(super) fn white(alpha: f32) -> Rgba {
     }
 }
 
-/// White text at rest, near black on a lit petal, `faded` by how far the petal is in.
-pub(super) fn ink(lit: f32, alpha: f32) -> Rgba {
-    let shade = 1.0 - 0.93 * lit.clamp(0.0, 1.0);
-    Rgba {
-        r: shade,
-        g: shade,
-        b: shade,
-        a: alpha.clamp(0.0, 1.0),
+/// The petal between two angles, radians clockwise from the top, on a ring at `scale`.
+fn petal((from, to): (f32, f32), scale: f32) -> Wedge {
+    Wedge {
+        from,
+        to,
+        inner: INNER * scale,
+        outer: OUTER * scale,
+        half_gap: HALF_GAP * scale,
+        corner: CORNER * scale,
     }
 }
 
-/// One petal as drawn this frame.
-pub(super) struct Petal {
-    /// Its middle, radians clockwise from the top, and its width.
-    pub middle: f32,
-    pub width: f32,
-    /// The band's scale: the disc's, times how far the petal is in.
-    pub scale: f32,
-    /// How lit it is, 0 to 1, and how far in, which fades it.
-    pub lit: f32,
-    pub shown: f32,
-}
-
-impl Petal {
-    /// Where it is centred: the ring's centre, moved out as it lights.
-    pub fn centre(&self, ring: Point<Pixels>) -> Point<Pixels> {
-        let push = PUSH * self.lit * self.scale;
-        along(ring, push, self.middle)
-    }
-
-    pub fn paint(&self, ring: Point<Pixels>, window: &mut Window) {
-        let centre = self.centre(ring);
-        let band = (INNER * self.scale, OUTER * self.scale);
-        let from = self.middle - self.width / 2.0;
-        let to = from + self.width;
-        let fill = REST + (LIT - REST) * self.lit;
-        if let Ok(path) = outline(PathBuilder::fill(), centre, band, from, to).build() {
-            window.paint_path(path, white(fill * self.shown));
-        }
-        let edge = outline(PathBuilder::stroke(px(1.0)), centre, band, from, to);
-        if let Ok(path) = edge.build() {
-            window.paint_path(path, white(EDGE * (1.0 - self.lit) * self.shown));
-        }
-    }
-}
-
-/// `point` moved `distance` out along `angle` (radians clockwise from the top).
-pub(super) fn along(point_: Point<Pixels>, distance: f32, angle: f32) -> Point<Pixels> {
-    point(
-        point_.x + px(distance * angle.sin()),
-        point_.y - px(distance * angle.cos()),
-    )
-}
-
-/// A wedge of the band between `from` and `to`, its sides drawn `GAP / 2` in from the radii so
-/// the gaps are even all the way out, its corners rounded. A wedge all the way round is a plain
-/// ring.
-fn outline(
-    mut path: PathBuilder,
+/// The glass at `place`, whose sides are hundredths of a radian across and hundredths of the way out
+/// down, reaching `reach` past its petal.
+pub(super) fn drop(
+    place: Place,
+    scale: f32,
+    reach: f32,
     centre: Point<Pixels>,
-    (inner, outer): (f32, f32),
-    from: f32,
-    to: f32,
-) -> PathBuilder {
-    if inner <= 1.0 || outer <= inner + 1.0 {
-        return path;
-    }
-    if to - from >= TAU - 1e-3 {
-        for radius in [outer, inner] {
-            let radii = point(px(radius), px(radius));
-            path.move_to(along(centre, radius, 0.0));
-            path.arc_to(radii, px(0.0), false, true, along(centre, radius, PI));
-            path.arc_to(radii, px(0.0), false, true, along(centre, radius, 0.0));
-            path.close();
+) -> Vec<Point<Pixels>> {
+    let sides = (place.left / 100.0, (place.left + place.width) / 100.0);
+    let out = (place.top / 100.0, (place.top + place.height) / 100.0);
+    let wedge = petal(sides, scale).grown(reach * scale);
+    (flowing(wedge, (HUB + reach) * scale, out).into_iter())
+        .map(|(x, y)| point(centre.x + px(x), centre.y + px(y)))
+        .collect()
+}
+
+/// The glass's face: white, or the file's colours from one end to the other.
+pub(super) fn face(colours: Option<[[f32; 3]; 2]>, alpha: f32) -> Background {
+    match colours {
+        None => white(alpha * FACE).into(),
+        Some(colours) => {
+            let [from, to] = colours.map(|[r, g, b]| Rgba {
+                r,
+                g,
+                b,
+                a: alpha * TINTED,
+            });
+            linear_gradient(
+                135.0,
+                linear_color_stop(from, 0.1),
+                linear_color_stop(to, 0.9),
+            )
         }
-        return path;
     }
-    let scale = outer / OUTER;
-    let half_gap = GAP / 2.0 * scale;
-    // The side's angle where it crosses `radius`: the side runs parallel to the radius at `edge`.
-    let side = |edge: f32, radius: f32, sign: f32| {
-        edge + sign * (half_gap / radius).clamp(-1.0, 1.0).asin()
+}
+
+/// Fill the glass's outline as the glass itself curves through it.
+pub(crate) fn fill(corners: &[Point<Pixels>], face: Background, window: &mut Window) {
+    let points: Vec<_> = (corners.iter())
+        .map(|at| (f32::from(at.x), f32::from(at.y)))
+        .collect();
+    let mut path = PathBuilder::fill();
+    let Some(last) = corners.last() else {
+        return;
     };
-    let at = |radius: f32, angle: f32| along(centre, radius, angle);
-    let inner_arc = inner * (to - from) - GAP * scale;
-    let corner = (CORNER * scale)
-        .min((outer - inner) / 3.0)
-        .min(inner_arc.max(0.0) / 2.5);
-    let (start, end) = ((from, 1.0), (to, -1.0));
-    let side_at = |(edge, sign): (f32, f32), radius: f32| at(radius, side(edge, radius, sign));
-    let arc_at = |(edge, sign): (f32, f32), radius: f32| {
-        at(radius, side(edge, radius, sign) + sign * corner / radius)
-    };
-    let (outer_radii, inner_radii) = (point(px(outer), px(outer)), point(px(inner), px(inner)));
-    path.move_to(side_at(start, outer - corner));
-    path.curve_to(arc_at(start, outer), side_at(start, outer));
-    path.arc_to(outer_radii, px(0.0), false, true, arc_at(end, outer));
-    path.curve_to(side_at(end, outer - corner), side_at(end, outer));
-    path.line_to(side_at(end, inner + corner));
-    path.curve_to(arc_at(end, inner), side_at(end, inner));
-    path.arc_to(inner_radii, px(0.0), false, false, arc_at(start, inner));
-    path.curve_to(side_at(start, inner + corner), side_at(start, inner));
+    path.move_to(*last);
+    for curve in curved(&points) {
+        let [one, other, to] = curve.map(|(x, y)| point(px(x), px(y)));
+        path.cubic_bezier_to(to, one, other);
+    }
     path.close();
-    path
+    if let Ok(path) = path.build() {
+        window.paint_path(path, face);
+    }
+}
+
+/// The line between two petals, at `angle`.
+pub(super) fn line(centre: Point<Pixels>, angle: f32, scale: f32, alpha: f32, window: &mut Window) {
+    let mut path = PathBuilder::stroke(px(1.0));
+    path.move_to(along(centre, (INNER + 8.0) * scale, angle));
+    path.line_to(along(centre, (OUTER - 8.0) * scale, angle));
+    if let Ok(path) = path.build() {
+        window.paint_path(path, white(alpha));
+    }
+}
+
+/// `from` moved `distance` out along `angle` (radians clockwise from the top).
+pub(super) fn along(from: Point<Pixels>, distance: f32, angle: f32) -> Point<Pixels> {
+    let (x, y) = polar(distance, angle);
+    point(from.x + px(x), from.y + px(y))
+}
+
+/// A petal's icon and words, its middle at `at`.
+pub(super) fn label(choice: Choice, at: Point<Pixels>, alpha: f32) -> AnyElement {
+    let (name, second) = words(choice);
+    let (width, height) = (76.0, 46.0);
+    div()
+        .absolute()
+        .left(at.x - px(width / 2.0))
+        .top(at.y - px(height / 2.0))
+        .w(px(width))
+        .h(px(height))
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .gap(px(3.0))
+        .text_color(white(alpha))
+        .children(glyph(choice).map(|glyph| icon(glyph, 20.0, white(alpha))))
+        .child(
+            div()
+                .text_size(px(12.0))
+                .line_height(px(14.0))
+                .font_weight(FontWeight::SEMIBOLD)
+                .whitespace_nowrap()
+                .child(name),
+        )
+        .children(second.map(|second| {
+            div()
+                .text_size(px(9.0))
+                .line_height(px(10.0))
+                .text_color(white(alpha * 0.7))
+                .whitespace_nowrap()
+                .child(second)
+        }))
+        .into_any_element()
 }

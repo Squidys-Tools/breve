@@ -1,34 +1,44 @@
-//! The ring's middle, after Tangerine's: the files' picture (a card behind it for several) over a
-//! pill saying how many there are and how big. Also each petal's words.
+//! The ring's middle, after Tangerine's: the files' picture (a card behind it for several) over how
+//! many there are and how big, or what the petal pointed at makes of them. Also each petal's words.
 
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use gpui::{AnyElement, FontWeight, ObjectFit, RenderImage, div, img, prelude::*, px, rgba};
+use gpui::{AnyElement, FontWeight, ObjectFit, RenderImage, div, img, prelude::*, px};
 
 use super::petal::{HUB, white};
 use crate::icon;
 use crate::icons::{Icon, icon as glyph_of};
 use crate::transform::Options;
 use model::ring_menu::{Choice, Pick};
+use model::tint::colours;
 use model::transform::{Kind, size};
 
 /// The picture's side, logical pixels.
-const PICTURE: f32 = 48.0;
+const PICTURE: f32 = 46.0;
 
 /// The first file's picture and every file's size together, once read.
 #[derive(Default)]
 pub(super) struct Preview {
     pub picture: Option<Arc<RenderImage>>,
     pub bytes: Option<u64>,
+    /// The picture's main colours.
+    pub colours: Option<[[f32; 3]; 2]>,
 }
 
 /// Read the preview on a thread of its own: the shell's thumbnail can take a while.
 pub(super) fn load(files: Vec<PathBuf>, side: i32) -> async_channel::Receiver<Preview> {
     let (tx, rx) = async_channel::bounded(1);
     let work = move || {
-        let picture =
-            (files.first()).and_then(|first| crate::os::with_mta(|| icon::load(first, side)));
+        let picture = (files.first())
+            .and_then(|first| crate::os::with_mta(|| icon::load_cover(first, side, 1.0, None)));
+        // Held as blue, green, red.
+        let colours = (picture.as_ref())
+            .and_then(|picture| picture.as_bytes(0))
+            .and_then(|bytes| {
+                let pixels = bytes.as_chunks::<4>().0.iter();
+                colours(pixels.map(|&[blue, green, red, alpha]| [red, green, blue, alpha]))
+            });
         let bytes = (files.iter())
             .filter_map(|file| file.metadata().ok())
             .map(|meta| meta.len())
@@ -36,6 +46,7 @@ pub(super) fn load(files: Vec<PathBuf>, side: i32) -> async_channel::Receiver<Pr
         tx.send_blocking(Preview {
             picture,
             bytes: Some(bytes),
+            colours,
         })
         .ok();
     };
@@ -71,6 +82,22 @@ pub(super) fn words(choice: Choice) -> (String, Option<String>) {
     }
 }
 
+/// What `choice` does with `count` files of extension `own`, for the middle.
+fn outcome(choice: Choice, own: Option<&str>, count: usize) -> String {
+    let from = match (count, own) {
+        (1, Some(own)) => own.to_uppercase(),
+        (1, None) => "File".into(),
+        (count, _) => format!("{count} files"),
+    };
+    match choice {
+        Choice::Convert(_) => format!("Convert {from}"),
+        Choice::Pick(Pick::Zip) => format!("{from} to ZIP"),
+        Choice::Pick(Pick::Extract) => format!("Unpack {from}"),
+        Choice::Pick(Pick::More) => "All options".into(),
+        Choice::Pick(Pick::Convert { .. }) => format!("{from} to {}", words(choice).0),
+    }
+}
+
 pub(super) fn glyph(choice: Choice) -> Option<Icon> {
     match choice {
         Choice::Convert(_) => Some(Icon::Convert),
@@ -84,6 +111,9 @@ pub(super) fn glyph(choice: Choice) -> Option<Icon> {
 /// What the hub shows this frame.
 pub(super) struct Hub<'a> {
     pub count: usize,
+    pub own: Option<&'a str>,
+    /// The petal pointed at.
+    pub lit: Option<Choice>,
     pub preview: &'a Preview,
     /// The disc's scale, and how far its contents are in.
     pub scale: f32,
@@ -93,46 +123,36 @@ pub(super) struct Hub<'a> {
 impl Hub<'_> {
     pub fn render(self, centre: (f32, f32)) -> AnyElement {
         let side = HUB * 2.0 * self.scale;
-        let files = match self.count {
-            1 => "1 file".to_string(),
-            count => format!("{count} files"),
+        let bytes = self.preview.bytes.map(size);
+        let words = match (self.lit, self.count, bytes) {
+            (Some(choice), count, _) => outcome(choice, self.own, count),
+            (None, 1, bytes) => bytes.unwrap_or_default(),
+            (None, count, Some(bytes)) => format!("{count} · {bytes}"),
+            (None, count, None) => format!("{count} files"),
         };
-        let words = match self.preview.bytes {
-            Some(bytes) => format!("{files} · {}", size(bytes)),
-            None => files,
-        };
-        let pill = div()
-            .mt(px(-10.0))
-            .h(px(20.0))
+        let caption = div()
+            .h(px(14.0))
             .max_w(px(side - 8.0))
-            .px(px(9.0))
-            .flex()
-            .items_center()
-            .gap(px(3.0))
-            .rounded_full()
-            .bg(rgba(0x000000a8))
-            .border_1()
-            .border_color(white(0.14))
-            .text_size(px(10.5))
+            .truncate()
+            .text_size(px(11.0))
+            .line_height(px(14.0))
             .font_weight(FontWeight::MEDIUM)
-            .text_color(rgba(0xffffffee))
-            .child(div().whitespace_nowrap().truncate().child(words));
+            .text_color(white(0.85))
+            .child(words);
         div()
             .absolute()
             .left(px(centre.0 - side / 2.0))
             .top(px(centre.1 - side / 2.0))
             .size(px(side))
             .rounded_full()
-            .bg(white(0.05))
-            .border_1()
-            .border_color(white(0.08))
             .flex()
             .flex_col()
             .items_center()
             .justify_center()
+            .gap(px(4.0))
             .opacity(self.shown)
             .child(self.picture())
-            .child(pill)
+            .child(caption)
             .into_any_element()
     }
 
@@ -140,8 +160,8 @@ impl Hub<'_> {
         let front = match &self.preview.picture {
             Some(picture) => img(picture.clone())
                 .size(px(PICTURE))
-                .rounded(px(9.0))
-                .object_fit(ObjectFit::Contain)
+                .rounded(px(10.0))
+                .object_fit(ObjectFit::Fill)
                 .into_any_element(),
             None => div()
                 .size(px(PICTURE))
@@ -162,8 +182,8 @@ impl Hub<'_> {
                 stack.child(
                     div()
                         .absolute()
-                        .left(px(6.0))
-                        .top(px(-6.0))
+                        .left(px(5.0))
+                        .top(px(-5.0))
                         .size(px(PICTURE))
                         .rounded(px(10.0))
                         .bg(white(0.16))

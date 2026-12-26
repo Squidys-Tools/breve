@@ -16,7 +16,7 @@ use super::palette::{Item, Page, Palette};
 use crate::clipboard::motion::{enter, fade_in};
 use crate::clipboard::view::{DIM, TEXT};
 use crate::icons::{Icon, icon};
-use crate::log;
+use crate::{log, sheen};
 use model::launcher::actions::{Action, primary};
 use model::launcher::list::{Section, section_label};
 use model::launcher::{Entry, Kind};
@@ -33,6 +33,7 @@ pub const LIST: f32 = HEIGHT - SEARCH - FOOTER;
 pub const ICON: f32 = 24.0;
 const INSET: f32 = 8.0;
 const ROW_WIDTH: f32 = WIDTH - 2.0 * INSET;
+const ROW_RADIUS: f32 = 12.0;
 const ROW_PAD: f32 = 10.0;
 const GAP: f32 = 12.0;
 const KIND: f32 = 82.0;
@@ -228,7 +229,7 @@ impl Palette {
             .items_center()
             .gap(px(GAP))
             .px(px(ROW_PAD))
-            .rounded(px(10.0))
+            .rounded(px(ROW_RADIUS))
             .when(!selected, |row| row.hover(|row| row.bg(rgba(SOFT))))
             .child(
                 div()
@@ -298,6 +299,13 @@ impl Palette {
             .into_any_element()
     }
 
+    fn highlight(&self) -> Div {
+        let (top, height) = sheen::trailing(&self.cursor, self.row_height(self.selected));
+        (div().absolute().top(px(top)).left(px(INSET)))
+            .w(px(ROW_WIDTH))
+            .h(px(height))
+    }
+
     /// The scrolling list. Only the flattened items in or near the viewport become elements;
     /// the surface itself is the whole list's height, so the scrollbar and wheel behavior are
     /// the same as if every row had been built.
@@ -306,14 +314,7 @@ impl Palette {
         self.fetch_icons(range.clone(), cx);
         let mut children = Vec::new();
         if !self.rows.is_empty() {
-            let highlight = div()
-                .absolute()
-                .top(px(self.cursor.value))
-                .left(px(INSET))
-                .w(px(ROW_WIDTH))
-                .h(px(self.row_height(self.selected)))
-                .rounded(px(10.0))
-                .bg(rgba(SOFT));
+            let highlight = self.highlight().rounded(px(ROW_RADIUS)).bg(rgba(SOFT));
             children.push(fade_in(highlight, "highlight", ROW_DELAY).into_any_element());
         }
         for item_index in range {
@@ -342,6 +343,10 @@ impl Palette {
                     children.push(row.into_any_element());
                 }
             }
+        }
+        if !self.rows.is_empty() {
+            let lens = self.highlight().child(sheen::row_lens(ROW_RADIUS));
+            children.push(fade_in(lens, "lens", ROW_DELAY).into_any_element());
         }
         // The list stops above the footer, so its pill never sits on a row.
         let content_height = self.rows_height();

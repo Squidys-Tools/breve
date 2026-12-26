@@ -9,7 +9,7 @@ use crate::{look, os};
 
 use super::{
     BLACK_UNTIL, CAPSULE, CAPSULE_EDGE, CAPSULE_FILL, DWM_RADIUS, FLOATING_LENS_FLOOR, Frame,
-    Glass, Hang, LENS_FLOOR, PEEK, RIM, STASH_FLOOR,
+    Glass, Hang, LENS_FLOOR, PANEL_LENS_FLOOR, PEEK, RIM, STASH_FLOOR,
 };
 
 /// Whether the pointer is over the window. A Wayland one that shrinks from under a still pointer
@@ -118,7 +118,8 @@ impl Frame {
         let ear = notch.ear;
         let slot = notch.ear_slot;
         let rim_from = black_px.min(h);
-        let rim = look != Glass::Solid && notch.height >= PEEK.1;
+        let clear_panel = self.lensed && self.clear;
+        let rim = look != Glass::Solid && notch.height >= PEEK.1 && !clear_panel;
         let hwnd = self.hwnd;
         let shapes = canvas(
             |_, _, _| {},
@@ -216,7 +217,7 @@ impl Frame {
 
     /// The edge round an evenly glazed floating body `height` tall.
     pub fn rim(&self, height: f32) -> Option<AnyElement> {
-        if self.look() == Glass::Solid {
+        if self.look() == Glass::Solid || (self.lensed && self.clear) {
             return None;
         }
         let edge = div()
@@ -244,6 +245,9 @@ impl Frame {
     fn shade(&self) -> Shade {
         let tint = |floor: u32| self.tint(floor);
         match self.look() {
+            Glass::Blur | Glass::HostBlur if self.lensed && self.clear => {
+                Shade::Even(rgba(tint(PANEL_LENS_FLOOR)).into())
+            }
             Glass::Blur | Glass::HostBlur | Glass::Tint if self.even => {
                 Shade::Even(rgba(tint(self.floor)).into())
             }

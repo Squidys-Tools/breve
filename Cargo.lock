@@ -2202,7 +2202,7 @@ dependencies = [
 [[package]]
 name = "gpui"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=e1a7574c2307cccc7846f20946333df312713d6f#e1a7574c2307cccc7846f20946333df312713d6f"
+source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -2266,7 +2266,7 @@ dependencies = [
 [[package]]
 name = "gpui-macros"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=e1a7574c2307cccc7846f20946333df312713d6f#e1a7574c2307cccc7846f20946333df312713d6f"
+source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
 dependencies = [
  "heck",
  "proc-macro2",
@@ -2277,7 +2277,7 @@ dependencies = [
 [[package]]
 name = "gpui_derive_refineable"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=e1a7574c2307cccc7846f20946333df312713d6f#e1a7574c2307cccc7846f20946333df312713d6f"
+source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2287,7 +2287,7 @@ dependencies = [
 [[package]]
 name = "gpui_http_client"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=e1a7574c2307cccc7846f20946333df312713d6f#e1a7574c2307cccc7846f20946333df312713d6f"
+source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
 dependencies = [
  "anyhow",
  "bytes",
@@ -2303,7 +2303,7 @@ dependencies = [
 [[package]]
 name = "gpui_platform"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=e1a7574c2307cccc7846f20946333df312713d6f#e1a7574c2307cccc7846f20946333df312713d6f"
+source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
 dependencies = [
  "anyhow",
  "console_error_panic_hook",
@@ -2318,7 +2318,7 @@ dependencies = [
 [[package]]
 name = "gpui_platform_apple"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=e1a7574c2307cccc7846f20946333df312713d6f#e1a7574c2307cccc7846f20946333df312713d6f"
+source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
 dependencies = [
  "anyhow",
  "async-task 4.8.0 (git+https://github.com/Veykril/async-task?rev=e91a66cfe9fbdbebe189d86a30d7957cececdc71)",
@@ -2350,7 +2350,7 @@ dependencies = [
 [[package]]
 name = "gpui_platform_ios"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=e1a7574c2307cccc7846f20946333df312713d6f#e1a7574c2307cccc7846f20946333df312713d6f"
+source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
 dependencies = [
  "anyhow",
  "block2 0.6.2",
@@ -2372,7 +2372,7 @@ dependencies = [
 [[package]]
 name = "gpui_platform_linux"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=e1a7574c2307cccc7846f20946333df312713d6f#e1a7574c2307cccc7846f20946333df312713d6f"
+source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
 dependencies = [
  "accesskit",
  "accesskit_unix",
@@ -2414,7 +2414,7 @@ dependencies = [
 [[package]]
 name = "gpui_platform_macos"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=e1a7574c2307cccc7846f20946333df312713d6f#e1a7574c2307cccc7846f20946333df312713d6f"
+source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
 dependencies = [
  "accesskit",
  "accesskit_macos",
@@ -2454,7 +2454,7 @@ dependencies = [
 [[package]]
 name = "gpui_platform_web"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=e1a7574c2307cccc7846f20946333df312713d6f#e1a7574c2307cccc7846f20946333df312713d6f"
+source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -2483,7 +2483,7 @@ dependencies = [
 [[package]]
 name = "gpui_platform_windows"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=e1a7574c2307cccc7846f20946333df312713d6f#e1a7574c2307cccc7846f20946333df312713d6f"
+source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
 dependencies = [
  "accesskit",
  "accesskit_windows",
@@ -2513,7 +2513,7 @@ dependencies = [
 [[package]]
 name = "gpui_refineable"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=e1a7574c2307cccc7846f20946333df312713d6f#e1a7574c2307cccc7846f20946333df312713d6f"
+source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
 dependencies = [
  "gpui_derive_refineable",
 ]
@@ -2521,7 +2521,7 @@ dependencies = [
 [[package]]
 name = "gpui_renderer_d3d11"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=e1a7574c2307cccc7846f20946333df312713d6f#e1a7574c2307cccc7846f20946333df312713d6f"
+source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
 dependencies = [
  "anyhow",
  "etagere",
@@ -2536,7 +2536,7 @@ dependencies = [
 [[package]]
 name = "gpui_renderer_metal"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=e1a7574c2307cccc7846f20946333df312713d6f#e1a7574c2307cccc7846f20946333df312713d6f"
+source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
 dependencies = [
  "anyhow",
  "block2 0.6.2",
@@ -2558,7 +2558,7 @@ dependencies = [
 [[package]]
 name = "gpui_renderer_wgpu"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=e1a7574c2307cccc7846f20946333df312713d6f#e1a7574c2307cccc7846f20946333df312713d6f"
+source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -2585,7 +2585,7 @@ dependencies = [
 [[package]]
 name = "gpui_scheduler"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=e1a7574c2307cccc7846f20946333df312713d6f#e1a7574c2307cccc7846f20946333df312713d6f"
+source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
 dependencies = [
  "async-task 4.8.0 (git+https://github.com/Veykril/async-task?rev=e91a66cfe9fbdbebe189d86a30d7957cececdc71)",
  "futures",
@@ -2598,7 +2598,7 @@ dependencies = [
 [[package]]
 name = "gpui_shared_string"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=e1a7574c2307cccc7846f20946333df312713d6f#e1a7574c2307cccc7846f20946333df312713d6f"
+source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
 dependencies = [
  "schemars",
  "serde",
@@ -2608,7 +2608,7 @@ dependencies = [
 [[package]]
 name = "gpui_sum_tree"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=e1a7574c2307cccc7846f20946333df312713d6f#e1a7574c2307cccc7846f20946333df312713d6f"
+source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
 dependencies = [
  "heapless",
  "rayon",
@@ -2617,7 +2617,7 @@ dependencies = [
 [[package]]
 name = "gpui_util"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=e1a7574c2307cccc7846f20946333df312713d6f#e1a7574c2307cccc7846f20946333df312713d6f"
+source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
 dependencies = [
  "anyhow",
  "log",

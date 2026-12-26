@@ -12,6 +12,7 @@ use std::convert::Infallible;
 use std::rc::{Rc, Weak};
 
 use model::float::Rect;
+use model::petal::Floating;
 
 use self::blur::Blur;
 use self::lens::Lens;
@@ -50,11 +51,20 @@ struct Panes {
     still: Option<(Rect, f32)>,
     /// The lens is the window's only glass, whether it asked for one or not.
     stands_in: bool,
+    /// The lens is a clear panel's.
+    panel: bool,
     /// Follow the screen, which only the compositor's blur can.
     live: bool,
+    /// The lens was last wanted and couldn't draw.
+    failed: bool,
     /// The lens is up, and draws the page capsule's glass too.
     lensed: bool,
+    /// Separate petals in place of the panel, and what it was last shaped to.
+    petals: Option<Floating>,
+    body: Option<Body>,
 }
+
+type Body = ((i32, i32), (i32, i32), f32, Outline, Bar, bool);
 
 impl Panes {
     fn blurs(&self) -> bool {
@@ -78,15 +88,18 @@ impl Panes {
         capsule: Bar,
         open: bool,
     ) {
+        self.body = Some((origin, size, scale, outline, capsule, open));
         let wanted = self.lensed(outline, open);
+        let (panel, petals) = (self.panel, self.petals.as_ref());
         let lensed = self.lens.as_mut().is_some_and(|lens| {
-            let shown = wanted && lens.show(origin, size, scale, outline, capsule);
+            let shown = wanted && lens.show(origin, size, scale, outline, capsule, panel, petals);
             if !shown {
                 lens.hide();
             }
             shown
         });
         self.lensed = lensed;
+        self.failed = wanted && !lensed;
         if let Some(blur) = &mut self.blur {
             blur.set_body(if lensed { Outline::default() } else { outline }, scale);
         }
@@ -174,6 +187,18 @@ impl Backdrop {
         self
     }
 
+    /// The same, of clear glass, for a panel that stays put.
+    pub fn with_panel_lens(
+        self,
+        hwnd: HWND,
+        reach: (f32, f32),
+        live: bool,
+        cx: &mut gpui::App,
+    ) -> Self {
+        self.with(|panes| panes.panel = true);
+        self.with_floating_lens(hwnd, reach, live, cx)
+    }
+
     /// A lens for a window that floats, if it stays put. Over one that moves a reading goes stale at
     /// once, so its only glass is the compositor's blur.
     pub fn with_floating_lens(
@@ -192,6 +217,11 @@ impl Backdrop {
 
     pub fn has_lens(&self) -> bool {
         self.with(|panes| panes.bends()).unwrap_or(false)
+    }
+
+    /// Whether the panel's glass can be separate petals ([`Shape::set_petals`]).
+    pub fn has_petals(&self) -> bool {
+        (self.with(|panes| panes.panel && panes.bends() && !panes.failed)).unwrap_or(false)
     }
 
     /// Whether nothing softens what is behind the window, which is drawn denser then.
@@ -270,6 +300,16 @@ impl Shape {
         }
         self.next_frame(move |panes| {
             panes.set_body(origin, size, scale, outline, capsule, open);
+        });
+    }
+
+    /// Draw `petals` in the panel's place, if any.
+    pub fn set_petals(&self, petals: Option<Floating>, _cx: &mut gpui::App) {
+        self.next_frame(move |panes| {
+            panes.petals = petals;
+            if let Some((origin, size, scale, outline, capsule, open)) = panes.body {
+                panes.set_body(origin, size, scale, outline, capsule, open);
+            }
         });
     }
 

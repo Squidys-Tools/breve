@@ -73,6 +73,7 @@ mod linux {
                 radius: 40.0,
             },
             blur: 4.0,
+            panel: false,
             capsule: Outline {
                 x: 232.0,
                 y: 228.0,
@@ -83,6 +84,7 @@ mod linux {
             capsule_blur: 1.0,
             drop: Outline::default(),
             melted: 0.0,
+            petals: None,
         };
         let lens = gpu.render(&source, placed)?;
 

@@ -9,6 +9,7 @@ use glass::capture::{self, Backend};
 use glass::{Gpu, Painter, Placed, Source};
 use model::float::Rect;
 use model::lens::{behind, source};
+use model::petal::Floating;
 
 use super::link::Link;
 use super::subsurface::Subsurface;
@@ -88,6 +89,7 @@ impl Lens {
 
     /// Draw for a window of `size` at `origin` on a monitor of `scale`, shaped to `outline`. False
     /// where it can't.
+    #[expect(clippy::too_many_arguments, reason = "one frame's shape")]
     pub fn show(
         &mut self,
         origin: (i32, i32),
@@ -95,8 +97,10 @@ impl Lens {
         scale: f32,
         outline: Outline,
         capsule: Bar,
+        panel: bool,
+        petals: Option<&Floating>,
     ) -> bool {
-        let drawn = self.draw(origin, size, scale, outline, capsule);
+        let drawn = self.draw(origin, size, scale, outline, capsule, panel, petals);
         if let Err(why) = &drawn {
             log(&format!("lens glass failed ({why})"));
             self.hide();
@@ -105,6 +109,7 @@ impl Lens {
         drawn.is_ok()
     }
 
+    #[expect(clippy::too_many_arguments, reason = "one frame's shape")]
     fn draw(
         &mut self,
         origin: (i32, i32),
@@ -112,6 +117,8 @@ impl Lens {
         scale: f32,
         outline: Outline,
         capsule: Bar,
+        panel: bool,
+        petals: Option<&Floating>,
     ) -> Result<(), String> {
         let origin = if hangs(outline) {
             // Hanging from the top edge, where the compositor centres it itself.
@@ -126,11 +133,13 @@ impl Lens {
             size: (size.0.max(1) as u32, size.1.max(1) as u32),
             scale,
             outline: drawn_as(outline),
-            blur: look::material().blur(),
+            blur: look::material().lens_blur(panel),
+            panel,
             capsule: drawn_as(capsule.outline),
             capsule_blur: look::material().capsule_blur(),
             drop: drawn_as(capsule.drop),
             melted: capsule.melted,
+            petals: petals.map(|petals| petals.packed(scale)),
         };
         if self.drawn == Some(placed) {
             return Ok(());
@@ -156,10 +165,12 @@ impl Lens {
             scale: 1.0,
             outline: glass::Outline::default(),
             blur: 0.0,
+            panel: false,
             capsule: glass::Outline::default(),
             capsule_blur: 0.0,
             drop: glass::Outline::default(),
             melted: 0.0,
+            petals: None,
         };
         self.subsurface.show(clear.size, clear.scale);
         if let Err(why) = self.painter.draw(&read, clear) {

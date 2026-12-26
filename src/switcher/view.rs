@@ -20,19 +20,19 @@ use crate::log::LogErr;
 use crate::os::HWND;
 use crate::os::switcher::{self as os_switcher, Thumbs, Window as Shown};
 use model::float::Rect;
+use model::glide::Glide;
 use model::switcher::{Grid, Heard, Motion, Sizes, fit};
 
 mod cards;
 
-/// The cards over the glass, the chosen card, and the chosen card's ring.
 /// A minimized window's stand-in picture.
 const STAND_IN: u32 = 0xffffff14;
-const RING: u32 = 0x4d8dffff;
 const TEXT: u32 = 0xfffffff0;
-/// A card's corners, and the ring's width and its gap from the card, logical pixels.
-const CARD_RADIUS: f32 = 14.0;
-const RING_WIDTH: f32 = 2.0;
-const RING_GAP: f32 = 2.0;
+/// The highlight's corners, and how far it reaches past its card, logical pixels.
+const HIGHLIGHT_RADIUS: f32 = 18.0;
+const HIGHLIGHT_REACH: f32 = 3.0;
+/// The faint face under the chosen card, which its glass goes over.
+const FACE: u32 = 0xffffff29;
 
 pub(crate) struct View {
     frame: Frame,
@@ -51,6 +51,8 @@ pub(crate) struct View {
     pointer: Option<Point<Pixels>>,
     /// The panel grows open and folds away as the notch does.
     motion: Motion,
+    /// The chosen card's highlight, gliding from card to card; none while its card is scrolled out.
+    highlight: Option<Glide>,
     last_frame: Option<Instant>,
     /// Where the cards' grid sits in the window this frame, logical pixels: the window springs
     /// around it while the grid stays put.
@@ -113,6 +115,7 @@ impl View {
             snaps,
             pointer: None,
             motion,
+            highlight: None,
             last_frame: None,
             inset: point(px(0.0), px(0.0)),
             closing: false,
@@ -174,7 +177,8 @@ impl View {
         let dt = (self.last_frame).map_or(1.0 / 120.0, |then| {
             now.duration_since(then).as_secs_f32() / config::get().slow_motion
         });
-        let moving = self.motion.step(dt);
+        let gliding = self.highlight.as_mut().is_some_and(|glide| glide.step(dt));
+        let moving = self.motion.step(dt) | gliding;
         self.last_frame = moving.then_some(now);
         if moving {
             window.request_animation_frame();
@@ -294,6 +298,7 @@ impl View {
 
 impl Render for View {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.follow_chosen();
         self.step(window, cx);
         let (width, height) = self.motion.drawn();
         self.frame
@@ -311,7 +316,6 @@ impl Render for View {
         );
         let shown = self.motion.shown(height);
         self.place_thumbnails(shown);
-        let chosen = self.grid.chosen();
         let cards: Vec<(usize, Rect, Rect)> = (self.grid.in_view())
             .filter_map(|at| {
                 let (column, row) = self.grid.slot(at)?;
@@ -372,9 +376,6 @@ impl Render for View {
         .top_0()
         .left_0()
         .size_full();
-        let ring = (cards.iter())
-            .find(|(at, ..)| Some(*at) == chosen)
-            .map(|(_, card, _)| self.ring(*card));
         let stand_ins: Vec<AnyElement> = (cards.iter())
             .filter_map(|&(at, _, cell)| self.stand_in(at, cell))
             .collect();
@@ -391,9 +392,10 @@ impl Render for View {
             .w(px(inner_width))
             .h(px(inner_height))
             .opacity(shown)
-            .children(ring)
+            .children(self.face())
             .children(stand_ins)
             .children(labels)
+            .children(self.lens())
             .children(self.scrollbar(grid_height));
         let rim = self.frame.rim(outer_height).map(|rim| {
             div()

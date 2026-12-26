@@ -1,6 +1,7 @@
 //! Drawing the lens: the pipeline, the parameters the shader takes, and a surface to draw on.
 
 use bytemuck::{Pod, Zeroable};
+use model::petal::Packed;
 
 use super::{BEVEL, DISPERSION, FORMAT, Gpu, STRENGTH, Source, failed};
 use crate::Error;
@@ -31,6 +32,8 @@ pub struct Placed {
     pub outline: Outline,
     /// The blur's standard deviation, logical pixels.
     pub blur: f32,
+    /// Clear glass as the page capsule's, not the notch's soft bevel: the window switcher.
+    pub panel: bool,
     /// The page capsule under the notch, and its own blur; none has no height.
     pub capsule: Outline,
     pub capsule_blur: f32,
@@ -38,6 +41,8 @@ pub struct Placed {
     /// glass (1); none has no height.
     pub drop: Outline,
     pub melted: f32,
+    /// Separate petals round a panel's middle in place of the whole of it.
+    pub petals: Option<Packed>,
 }
 
 /// `Params` in lens.wgsl.
@@ -57,6 +62,7 @@ struct Params {
     melted: f32,
     capsule: [f32; 4],
     drop: [f32; 4],
+    petals: Packed,
 }
 
 pub(super) fn lens_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
@@ -159,7 +165,7 @@ impl Gpu {
             outline: [x, y, width, height],
             radius,
             scale: placed.scale,
-            bevel: BEVEL,
+            bevel: if placed.panel { 0.0 } else { BEVEL },
             strength: STRENGTH,
             blur: placed.blur * placed.scale,
             dispersion: DISPERSION,
@@ -167,6 +173,7 @@ impl Gpu {
             melted: placed.melted,
             capsule: placed.capsule.edges(),
             drop: placed.drop.edges(),
+            petals: placed.petals.unwrap_or(Packed::zeroed()),
         };
         // One per draw: a lens window drawing while another is, on the one queue, can't share it.
         let uniforms = self.device.create_buffer(&wgpu::BufferDescriptor {

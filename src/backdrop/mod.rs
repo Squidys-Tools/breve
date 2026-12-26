@@ -8,10 +8,11 @@
 
 mod host;
 mod lens;
-pub(crate) use lens::snapshot;
+pub(crate) use lens::{ready_petals, snapshot};
 mod live;
 
 use model::float::Rect;
+use model::petal::Floating;
 use windows::Win32::Foundation::HWND;
 
 use self::host::{Host, HostShape};
@@ -106,8 +107,28 @@ impl Backdrop {
         self
     }
 
+    /// The same, of clear glass: the window switcher's panel.
+    pub fn with_panel_lens(
+        self,
+        hwnd: HWND,
+        reach: (f32, f32),
+        live: bool,
+        cx: &mut gpui::App,
+    ) -> Self {
+        let made = self.with_floating_lens(hwnd, reach, live, cx);
+        if let Some(lens) = &made.lens {
+            lens.be_panel();
+        }
+        made
+    }
+
     pub fn has_lens(&self) -> bool {
         self.lens.is_some()
+    }
+
+    /// Whether the panel's glass can be separate petals ([`Shape::set_petals`]).
+    pub fn has_petals(&self) -> bool {
+        self.lens.as_ref().is_some_and(Lens::has_petals)
     }
 
     /// The compositor glass is behind every window that has a [`Backdrop`].
@@ -189,6 +210,14 @@ pub struct Shape {
 }
 
 impl Shape {
+    /// Draw `petals` in the panel's place, if any, from a task: drawing may move the lens's window.
+    pub fn set_petals(&self, petals: Option<Floating>, cx: &mut gpui::App) {
+        if let Some(lens) = self.lens.clone() {
+            lens.set_petals(petals);
+            cx.spawn(async move |_| lens.draw_petals()).detach();
+        }
+    }
+
     /// Shape the glass of a window whose top-left corner is at `origin` and whose size is `size`
     /// (physical screen pixels), on a monitor of `scale`. The lens takes the glass while `open`, and
     /// draws the page capsule's with it.
