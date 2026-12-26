@@ -8,8 +8,8 @@ use gpui::{App, Pixels, Point, point, px};
 
 use super::{RingView, TO};
 use crate::quick_convert::petal::{CORNER, HALF_GAP, HUB, INNER, OUTER};
+use gpui_glass::glide::{Glide, Place};
 use gpui_glass::{A_FRAME_BEHIND, Petals};
-use model::glide::{Glide, Place};
 use model::ring_menu::{middle, reveal};
 
 /// How far the petals run into the middle as they leave it, and the drop into the

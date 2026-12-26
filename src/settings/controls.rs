@@ -6,8 +6,8 @@ use gpui::{
 };
 
 use super::page::{Effect, State};
-use crate::picker::{Picker, picker};
 use crate::{Island, sheen};
+use gpui_glass::controls::{self, Picker, picker};
 
 pub(super) const DIM: u32 = 0xffffff80;
 pub(super) const HAIRLINE: u32 = 0xffffff12;
@@ -107,7 +107,7 @@ pub(super) fn button(
         .font_weight(FontWeight::SEMIBOLD)
         .cursor_pointer()
         .map(|button| match primary {
-            true => sheen::chosen(button).text_color(rgb(0x000000)),
+            true => controls::chosen(button).text_color(rgb(0x000000)),
             false => sheen::button(button),
         })
         .child(label.into())

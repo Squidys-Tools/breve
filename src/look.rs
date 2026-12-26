@@ -1,20 +1,14 @@
 //! The "Black notch", "Live glass" and "Glass" settings: values under `HKCU\Software\breve`,
 //! absent for the default glass.
 
-use std::sync::atomic::{AtomicBool, Ordering};
-
 use crate::autostart::RegString;
 use crate::config::Lens;
-use gpui_glass::Blur;
-use model::glass::Material;
+use gpui::rgba;
+use gpui_glass::{Look, set_look};
 
 const LOOK: RegString<'static> = RegString::new(r"Software\breve", "Look");
 const LENS: RegString<'static> = RegString::new(r"Software\breve", "Lens");
 const GLASS: RegString<'static> = RegString::new(r"Software\breve", "Glass");
-
-/// The *Glass* setting as last read or set: every pane reads it as it reshapes, so it is cached
-/// rather than read from the registry on each frame of a spring.
-static FROSTED: AtomicBool = AtomicBool::new(false);
 
 pub fn is_black() -> bool {
     LOOK.value().as_deref() == Some("black")
@@ -53,31 +47,22 @@ pub fn set_live_lens(live: bool) -> crate::os::Result<()> {
     }
 }
 
-/// Read the *Glass* setting into the cache [`material`] answers from. Once, at startup.
-pub fn load_material() {
-    FROSTED.store(
-        GLASS.value().as_deref() == Some("frosted"),
-        Ordering::Relaxed,
-    );
-    blur();
+/// Give every glass the look the *Glass* setting asks for. Once, at startup.
+pub fn load_glass() {
+    set_look(glass(is_frosted()));
 }
 
-/// Have the glass behind every window blur as [`material`] does.
-fn blur() {
-    let material = material();
-    gpui_glass::set_blur(Blur {
-        window: material.lens_blur(false),
-        panel: material.lens_blur(true),
-        capsule: material.capsule_blur(),
-    });
-}
-
-/// The glass every window is drawn with.
-pub fn material() -> Material {
-    match FROSTED.load(Ordering::Relaxed) {
-        true => Material::Frosted,
-        false => Material::Clear,
+fn glass(frosted: bool) -> Look {
+    match frosted {
+        true => Look::FROSTED,
+        false => Look::CLEAR,
     }
+}
+
+/// A tint (0xRRGGBBAA) over glass, as dense as the glass has it.
+pub fn tint(fill: u32) -> u32 {
+    let alpha = gpui_glass::look().tint(rgba(fill)).a * 255.0;
+    (fill & 0xffffff00) | alpha.round() as u32
 }
 
 pub fn is_frosted() -> bool {
@@ -90,7 +75,6 @@ pub fn set_frosted(frosted: bool) -> crate::os::Result<()> {
     } else {
         GLASS.remove()?;
     }
-    FROSTED.store(frosted, Ordering::Relaxed);
-    blur();
+    set_look(glass(frosted));
     Ok(())
 }

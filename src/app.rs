@@ -210,7 +210,7 @@ pub fn run() {
         return;
     }
     log::forward();
-    look::load_material();
+    look::load_glass();
     // Explorer's Send to starts breve with the selected paths: a breve already running takes
     // them, and this one is done.
     let sent: Vec<PathBuf> = std::env::args_os()

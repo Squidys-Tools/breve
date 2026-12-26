@@ -3,11 +3,10 @@
 
 use std::time::{Duration, Instant};
 
-use gpui::{App, Context, Glass, Task, Window, div, prelude::*, px, relative, rgba};
+use gpui::{App, Context, Task, Window, div, prelude::*, px, relative, rgba};
+use gpui_glass::controls::Knob;
+use gpui_glass::look;
 use model::hud::{SEGMENTS, lit};
-use model::knob::Knob;
-
-use crate::sheen;
 
 /// The drop's size before it swells, how much it magnifies and squeezes in, and the dashes'
 /// thickness.
@@ -103,8 +102,8 @@ impl RenderOnce for Level {
                     .w(px(width))
                     .h(px(height))
                     .child(
-                        Glass::default()
-                            .tint(rgba(sheen::LENS))
+                        look()
+                            .drop()
                             .magnify(1.0 + (MAGNIFY - 1.0) * drawn.glass)
                             .squeeze(SQUEEZE)
                             .opacity(drawn.glass),

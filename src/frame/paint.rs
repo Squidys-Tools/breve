@@ -231,9 +231,9 @@ impl Frame {
         Some(edge.into_any_element())
     }
 
-    /// `fill` in the *Glass* setting's material, dark enough to read over with no glass behind it.
+    /// `fill` as dense as the *Glass* setting has it, dark enough to read over with no glass behind it.
     fn tint(&self, fill: u32) -> u32 {
-        let fill = look::material().tint(fill);
+        let fill = look::tint(fill);
         if self.bare {
             fill.max(STASH_FLOOR)
         } else {

@@ -45,12 +45,12 @@ impl Frame {
 
     /// Whether the panel's glass can be separate petals ([`Self::float_petals`]).
     pub fn has_petals(&self) -> bool {
-        self.lensed && self.backdrop.as_ref().is_some_and(DesktopGlass::has_petals)
+        self.lensed && self.backdrop.as_ref().is_some_and(DesktopGlass::can_cut)
     }
 
     pub fn float_petals(&self, petals: Petals, cx: &mut App) {
         if let Some(backdrop) = &self.backdrop {
-            backdrop.shape().set_petals(Some(petals), cx);
+            backdrop.shape().set_cut(Some(petals.into()), cx);
         }
     }
 

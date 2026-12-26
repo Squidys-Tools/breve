@@ -18,7 +18,6 @@ use crate::localsend::receive;
 use crate::os::hotkey::Slot;
 use crate::settings::Setting;
 use crate::{Island, app_icon, clipboard, config, kits, os, sheen, snippets, update};
-use model::glass::Material;
 use model::icon_choice::Choice;
 use model::kit_options::Values;
 use model::kits::Lineup;
@@ -378,19 +377,13 @@ impl State {
         let on = self.is_on(setting);
         if setting == Setting::Frosted {
             // An on/off setting underneath, offered as the choice between two glasses.
-            let current = if on {
-                Material::Frosted
-            } else {
-                Material::Clear
-            };
-            let choices = Material::ALL.map(|material| (material, material.label().into()));
-            let choose = |state: &mut State, material| {
-                let frosted = material == Material::Frosted;
+            let choices = [(false, "Clear".into()), (true, "Frosted".into())];
+            let choose = |state: &mut State, frosted| {
                 (frosted != state.is_on(Setting::Frosted))
                     .then(|| state.toggle(Setting::Frosted))
                     .flatten()
             };
-            let glass = segments("glass", choices, current, cx, choose);
+            let glass = segments("glass", choices, on, cx, choose);
             return row(setting.label(), setting.description(), glass);
         }
         let id = ("setting", setting as usize);

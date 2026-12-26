@@ -16,10 +16,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use gpui::{Context, PathPromptOptions, RenderImage, Task};
 
 use super::{Card, Effect, Kit, LedgeAction, MenuItem, Stage};
-use crate::flip::Flip;
 use crate::icons::Icon;
 use crate::log::LogErr;
 use crate::{Island, icon as pictures, log};
+use gpui_glass::controls::Flip;
 use model::cutout::Backdrop;
 use model::ledge::Item;
 use model::transform::Kind;

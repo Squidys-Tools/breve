@@ -3,16 +3,15 @@
 
 use std::f32::consts::TAU;
 
-use gpui::{AnyElement, Glass, ObjectFit, Pixels, Point, canvas, div, img, point, prelude::*, px};
+use gpui::{AnyElement, ObjectFit, Pixels, Point, canvas, div, img, point, prelude::*, px};
 
 use super::paint::faded;
 use super::{Hold, ICON};
-use crate::quick_convert::petal;
-use gpui_glass::{A_FRAME_BEHIND, Petals};
+use gpui_glass::glide::{Glide, Place};
+use gpui_glass::petals::{Wedge, fill, flowing, polar};
+use gpui_glass::{A_FRAME_BEHIND, Petals, look};
 use model::arrange::{Session, Slot, middle, turned_to};
 use model::float::Rect;
-use model::glide::{Glide, Place};
-use model::petal::{Wedge, flowing, polar};
 use model::spring::{Spring, SpringConfig};
 
 /// The petals: the round one in the middle, their band, half the gap between two and their corners.
@@ -164,14 +163,15 @@ impl Liquid {
         let corners: Vec<_> = (drop.iter())
             .map(|(x, y)| point(centre.x + px(*x), centre.y + px(*y)))
             .collect();
-        let lens = Glass::default()
+        let lens = look()
+            .glass()
             .outline(corners.iter().copied())
             .corner_radius(px(BEND))
             .opacity(shown * lit);
         let face = faded(hold.accent, ACCENT * lit * shown);
         let fill = canvas(
             |_, _, _| {},
-            move |_, (), window, _| petal::fill(&corners, face.into(), window),
+            move |_, (), window, _| fill(&corners, face.into(), window),
         )
         .absolute()
         .size_full();

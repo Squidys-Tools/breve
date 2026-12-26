@@ -5,11 +5,10 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{ClickEvent, Context, Div, ElementId, MouseButton, MouseDownEvent, Stateful, div};
-use model::knob::Drawn;
 
 use super::page::{Effect, State};
-use crate::flip::{Flip, pointer};
-use crate::{Island, sheen};
+use crate::Island;
+use gpui_glass::controls::{Drawn, Flip, pointer, switch_face};
 
 type Change = Rc<dyn Fn(&mut State) -> Option<Effect>>;
 
@@ -39,7 +38,7 @@ impl State {
         let id = id.into();
         let moving = (self.flips.0.as_ref())
             .filter(|pressed| pressed.row == id && pressed.flip.is_on() == on);
-        sheen::switch(moving.map_or_else(
+        switch_face(moving.map_or_else(
             || Drawn::resting(f32::from(u8::from(on))),
             |pressed| pressed.flip.drawn(),
         ))

@@ -3,11 +3,11 @@
 
 use std::path::PathBuf;
 
-use gpui::{Context, Div, div, prelude::*, px, rgba};
+use gpui::{Context, Div, div, prelude::*, px, rgb, rgba};
 
 use super::widgets::{BLUE, field, note, picker, row, segmented};
 use super::{Field, Panel};
-use crate::slider::{Look, slider};
+use gpui_glass::controls::{Track, slider};
 use model::transform::{Action, Kind, rename_targets};
 
 /// In `CompressFormat::ALL` order.
@@ -236,9 +236,9 @@ impl Panel {
                         "quality",
                         (o.quality - 0.1) / 0.9,
                         116.0,
-                        Look {
-                            bar: 5.0,
-                            fill: (BLUE << 8) | 0xff,
+                        Track {
+                            thickness: 5.0,
+                            fill: rgb(BLUE),
                             knob: true,
                         },
                         set(|p, v| p.options.quality = 0.1 + v * 0.9),

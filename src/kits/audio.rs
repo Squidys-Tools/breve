@@ -15,8 +15,8 @@ use super::{Card, Kit, keep_press};
 use crate::icons::{self, Icon};
 use crate::log::LogErr;
 use crate::os::mixer::{Event, Watch};
-use crate::slider::{Look, slider};
 use crate::{Island, icon};
+use gpui_glass::controls::{Track, slider};
 use model::mixer::{App, Mixer};
 
 const WIDTH: f32 = 240.0;
@@ -179,9 +179,9 @@ fn row(
     let level = if app.muted { 0.0 } else { app.volume };
     let island = cx.weak_entity();
     let key = app.key.clone();
-    let look = Look {
-        bar: 5.0,
-        fill: if app.muted { MUTED_FILL } else { FILL },
+    let track = Track {
+        thickness: 5.0,
+        fill: rgba(if app.muted { MUTED_FILL } else { FILL }),
         knob: false,
     };
     let shown = if app.muted { app.volume } else { level };
@@ -189,7 +189,7 @@ fn row(
         ("audio-volume", i),
         shown,
         MIDDLE,
-        look,
+        track,
         move |volume, _, cx| {
             island
                 .update(cx, |island, cx| {
