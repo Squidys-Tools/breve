@@ -10,9 +10,10 @@ use gpui::{
 };
 
 use super::{ACRYLIC_TINT, Frame, Glass};
-use crate::backdrop::Backdrop;
+use crate::glass::place;
 use crate::os::DropEvent;
 use crate::{config, log, look, os};
+use gpui_glass::DesktopGlass;
 use model::float::Rect;
 
 /// How an [`open_window`] sits and is glazed.
@@ -111,13 +112,13 @@ pub(crate) fn open_window<V: 'static + Render>(
             }
             if let Some(kind) = glass.backdrop() {
                 let to_px = |v: f32| (v * scale).round() as i32;
-                let place = Rect {
+                let still = Rect {
                     left: origin.0,
                     top: origin.1,
                     right: origin.0 + to_px(size_px.0),
                     bottom: origin.1 + to_px(size_px.1),
                 };
-                match Backdrop::new(hwnd, kind, Some((place, scale)), cx) {
+                match DesktopGlass::new(window, kind, place(Some(still), scale), cx) {
                     Ok(made) => backdrop = Some(made),
                     Err(err) => {
                         log(&format!("{title} glass unavailable ({err}); acrylic"));
@@ -177,7 +178,7 @@ pub(crate) fn open_glass<V: 'static + Render>(
     hanging: bool,
     refusals: Option<async_channel::Sender<DropEvent>>,
     previous_foreground: HWND,
-    build: impl FnOnce(Option<HWND>, Glass, Option<Backdrop>, &mut Window, &mut App) -> Entity<V>
+    build: impl FnOnce(Option<HWND>, Glass, Option<DesktopGlass>, &mut Window, &mut App) -> Entity<V>
     + 'static,
 ) -> Task<gpui::Result<WindowHandle<V>>> {
     cx.open_window(
@@ -209,7 +210,7 @@ pub(crate) fn open_glass<V: 'static + Render>(
             if let Some(hwnd) = hwnd {
                 os::apply_overlay_styles(hwnd);
                 if let Some(kind) = glass.backdrop() {
-                    match Backdrop::new(hwnd, kind, None, cx) {
+                    match DesktopGlass::new(window, kind, place(None, window.scale_factor()), cx) {
                         Ok(b) => backdrop = Some(b),
                         Err(e) => {
                             log(&format!("compositor glass unavailable ({e}); acrylic"));

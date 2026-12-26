@@ -14,7 +14,8 @@ dependency, and because git carries the changes to a new GPUI, where a copied fo
 
 1. Commit to a branch of the fork that starts at `breve`, and push it. One change is one commit, so it can be dropped
    by itself once upstream has it.
-2. Put the commit's full hash in every `rev` under `[patch.crates-io]` and run `cargo check`, which updates
+2. Put the commit's full hash in every `rev` of the root `Cargo.toml`, `gpui_glass`'s and those under
+   `[patch.crates-io]`, and run `cargo check`, which updates
    `Cargo.lock`. Crates at different commits are different crates to Cargo, and their types don't match. To try a
    change before it is pushed, point the entries at the clone with `path = "../gpui/crates/gpui"` and so on.
 3. When the breve PR merges, move the fork's `breve` branch up to that commit.
@@ -30,7 +31,7 @@ has made unnecessary, and run the live checks on both systems. Then change the u
 ## What breve needs from it
 
 - **A topmost target on Windows.** Since 0.3 GPUI presents a window through a *non-topmost* DirectComposition target;
-  0.2 used the topmost one. A window carries at most one of each, and breve's glass (`src/backdrop/`) needs the
+  0.2 used the topmost one. A window carries at most one of each, and breve's glass (`gpui_glass`) needs the
   non-topmost one so it draws under GPUI's content. Without the patch every compositor glass fails to start and breve
   falls back to window-wide acrylic with DWM's square-ish corners.
 - **Small windows that hold little graphics memory.** Texture atlases are 512 pixels square rather than 1024: each
@@ -65,6 +66,9 @@ has made unnecessary, and run the live checks on both systems. Then change the u
 - **A hidden pointer on Linux.** GPUI's `CursorStyle` has no hidden style, and its hiding while typing
   (`CursorHideMode`) ends when the pointer moves. With `hide_pointer` set, a pointer entering a window gets no cursor
   image and the window's style is ignored, on Wayland and X11. Magnify uses it over its veil.
+- **Glass behind windows.** `gpui_glass`, a crate of the fork's own ([Glass](glass.md)): the lens and the compositor's
+  blur on both systems, and the reading of the screen under them, which Magnify, Copy text and the switcher's pictures
+  share. It has its own guide and example for other apps.
 - **Glass on controls.** `Glass`, a primitive both renderers draw as a lens over what is under it
   ([Glass](glass.md#controls-glass-inside-gpuis-own-window)). `tests/control_glass.rs` holds the two to the same picture.
   On a surface that can't be copied from (some OpenGL drivers) only its tint and rim show.

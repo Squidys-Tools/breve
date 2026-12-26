@@ -36,7 +36,7 @@ use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_shell_v1::ZwlrLay
 use super::apps;
 use super::hold::Owner;
 use crate::log::{LogErr, log};
-use glass::windows::Names;
+use gpui_glass::window_pictures::Names;
 use model::switcher::Recent;
 
 mod names;

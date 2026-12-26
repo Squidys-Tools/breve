@@ -70,13 +70,13 @@ pub use shell::{
     bring_to_front, exe_description, move_new, open_path, pick_files, raise, show_in_folder,
 };
 pub use veil::{free_kind, panel_kind, place_veil, veil_kind};
+pub(crate) use window::primary_monitor;
 pub use window::{
     apply_focus_styles, apply_overlay_styles, attach, cursor_monitor, cursor_over,
     foreground_window, fullscreen_over, hwnd_of, monitor_at, monitor_top_center, monitor_under,
     move_window, move_window_under, note_edge, note_hover, restore_foreground, round_corners,
     set_acrylic, set_visible, window_kind, window_rect,
 };
-pub(crate) use window::{later, primary_monitor, wayland_display};
 
 use std::ffi::c_void;
 

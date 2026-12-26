@@ -28,10 +28,10 @@ use super::hub::{Hub, Preview, load};
 use super::petal::{INNER, OUTER, along, drop, face, fill, label, line};
 use crate::frame::{Frame, Popup, Shape, open_window, when_open};
 use crate::log::LogErr;
-use crate::{Island, backdrop, os};
+use crate::{Island, os};
+use gpui_glass::Petals;
 use model::float::{Rect, center_under};
 use model::glide::{Glide, Place};
-use model::petal::Floating;
 use model::ring_menu::{Choice, Click, Pick, REVEAL, Ring, middle, reveal, sector_at};
 use model::spring::{Spring, SpringConfig};
 
@@ -91,7 +91,7 @@ pub struct RingView {
     glide: Glide,
     press: Spring,
     /// The petals and the drop the lens was last given.
-    floating: Option<Floating>,
+    floating: Option<Petals>,
     /// When the petals on show began coming in, and which way they turn as they do.
     shown_at: Instant,
     turn: f32,
@@ -409,7 +409,7 @@ impl Render for RingView {
         let reach = REACH + SWELL * self.press.value / 100.0;
         let mut glass = drop(self.glide.place(), scale, reach, centre);
         let bare = self.frame.has_petals();
-        let unlit = bare && backdrop::A_FRAME_BEHIND && self.floating.is_none();
+        let unlit = bare && gpui_glass::A_FRAME_BEHIND && self.floating.is_none();
         if bare {
             glass = self.float(now, glass, centre, cx);
         }

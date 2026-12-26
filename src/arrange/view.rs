@@ -14,15 +14,15 @@ use gpui::{
 use super::liquid::Liquid;
 use super::paint::{self, Light, RADIUS, faded};
 use super::{Hold, ICON};
-use crate::backdrop::{Backdrop, Bar, Outline};
 use crate::frame::Glass;
+use crate::glass::place;
 use crate::log::LogErr;
 use crate::os;
 use crate::veil::Display;
 use crate::{config, log, look};
+use gpui_glass::{Bar, DesktopGlass, Outline, Petals};
 use model::arrange::{Edges, Slot, middle, turned_to};
 use model::float::Rect;
-use model::petal::Floating;
 use model::spring::{Spring, SpringConfig};
 
 /// Left between the pane and the edges of the place it stands for, logical pixels; its corners;
@@ -69,13 +69,13 @@ pub(super) struct View {
     /// The middle of the ring, logical pixels of the display. Drawn there, or as near as leaves it
     /// whole; the pointer is measured from there whatever is drawn.
     pointer: (f32, f32),
-    backdrop: Option<Backdrop>,
+    backdrop: Option<DesktopGlass>,
     /// The panes of glass as last set, to leave them alone while nothing moves.
     glazed: Option<[Outline; 2]>,
     /// The ring in clear glass, and its drop as this frame draws it.
     liquid: Option<Liquid>,
     drop: Vec<(f32, f32)>,
-    floated: Option<Floating>,
+    floated: Option<Petals>,
     /// Where the pane's glass is on screen, in physical pixels.
     washed: Outline,
     ring: Spring,
@@ -103,23 +103,22 @@ impl View {
         let backdrop = hwnd
             .zip(glass.backdrop())
             .filter(|_| !look::is_black())
-            .and_then(|(hwnd, kind)| {
-                Backdrop::new(hwnd, kind, Some((area, scale)), cx)
+            .and_then(|(_, kind)| {
+                DesktopGlass::new(window, kind, place(Some(area), scale), cx)
                     .map_err(|err| log(&format!("no glass to arrange over: {err}")))
                     .ok()
-                    .map(|made| (hwnd, made))
             });
         let lensed = look::lens().is_some();
-        let backdrop = backdrop.map(|(hwnd, made)| {
+        let backdrop = backdrop.map(|made| {
             if !lensed {
                 return made;
             }
             let reach = |from: i32, to: i32| (to - from) as f32 / scale;
             let reach = (reach(area.left, area.right), reach(area.top, area.bottom));
             // Read once: the ring is up for a moment.
-            made.with_panel_lens(hwnd, reach, false, cx)
+            made.with_panel_lens(reach, false, cx)
         });
-        let petals = lensed && backdrop.as_ref().is_some_and(Backdrop::has_petals);
+        let petals = lensed && backdrop.as_ref().is_some_and(DesktopGlass::has_petals);
         let liquid = petals.then(Liquid::new);
         let pointer = hold.read(cx).pointer;
         let changes = cx.observe(&hold, |_, _, cx| cx.notify());

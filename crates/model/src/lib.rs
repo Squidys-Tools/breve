@@ -49,7 +49,6 @@ pub mod kits;
 pub mod knob;
 pub mod launcher;
 pub mod ledge;
-pub mod lens;
 pub mod levels;
 pub mod link_preview;
 pub mod localsend;

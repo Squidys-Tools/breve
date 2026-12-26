@@ -99,11 +99,11 @@ pub(crate) fn open(
         let out = out.clone();
         move |hwnd, glass, backdrop, window, cx| {
             let scale = window.scale_factor();
-            let backdrop = match (backdrop, hwnd) {
-                (Some(backdrop), Some(hwnd)) if config.lens != Lens::Off => {
-                    Some(backdrop.with_floating_lens(hwnd, view::dims(Size::Expanded), true, cx))
+            let backdrop = match backdrop {
+                Some(backdrop) if config.lens != Lens::Off => {
+                    Some(backdrop.with_floating_lens(view::dims(Size::Expanded), true, cx))
                 }
-                (backdrop, _) => backdrop,
+                backdrop => backdrop,
             };
             let frame = Frame::new(hwnd, scale, glass, black, backdrop).floating();
             cx.new(|cx| {

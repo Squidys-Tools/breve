@@ -25,7 +25,9 @@ pub fn primary_top_center() -> Option<((i32, i32), f32)> {
 pub fn all(cx: &App) -> Vec<(Option<DisplayId>, Rect, f32)> {
     let named = match x11::on() {
         true => Vec::new(),
-        false => glass::capture::displays().log_err().unwrap_or_default(),
+        false => gpui_glass::capture::displays()
+            .log_err()
+            .unwrap_or_default(),
     };
     let names = layer_move::display_names();
     let scale = scale();
@@ -34,9 +36,19 @@ pub fn all(cx: &App) -> Vec<(Option<DisplayId>, Rect, f32)> {
             let name = names.iter().find(|(id, _)| *id == display.id());
             let known = name.and_then(|(_, name)| named.iter().find(|known| known.name == *name));
             match known {
-                Some(known) => (Some(display.id()), known.area, known.scale),
+                Some(known) => (Some(display.id()), breves(known.area), known.scale),
                 None => (Some(display.id()), physical_rect(display.bounds()), scale),
             }
         })
         .collect()
+}
+
+/// breve's own rectangle for one of the glass's.
+fn breves(rect: gpui_glass::Rect) -> Rect {
+    Rect {
+        left: rect.left,
+        top: rect.top,
+        right: rect.right,
+        bottom: rect.bottom,
+    }
 }
