@@ -118,7 +118,7 @@ impl View {
             // Read once: the ring is up for a moment.
             made.with_panel_lens(reach, false, cx)
         });
-        let petals = lensed && backdrop.as_ref().is_some_and(DesktopGlass::has_petals);
+        let petals = lensed && backdrop.as_ref().is_some_and(DesktopGlass::can_cut);
         let liquid = petals.then(Liquid::new);
         let pointer = hold.read(cx).pointer;
         let changes = cx.observe(&hold, |_, _, cx| cx.notify());
@@ -332,7 +332,7 @@ impl View {
     fn fill(&self, glass: u32, bare: Rgba) -> Rgba {
         let clear = (self.backdrop.as_ref()).is_some_and(|backdrop| !backdrop.is_bare(false));
         match clear {
-            true => rgba(look::material().tint(glass)),
+            true => rgba(look::tint(glass)),
             false => bare,
         }
     }

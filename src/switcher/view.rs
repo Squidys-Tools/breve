@@ -19,8 +19,8 @@ use crate::frame::Frame;
 use crate::log::LogErr;
 use crate::os::HWND;
 use crate::os::switcher::{self as os_switcher, Thumbs, Window as Shown};
+use gpui_glass::glide::Glide;
 use model::float::Rect;
-use model::glide::Glide;
 use model::switcher::{Grid, Heard, Motion, Sizes, fit};
 
 mod cards;

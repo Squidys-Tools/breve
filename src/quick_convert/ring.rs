@@ -19,19 +19,21 @@ use std::time::Instant;
 
 use crate::os::HWND;
 use gpui::{
-    App, Context, FocusHandle, Glass, Global, KeyDownEvent, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, Pixels, Point, Size, Subscription, WeakEntity, Window,
-    WindowHandle, canvas, div, point, prelude::*, px,
+    App, Context, FocusHandle, Global, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, Pixels, Point, Size, Subscription, WeakEntity, Window, WindowHandle, canvas, div,
+    point, prelude::*, px,
 };
 
 use super::hub::{Hub, Preview, load};
-use super::petal::{INNER, OUTER, along, drop, face, fill, label, line};
+use super::petal::{INNER, OUTER, along, drop, face, label, line};
 use crate::frame::{Frame, Popup, Shape, open_window, when_open};
 use crate::log::LogErr;
 use crate::{Island, os};
 use gpui_glass::Petals;
+use gpui_glass::glide::{Glide, Place};
+use gpui_glass::look;
+use gpui_glass::petals::fill;
 use model::float::{Rect, center_under};
-use model::glide::{Glide, Place};
 use model::ring_menu::{Choice, Click, Pick, REVEAL, Ring, middle, reveal, sector_at};
 use model::spring::{Spring, SpringConfig};
 
@@ -413,7 +415,8 @@ impl Render for RingView {
         if bare {
             glass = self.float(now, glass, centre, cx);
         }
-        let lens = Glass::default()
+        let lens = look()
+            .glass()
             .outline(glass.iter().copied())
             .corner_radius(px(BEND))
             .opacity(shows);

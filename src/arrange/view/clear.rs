@@ -49,7 +49,7 @@ impl View {
         // Setting them draws the window again.
         if petals != self.floated {
             self.floated.clone_from(&petals);
-            handle.set_petals(petals, cx);
+            handle.set_cut(petals.map(Into::into), cx);
         }
         let glazed = [body, under];
         if self.glazed == Some(glazed) {

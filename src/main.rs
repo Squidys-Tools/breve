@@ -17,7 +17,6 @@ mod command;
 mod config;
 mod exe;
 mod file_search;
-mod flip;
 mod forward;
 mod frame;
 mod glance;
@@ -54,13 +53,11 @@ mod os;
 #[cfg(target_os = "linux")]
 #[path = "linux/mod.rs"]
 mod os;
-mod picker;
 mod quick_convert;
 mod reveal;
 mod ring;
 mod settings;
 mod sheen;
-mod slider;
 mod snippets;
 mod stash;
 mod state;

@@ -4,8 +4,10 @@ The notch is a real blur of whatever is behind it, in its own shape. The shape f
 
 None of the glass is drawn by breve itself. It is all in [breve's GPUI](gpui-fork.md): `gpui::Glass`, over what a
 window has drawn, and the crate `gpui_glass`, whose `DesktopGlass` is behind a window. Fix or change it there, where
-other apps use it too. breve keeps what is its own: the shapes and their springs, the *Glass* and *Live glass*
-settings (`src/look.rs`), the tints over the glass (`src/frame/`) and how far the notch reaches (`src/glass.rs`).
+other apps use it too. That crate has the looks (Clear and Frosted), the controls that turn to glass, the highlight
+that glides and the shapes glass can take as well. breve keeps what is its own: the islands' shapes and their springs,
+which look and lens the *Glass* and *Live glass* settings choose (`src/look.rs`), the tints over the glass
+(`src/frame/`) and how far the notch reaches (`src/glass.rs`).
 
 GPUI presents through DirectComposition as the window's *topmost* visual tree (GPUI 0.3 made it non-topmost, so
 [breve's GPUI](gpui-fork.md) makes it topmost again). A window can carry one more,
@@ -31,15 +33,16 @@ centred on zero so it lightens nothing, keeps large flat areas from banding, as 
   colour matrix the compositor runs. Its blur can be added to but never lightened, and Windows.UI.Composition takes
   only some built-in Direct2D effects: no displacement map, so no refraction.
 
-## One material
+## One look
 
-Every glass takes its blur and tint from `model::glass::Material`, the *Glass* setting: the live and capsule
-panes, both lenses, the Linux lens and the GPUI fills over them (notch, stash, player, menu, capsule), so they
-match. *Frosted* triples the blur and takes each tint a third of the way to opaque. The page capsule's lens has a
-blur of its own (`Material::capsule_blur`): light when clear, since what it bends has to be made out. The setting is cached in an
-atomic (`look::material`), since the fills read it on every frame of a spring, and given to `gpui_glass::set_blur`;
-changing it reshapes every frame, which is what sets the new blur. One live copy can't back every pane: a DirectComposition visual sits in one place
-only, so each pane keeps its own and they share the device.
+Every glass takes its blur, finish and density from the one `gpui_glass::Look` set for the app, which the *Glass* setting
+chooses (`look::set_frosted`): the live and capsule panes, both lenses, the Linux lens, the controls and the GPUI fills
+over them (notch, stash, player, menu, capsule), so they match. *Frosted* triples the blur and takes each tint a third of
+the way to opaque. The page capsule's lens has a blur of its own: light when clear, since what it bends has to be made
+out. A new glass is made with `look().glass()` or `look().drop()`, never `Glass::default()`, and a tint over glass goes
+through `look::tint`, or it won't follow the setting. Changing it reshapes every frame, which is what sets the new blur.
+One live copy can't back every pane: a DirectComposition visual sits in one place only, so each pane keeps its own and
+they share the device.
 
 ## Controls: glass inside GPUI's own window
 
@@ -57,14 +60,14 @@ renderers bend the same way, from one shader written twice, line for line.
   [gpui-vitra](https://github.com/kannagi0303/gpui-vitra)'s idea (MIT).
 - **It takes any shape:** a rounded rectangle, whose bend is as deep as its corners are round, or an `outline` of
   points, such as a petal of Quick convert's ring, where `corner_radius` is how deep it bends. The shader curves through
-  the points, as straight sides between them show at the lit rim; `model::petal::curved` is the same curve, for a fill
-  under it. The face inside the bend
+  the points, as straight sides between them show at the lit rim; `gpui_glass::petals::fill` has the same curve, for a
+  fill under it. The face inside the bend
   is untouched, not even blurred when clear, so text and pictures under a highlight stay sharp. What is to be bent goes
   under the glass, so a highlight's fill is painted first, then the row or card, then its lens. Words it comes to rest on
   are drawn over it instead when they would reach its bend.
 - **It magnifies when asked** (`magnify`), as the drop on a HUD's level and the Magnify kit do. Only the edge bends otherwise, and over
   something as thin as the level's steps an edge alone doesn't read as glass.
-- **A highlight's leading edge runs ahead of its trailing one** (`model::glide`), so it stretches on its way and gathers
+- **A highlight's leading edge runs ahead of its trailing one** (`gpui_glass::glide`), so it stretches on its way and gathers
   as it lands.
 - **It bends as iOS's does,** measured from recordings of iOS 27: true in the middle, turning back in at the last of
   the rim, so a slider's track runs straight through and only flares at the edge. A switch's knob covers its whole
@@ -72,9 +75,9 @@ renderers bend the same way, from one shader written twice, line for line.
   edges show inside it. What lies round it has to be drawn before it.
 - **It draws a little past its bounds**: a dark outline and a soft shadow, which are the shader's, since a shadow of
   GPUI's own would be drawn under the lens and show through it.
-- **How the knob moves is `model::knob`,** springs with no clock: it swells into glass as it is pressed, clearing through a
-  frosted white, follows the pointer, stretches with its speed, gives a little past an end, and wobbles as it lands. `flip.rs` (switches) and
-  `slider.rs` feed it. While it is held the pointer is heard from the whole window (`flip::pointer`), as a drag
+- **How the knob moves is `gpui_glass::controls::Knob`,** springs with no clock: it swells into glass as it is pressed, clearing through a
+  frosted white, follows the pointer, stretches with its speed, gives a little past an end, and wobbles as it lands. Switches,
+  sliders and pickers feed it. While it is held the pointer is heard from the whole window (`controls::pointer`), as a drag
   leaves a control this small at once.
 - **A frame with glass is drawn strictly in order.** Without any, GPUI draws opaque rectangles first, front to back,
   and a lens would show ones that belong over it.
@@ -99,7 +102,7 @@ floating player has a lens of its own (below).
   the second time mirrored; and it is lit along the top and bottom only. *Frosted* is the same
   with more blur, no darker. It needs no fill or border from GPUI then.
   Without the lens it is a compositor pane with a dark fill. The window switcher's panel is the same glass, with
-  blur enough that a window behind it isn't taken for one of its cards (`Material::lens_blur`).
+  blur enough that a window behind it isn't taken for one of its cards (`Blur::panel`).
 - **A panel can be separate petals** (`gpui_glass::Petals`), Quick convert's ring and the arranging ring, which run
   into the drop that passes them as droplets do. They are a second entry of the shader (`ps_petals`), compiled on a thread of its own once
   either is on, so neither the notch nor the first ring waits for it. Without the lens the ring is one disc of
@@ -107,10 +110,10 @@ floating player has a lens of its own (below).
 - **A lens can draw a second pane** under its panel or petals: the capsule's box with the panel's corners. The arranging
   ring uses it for the place the window would go, held down far less than a panel, as
   nothing is read off it and it can cover the whole screen. It can't fade, so it goes as soon as the hold ends.
-- **Its highlight is a drop of glass while held,** a `model::knob` too, dragged to another page. It is two lenses, as
+- **Its highlight is a drop of glass while held,** a `gpui_glass::controls::Knob` too, dragged to another page. It is two lenses, as
   neither side sees the whole: the lens here bends the desktop and the capsule's own edge, and GPUI's `Glass` over it
   bends the icons and draws the light and shade. On
-  Linux the lens is a frame behind GPUI (`backdrop::A_FRAME_BEHIND`), which draws the drop where it was then. The
+  Linux the lens is a frame behind GPUI (`gpui_glass::A_FRAME_BEHIND`), which draws the drop where it was then. The
   drop is taller than the capsule, so the window keeps room under it, which takes clicks (and on Windows shows at
   all) only while there is a drop.
 - **A window of its own, just under the island.** GPUI owns the island's swap chain. The lens is a topmost tool

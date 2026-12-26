@@ -9,12 +9,11 @@ use gpui::{
 use super::parts::{button, note, round_button, swatch};
 use super::work::Deliver;
 use super::{Look, State};
-use crate::flip::{Flip, pointer};
+use crate::Island;
 use crate::icons::{Icon, icon};
 use crate::kits::{Card, Effect, Kit, Stage, keep_press, panel};
-use crate::{Island, sheen};
+use gpui_glass::controls::{Drawn, Flip, pointer, switch_face};
 use model::cutout::Backdrop;
-use model::knob::Drawn;
 
 const PICTURE: (f32, f32) = (400.0, 300.0);
 const SIDE: f32 = 176.0;
@@ -323,7 +322,7 @@ impl State {
                 None
             })))
             .child(div().text_size(px(12.0)).child("Crop to subject"))
-            .child(sheen::switch(self.flip.as_ref().map_or_else(
+            .child(switch_face(self.flip.as_ref().map_or_else(
                 || Drawn::resting(f32::from(u8::from(self.crop))),
                 Flip::drawn,
             )))

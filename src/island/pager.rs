@@ -6,16 +6,16 @@
 use std::time::Instant;
 
 use gpui::{
-    AnyElement, ClickEvent, Context, Div, FontWeight, Glass, MouseButton, MouseDownEvent, Rgba,
+    AnyElement, ClickEvent, Context, Div, FontWeight, MouseButton, MouseDownEvent, Rgba,
     ScrollEvent, ScrollHandle, Window, div, prelude::*, px, rgb, rgba,
 };
 
-use crate::flip::pointer;
 use crate::frame::{CAPSULE, Held, STRIP};
 use crate::icons::{Icon, icon};
 use crate::island::COLLAPSE_AFTER_LEAVE;
-use crate::{Island, Mode, config, log, sheen};
-use model::knob::{Drawn, Knob};
+use crate::{Island, Mode, config, log};
+use gpui_glass::controls::{Drawn, Knob, fade_in, pointer};
+use gpui_glass::look;
 use model::pager::{Page, Swipe};
 use model::spring::{Spring, SpringConfig};
 
@@ -327,10 +327,7 @@ impl Island {
                 ),
             )
             // The icons stay sharp under frosted glass: it blurs only what is behind them.
-            .child(
-                (Glass::default().tint(rgba(sheen::LENS)).squeeze(SQUEEZE))
-                    .opacity(sheen::fade_in(held.melted)),
-            )
+            .child((look().drop().squeeze(SQUEEZE)).opacity(fade_in(held.melted)))
     }
 
     /// What `page`'s button shows, in `color`: its icon, and the ledge's count beside its own.

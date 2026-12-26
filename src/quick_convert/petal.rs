@@ -6,8 +6,8 @@ use gpui::{
     AnyElement, Background, FontWeight, PathBuilder, Pixels, Point, Rgba, Window, div,
     linear_color_stop, linear_gradient, point, prelude::*, px,
 };
-use model::glide::Place;
-use model::petal::{Wedge, curved, flowing, polar};
+use gpui_glass::glide::Place;
+use gpui_glass::petals::{Wedge, flowing, polar};
 use model::ring_menu::Choice;
 
 use super::hub::{glyph, words};
@@ -78,26 +78,6 @@ pub(super) fn face(colours: Option<[[f32; 3]; 2]>, alpha: f32) -> Background {
                 linear_color_stop(to, 0.9),
             )
         }
-    }
-}
-
-/// Fill the glass's outline as the glass itself curves through it.
-pub(crate) fn fill(corners: &[Point<Pixels>], face: Background, window: &mut Window) {
-    let points: Vec<_> = (corners.iter())
-        .map(|at| (f32::from(at.x), f32::from(at.y)))
-        .collect();
-    let mut path = PathBuilder::fill();
-    let Some(last) = corners.last() else {
-        return;
-    };
-    path.move_to(*last);
-    for curve in curved(&points) {
-        let [one, other, to] = curve.map(|(x, y)| point(px(x), px(y)));
-        path.cubic_bezier_to(to, one, other);
-    }
-    path.close();
-    if let Ok(path) = path.build() {
-        window.paint_path(path, face);
     }
 }
 

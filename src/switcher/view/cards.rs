@@ -1,12 +1,13 @@
 //! What the panel draws over its glass for each card: the chosen card's highlight, a minimized window's
 //! stand-in picture, the title row, and the scrollbar.
 
-use gpui::{AnyElement, Div, FontWeight, Glass, Pixels, div, img, prelude::*, px, rgba};
+use gpui::{AnyElement, Div, FontWeight, Pixels, div, img, prelude::*, px, rgba};
 
 use super::{FACE, HIGHLIGHT_RADIUS, HIGHLIGHT_REACH, STAND_IN, TEXT, View};
 use crate::switcher::shape::{Outline, THUMB_RADIUS};
+use gpui_glass::glide::{Glide, Place};
+use gpui_glass::look;
 use model::float::Rect;
-use model::glide::{Glide, Place};
 use model::switcher::{ROWS, fit};
 
 impl View {
@@ -63,7 +64,7 @@ impl View {
 
     /// The highlight's glass, over the pictures and titles it glides across.
     pub(super) fn lens(&self) -> Option<Div> {
-        let glass = Glass::default().corner_radius(px(HIGHLIGHT_RADIUS));
+        let glass = look().glass().corner_radius(px(HIGHLIGHT_RADIUS));
         Some(self.highlighted()?.child(glass))
     }
 

@@ -94,7 +94,7 @@ fn arm() {
     }
     #[cfg(windows)]
     if is_enabled() {
-        gpui_glass::ready_petals();
+        gpui_glass::ready_cuts();
     }
     keys::arm(
         keys::Slot::QuickConvert,

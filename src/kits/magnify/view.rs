@@ -17,6 +17,7 @@ use image::{Frame, RgbaImage};
 
 use crate::log::LogErr;
 use crate::{config, os};
+use gpui_glass::look;
 use model::magnify::{Lens, outline};
 use model::spring::{Spring, SpringConfig};
 
@@ -193,7 +194,8 @@ impl View {
         );
         let outline =
             (outline(across, lag).into_iter()).map(move |(x, y)| point(at.x + px(x), at.y + px(y)));
-        Glass::default()
+        look()
+            .glass()
             .outline(outline)
             .corner_radius(px(across * BEND))
             .magnify(zoom)
