@@ -7,12 +7,12 @@ use gpui::{AnyElement, Glass, ObjectFit, Pixels, Point, canvas, div, img, point,
 
 use super::paint::faded;
 use super::{Hold, ICON};
-use crate::backdrop::A_FRAME_BEHIND;
 use crate::quick_convert::petal;
+use gpui_glass::{A_FRAME_BEHIND, Petals};
 use model::arrange::{Session, Slot, middle, turned_to};
 use model::float::Rect;
 use model::glide::{Glide, Place};
-use model::petal::{Floating, Wedge, flowing, polar};
+use model::petal::{Wedge, flowing, polar};
 use model::spring::{Spring, SpringConfig};
 
 /// The petals: the round one in the middle, their band, half the gap between two and their corners.
@@ -126,7 +126,7 @@ impl Liquid {
 
     /// What the lens is to draw round the middle of a ring `share` of its size, and the drop to draw
     /// with it, where it is a frame behind.
-    pub(super) fn behind(&mut self, share: f32) -> (Floating, Vec<(f32, f32)>) {
+    pub(super) fn behind(&mut self, share: f32) -> (Petals, Vec<(f32, f32)>) {
         let held = self.outline(share);
         let given = std::mem::replace(&mut self.given, held.clone());
         let drawn = match A_FRAME_BEHIND && !given.is_empty() {
@@ -136,7 +136,7 @@ impl Liquid {
         let between = |from: f32, to: f32| (from + (to - from) * share) * share;
         let place = self.drop.place();
         let moving = 1.0 - (place.top / FULL).clamp(0.0, 1.0);
-        let petals = Floating {
+        let petals = Petals {
             count: 8,
             turn: 0.0,
             band: (between(8.0, BAND.0), between(HUB - 4.0, BAND.1)),

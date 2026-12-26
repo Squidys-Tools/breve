@@ -5,7 +5,7 @@ use gpui::{AnyElement, Context, div, prelude::*, px};
 use super::{FULL, View};
 use crate::arrange::liquid::Liquid;
 use crate::arrange::paint::faded;
-use crate::backdrop::{A_FRAME_BEHIND, Bar, Outline};
+use gpui_glass::{A_FRAME_BEHIND, Bar, Outline};
 
 /// Clear glass where the window would go: its corners, which the ring's glass shares, and the accent
 /// in it.

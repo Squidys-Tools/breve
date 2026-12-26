@@ -1,8 +1,8 @@
 //! The page capsule under the notch, and the drop of glass its highlight turns into while it is
 //! held: where they are in the window, for its region and its glass.
 
-use crate::backdrop::{Bar, Outline};
 use crate::os;
+use gpui_glass::{Bar, Outline};
 
 use super::CAPSULE;
 

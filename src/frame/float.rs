@@ -2,8 +2,7 @@
 
 use gpui::App;
 
-use crate::backdrop::{Backdrop, Bar};
-use model::petal::Floating;
+use gpui_glass::{Bar, DesktopGlass, Petals};
 
 use super::{Frame, MENU_FLOOR, MENU_RADIUS, PANEL_FLOOR, Place, STASH_FLOOR};
 use crate::os;
@@ -46,10 +45,10 @@ impl Frame {
 
     /// Whether the panel's glass can be separate petals ([`Self::float_petals`]).
     pub fn has_petals(&self) -> bool {
-        self.lensed && self.backdrop.as_ref().is_some_and(Backdrop::has_petals)
+        self.lensed && self.backdrop.as_ref().is_some_and(DesktopGlass::has_petals)
     }
 
-    pub fn float_petals(&self, petals: Floating, cx: &mut App) {
+    pub fn float_petals(&self, petals: Petals, cx: &mut App) {
         if let Some(backdrop) = &self.backdrop {
             backdrop.shape().set_petals(Some(petals), cx);
         }
@@ -58,9 +57,9 @@ impl Frame {
     /// The same glass with a panel's clear lens, for a window of at most `reach` (logical pixels),
     /// following the screen if `live`.
     pub fn with_panel_lens(mut self, reach: (f32, f32), live: bool, cx: &mut App) -> Self {
-        if let Some(hwnd) = self.hwnd {
-            self.backdrop = (self.backdrop.take())
-                .map(|backdrop| backdrop.with_panel_lens(hwnd, reach, live, cx));
+        if self.hwnd.is_some() {
+            self.backdrop =
+                (self.backdrop.take()).map(|backdrop| backdrop.with_panel_lens(reach, live, cx));
             self.clear = true;
         }
         self

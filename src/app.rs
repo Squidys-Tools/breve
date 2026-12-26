@@ -7,6 +7,7 @@ use gpui::{App, Bounds, Context, point, prelude::*, px, size};
 
 pub(crate) use crate::forward::forward;
 use crate::frame::{Frame, Glass, PEEK, open_glass, when_open};
+use crate::glass::NOTCH_REACH;
 use crate::log::LogErr;
 use crate::os::{inbox::Delivery, sendto};
 use crate::settings::Setting;
@@ -208,6 +209,7 @@ pub fn run() {
     if !migrate::run() {
         return;
     }
+    log::forward();
     look::load_material();
     // Explorer's Send to starts breve with the selected paths: a breve already running takes
     // them, and this one is done.
@@ -271,13 +273,10 @@ pub fn run() {
             {
                 move |hwnd, glass, backdrop, window, cx| {
                     let scale = window.scale_factor();
-                    let backdrop = match (backdrop, hwnd) {
-                        (Some(backdrop), Some(hwnd)) => match look::lens() {
-                            Some(live) => Some(backdrop.with_lens(hwnd, live, cx)),
-                            None => Some(backdrop),
-                        },
-                        (backdrop, _) => backdrop,
-                    };
+                    let backdrop = backdrop.map(|backdrop| match look::lens() {
+                        Some(live) => backdrop.with_hanging_lens(NOTCH_REACH, live, cx),
+                        None => backdrop,
+                    });
                     let frame = Frame::new(hwnd, scale, glass, black, backdrop);
                     cx.new(move |cx| {
                         // A scale change reaches only the windows on that monitor, as a resize.

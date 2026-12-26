@@ -7,10 +7,9 @@ use std::time::Instant;
 use gpui::{App, Pixels, Point, point, px};
 
 use super::{RingView, TO};
-use crate::backdrop::A_FRAME_BEHIND;
 use crate::quick_convert::petal::{CORNER, HALF_GAP, HUB, INNER, OUTER};
+use gpui_glass::{A_FRAME_BEHIND, Petals};
 use model::glide::{Glide, Place};
-use model::petal::Floating;
 use model::ring_menu::{middle, reveal};
 
 /// How far the petals run into the middle as they leave it, and the drop into the
@@ -105,9 +104,9 @@ fn floating(
     settled: f32,
     held: &[Point<Pixels>],
     centre: Point<Pixels>,
-) -> Floating {
+) -> Petals {
     let between = |from: f32, to: f32| (from + (to - from) * out) * scale;
-    Floating {
+    Petals {
         count,
         turn,
         band: (between(12.0, INNER), between(HUB - 4.0, OUTER)),

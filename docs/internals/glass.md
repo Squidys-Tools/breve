@@ -2,9 +2,14 @@
 
 The notch is a real blur of whatever is behind it, in its own shape. The shape follows the spring.
 
+None of the glass is drawn by breve itself. It is all in [breve's GPUI](gpui-fork.md): `gpui::Glass`, over what a
+window has drawn, and the crate `gpui_glass`, whose `DesktopGlass` is behind a window. Fix or change it there, where
+other apps use it too. breve keeps what is its own: the shapes and their springs, the *Glass* and *Live glass*
+settings (`src/look.rs`), the tints over the glass (`src/frame/`) and how far the notch reaches (`src/glass.rs`).
+
 GPUI presents through DirectComposition as the window's *topmost* visual tree (GPUI 0.3 made it non-topmost, so
 [breve's GPUI](gpui-fork.md) makes it topmost again). A window can carry one more,
-non-topmost tree, which DWM composes underneath GPUI's; `src/backdrop/` puts the glass there, clipped to a rounded
+non-topmost tree, which DWM composes underneath GPUI's; `gpui_glass` puts the glass there, clipped to a rounded
 rectangle whose top corners sit above the window and are cut off with it, which gives the notch its square top. GPUI
 draws the tint and rim on top. A second such pane is the page capsule under the open notch (see
 [The Kits page](kit-page.md)). Either kind of glass holds while the window is inactive, which the island always is.
@@ -28,12 +33,12 @@ centred on zero so it lightens nothing, keeps large flat areas from banding, as 
 
 ## One material
 
-Every glass reads its blur and tint from `model::glass::Material`, the *Glass* setting: the live and capsule
+Every glass takes its blur and tint from `model::glass::Material`, the *Glass* setting: the live and capsule
 panes, both lenses, the Linux lens and the GPUI fills over them (notch, stash, player, menu, capsule), so they
 match. *Frosted* triples the blur and takes each tint a third of the way to opaque. The page capsule's lens has a
 blur of its own (`Material::capsule_blur`): light when clear, since what it bends has to be made out. The setting is cached in an
-atomic (`look::material`), since the panes read it on every frame of a spring; changing it reshapes every frame,
-which is what sets the new blur. One live copy can't back every pane: a DirectComposition visual sits in one place
+atomic (`look::material`), since the fills read it on every frame of a spring, and given to `gpui_glass::set_blur`;
+changing it reshapes every frame, which is what sets the new blur. One live copy can't back every pane: a DirectComposition visual sits in one place
 only, so each pane keeps its own and they share the device.
 
 ## Controls: glass inside GPUI's own window
@@ -82,7 +87,7 @@ renderers bend the same way, from one shader written twice, line for line.
 ## The lens: the open notch bends what is behind it
 
 The open notch is Droppy's glass, bent: what is behind it through a soft round bevel, blurred as much as the live
-glass, with a faint colour split and a lit rim (`src/backdrop/lens/`), under the same black-to-glass fill. It is not
+glass, with a faint colour split and a lit rim (`crates/gpui_glass/src/windows/lens/` in the fork), under the same black-to-glass fill. It is not
 macOS's clear glass on purpose, as it is there to look like Droppy's. No compositor effect displaces
 pixels, so this is a pixel shader of our own (HLSL, compiled at startup with `D3DCompile`), drawn with Direct3D 11
 into a composition swap chain. The hidden notch and the peek keep the compositor glass; so does the stash. The
@@ -95,7 +100,7 @@ floating player has a lens of its own (below).
   with more blur, no darker. It needs no fill or border from GPUI then.
   Without the lens it is a compositor pane with a dark fill. The window switcher's panel is the same glass, with
   blur enough that a window behind it isn't taken for one of its cards (`Material::lens_blur`).
-- **A panel can be separate petals** (`model::petal::Floating`), Quick convert's ring and the arranging ring, which run
+- **A panel can be separate petals** (`gpui_glass::Petals`), Quick convert's ring and the arranging ring, which run
   into the drop that passes them as droplets do. They are a second entry of the shader (`ps_petals`), compiled on a thread of its own once
   either is on, so neither the notch nor the first ring waits for it. Without the lens the ring is one disc of
   the compositor's glass. The drop is drawn twice, here and as GPUI's `Glass`, from the same corners.
@@ -127,7 +132,7 @@ floating player has a lens of its own (below).
   copy can be new on every composition whether or not anything behind changed, so frames may not stop on their
   own; they are capped at 30 a second, and only while the notch is open. Where the capture reports dirty regions
   (Windows 11 24H2), a frame with none is neither copied nor drawn, and after half a second of those the capture
-  slows to 10 a second until one changes (`model::glass::Pace`); one in five still frames is drawn anyway, in
+  slows to 10 a second until one changes (`Pace`); one in five still frames is drawn anyway, in
   case a change went unreported. It needs the live glass: over the host backdrop the lens stays a snapshot.
 - **Starting and stopping the capture pumps messages** on the UI thread, so GPUI can run a frame mid-call and
   call back into the lens. Every call records what it wants, and only one applies it; one made meanwhile is taken
@@ -159,12 +164,13 @@ it can't leave the ears' corners clear, so that notch has no ears and DWM's corn
 
 ## The lens on Linux
 
-`crates/glass` is the lens without Windows: `lens.hlsl` ported line for line to WGSL (`lens.wgsl`, so the two
-look the same) and drawn with wgpu on Vulkan, which GPUI's own renderer is on Linux. It knows nothing of GPUI or a
-window system: it reads the screen into an `Image`, draws it into an image (`Gpu::render`, what the tests and
+`crates/gpui_glass/src/linux/gpu/` is the lens without Windows: `lens.hlsl` ported line for line to WGSL (`lens.wgsl`, so the two
+look the same) and drawn with wgpu on Vulkan, which GPUI's own renderer is on Linux. It knows nothing of a
+window: it reads the screen into an `Image`, draws it into an image (`Gpu::render`, what the tests and
 `examples/lens.rs` use) or onto a surface (`Painter`), and the platform layer owns the window.
 
-- **One read as the notch opens, as on Windows.** `capture::read` takes the rectangle `model::lens::source` makes.
+- **One read as the notch opens, as on Windows.** `capture::read` takes the area the window reaches, which breve gives as
+  it makes the glass.
   The read has to happen before the lens window shows: on Wayland a screen copy includes every layer surface,
   ours too, so a read taken with the lens up would bend its own picture. A live lens would need the compositor to
   capture without our surfaces, which only Windows offers (the shared visual); it stays a
@@ -182,7 +188,7 @@ window system: it reads the screen into an `Image`, draws it into an image (`Gpu
   `CompositeAlphaMode::PreMultiplied` makes `Painter::new` fail, which is the cue to use the tinted fill.
 - **Wayland window.** The lens is a subsurface under its window's surface (a `wl_subsurface` placed below its
   parent, with no input region), so GPUI's tint and content draw over it as the lens window does on Windows. A
-  subsurface must be on its parent's connection, so `src/linux/backdrop/link.rs` shares GPUI's `wl_display` through
+  subsurface must be on its parent's connection, so `link.rs` shares GPUI's `wl_display` through
   libwayland. Like the Windows swapchain, `Painter`'s surface only grows; a viewport shows the part the window
   covers, which also makes a fractional scale work. Folding clears it with one empty frame rather than unmapping it.
 - **The lens is drawn in the window's own frame, just before it** (`Shape::set`). The subsurface is synchronised, so
@@ -197,7 +203,7 @@ window system: it reads the screen into an `Image`, draws it into an image (`Gpu
 6.7, Hyprland 0.57, niri 26.04 and COSMIC have it. (So has GNOME 51, where breve is on XWayland and can't ask.) It is
 the counterpart of the live glass, behind every window, with the lens over it where that shows.
 
-- **Its region is whole rectangles, without anti-aliasing**, so `model::glass::rows` keeps it inside the drawn shape:
+- **Its region is whole rectangles, without anti-aliasing**, so `rows` keeps it inside the drawn shape:
   the last part of a pixel at a round corner goes unblurred, where a step of blur past it would show.
 - **It can stop.** The compositor says whether it blurs now (KWin's effect can be turned off), which is read again
   before each use; without it a window is filled as if it never had any.

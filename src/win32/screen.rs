@@ -6,7 +6,8 @@ use std::sync::atomic::{AtomicI32, Ordering};
 
 use windows::Win32::UI::WindowsAndMessaging::ShowCursor;
 
-use crate::backdrop::snapshot;
+use crate::glass::desktop;
+use gpui_glass::snapshot;
 use model::float::Rect;
 
 /// How many times `hide_pointer` counted the pointer down, to count it back up as many.
@@ -15,7 +16,7 @@ static HIDDEN_BY: AtomicI32 = AtomicI32::new(0);
 /// The pixels of `area` (physical screen pixels), as top-down BGRA rows, and their width and
 /// height.
 pub fn read(area: Rect) -> io::Result<(u32, u32, Vec<u8>)> {
-    let mut bgra = snapshot(area).map_err(io::Error::other)?;
+    let mut bgra = snapshot(desktop(area)).map_err(io::Error::other)?;
     // GDI promises nothing about alpha, and a picture drawn with 0 there shows what is behind it.
     for pixel in bgra.as_chunks_mut::<4>().0 {
         pixel[3] = 255;

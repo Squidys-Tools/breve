@@ -15,8 +15,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use crate::os::HWND;
 use gpui::{App, Pixels, Size};
 
-use crate::backdrop::{self, Backdrop, Bar, Outline};
 use crate::{log, os};
+use gpui_glass::{self, Bar, DesktopGlass, Outline};
 use model::notch::Notch;
 
 use self::bar::{Hung, ROOM};
@@ -85,7 +85,7 @@ pub(crate) fn release_top(hwnd: HWND) {
 /// automated blur check (`tint` and `clear` are its controls).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Glass {
-    /// The compositor's blur of whatever is behind the notch, in its own shape ([`Backdrop`]),
+    /// The compositor's blur of whatever is behind the notch, in its own shape ([`DesktopGlass`]),
     /// under Droppy's black-to-glass fill.
     Blur,
     /// The same, held to the host backdrop and its fixed blur.
@@ -103,10 +103,10 @@ pub enum Glass {
 
 impl Glass {
     /// The compositor glass to try, for the kinds drawn over one.
-    pub fn backdrop(self) -> Option<backdrop::Kind> {
+    pub fn backdrop(self) -> Option<gpui_glass::Kind> {
         match self {
-            Glass::Blur => Some(backdrop::Kind::Live),
-            Glass::HostBlur => Some(backdrop::Kind::Host),
+            Glass::Blur => Some(gpui_glass::Kind::Live),
+            Glass::HostBlur => Some(gpui_glass::Kind::Host),
             Glass::Acrylic | Glass::Tint | Glass::Solid | Glass::Clear => None,
         }
     }
@@ -169,7 +169,7 @@ pub struct Frame {
     /// The "Black notch" setting: draw [`Glass::Solid`] whatever the glass is.
     black: bool,
     /// The compositor glass, reshaped with the window (the kinds with a [`Glass::backdrop`]).
-    backdrop: Option<Backdrop>,
+    backdrop: Option<DesktopGlass>,
     /// Where the notch hangs: horizontal centre and top edge of its monitor, in physical
     /// screen pixels. Every resize keeps the window centred on this point.
     pub anchor: Option<(i32, i32)>,
@@ -211,7 +211,7 @@ impl Frame {
         scale: f32,
         glass: Glass,
         black: bool,
-        backdrop: Option<Backdrop>,
+        backdrop: Option<DesktopGlass>,
     ) -> Self {
         Self {
             hwnd,
@@ -286,7 +286,7 @@ impl Frame {
 
     /// The drop to draw this frame: the one the lens under it shows by then.
     pub fn held(&self) -> Option<Held> {
-        if backdrop::A_FRAME_BEHIND {
+        if gpui_glass::A_FRAME_BEHIND {
             self.was_held
         } else {
             self.held
@@ -423,12 +423,12 @@ impl Frame {
                 capsule: hung.map(|hung| hung.clip(below, s)),
             }
         };
-        let shape = self.backdrop.as_ref().map(Backdrop::shape);
-        let capsule_shape = self.backdrop.as_ref().map(Backdrop::capsule);
+        let shape = self.backdrop.as_ref().map(DesktopGlass::shape);
+        let capsule_shape = self.backdrop.as_ref().map(DesktopGlass::capsule);
         let r = radius * s;
         // No blur shows as a glass of no height.
         let blur = !hidden && self.look().backdrop().is_some();
-        self.lensed = blur && open && self.backdrop.as_ref().is_some_and(Backdrop::has_lens);
+        self.lensed = blur && open && self.backdrop.as_ref().is_some_and(DesktopGlass::has_lens);
         self.bare = blur && (self.backdrop.as_ref()).is_some_and(|backdrop| backdrop.is_bare(open));
         let tall = |h: f32| if blur { h } else { 0.0 };
         // The notch's rounded top corners sit above the window, which squares them off.

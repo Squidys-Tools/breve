@@ -1,12 +1,13 @@
 //! Reading the screen, once, for Magnify and Copy text, and hiding the pointer over it. The screen
-//! is read the way the lens does (`glass::capture`), which an X server, the wlroots-style
+//! is read the way the lens does (`gpui_glass::capture`), which an X server, the wlroots-style
 //! compositors and KDE's allow. GNOME's leaves it to the Screenshot portal, which may ask the user:
 //! [`read_all`] waits for that, on a thread of its own, and [`read`] answers that it can't.
 
 use std::fs;
 use std::io;
 
-use glass::capture;
+use crate::glass::desktop;
+use gpui_glass::capture;
 use image::{RgbaImage, imageops};
 use model::float::Rect;
 use zbus::blocking::{Connection, Proxy};
@@ -19,7 +20,7 @@ use crate::log::{LogErr, MissingOk, log};
 /// height.
 pub fn read(area: Rect) -> io::Result<(u32, u32, Vec<u8>)> {
     let backend = capture::detect().map_err(io::Error::other)?;
-    let image = capture::read(backend, area).map_err(io::Error::other)?;
+    let image = capture::read(backend, desktop(area)).map_err(io::Error::other)?;
     Ok((image.width, image.height, image.bgra))
 }
 

@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::autostart::RegString;
 use crate::config::Lens;
+use gpui_glass::Blur;
 use model::glass::Material;
 
 const LOOK: RegString<'static> = RegString::new(r"Software\breve", "Look");
@@ -58,6 +59,17 @@ pub fn load_material() {
         GLASS.value().as_deref() == Some("frosted"),
         Ordering::Relaxed,
     );
+    blur();
+}
+
+/// Have the glass behind every window blur as [`material`] does.
+fn blur() {
+    let material = material();
+    gpui_glass::set_blur(Blur {
+        window: material.lens_blur(false),
+        panel: material.lens_blur(true),
+        capsule: material.capsule_blur(),
+    });
 }
 
 /// The glass every window is drawn with.
@@ -79,5 +91,6 @@ pub fn set_frosted(frosted: bool) -> crate::os::Result<()> {
         GLASS.remove()?;
     }
     FROSTED.store(frosted, Ordering::Relaxed);
+    blur();
     Ok(())
 }

@@ -94,7 +94,7 @@ fn arm() {
     }
     #[cfg(windows)]
     if is_enabled() {
-        crate::backdrop::ready_petals();
+        gpui_glass::ready_petals();
     }
     keys::arm(
         keys::Slot::QuickConvert,

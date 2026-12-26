@@ -699,12 +699,12 @@ dependencies = [
  "async-channel",
  "aws-lc-rs",
  "breve-files",
- "breve-glass",
  "breve-model",
  "cosmic-text",
  "flate2",
  "gemm",
  "gpui",
+ "gpui_glass",
  "gpui_platform",
  "gpui_platform_linux",
  "gpui_renderer_d3d11",
@@ -715,6 +715,7 @@ dependencies = [
  "ksni",
  "libc",
  "linuxvideo",
+ "log",
  "lopdf",
  "nonstick",
  "pdfium-render",
@@ -734,7 +735,6 @@ dependencies = [
  "tiny-skia",
  "unicode-segmentation",
  "uuid",
- "wayland-backend",
  "wayland-client",
  "wayland-protocols",
  "wayland-protocols-misc",
@@ -743,7 +743,6 @@ dependencies = [
  "windows",
  "windows-collections",
  "windows-core",
- "windows-numerics",
  "x11rb",
  "zbus 5.19.0",
  "zip",
@@ -770,26 +769,6 @@ dependencies = [
  "rayon",
  "unicode-normalization",
  "windows",
-]
-
-[[package]]
-name = "breve-glass"
-version = "0.1.0"
-dependencies = [
- "breve-model",
- "bytemuck",
- "image",
- "naga",
- "pollster 0.4.0",
- "rustix",
- "serde",
- "thiserror 2.0.21",
- "wayland-client",
- "wayland-protocols",
- "wayland-protocols-wlr",
- "wgpu",
- "x11rb",
- "zbus 5.19.0",
 ]
 
 [[package]]
@@ -2202,7 +2181,7 @@ dependencies = [
 [[package]]
 name = "gpui"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
+source = "git+https://github.com/squidys-tools/gpui?rev=37933134c6f103c719857e44ae385fd67b89cde6#37933134c6f103c719857e44ae385fd67b89cde6"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -2238,7 +2217,7 @@ dependencies = [
  "parking",
  "parking_lot 0.13.0",
  "pin-project",
- "pollster 1.0.3",
+ "pollster",
  "profiling",
  "rand 0.9.5",
  "raw-window-handle",
@@ -2266,7 +2245,7 @@ dependencies = [
 [[package]]
 name = "gpui-macros"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
+source = "git+https://github.com/squidys-tools/gpui?rev=37933134c6f103c719857e44ae385fd67b89cde6#37933134c6f103c719857e44ae385fd67b89cde6"
 dependencies = [
  "heck",
  "proc-macro2",
@@ -2277,7 +2256,7 @@ dependencies = [
 [[package]]
 name = "gpui_derive_refineable"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
+source = "git+https://github.com/squidys-tools/gpui?rev=37933134c6f103c719857e44ae385fd67b89cde6#37933134c6f103c719857e44ae385fd67b89cde6"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2285,9 +2264,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "gpui_glass"
+version = "0.3.0"
+source = "git+https://github.com/squidys-tools/gpui?rev=37933134c6f103c719857e44ae385fd67b89cde6#37933134c6f103c719857e44ae385fd67b89cde6"
+dependencies = [
+ "async-channel",
+ "bytemuck",
+ "gpui",
+ "gpui_platform_linux",
+ "gpui_util",
+ "log",
+ "pollster",
+ "raw-window-handle",
+ "rustix",
+ "serde",
+ "thiserror 2.0.21",
+ "wayland-backend",
+ "wayland-client",
+ "wayland-protocols",
+ "wayland-protocols-wlr",
+ "wgpu",
+ "windows",
+ "windows-collections",
+ "windows-core",
+ "windows-numerics",
+ "x11rb",
+ "zbus 5.19.0",
+]
+
+[[package]]
 name = "gpui_http_client"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
+source = "git+https://github.com/squidys-tools/gpui?rev=37933134c6f103c719857e44ae385fd67b89cde6#37933134c6f103c719857e44ae385fd67b89cde6"
 dependencies = [
  "anyhow",
  "bytes",
@@ -2303,7 +2311,7 @@ dependencies = [
 [[package]]
 name = "gpui_platform"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
+source = "git+https://github.com/squidys-tools/gpui?rev=37933134c6f103c719857e44ae385fd67b89cde6#37933134c6f103c719857e44ae385fd67b89cde6"
 dependencies = [
  "anyhow",
  "console_error_panic_hook",
@@ -2318,7 +2326,7 @@ dependencies = [
 [[package]]
 name = "gpui_platform_apple"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
+source = "git+https://github.com/squidys-tools/gpui?rev=37933134c6f103c719857e44ae385fd67b89cde6#37933134c6f103c719857e44ae385fd67b89cde6"
 dependencies = [
  "anyhow",
  "async-task 4.8.0 (git+https://github.com/Veykril/async-task?rev=e91a66cfe9fbdbebe189d86a30d7957cececdc71)",
@@ -2350,7 +2358,7 @@ dependencies = [
 [[package]]
 name = "gpui_platform_ios"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
+source = "git+https://github.com/squidys-tools/gpui?rev=37933134c6f103c719857e44ae385fd67b89cde6#37933134c6f103c719857e44ae385fd67b89cde6"
 dependencies = [
  "anyhow",
  "block2 0.6.2",
@@ -2372,7 +2380,7 @@ dependencies = [
 [[package]]
 name = "gpui_platform_linux"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
+source = "git+https://github.com/squidys-tools/gpui?rev=37933134c6f103c719857e44ae385fd67b89cde6#37933134c6f103c719857e44ae385fd67b89cde6"
 dependencies = [
  "accesskit",
  "accesskit_unix",
@@ -2414,7 +2422,7 @@ dependencies = [
 [[package]]
 name = "gpui_platform_macos"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
+source = "git+https://github.com/squidys-tools/gpui?rev=37933134c6f103c719857e44ae385fd67b89cde6#37933134c6f103c719857e44ae385fd67b89cde6"
 dependencies = [
  "accesskit",
  "accesskit_macos",
@@ -2454,7 +2462,7 @@ dependencies = [
 [[package]]
 name = "gpui_platform_web"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
+source = "git+https://github.com/squidys-tools/gpui?rev=37933134c6f103c719857e44ae385fd67b89cde6#37933134c6f103c719857e44ae385fd67b89cde6"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -2483,7 +2491,7 @@ dependencies = [
 [[package]]
 name = "gpui_platform_windows"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
+source = "git+https://github.com/squidys-tools/gpui?rev=37933134c6f103c719857e44ae385fd67b89cde6#37933134c6f103c719857e44ae385fd67b89cde6"
 dependencies = [
  "accesskit",
  "accesskit_windows",
@@ -2513,7 +2521,7 @@ dependencies = [
 [[package]]
 name = "gpui_refineable"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
+source = "git+https://github.com/squidys-tools/gpui?rev=37933134c6f103c719857e44ae385fd67b89cde6#37933134c6f103c719857e44ae385fd67b89cde6"
 dependencies = [
  "gpui_derive_refineable",
 ]
@@ -2521,7 +2529,7 @@ dependencies = [
 [[package]]
 name = "gpui_renderer_d3d11"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
+source = "git+https://github.com/squidys-tools/gpui?rev=37933134c6f103c719857e44ae385fd67b89cde6#37933134c6f103c719857e44ae385fd67b89cde6"
 dependencies = [
  "anyhow",
  "etagere",
@@ -2536,7 +2544,7 @@ dependencies = [
 [[package]]
 name = "gpui_renderer_metal"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
+source = "git+https://github.com/squidys-tools/gpui?rev=37933134c6f103c719857e44ae385fd67b89cde6#37933134c6f103c719857e44ae385fd67b89cde6"
 dependencies = [
  "anyhow",
  "block2 0.6.2",
@@ -2558,7 +2566,7 @@ dependencies = [
 [[package]]
 name = "gpui_renderer_wgpu"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
+source = "git+https://github.com/squidys-tools/gpui?rev=37933134c6f103c719857e44ae385fd67b89cde6#37933134c6f103c719857e44ae385fd67b89cde6"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -2585,7 +2593,7 @@ dependencies = [
 [[package]]
 name = "gpui_scheduler"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
+source = "git+https://github.com/squidys-tools/gpui?rev=37933134c6f103c719857e44ae385fd67b89cde6#37933134c6f103c719857e44ae385fd67b89cde6"
 dependencies = [
  "async-task 4.8.0 (git+https://github.com/Veykril/async-task?rev=e91a66cfe9fbdbebe189d86a30d7957cececdc71)",
  "futures",
@@ -2598,7 +2606,7 @@ dependencies = [
 [[package]]
 name = "gpui_shared_string"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
+source = "git+https://github.com/squidys-tools/gpui?rev=37933134c6f103c719857e44ae385fd67b89cde6#37933134c6f103c719857e44ae385fd67b89cde6"
 dependencies = [
  "schemars",
  "serde",
@@ -2608,7 +2616,7 @@ dependencies = [
 [[package]]
 name = "gpui_sum_tree"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
+source = "git+https://github.com/squidys-tools/gpui?rev=37933134c6f103c719857e44ae385fd67b89cde6#37933134c6f103c719857e44ae385fd67b89cde6"
 dependencies = [
  "heapless",
  "rayon",
@@ -2617,7 +2625,7 @@ dependencies = [
 [[package]]
 name = "gpui_util"
 version = "0.3.0"
-source = "git+https://github.com/squidys-tools/gpui?rev=abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf#abd98209df2e4b2e72ed83a42bb9921e1bb2c2bf"
+source = "git+https://github.com/squidys-tools/gpui?rev=37933134c6f103c719857e44ae385fd67b89cde6#37933134c6f103c719857e44ae385fd67b89cde6"
 dependencies = [
  "anyhow",
  "log",
@@ -4538,12 +4546,6 @@ dependencies = [
  "rustix",
  "windows-sys 0.61.2",
 ]
-
-[[package]]
-name = "pollster"
-version = "0.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2f3a9f18d041e6d0e102a0a46750538147e5e8992d3b4873aaafee2520b00ce3"
 
 [[package]]
 name = "pollster"

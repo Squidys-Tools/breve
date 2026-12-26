@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use glass::windows::{Follower, Names, follow as follow_windows};
+use gpui_glass::window_pictures::{Follower, Names, follow as follow_windows};
 
 use crate::log::LogErr;
 use crate::os::toplevels;

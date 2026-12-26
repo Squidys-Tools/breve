@@ -11,11 +11,6 @@ mod autostart;
 #[cfg(target_os = "linux")]
 #[path = "linux/autostart.rs"]
 mod autostart;
-#[cfg(windows)]
-mod backdrop;
-#[cfg(target_os = "linux")]
-#[path = "linux/backdrop/mod.rs"]
-mod backdrop;
 mod booking;
 mod clipboard;
 mod command;
@@ -26,6 +21,7 @@ mod flip;
 mod forward;
 mod frame;
 mod glance;
+mod glass;
 mod gone;
 mod headset;
 mod hud;

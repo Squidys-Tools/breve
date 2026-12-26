@@ -5,8 +5,9 @@ runs the same gates as `scripts/check.ps1` (`scripts/check-structure.ps1`, `carg
 `-D warnings` on all targets, the full `cargo test`, each across the workspace), in release, then builds the exe.
 A second job, `linux`, runs clippy and the tests across the workspace on Ubuntu, so the Linux port can't
 regress. It installs software Vulkan
-(`mesa-vulkan-drivers`), Xvfb and libxcb (x11rb links it once GPUI turns on its XCB support) so the glass crate's tests draw and read a screen for real
-(`BREVE_LIVE_TESTS=1` makes a missing GPU or display a failure; `scripts/check-glass-linux.sh` does the same locally).
+(`mesa-vulkan-drivers`) so the controls' glass is drawn for real (`BREVE_LIVE_TESTS=1` makes a missing GPU a failure),
+and libxcb, which x11rb links once GPUI turns on its XCB support. The lens has tests of its own in breve's GPUI fork,
+which runs them on every push there.
 When it fails, read its log (`gh run view <id> --log-failed`) and fix the cause. `main` is kept green, so a
 failure on a branch is that branch's.
 

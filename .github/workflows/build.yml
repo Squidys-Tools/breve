@@ -148,13 +148,12 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: echo "BREVE_RELEASE_VERSION=$VERSION" >> "$GITHUB_ENV"
       # What GPUI's Wayland and X11 backends and its font loading link against, and for the glass
-      # crate's tests a GPU (llvmpipe, software Vulkan) and an X server (Xvfb) to read; for
-      # Copy text's, Tesseract.
-      - run: sudo apt-get update && sudo apt-get install -y libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev libfontconfig-dev libfreetype-dev libpam0g-dev mesa-vulkan-drivers xvfb tesseract-ocr
+      # tests a GPU (llvmpipe, software Vulkan); for Copy text's, Tesseract.
+      - run: sudo apt-get update && sudo apt-get install -y libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev libfontconfig-dev libfreetype-dev libpam0g-dev mesa-vulkan-drivers tesseract-ocr
       - run: rustup toolchain install stable --profile minimal --component clippy --no-self-update
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: xvfb-run -a cargo test --workspace --locked
+      - run: cargo test --workspace --locked
         env:
           BREVE_LIVE_TESTS: 1
       - run: cargo build --profile ${{ env.PROFILE }} --locked
