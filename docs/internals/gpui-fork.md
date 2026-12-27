@@ -2,8 +2,8 @@
 
 breve builds GPUI from [a fork](https://github.com/squidys-tools/gpui) of
 [zed-industries/gpui](https://github.com/zed-industries/gpui). `[patch.crates-io]` in the root `Cargo.toml` takes
-every GPUI crate from one commit of it. The fork's `breve` branch is an upstream commit, now `c267f389` of 23 December
-2026 (357 commits after the 0.3.0 release), with breve's own commits on top; `git log c267f389..breve` there lists
+every GPUI crate from one commit of it. The fork's `breve` branch is an upstream commit, now `dae5f999` of 26 December
+2026 (402 commits after the 0.3.0 release), with breve's own commits on top; `git log dae5f999..breve` there lists
 them. Each says what it is for, and starts with "For breve only" if another app would not want it. In the code a
 change is marked with a `breve:` comment.
 
