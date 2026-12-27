@@ -21,7 +21,7 @@ jiff = "0.2.46"
 # Wayland and X11 only reach the Linux build; without them it runs headless.
 gpui_platform = { version = "0.3.0", features = ["wayland", "x11"] }
 # The glass behind breve's windows, which is part of its GPUI fork: the same commit as [patch.crates-io] below.
-gpui_glass = { git = "https://github.com/squidys-tools/gpui", rev = "376a0355d232dd43db521501ef06115f3ce721fa" }
+gpui_glass = { git = "https://github.com/squidys-tools/gpui", rev = "b3ba6724359bbc35fd51d5babd74b2f08449c576" }
 log = "0.4"
 # Background removal runs BiRefNet on the CPU: matrix products through gemm (pure Rust SIMD), spread with rayon.
 gemm = { version = "0.19", default-features = false, features = ["std", "rayon"] }
@@ -125,8 +125,8 @@ strip = true
 
 # GPUI from breve's fork, every crate from one commit (docs/internals/gpui-fork.md).
 [patch.crates-io]
-gpui = { git = "https://github.com/squidys-tools/gpui", rev = "376a0355d232dd43db521501ef06115f3ce721fa" }
-gpui_platform = { git = "https://github.com/squidys-tools/gpui", rev = "376a0355d232dd43db521501ef06115f3ce721fa" }
-gpui_platform_linux = { git = "https://github.com/squidys-tools/gpui", rev = "376a0355d232dd43db521501ef06115f3ce721fa" }
-gpui_renderer_d3d11 = { git = "https://github.com/squidys-tools/gpui", rev = "376a0355d232dd43db521501ef06115f3ce721fa" }
-gpui_renderer_wgpu = { git = "https://github.com/squidys-tools/gpui", rev = "376a0355d232dd43db521501ef06115f3ce721fa" }
+gpui = { git = "https://github.com/squidys-tools/gpui", rev = "b3ba6724359bbc35fd51d5babd74b2f08449c576" }
+gpui_platform = { git = "https://github.com/squidys-tools/gpui", rev = "b3ba6724359bbc35fd51d5babd74b2f08449c576" }
+gpui_platform_linux = { git = "https://github.com/squidys-tools/gpui", rev = "b3ba6724359bbc35fd51d5babd74b2f08449c576" }
+gpui_renderer_d3d11 = { git = "https://github.com/squidys-tools/gpui", rev = "b3ba6724359bbc35fd51d5babd74b2f08449c576" }
+gpui_renderer_wgpu = { git = "https://github.com/squidys-tools/gpui", rev = "b3ba6724359bbc35fd51d5babd74b2f08449c576" }
