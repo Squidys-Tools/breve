@@ -268,7 +268,7 @@ impl State {
             .justify_center()
             .rounded_full()
             .hover(|gear| gear.bg(rgba(FILL_HOVER)))
-            .child(icon(Icon::SettingsSolid, 16.0, rgba(0xffffffb3)))
+            .child(icon(Icon::SettingsSolid, 18.0, rgba(0xffffffb3)))
         });
         let needs = entry.needs.map(|needs| {
             (div().flex_none().text_color(rgba(0xffffffb3))).child(format!("· {needs}"))
