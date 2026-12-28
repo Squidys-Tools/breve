@@ -1,6 +1,6 @@
 //! The interface's icons: Lunicons (https://lunicons.app, `assets/icons/LICENSE.md`), built into
 //! the exe and drawn by GPUI as SVG masks in the colour each use gives. Outline style but the
-//! media controls, which are solid.
+//! media controls and `SettingsSolid`, the gear for a small button, where the outline one blurs.
 
 use std::borrow::Cow;
 
@@ -86,6 +86,7 @@ icons! {
     Rotate => "rotate",
     Search => "search",
     Settings => "settings",
+    SettingsSolid => "settings-solid",
     Shrink => "shrink",
     Shuffle => "shuffle",
     Smile => "smile",
