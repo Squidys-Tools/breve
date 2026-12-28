@@ -189,7 +189,7 @@ impl Island {
 
     /// Something of the notch's is held or has its menu up: it stays open wherever the pointer goes.
     pub(crate) fn is_in_hand(&self) -> bool {
-        self.drag_out || self.chip_menu || self.pager.highlight.is_held()
+        self.drag_out || self.chip_menu || self.pager.highlight.is_held() || self.media.is_seeking()
     }
 
     /// The pointer let go of the highlight: dragged, it turns to the page it is nearest.
