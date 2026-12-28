@@ -14,6 +14,7 @@ use super::controls::{DIM, FILL, FILL_HOVER, PAD_Y, pressable};
 use super::flips::flippable;
 use super::page::{Effect, State};
 use crate::Island;
+use crate::halo;
 use crate::icons::{Icon, icon};
 use crate::kits::{CATALOG, Category, Entry};
 use crate::sheen;
@@ -270,9 +271,9 @@ impl State {
             .hover(|gear| gear.bg(rgba(FILL_HOVER)))
             .child(icon(Icon::SettingsSolid, 18.0, rgba(0xffffffb3)))
         });
-        let needs = entry.needs.map(|needs| {
-            (div().flex_none().text_color(rgba(0xffffffb3))).child(format!("· {needs}"))
-        });
+        let needs = entry
+            .needs
+            .map(|needs| halo::line(format!("· {needs}")).flex_none());
         let row = ("store-row", at);
         flippable(row, on, cx, move |state| state.flip(id, !on))
             .h(px(ROW))
@@ -289,26 +290,20 @@ impl State {
                     .flex_1()
                     .min_w_0()
                     .flex()
-                    .flex_col()
-                    .child(
-                        div()
-                            .truncate()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(entry.name),
-                    )
+                    .flex_col_reverse()
                     .child(
                         div()
                             .flex()
                             .gap(px(4.0))
                             .text_size(px(10.5))
-                            .child(
-                                div()
-                                    .min_w_0()
-                                    .truncate()
-                                    .text_color(rgba(DIM))
-                                    .child(entry.line),
-                            )
+                            .child(halo::line(entry.line))
                             .children(needs),
+                    )
+                    .child(
+                        div()
+                            .truncate()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(entry.name),
                     ),
             )
             .children(gear)

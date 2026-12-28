@@ -23,6 +23,7 @@ mod frame;
 mod glance;
 mod glass;
 mod gone;
+mod halo;
 mod headset;
 mod hud;
 mod icon;

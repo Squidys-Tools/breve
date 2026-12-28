@@ -19,7 +19,7 @@ use model::ledge::Item;
 
 use crate::island::COLLAPSE_AFTER_RELEASE;
 use crate::os::{self, DragOutcome};
-use crate::{Island, archive, log};
+use crate::{Island, archive, halo, log};
 
 pub(crate) use menu::{ACTIONS, Action};
 
@@ -243,22 +243,25 @@ impl Island {
                 div()
                     .mt(px(4.0))
                     .w(px(CHIP.0))
-                    .text_size(px(12.0))
-                    .line_height(px(16.0))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_center()
-                    .truncate()
-                    .child(item.name()),
-            )
-            .child(
-                div()
-                    .w(px(CHIP.0))
-                    .text_size(px(11.0))
-                    .line_height(px(14.0))
-                    .text_color(rgba(0xffffff80))
-                    .text_center()
-                    .truncate()
-                    .child(item.detail()),
+                    .flex()
+                    .flex_col_reverse()
+                    .child(
+                        div()
+                            .flex()
+                            .justify_center()
+                            .text_size(px(11.0))
+                            .line_height(px(14.0))
+                            .child(halo::line(item.detail())),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(12.0))
+                            .line_height(px(16.0))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_center()
+                            .truncate()
+                            .child(item.name()),
+                    ),
             )
     }
 
