@@ -10,6 +10,7 @@ mod cards;
 mod clip;
 mod engines;
 pub mod fetch;
+mod height;
 pub mod image;
 mod job;
 mod launch;
@@ -25,6 +26,7 @@ pub(crate) mod widgets;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Instant;
 
 use crate::os::HWND;
 use gpui::{
@@ -36,6 +38,7 @@ use gpui::{
 use crate::log::LogErr;
 use crate::os::{self, MenuEntry};
 use crate::{Island, frame, icon, log};
+use model::spring::{Spring, SpringConfig};
 use model::transform::{Action, Kind, actions};
 
 pub(crate) use engines::beside;
@@ -97,21 +100,18 @@ pub struct Panel {
     state: State,
     focus: FocusHandle,
     scale: f32,
-    height: f32,
+    /// The panel's height, on its way to its content's.
+    height: Spring,
+    /// The window's own, which holds the panel all the way.
+    window_height: f32,
+    /// Its content has been measured, and its window put in its corner: the top stays there.
+    placed: bool,
+    last_frame: Option<Instant>,
     /// The clip Trim and Make GIF show, once it is loaded.
     clip: Option<clip::Clip>,
     /// The result cards of the run in progress.
     cards: Option<WindowHandle<cards::Cards>>,
     hwnd: usize,
-}
-
-/// The panel's region: its corners are see-through and click-through.
-fn rounded(width: i32, height: i32, scale: f32) -> os::Clip {
-    os::Clip::Rounded {
-        width,
-        height,
-        radius: (RADIUS * scale).round() as i32,
-    }
 }
 
 /// Open the panel with `paths`, or add them to the one that is open and bring it forward.
@@ -137,7 +137,7 @@ pub fn open(cx: &mut App, island: &Entity<Island>, paths: Vec<PathBuf>) {
     };
     let w = (WIDTH * scale).round() as i32;
     let h = (240.0 * scale).round() as i32;
-    // The bottom-right corner, as Droppy's; the panel grows upwards from there (`fit_height`).
+    // The bottom-right corner, as Droppy's, once its height is known (`fit_height`).
     let margin = (MARGIN * scale).round() as i32;
     let x = work.right - margin - w;
     let y = work.bottom - margin - h;
@@ -170,7 +170,7 @@ pub fn open(cx: &mut App, island: &Entity<Island>, paths: Vec<PathBuf>) {
             cx.defer(move |_| {
                 let hwnd = HWND(raw as *mut _);
                 os::move_window(hwnd, x, y, w, h, true);
-                os::set_clip(hwnd, rounded(w, h, scale));
+                os::set_clip(hwnd, height::rounded(w, h, scale));
             });
         }
         let panel = cx.new(|cx| {
@@ -185,7 +185,10 @@ pub fn open(cx: &mut App, island: &Entity<Island>, paths: Vec<PathBuf>) {
                 state: State::Ready,
                 focus,
                 scale,
-                height: 240.0,
+                height: Spring::new(240.0, SpringConfig::FOLD),
+                window_height: 240.0,
+                placed: false,
+                last_frame: None,
                 clip: None,
                 cards: None,
                 hwnd: raw,
@@ -428,33 +431,6 @@ impl Panel {
             if let Ok(paths) = rx.recv().await {
                 this.update(cx, |panel, cx| panel.add(paths, cx)).ok();
             }
-        })
-        .detach();
-    }
-
-    /// Keep the window as tall as its content, measured after layout (see `view`), from a
-    /// foreground task: a resize from `render` or a GPUI callback would re-enter GPUI.
-    fn fit_height(&mut self, wanted: f32, window: &mut Window, cx: &mut Context<Self>) {
-        if (wanted - self.height).abs() < 0.5 {
-            return;
-        }
-        self.height = wanted;
-        let Some(hwnd) = os::hwnd_of(window) else {
-            return;
-        };
-        let scale = window.scale_factor();
-        let (w, h) = (
-            (WIDTH * scale).round() as i32,
-            (wanted * scale).round() as i32,
-        );
-        let raw = hwnd.0 as usize;
-        cx.spawn(async move |_, _: &mut AsyncApp| {
-            let hwnd = HWND(raw as *mut _);
-            let Some(r) = os::window_rect(hwnd) else {
-                return;
-            };
-            os::move_window(hwnd, r.left, r.bottom - h, w, h, false);
-            os::set_clip(hwnd, rounded(w, h, scale));
         })
         .detach();
     }
