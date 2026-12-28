@@ -249,7 +249,7 @@ impl Menu {
 impl Render for Menu {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (wide, tall) = self.size;
-        (self.frame).sync(wide, tall, 0.0, window.scale_factor(), false, cx);
+        (self.frame).sync(wide, tall, 0.0, window.scale_factor(), true, cx);
         let viewport = window.viewport_size();
         let lines: Vec<AnyElement> = (self.entries.clone().into_iter().enumerate())
             .map(|(at, entry)| self.line(at, entry, cx))

@@ -19,6 +19,7 @@ use super::{cache, store};
 use crate::clipboard::view::{DIM, TEXT};
 use crate::log::LogErr;
 use crate::os::http::{self, Response};
+use crate::sheen;
 use model::calc::rates::{self, Rates};
 use model::calc::{Answer, Calculator, Options};
 use model::launcher::actions::Action;
@@ -353,7 +354,7 @@ impl Palette {
             .items_center()
             .justify_between()
             .px(px(12.0))
-            .rounded(px(12.0))
+            .rounded(px(sheen::ROW_RADIUS))
             .child(question)
             .child(
                 div()

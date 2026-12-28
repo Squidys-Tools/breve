@@ -15,6 +15,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use crate::os::HWND;
 use gpui::{App, Pixels, Size};
 
+use crate::sheen::ROW_RADIUS;
+use crate::tray::lines::PAD;
 use crate::{log, os};
 use gpui_glass::{self, Bar, DesktopGlass, Outline};
 use model::notch::Notch;
@@ -38,8 +40,9 @@ const CAPSULE_EDGE: u32 = 0xffffff24;
 const DWM_RADIUS: f32 = 8.0;
 /// The stash's corners, rounded all round.
 const FLOAT_RADIUS: f32 = 26.0;
-/// The tray icon's menu's corners.
-const MENU_RADIUS: f32 = 12.0;
+/// The tray icon's menu's corners: a row's, as far out as the menu's padding, so the gap round a
+/// row is even.
+const MENU_RADIUS: f32 = ROW_RADIUS + PAD;
 
 /// The acrylic fallback's own tint (0xRRGGBBAA).
 pub const ACRYLIC_TINT: u32 = 0x0c101c8c;
@@ -47,13 +50,18 @@ pub const ACRYLIC_TINT: u32 = 0x0c101c8c;
 /// then fading to about 44% black at the bottom edge, so the backdrop's own colour shows
 /// through, darkened but not greyed. The stash is filled the same way, to a darker floor.
 const BLACK_UNTIL: f32 = 0.45;
+/// A palette's stays black further down, behind most of its list.
+const PALETTE_BLACK_UNTIL: f32 = 0.6;
 const GLASS_FLOOR: u32 = 0x00000070;
 /// The open notch's floor over the lens glass: lighter, so the bend shows. A floating window's is
-/// darker, since its text sits low, over whatever is behind it.
+/// darker, since its text sits low, over whatever is behind it, and a palette's more so.
 const LENS_FLOOR: u32 = 0x00000040;
 const FLOATING_LENS_FLOOR: u32 = 0x00000090;
+const PALETTE_LENS_FLOOR: u32 = 0x000000a0;
 /// The tray icon's menu: one even shade of glass, dark enough that it only just shows.
 const MENU_FLOOR: u32 = 0x000000c4;
+/// The same over its clear lens: darker than the switcher's, for its small grey text.
+const MENU_LENS_FLOOR: u32 = 0x00000058;
 /// The window switcher's panel: one even shade, dark enough for its titles over any backdrop
 /// while the glass (and its lens) still shows.
 const PANEL_FLOOR: u32 = 0x0000008c;
@@ -180,8 +188,11 @@ pub struct Frame {
     drawn_scale: f32,
     /// Last requested from the OS, to skip redundant calls.
     applied: Option<Applied>,
-    /// How dark the glass is at the bottom edge (0xRRGGBBAA).
+    /// How far down it is solid black.
+    black_until: f32,
+    /// How dark the glass is at the bottom edge (0xRRGGBBAA), and over the lens.
     floor: u32,
+    lens_floor: u32,
     /// How the notch hung in each recent window height (physical). The window takes its new size
     /// a frame after it is asked for, so a frame is split by the size it has.
     hangs: Vec<(i32, Hang)>,
@@ -223,7 +234,9 @@ impl Frame {
             place: Place::Notch,
             drawn_scale: scale,
             applied: None,
+            black_until: BLACK_UNTIL,
             floor: GLASS_FLOOR,
+            lens_floor: LENS_FLOOR,
             hangs: Vec::new(),
             lift: 0.0,
             held: None,

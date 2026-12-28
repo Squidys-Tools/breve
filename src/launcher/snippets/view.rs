@@ -7,12 +7,15 @@ use gpui::{
 };
 
 use super::super::palette::Palette;
-use super::super::view::{FOOTER, KEYCAP, LIST, MUTED, ROW, SEARCH, SOFT, keycap, search_bar};
+use super::super::view::{
+    FOOTER, KEYCAP, LIST, MUTED, ROW, SEARCH, SELECT, SOFT, keycap, search_bar,
+};
 use super::Over;
 use super::field::PLACEHOLDER;
 use crate::clipboard::view::{DIM, TEXT};
 use crate::icons::{Icon, icon};
 use crate::os;
+use crate::sheen;
 use crate::snippets;
 use model::snippets::Snippet;
 use model::snippets::placeholder::spans;
@@ -133,8 +136,8 @@ fn name_row(at: usize, snippet: &Snippet, selected: bool, cx: &mut Context<Palet
         .items_center()
         .gap(px(8.0))
         .px(px(12.0))
-        .rounded(px(10.0))
-        .when(selected, |row| row.bg(rgba(SOFT)))
+        .rounded(px(sheen::ROW_RADIUS))
+        .when(selected, |row| row.bg(rgba(SELECT)))
         .child(
             div()
                 .flex_1()

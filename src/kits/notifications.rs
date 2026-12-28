@@ -17,6 +17,7 @@ use gpui::{
 use super::{Card, Effect, Kit, keep_press};
 use crate::icons::{self, Icon};
 use crate::os::notifications::{self, Event, Watch};
+use crate::sheen;
 use crate::{Island, icon, log};
 use model::glance::{Glance, Key};
 use model::notifications::{Inbox, Notice, ago};
@@ -215,7 +216,7 @@ impl State {
             .h(px(ROW))
             .flex_shrink_0()
             .px(px(4.0))
-            .rounded(px(8.0))
+            .rounded(px(sheen::ROW_RADIUS))
             .flex()
             .flex_row()
             .items_center()

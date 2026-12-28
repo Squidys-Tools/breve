@@ -47,10 +47,11 @@ they share the device.
 ## Controls: glass inside GPUI's own window
 
 Whatever a control picks out or holds can be a small lens over what the window has already drawn: a switch's or
-slider's knob, a picker's choice and a HUD's level while they are held or move, and the highlight that glides between
-the window switcher's cards, the rows of the launcher and the clipboard, and Quick convert's petals. Buttons and menus are plain
-fills, as macOS keeps glass off what lies on glass: over an even surface there is nothing to bend, and a lit rim round
-every button is noise. The windows' lenses can't do that: they are other windows, and only see
+slider's knob and a picker's choice while they are held or move, and the highlight that glides between
+Quick convert's petals. Buttons, menus and what is chosen in a list or the window switcher are plain
+fills, as macOS keeps glass off what lies on glass: over an even surface there is nothing to bend, a lit rim round
+every button is noise, and a lens sliding over rows bends the words being read. A button over a picture is glass
+(`sheen::over_picture`): there is something to bend, and its smoke keeps a white icon readable on any. The windows' lenses can't do that: they are other windows, and only see
 what is behind breve. GPUI has no way to draw with what is under an element either, so
 [breve's fork](gpui-fork.md) has one: `gpui::Glass`, an element that fills its parent, and `Window::paint_glass`. Its two
 renderers bend the same way, from one shader written twice, line for line.
@@ -65,8 +66,7 @@ renderers bend the same way, from one shader written twice, line for line.
   is untouched, not even blurred when clear, so text and pictures under a highlight stay sharp. What is to be bent goes
   under the glass, so a highlight's fill is painted first, then the row or card, then its lens. Words it comes to rest on
   are drawn over it instead when they would reach its bend.
-- **It magnifies when asked** (`magnify`), as the drop on a HUD's level and the Magnify kit do. Only the edge bends otherwise, and over
-  something as thin as the level's steps an edge alone doesn't read as glass.
+- **It magnifies when asked** (`magnify`), as the Magnify kit does. Only the edge bends otherwise.
 - **A highlight's leading edge runs ahead of its trailing one** (`gpui_glass::glide`), so it stretches on its way and gathers
   as it lands.
 - **It bends as iOS's does,** measured from recordings of iOS 27: true in the middle, turning back in at the last of
@@ -94,7 +94,9 @@ glass, with a faint colour split and a lit rim (`crates/gpui_glass/src/windows/l
 macOS's clear glass on purpose, as it is there to look like Droppy's. No compositor effect displaces
 pixels, so this is a pixel shader of our own (HLSL, compiled at startup with `D3DCompile`), drawn with Direct3D 11
 into a composition swap chain. The hidden notch and the peek keep the compositor glass; so does the stash. The
-floating player has a lens of its own (below).
+floating player has a lens of its own (below). The launcher and the clipboard palette hang from the same edge and
+have the notch's lens, made as each opens. Their text sits low, where the notch's fill is lightest, so theirs stays
+black further down and ends darker (`Frame::hanging`).
 
 - **The page capsule is clear glass,** after iOS's floating bars, in the same shader and the same draw as the notch:
   both hang in one window, move together and read the same reading. Its face is true and smoked, darker the brighter
@@ -102,7 +104,8 @@ floating player has a lens of its own (below).
   the second time mirrored; and it is lit along the top and bottom only. *Frosted* is the same
   with more blur, no darker. It needs no fill or border from GPUI then.
   Without the lens it is a compositor pane with a dark fill. The window switcher's panel is the same glass, with
-  blur enough that a window behind it isn't taken for one of its cards (`Blur::panel`).
+  blur enough that a window behind it isn't taken for one of its cards (`Blur::panel`), and so is the tray icon's menu,
+  under a darker tint for its small grey text.
 - **A panel can be separate petals** (`gpui_glass::Petals`), Quick convert's ring and the arranging ring, which run
   into the drop that passes them as droplets do. They are a second entry of the shader (`ps_petals`), compiled on a thread of its own once
   either is on, so neither the notch nor the first ring waits for it. Without the lens the ring is one disc of

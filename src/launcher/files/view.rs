@@ -18,7 +18,8 @@ use crate::file_search::Status;
 use crate::icons::{Icon, icon};
 use crate::launcher::hour_24;
 use crate::launcher::snippets::view::{action, back, divider, footer, pill};
-use crate::launcher::view::{ICON, LIST, MUTED, ROW, SOFT, WIDTH, search_bar};
+use crate::launcher::view::{ICON, LIST, MUTED, ROW, SELECT, SOFT, WIDTH, search_bar};
+use crate::sheen;
 use model::cleaner::grouped;
 use model::launcher::files::{date, is_code, kind};
 use model::transform::size;
@@ -62,7 +63,7 @@ impl Palette {
             .items_center()
             .gap(px(12.0))
             .px(px(10.0))
-            .rounded(px(10.0))
+            .rounded(px(sheen::ROW_RADIUS))
             .when(!selected, |row| row.hover(|row| row.bg(rgba(SOFT))))
             .child(
                 (div().size(px(ICON)).flex_none().flex())
@@ -239,8 +240,8 @@ impl Palette {
             .items_center()
             .gap(px(10.0))
             .px(px(10.0))
-            .rounded(px(10.0))
-            .when(selected, |row| row.bg(rgba(SOFT)))
+            .rounded(px(sheen::ROW_RADIUS))
+            .when(selected, |row| row.bg(rgba(SELECT)))
             .child(
                 div()
                     .size(px(ICON))

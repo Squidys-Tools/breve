@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::icons::{Icon, icon};
-use crate::os;
+use crate::{os, sheen};
 
 impl Cards {
     fn card(&self, index: usize, card: &Card, cx: &mut Context<Self>) -> Stateful<gpui::Div> {
@@ -29,18 +29,18 @@ impl Cards {
             if done {
                 circle(
                     ("dismiss", index),
-                    icon(Icon::Close, 14.0, rgb(0x1c1c1e)).into_any_element(),
+                    icon(Icon::Close, 14.0, rgb(0xffffff)).into_any_element(),
                 )
                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.dismiss(index, cx)))
             } else {
-                let stop = div().size(px(10.0)).rounded(px(2.0)).bg(rgb(0x1c1c1e));
+                let stop = div().size(px(10.0)).rounded(px(2.0)).bg(rgb(0xffffff));
                 circle(("stop", index), stop.into_any_element()).on_click(cx.listener(
                     |this, _: &ClickEvent, _, _| this.cancel.store(true, Ordering::Relaxed),
                 ))
             };
         let open = circle(
             ("open", index),
-            icon(Icon::Open, 16.0, rgb(0x1c1c1e)).into_any_element(),
+            icon(Icon::Open, 16.0, rgb(0xffffff)).into_any_element(),
         )
         .on_click(move |_, _, _| {
             let path = opened.clone();
@@ -50,7 +50,7 @@ impl Cards {
             let glyph = if card.copied { Icon::Tick } else { Icon::Copy };
             circle(
                 ("copy", index),
-                icon(glyph, 15.0, rgb(0x1c1c1e)).into_any_element(),
+                icon(glyph, 15.0, rgb(0xffffff)).into_any_element(),
             )
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.copy(index, cx)))
         });
@@ -158,7 +158,7 @@ impl Cards {
     }
 }
 
-/// A white round button on a card's corner.
+/// A round button of glass on a card's corner.
 fn circle(id: impl Into<gpui::ElementId>, content: AnyElement) -> Stateful<gpui::Div> {
     div()
         .id(id)
@@ -169,10 +169,10 @@ fn circle(id: impl Into<gpui::ElementId>, content: AnyElement) -> Stateful<gpui:
         // In front of the card's drag area, which would otherwise take its clicks.
         .occlude()
         .rounded_full()
-        .bg(rgba(0xf5f5f7eb))
-        .text_color(rgb(0x1c1c1e))
         .cursor_pointer()
-        .hover(|s| s.bg(rgb(0xffffff)))
+        // Under the glass, which it lights.
+        .hover(|s| s.bg(rgba(0xffffff66)))
+        .child(sheen::over_picture())
         .child(content)
 }
 

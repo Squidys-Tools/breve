@@ -13,6 +13,7 @@ use super::field::{Field, Typed, mouse};
 use super::view::{action, divider, footer, heading, pill, put_label};
 use super::{Drawer, Over};
 use crate::clipboard::view::{DIM, TEXT};
+use crate::sheen;
 use crate::snippets;
 use model::snippets::Id;
 use model::snippets::placeholder::Argument;
@@ -240,7 +241,7 @@ fn choices(
             .id((SharedString::from(format!("option-{argument}")), at))
             .px(px(12.0))
             .py(px(6.0))
-            .rounded(px(10.0))
+            .rounded(px(sheen::ROW_RADIUS))
             .border_1()
             .border_color(rgba(if on && focused { MUTED } else { 0 }))
             .bg(rgba(if on { KEYCAP } else { SOFT }))

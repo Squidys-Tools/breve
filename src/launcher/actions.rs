@@ -18,7 +18,7 @@ pub(super) const LOOK: Look = Look {
     footer: FOOTER,
     radius: 18.0,
     rows: 10,
-    pills: false,
+    pill: false,
     lit: SOFT,
     title: MUTED,
     field: KEYCAP,

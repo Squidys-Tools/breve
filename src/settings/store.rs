@@ -16,6 +16,7 @@ use super::page::{Effect, State};
 use crate::Island;
 use crate::icons::{Icon, icon};
 use crate::kits::{CATALOG, Category, Entry};
+use crate::sheen;
 use model::kit_grid::entrance;
 use model::smooth_scroll::SmoothScroll;
 use model::spring::{Spring, SpringConfig};
@@ -280,7 +281,7 @@ impl State {
             .items_center()
             .gap(px(10.0))
             .px(px(6.0))
-            .rounded(px(10.0))
+            .rounded(px(sheen::ROW_RADIUS))
             .hover(|row| row.bg(rgba(0xffffff0d)))
             .child(badge(entry.icon, 30.0))
             .child(

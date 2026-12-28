@@ -18,7 +18,7 @@ const LOOK: Look = Look {
     footer: FOOTER,
     radius: 20.0,
     rows: 8,
-    pills: true,
+    pill: true,
     lit: SELECT,
     title: FAINT,
     field: 0xffffff12,

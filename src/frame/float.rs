@@ -4,8 +4,14 @@ use gpui::App;
 
 use gpui_glass::{Bar, DesktopGlass, Petals};
 
-use super::{Frame, MENU_FLOOR, MENU_RADIUS, PANEL_FLOOR, Place, STASH_FLOOR};
+use super::{
+    FLOATING_LENS_FLOOR, Frame, MENU_FLOOR, MENU_LENS_FLOOR, MENU_RADIUS, PALETTE_BLACK_UNTIL,
+    PALETTE_LENS_FLOOR, PANEL_FLOOR, PANEL_LENS_FLOOR, Place, STASH_FLOOR,
+};
 use crate::os;
+
+/// Room round a hanging body in what its lens reads, logical pixels.
+const AROUND: f32 = 80.0;
 
 impl Frame {
     /// The same glass, floating: the stash's window, placed with [`Frame::float_at`].
@@ -16,6 +22,7 @@ impl Frame {
             scale: self.scale,
         };
         self.floor = STASH_FLOOR;
+        self.lens_floor = FLOATING_LENS_FLOOR;
         self
     }
 
@@ -23,6 +30,7 @@ impl Frame {
     pub fn menu(self) -> Self {
         let mut frame = self.floating();
         frame.floor = MENU_FLOOR;
+        frame.lens_floor = MENU_LENS_FLOOR;
         frame.radius = MENU_RADIUS;
         frame.even = true;
         frame
@@ -39,6 +47,7 @@ impl Frame {
     pub fn panel(self) -> Self {
         let mut frame = self.floating();
         frame.floor = PANEL_FLOOR;
+        frame.lens_floor = PANEL_LENS_FLOOR;
         frame.even = true;
         frame
     }
@@ -65,10 +74,22 @@ impl Frame {
         self
     }
 
-    /// A notch of its own hanging from the top edge, glazed down to the stash's darker floor so
-    /// the text low in it reads over any backdrop: the clipboard palette.
+    /// A notch of its own hanging from the top edge, darker low down than the island's so the text
+    /// there reads over any backdrop: the launcher and the clipboard palette.
     pub fn hanging(mut self) -> Self {
+        self.black_until = PALETTE_BLACK_UNTIL;
         self.floor = STASH_FLOOR;
+        self.lens_floor = PALETTE_LENS_FLOOR;
+        self
+    }
+
+    /// The same glass with the open notch's lens, for a body of at most `size` (logical pixels),
+    /// following the screen if `live`.
+    pub fn with_hanging_lens(mut self, size: (f32, f32), live: bool, cx: &mut App) -> Self {
+        // Its ears and its spring's overshoot, and what the bevel bends in from outside the edge.
+        let reach = (size.0 + 2.0 * AROUND, size.1 + AROUND);
+        self.backdrop =
+            (self.backdrop.take()).map(|backdrop| backdrop.with_hanging_lens(reach, live, cx));
         self
     }
 
