@@ -1,8 +1,7 @@
-//! The look controls share: a faint face for what holds them, flat buttons, and the glass over a
-//! list's chosen row. The controls that turn to glass are `gpui_glass::controls`.
+//! The look controls share: a faint face for what holds them, flat buttons, and how the
+//! highlight of a list's chosen row slides. The controls that turn to glass are `gpui_glass::controls`.
 
-use gpui::{Glass, StatefulInteractiveElement, Styled, px, rgba};
-use gpui_glass::look;
+use gpui::{StatefulInteractiveElement, Styled, rgba};
 use model::spring::Spring;
 
 /// How much a sliding highlight trails, for each logical pixel a second, and the most.
@@ -22,12 +21,6 @@ pub(crate) fn face<E: Styled>(element: E) -> E {
 pub(crate) fn trailing(cursor: &Spring, height: f32) -> (f32, f32) {
     let trail = (cursor.velocity * TRAIL).clamp(-MOST_TRAIL, MOST_TRAIL);
     (cursor.value - trail.max(0.0), height + trail.abs())
-}
-
-/// The clear glass of a list's chosen row: it bends the rows it slides over at its rim, and only
-/// lights its edge at rest.
-pub(crate) fn row_lens(corner_radius: f32) -> Glass {
-    look().glass().corner_radius(px(corner_radius))
 }
 
 /// A button: an even, faint fill with no edge, as macOS's are on a dark panel. Glass is for what

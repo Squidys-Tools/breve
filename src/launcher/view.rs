@@ -41,7 +41,9 @@ const NAME: f32 = ROW_WIDTH - 2.0 * ROW_PAD - ICON - 3.0 * GAP - KIND;
 /// The room beside a name for an entry's alias and its shortcut's keys.
 const ALIAS: f32 = 170.0;
 const SHORTCUT: f32 = 180.0;
-/// White at 8%, for selected rows and the footer's controls.
+/// White at 12%, for the chosen row.
+pub(super) const SELECT: u32 = 0xffffff1f;
+/// White at 8%, for hovered rows and the footer's controls.
 pub(super) const SOFT: u32 = 0xffffff14;
 /// White at 12%, for keycaps and the panel's search field.
 pub(super) const KEYCAP: u32 = 0xffffff1f;
@@ -314,7 +316,7 @@ impl Palette {
         self.fetch_icons(range.clone(), cx);
         let mut children = Vec::new();
         if !self.rows.is_empty() {
-            let highlight = self.highlight().rounded(px(ROW_RADIUS)).bg(rgba(SOFT));
+            let highlight = self.highlight().rounded(px(ROW_RADIUS)).bg(rgba(SELECT));
             children.push(fade_in(highlight, "highlight", ROW_DELAY).into_any_element());
         }
         for item_index in range {
@@ -343,10 +345,6 @@ impl Palette {
                     children.push(row.into_any_element());
                 }
             }
-        }
-        if !self.rows.is_empty() {
-            let lens = self.highlight().child(sheen::row_lens(ROW_RADIUS));
-            children.push(fade_in(lens, "lens", ROW_DELAY).into_any_element());
         }
         // The list stops above the footer, so its pill never sits on a row.
         let content_height = self.rows_height();

@@ -9,7 +9,7 @@ use gpui::{
 
 use super::palette::{Page, Palette, now};
 use super::store;
-use super::view::{FOOTER, KEYCAP, LIST, MUTED, ROW, SOFT, keycap, search_bar};
+use super::view::{FOOTER, KEYCAP, LIST, MUTED, ROW, SELECT, SOFT, keycap, search_bar};
 use crate::clipboard::view::{DIM, TEXT};
 use crate::icons::{Icon, icon};
 use model::calc::history::Past;
@@ -193,7 +193,7 @@ fn past_row(at: usize, past: &Past, selected: bool, cx: &mut Context<Palette>) -
         .gap(px(12.0))
         .px(px(12.0))
         .rounded(px(10.0))
-        .when(selected, |row| row.bg(rgba(SOFT)))
+        .when(selected, |row| row.bg(rgba(SELECT)))
         .child(
             div()
                 .w(px(330.0))

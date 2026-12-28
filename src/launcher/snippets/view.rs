@@ -7,7 +7,9 @@ use gpui::{
 };
 
 use super::super::palette::Palette;
-use super::super::view::{FOOTER, KEYCAP, LIST, MUTED, ROW, SEARCH, SOFT, keycap, search_bar};
+use super::super::view::{
+    FOOTER, KEYCAP, LIST, MUTED, ROW, SEARCH, SELECT, SOFT, keycap, search_bar,
+};
 use super::Over;
 use super::field::PLACEHOLDER;
 use crate::clipboard::view::{DIM, TEXT};
@@ -134,7 +136,7 @@ fn name_row(at: usize, snippet: &Snippet, selected: bool, cx: &mut Context<Palet
         .gap(px(8.0))
         .px(px(12.0))
         .rounded(px(10.0))
-        .when(selected, |row| row.bg(rgba(SOFT)))
+        .when(selected, |row| row.bg(rgba(SELECT)))
         .child(
             div()
                 .flex_1()
