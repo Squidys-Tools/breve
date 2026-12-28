@@ -367,6 +367,7 @@ fn pressable<K: Kit, P: Copy + 'static>(
     element
         .cursor_pointer()
         .hover(|style| style.opacity(0.8))
+        .active(|style| style.opacity(0.6))
         .on_mouse_down(MouseButton::Left, cx.listener(keep_press))
         .on_click(cx.listener(move |island, _: &ClickEvent, _, cx| {
             cx.stop_propagation();

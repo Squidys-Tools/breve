@@ -13,7 +13,7 @@ use gpui::{
 };
 
 use super::super::palette::Palette;
-use super::super::view::{KEYCAP, MUTED, SOFT};
+use super::super::view::{MUTED, SELECT, SOFT};
 use crate::clipboard::view::TEXT;
 use model::snippets::placeholder::spans;
 use model::text_field::TextField;
@@ -235,7 +235,7 @@ impl Field {
             .rounded(px(10.0))
             .bg(rgba(SOFT))
             .border_1()
-            .border_color(rgba(if focused { RING } else { KEYCAP }))
+            .border_color(rgba(if focused { RING } else { SELECT }))
             .text_size(px(14.0))
             .line_height(px(20.0))
             .child(

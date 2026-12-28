@@ -12,6 +12,7 @@ use gpui::{
 
 use crate::clipboard::motion::ease_out;
 use crate::clipboard::view::{DIM, FAINT, TEXT};
+use crate::controls::{self, EDGE, FOOTER};
 use crate::sheen;
 use model::menu::step;
 
@@ -23,18 +24,16 @@ const FILL: u32 = 0x161618f7;
 const OPEN: Duration = Duration::from_millis(160);
 const RISE: f32 = 8.0;
 
+/// Its corners, a row's as far out as its padding, and what fills its field and its lit row.
+const RADIUS: f32 = sheen::ROW_RADIUS + PAD;
+const FIELD: u32 = 0xffffff14;
+const LIT: u32 = 0xffffff1f;
+
 /// How the panel fits the window it opens in.
 pub struct Look {
     pub width: f32,
-    pub footer: f32,
-    pub radius: f32,
     /// The most rows it shows; more scroll.
     pub rows: usize,
-    /// The search field as a pill, or with a row's corners.
-    pub pill: bool,
-    pub lit: u32,
-    pub title: u32,
-    pub field: u32,
 }
 
 /// The open panel: whose actions, what its search says, and which row is highlighted.
@@ -121,13 +120,7 @@ impl<Id> Panel<Id> {
 }
 
 /// One action's row: its label and its keys. The caller adds hover and click.
-pub fn row(
-    at: usize,
-    label: impl IntoElement,
-    keys: impl IntoIterator<Item = Div>,
-    lit: bool,
-    look: &Look,
-) -> Stateful<Div> {
+pub fn row(at: usize, label: impl IntoElement, names: &[&'static str], lit: bool) -> Stateful<Div> {
     div()
         .id(("action", at))
         .h(px(ROW))
@@ -138,9 +131,9 @@ pub fn row(
         .pl(px(12.0))
         .pr(px(7.0))
         .rounded(px(sheen::ROW_RADIUS))
-        .when(lit, |row| row.bg(rgba(look.lit)))
+        .when(lit, |row| row.bg(rgba(LIT)))
         .child(div().flex_1().line_clamp(1).text_ellipsis().child(label))
-        .child(div().flex().gap(px(3.0)).children(keys))
+        .child(controls::keys(names.iter().copied()))
 }
 
 /// The panel over the bottom right of the window, titled `title`, inside a layer that covers the
@@ -173,24 +166,21 @@ pub fn layer<Id>(
         .track_scroll(&panel.scroll)
         .children(rows)
         .children(empty);
-    card(look, title, [list.into_any_element(), field(look, search)])
+    card(look, title, [list.into_any_element(), field(search)])
 }
 
 /// The panel's field, at its foot.
-pub fn field(look: &Look, content: impl IntoElement) -> AnyElement {
-    let field = div()
+pub fn field(content: impl IntoElement) -> AnyElement {
+    div()
         .mt(px(6.0))
         .h(px(34.0))
         .flex()
         .items_center()
-        .px(px(14.0))
-        .bg(rgba(look.field))
-        .child(content);
-    match look.pill {
-        true => field.rounded_full(),
-        false => field.rounded(px(sheen::ROW_RADIUS)),
-    }
-    .into_any_element()
+        .px(px(12.0))
+        .rounded(px(sheen::ROW_RADIUS))
+        .bg(rgba(FIELD))
+        .child(content)
+        .into_any_element()
 }
 
 /// A card where the panel sits, titled `title`, inside a layer that covers the window.
@@ -199,17 +189,16 @@ pub fn card(
     title: SharedString,
     content: impl IntoIterator<Item = AnyElement>,
 ) -> Stateful<Div> {
-    let footer = look.footer;
     let card = div()
         .id("panel")
         .absolute()
-        .right(px(12.0))
-        .bottom(px(footer))
+        .right(px(EDGE))
+        .bottom(px(FOOTER))
         .w(px(look.width))
         .flex()
         .flex_col()
         .p(px(PAD))
-        .rounded(px(look.radius))
+        .rounded(px(RADIUS))
         .bg(rgba(FILL))
         .border_1()
         .border_color(rgba(0xffffff1f))
@@ -225,7 +214,7 @@ pub fn card(
                 .w(px(look.width - 2.0 * PAD))
                 .text_size(px(11.0))
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_color(rgba(look.title))
+                .text_color(rgba(DIM))
                 .line_clamp(1)
                 .text_ellipsis()
                 .child(title),
@@ -241,7 +230,7 @@ pub fn card(
         .child(
             card.with_animation("open", Animation::new(OPEN), move |card, t| {
                 let shown = ease_out(t);
-                card.bottom(px(footer - RISE * (1.0 - shown)))
+                card.bottom(px(FOOTER - RISE * (1.0 - shown)))
                     .opacity(shown)
             }),
         )

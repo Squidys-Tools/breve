@@ -6,7 +6,6 @@ use gpui::{
 };
 
 use super::palette::Palette;
-use super::view::{FAINT, FOOTER, SELECT, key};
 use crate::action_panel::{self, Key, Look};
 use model::clip_actions::{Action, actions};
 use model::clip_kind::Kind;
@@ -15,13 +14,7 @@ use model::clip_list::title;
 const RED: u32 = 0xff6961ff;
 const LOOK: Look = Look {
     width: 300.0,
-    footer: FOOTER,
-    radius: 20.0,
     rows: 8,
-    pill: true,
-    lit: SELECT,
-    title: FAINT,
-    field: 0xffffff12,
 };
 
 pub type Panel = action_panel::Panel<u64>;
@@ -104,8 +97,7 @@ impl Palette {
                     .bg(rgba(0xffffff17));
                 rows.push(rule.into_any_element());
             }
-            let keys = action.keys().iter().map(|label| key(label));
-            let element = action_panel::row(row, action.label(), keys, panel.lit(row), &LOOK)
+            let element = action_panel::row(row, action.label(), action.keys(), panel.lit(row))
                 .when(action.destructive(), |row| row.text_color(rgba(RED)))
                 .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
                     if *hovered && let Some(panel) = this.panel.as_mut() {

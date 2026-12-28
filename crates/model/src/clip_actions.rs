@@ -29,9 +29,9 @@ impl Action {
     /// The keys that do it from the list, as the panel shows them.
     pub fn keys(self) -> &'static [&'static str] {
         match self {
-            Action::Paste => &["\u{21b5}"],
-            Action::Copy => &["Ctrl", "\u{21b5}"],
-            Action::Mark | Action::Unmark => &["Shift", "\u{21b5}"],
+            Action::Paste => &["Enter"],
+            Action::Copy => &["Ctrl", "Enter"],
+            Action::Mark | Action::Unmark => &["Shift", "Enter"],
             Action::Pin | Action::Unpin => &["Ctrl", "P"],
             Action::Delete => &["Del"],
         }

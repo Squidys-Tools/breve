@@ -13,6 +13,7 @@ use gpui::{
 
 use super::rename::Rename;
 use super::{CARD, Grip, LIST, Stash, THUMB};
+use crate::controls;
 use crate::icons::{Icon, icon};
 use crate::island::chip::DRAG_OUT_THRESHOLD;
 use crate::{os, sheen};
@@ -76,18 +77,10 @@ impl Render for Stash {
 
 /// A round button in a top corner.
 fn button(id: &'static str, glyph: Icon, left: bool) -> Stateful<Div> {
-    let at = div()
-        .id(id)
+    let at = controls::round(id, glyph, BUTTON_SIZE)
         .absolute()
         .top(px(BUTTON_INSET + 1.0))
-        .size(px(BUTTON_SIZE))
-        .rounded_full()
-        .map(sheen::button)
-        .flex()
-        .items_center()
-        .justify_center()
-        .cursor_pointer()
-        .child(icon(glyph, 14.0, rgba(0xffffffcc)));
+        .cursor_pointer();
     if left {
         at.left(px(BUTTON_INSET))
     } else {

@@ -72,25 +72,25 @@ impl Action {
     pub fn keys(self) -> &'static [&'static str] {
         match self {
             Action::OpenApplication | Action::OpenFile | Action::RunCommand | Action::OpenPage => {
-                &["\u{21b5}"]
+                &["Enter"]
             }
             Action::PreviewFile => &["Tab"],
             Action::LeaveFolderOut => &[],
             Action::CopyFile => &["Ctrl", "C"],
-            Action::RunAsAdministrator => &["Ctrl", "\u{21b5}"],
+            Action::RunAsAdministrator => &["Ctrl", "Enter"],
             Action::OpenFileLocation => &["Ctrl", "O"],
             Action::CopyPath => &["Ctrl", "Shift", "C"],
             Action::Quick(_) => &[],
             Action::AddFavorite | Action::RemoveFavorite => &["Ctrl", "Shift", "F"],
-            Action::MoveUpFavorite => &["Ctrl", "Shift", "\u{2191}"],
-            Action::MoveDownFavorite => &["Ctrl", "Shift", "\u{2193}"],
+            Action::MoveUpFavorite => &["Ctrl", "Shift", "Up"],
+            Action::MoveDownFavorite => &["Ctrl", "Shift", "Down"],
             Action::SetAlias => &["Ctrl", "Shift", "A"],
             Action::SetShortcut => &["Ctrl", "Shift", "K"],
             Action::RemoveAlias | Action::RemoveShortcut => &[],
-            Action::CopyAnswer => &["\u{21b5}"],
+            Action::CopyAnswer => &["Enter"],
             Action::CopyQuestion | Action::ShowHistory => &[],
-            Action::PutAnswerInSearch => &["Ctrl", "\u{21b5}"],
-            Action::SwapUnits => &["Ctrl", "Shift", "\u{21b5}"],
+            Action::PutAnswerInSearch => &["Ctrl", "Enter"],
+            Action::SwapUnits => &["Ctrl", "Shift", "Enter"],
         }
     }
 }
@@ -376,10 +376,10 @@ mod tests {
 
     #[test]
     fn shortcut_hints_are_the_direct_keys() {
-        assert_eq!(Action::OpenApplication.keys(), ["\u{21b5}"]);
-        assert_eq!(Action::RunAsAdministrator.keys(), ["Ctrl", "\u{21b5}"]);
+        assert_eq!(Action::OpenApplication.keys(), ["Enter"]);
+        assert_eq!(Action::RunAsAdministrator.keys(), ["Ctrl", "Enter"]);
         assert_eq!(Action::AddFavorite.keys(), ["Ctrl", "Shift", "F"]);
-        assert_eq!(Action::MoveUpFavorite.keys(), ["Ctrl", "Shift", "\u{2191}"]);
+        assert_eq!(Action::MoveUpFavorite.keys(), ["Ctrl", "Shift", "Up"]);
         assert_eq!(Action::CopyPath.keys(), &["Ctrl", "Shift", "C"]);
     }
 
