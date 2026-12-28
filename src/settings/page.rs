@@ -177,8 +177,10 @@ impl State {
             Section::Store => store::HEIGHT,
             Section::Lock => LOCK_HEIGHT,
             Section::Files => FILES_HEIGHT,
-            Section::General => tray.max(nav_height()).max(self.general_height()),
-            Section::Notch | Section::Clipboard | Section::About => tray.max(nav_height()),
+            Section::Notch | Section::General => tray
+                .max(nav_height())
+                .max(self.switches_height(self.section)),
+            Section::Clipboard | Section::About => tray.max(nav_height()),
         }
     }
 
@@ -308,18 +310,14 @@ impl State {
         .map(|(slot, _, label)| (slot, label))
     }
 
-    /// What General's rows need, so the last ones are never cut off.
-    fn general_height(&self) -> f32 {
-        // When snippets expand, the app icon and Quit.
-        const OWN: usize = 3;
-        let switches = Setting::ALL
-            .into_iter()
-            .filter(|setting| setting.section() == Section::General && setting.is_available());
-        let shortcuts = match Setting::QuickConvert.is_available() {
-            true => self.other_shortcuts().count(),
+    /// What `section`'s rows of switches need, so the last ones are never cut off.
+    fn switches_height(&self, section: Section) -> f32 {
+        let own = match section == Section::General {
+            // The shortcuts, when snippets expand, the app icon and Quit.
+            true => self.other_shortcuts().count() + 3,
             false => 0,
         };
-        let lines = (switches.count() + shortcuts + OWN).div_ceil(2);
+        let lines = (switches(section).count() + own).div_ceil(2);
         lines as f32 * LINE + 2.0 * PAD_Y
     }
 
@@ -327,10 +325,7 @@ impl State {
     fn switch_grid(&self, cx: &mut Context<Island>) -> Div {
         let section = self.section;
         let mut rows: Vec<Div> = Vec::new();
-        for setting in Setting::ALL {
-            if setting.section() != section || !setting.is_available() {
-                continue;
-            }
+        for setting in switches(section) {
             rows.push(self.switch_row(setting, cx));
             if section == Section::General && setting == Setting::QuickConvert {
                 // The launcher's shortcut and those of the kits that are on, beside Quick convert's.
@@ -453,10 +448,37 @@ impl Setting {
     }
 }
 
+/// The switches `section` has here.
+fn switches(section: Section) -> impl Iterator<Item = Setting> {
+    (Setting::ALL.into_iter())
+        .filter(move |setting| setting.section() == section && setting.is_available())
+}
+
 /// What the section list needs, so a longer one is never cut off.
 fn nav_height() -> f32 {
     const ITEM: f32 = 24.0;
     const GAP: f32 = 2.0;
     let count = Section::ALL.len() as f32;
     count * ITEM + (count - 1.0) * GAP + 2.0 * PAD_Y
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_page_is_tall_enough_for_every_switch() {
+        for section in [Section::Notch, Section::General] {
+            let state = State {
+                section,
+                ..State::default()
+            };
+            let lines = switches(section).count().div_ceil(2) as f32;
+            let page = state.height(0.0) - 2.0 * PAD_Y;
+            assert!(
+                page >= lines * LINE,
+                "{section:?}: {page} for {lines} lines"
+            );
+        }
+    }
 }
