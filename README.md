@@ -140,4 +140,5 @@ notices. The tools Transform downloads on first use (FFmpeg under the GPL, Image
 separate programs fetched from their own releases, never shipped with Breve. The icons in `assets/icons/` are
 from [Lunicons](https://lunicons.app) and are not covered by this project's license (`assets/icons/LICENSE.md`):
 you may use them as part of this project and its forks; to use them anywhere else, get a license at
-https://lunicons.app/license. The media controls (play, pause, skip, stop) are the solid style, the rest outline.
+https://lunicons.app/license. The media controls (play, pause, skip, stop) and the Store's gears are the solid
+style, the rest outline.
