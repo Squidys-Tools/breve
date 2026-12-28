@@ -8,8 +8,7 @@ use gpui::{
 use crate::{look, os};
 
 use super::{
-    BLACK_UNTIL, CAPSULE, CAPSULE_EDGE, CAPSULE_FILL, DWM_RADIUS, FLOATING_LENS_FLOOR, Frame,
-    Glass, Hang, LENS_FLOOR, PANEL_LENS_FLOOR, PEEK, RIM, STASH_FLOOR,
+    CAPSULE, CAPSULE_EDGE, CAPSULE_FILL, DWM_RADIUS, Frame, Glass, Hang, PEEK, RIM, STASH_FLOOR,
 };
 
 /// Whether the pointer is over the window. A Wayland one that shrinks from under a still pointer
@@ -75,7 +74,7 @@ impl Frame {
         // rises out of the black as it opens rather than the black sliding down with it.
         let h = notch.height.max(1.0);
         let reach = target_height.max(h);
-        let black_px = (reach * BLACK_UNTIL).max(PEEK.1).min(reach);
+        let black_px = (reach * self.black_until).max(PEEK.1).min(reach);
         let black_until = (black_px / h).min(1.0);
         let glass_share = if reach > black_px {
             ((h - black_px) / (reach - black_px)).clamp(0.0, 1.0)
@@ -205,7 +204,7 @@ impl Frame {
         match self.shade() {
             Shade::Even(fill) => fill,
             Shade::Edge(floor) => {
-                let knee = (height * BLACK_UNTIL).max(PEEK.1).min(height);
+                let knee = (height * self.black_until).max(PEEK.1).min(height);
                 linear_gradient(
                     180.0,
                     linear_color_stop(rgba(0x000000ff), (knee / height.max(1.0)).min(1.0)),
@@ -246,15 +245,12 @@ impl Frame {
         let tint = |floor: u32| self.tint(floor);
         match self.look() {
             Glass::Blur | Glass::HostBlur if self.lensed && self.clear => {
-                Shade::Even(rgba(tint(PANEL_LENS_FLOOR)).into())
+                Shade::Even(rgba(tint(self.lens_floor)).into())
             }
             Glass::Blur | Glass::HostBlur | Glass::Tint if self.even => {
                 Shade::Even(rgba(tint(self.floor)).into())
             }
-            Glass::Blur | Glass::HostBlur if self.lensed && self.is_floating() => {
-                Shade::Edge(tint(FLOATING_LENS_FLOOR))
-            }
-            Glass::Blur | Glass::HostBlur if self.lensed => Shade::Edge(tint(LENS_FLOOR)),
+            Glass::Blur | Glass::HostBlur if self.lensed => Shade::Edge(tint(self.lens_floor)),
             Glass::Blur | Glass::HostBlur | Glass::Tint => Shade::Edge(tint(self.floor)),
             Glass::Acrylic => Shade::Edge(tint(0x00000000)),
             Glass::Solid => Shade::Even(rgba(0x000000ff).into()),

@@ -21,7 +21,8 @@ use model::float::Rect;
 pub(crate) enum Shape {
     /// Centred where it opens, evenly glazed like a menu.
     Floating,
-    /// Hanging from the top edge of the monitor it opens on, a notch of its own.
+    /// Hanging from the top edge of the monitor it opens on, a notch of its own, with the open
+    /// notch's lens where the glass has one.
     Hanging,
     /// A round disc centred where it opens: Quick convert's ring.
     Disc,
@@ -112,10 +113,15 @@ pub(crate) fn open_window<V: 'static + Render>(
             }
             if let Some(kind) = glass.backdrop() {
                 let to_px = |v: f32| (v * scale).round() as i32;
+                let left = match shape {
+                    // Its origin is the point it hangs from the middle of.
+                    Shape::Hanging => origin.0 - to_px(size_px.0) / 2,
+                    Shape::Floating | Shape::Disc | Shape::Panel => origin.0,
+                };
                 let still = Rect {
-                    left: origin.0,
+                    left,
                     top: origin.1,
-                    right: origin.0 + to_px(size_px.0),
+                    right: left + to_px(size_px.0),
                     bottom: origin.1 + to_px(size_px.1),
                 };
                 match DesktopGlass::new(window, kind, place(Some(still), scale), cx) {
@@ -140,25 +146,19 @@ pub(crate) fn open_window<V: 'static + Render>(
             origin.1 + to_px(size_px.1) / 2,
         );
         let frame = match shape {
-            Shape::Floating => {
-                let mut frame = frame.menu();
-                frame.float_at(center, scale);
-                frame
-            }
+            Shape::Floating => frame.menu(),
             Shape::Hanging => frame.hanging(),
-            Shape::Panel | Shape::Disc => {
-                let mut frame = if shape == Shape::Disc {
-                    frame.disc()
-                } else {
-                    frame.panel()
-                };
-                if let Some(live) = look::lens() {
-                    frame = frame.with_panel_lens(size_px, live, cx);
-                }
-                frame.float_at(center, scale);
-                frame
-            }
+            Shape::Disc => frame.disc(),
+            Shape::Panel => frame.panel(),
         };
+        let mut frame = match (look::lens(), shape) {
+            (Some(live), Shape::Hanging) => frame.with_hanging_lens(size_px, live, cx),
+            (Some(live), Shape::Disc | Shape::Panel) => frame.with_panel_lens(size_px, live, cx),
+            (Some(_), Shape::Floating) | (None, _) => frame,
+        };
+        if shape != Shape::Hanging {
+            frame.float_at(center, scale);
+        }
         cx.new(|cx| build(hwnd, frame, window, cx))
     })
 }

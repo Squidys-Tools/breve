@@ -393,7 +393,7 @@ impl Render for Palette {
         self.step(window, cx);
         let height = self.height.value;
         self.frame
-            .sync(WIDTH, height, 0.0, window.scale_factor(), false, cx);
+            .sync(WIDTH, height, 0.0, window.scale_factor(), true, cx);
         let viewport = window.viewport_size();
         // Laid out at its full height and revealed as the notch grows, fading in with it.
         let shown = (height / HEIGHT).clamp(0.0, 1.0);
