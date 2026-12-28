@@ -49,6 +49,9 @@ Decisions behind the [app launcher](../user/launcher.md).
   before rather than a wrong window shown.
 - **Pages replace the list in the same window** (`Page` in `palette.rs`): Esc on a page turns back to the
   list, and the page's own keys, drawing and motion are matched on there.
+- **Footers, keys and round buttons are one set** (`src/controls.rs`), shared with the clipboard and the notch. Enter's
+  action is the only filled button; the others are words until pointed at. A key goes by its name, and `Enter`,
+  `Backspace` and the arrows are drawn as icons: as characters they came from whichever font Windows fell back to.
 - **The emoji picker is a page of the launcher, not a window of its own.** It needs the same focused, typed-into
   notch, so its shortcut opens the launcher on that page and "Emojis" in the list turns to it. Opened by its
   shortcut, the launcher reads no app index until the list is asked for.
