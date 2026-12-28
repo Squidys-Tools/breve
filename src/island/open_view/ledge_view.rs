@@ -8,7 +8,6 @@ use gpui::{
     ClickEvent, Context, Div, MouseButton, MouseDownEvent, Stateful, div, prelude::*, px, rgba,
 };
 
-use crate::controls;
 use crate::frame::OPEN;
 use crate::icons::{Icon, icon};
 use crate::island::chip::{self, ACCENT, CHIP};
@@ -159,7 +158,7 @@ impl Island {
     /// picking).
     fn button(&self, button: Button, on: bool, cx: &mut Context<Self>) -> Stateful<Div> {
         let color = if on { 0x5eb0ffff } else { 0xffffffd9 };
-        controls::round_in(
+        crate::controls::round_in(
             ("ledge-button", button as usize),
             button.icon(),
             BUTTON,
