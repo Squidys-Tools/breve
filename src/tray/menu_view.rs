@@ -17,7 +17,7 @@ use model::menu::shown;
 use model::update::Nightly;
 
 pub(crate) const TEXT: u32 = 0xffffffff;
-const DIM: u32 = 0xffffff73;
+const DIM: u32 = 0xffffff99;
 /// A frosted highlight rather than an accent colour, so the row lifts out of the glass.
 const SELECT: u32 = 0xffffff26;
 const RULE: u32 = 0xffffff1a;
@@ -135,12 +135,7 @@ fn header(icon: Option<Arc<RenderImage>>, cx: &mut Context<Menu>) -> impl IntoEl
                         .font_weight(gpui::FontWeight::SEMIBOLD)
                         .child("Breve"),
                 )
-                .child(
-                    div()
-                        .text_size(px(10.5))
-                        .text_color(rgba(0xffffff80))
-                        .child(build),
-                ),
+                .child(div().text_size(px(10.5)).text_color(rgba(DIM)).child(build)),
         )
         .children(pill)
 }
@@ -211,7 +206,7 @@ impl Render for Menu {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tall = height(&self.lines);
         self.frame
-            .sync(WIDTH, tall, 0.0, window.scale_factor(), false, cx);
+            .sync(WIDTH, tall, 0.0, window.scale_factor(), true, cx);
         let viewport = window.viewport_size();
         let lines: Vec<AnyElement> = (self.lines.clone().into_iter().enumerate())
             .map(|(at, line)| self.line(at, line, cx))

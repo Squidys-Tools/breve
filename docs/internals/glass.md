@@ -103,7 +103,8 @@ black further down and ends darker (`Frame::hanging`).
   the second time mirrored; and it is lit along the top and bottom only. *Frosted* is the same
   with more blur, no darker. It needs no fill or border from GPUI then.
   Without the lens it is a compositor pane with a dark fill. The window switcher's panel is the same glass, with
-  blur enough that a window behind it isn't taken for one of its cards (`Blur::panel`).
+  blur enough that a window behind it isn't taken for one of its cards (`Blur::panel`), and so is the tray icon's menu,
+  under a darker tint for its small grey text.
 - **A panel can be separate petals** (`gpui_glass::Petals`), Quick convert's ring and the arranging ring, which run
   into the drop that passes them as droplets do. They are a second entry of the shader (`ps_petals`), compiled on a thread of its own once
   either is on, so neither the notch nor the first ring waits for it. Without the lens the ring is one disc of
