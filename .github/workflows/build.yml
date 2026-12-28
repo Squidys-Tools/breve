@@ -34,7 +34,7 @@ jobs:
           Set-DisplayResolution -Width 1600 -Height 1000 -Force -ErrorAction SilentlyContinue
           Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction SilentlyContinue
           pip install --quiet pillow mss psutil numpy "imageio[ffmpeg]"
-          python probe/leak.py (Get-ChildItem before -Recurse -Filter breve.exe).FullName (Get-ChildItem after -Recurse -Filter breve.exe).FullName
+          python probe/corner.py (Get-ChildItem before -Recurse -Filter breve.exe).FullName (Get-ChildItem after -Recurse -Filter breve.exe).FullName shots
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
