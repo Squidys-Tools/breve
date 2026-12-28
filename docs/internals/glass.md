@@ -47,7 +47,7 @@ they share the device.
 ## Controls: glass inside GPUI's own window
 
 Whatever a control picks out or holds can be a small lens over what the window has already drawn: a switch's or
-slider's knob, a picker's choice and a HUD's level while they are held or move, and the highlight that glides between
+slider's knob and a picker's choice while they are held or move, and the highlight that glides between
 Quick convert's petals. Buttons, menus and what is chosen in a list or the window switcher are plain
 fills, as macOS keeps glass off what lies on glass: over an even surface there is nothing to bend, a lit rim round
 every button is noise, and a lens sliding over rows bends the words being read. The windows' lenses can't do that: they are other windows, and only see
@@ -65,8 +65,7 @@ renderers bend the same way, from one shader written twice, line for line.
   is untouched, not even blurred when clear, so text and pictures under a highlight stay sharp. What is to be bent goes
   under the glass, so a highlight's fill is painted first, then the row or card, then its lens. Words it comes to rest on
   are drawn over it instead when they would reach its bend.
-- **It magnifies when asked** (`magnify`), as the drop on a HUD's level and the Magnify kit do. Only the edge bends otherwise, and over
-  something as thin as the level's steps an edge alone doesn't read as glass.
+- **It magnifies when asked** (`magnify`), as the Magnify kit does. Only the edge bends otherwise.
 - **A highlight's leading edge runs ahead of its trailing one** (`gpui_glass::glide`), so it stretches on its way and gathers
   as it lands.
 - **It bends as iOS's does,** measured from recordings of iOS 27: true in the middle, turning back in at the last of
