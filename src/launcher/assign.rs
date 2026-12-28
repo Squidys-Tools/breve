@@ -12,9 +12,10 @@ use super::actions::LOOK;
 use super::palette::{self, Palette};
 use super::shortcuts::{self, Holder};
 use super::store;
-use super::view::{KEYCAP, MUTED, keycap};
+use super::view::MUTED;
 use crate::action_panel;
 use crate::clipboard::view::FAINT;
+use crate::controls;
 use crate::os::hotkey;
 use model::hotkey::{Heard, Hotkey, Mods, Recorded, Refused};
 use model::launcher::Entry;
@@ -258,7 +259,7 @@ impl Palette {
             }
             Given::Shortcut(recording) => {
                 let field = match recording.now {
-                    Some(now) => keycaps(now).into_any_element(),
+                    Some(now) => controls::hotkey(now).into_any_element(),
                     None => (div().text_color(rgba(FAINT)).child("Press the shortcut"))
                         .into_any_element(),
                 };
@@ -279,7 +280,7 @@ impl Palette {
                 this.close_assign(cx);
             };
         let title = format!("{title} for {}", entry.name).to_uppercase();
-        let content = [action_panel::field(&LOOK, field), note.into_any_element()];
+        let content = [action_panel::field(field), note.into_any_element()];
         let layer = action_panel::card(&LOOK, title.into(), content)
             .on_mouse_down(MouseButton::Left, cx.listener(close))
             .on_mouse_down(MouseButton::Right, cx.listener(close));
@@ -299,27 +300,4 @@ impl Palette {
             None => "Enter saves it.".into(),
         }
     }
-}
-
-/// A shortcut as its keys' caps.
-pub(super) fn keycaps(hotkey: Hotkey) -> gpui::Div {
-    let keys = hotkey.to_string();
-    (div().flex().flex_none().gap(px(3.0)))
-        .children(keys.split('+').map(|key| keycap(key.to_owned())))
-}
-
-/// An alias beside its entry's name.
-pub(super) fn badge(alias: &str) -> gpui::Div {
-    div()
-        .flex_none()
-        .h(px(20.0))
-        .px(px(7.0))
-        .flex()
-        .items_center()
-        .rounded(px(5.0))
-        .border_1()
-        .border_color(rgba(KEYCAP))
-        .text_size(px(12.0))
-        .text_color(rgba(MUTED))
-        .child(alias.to_owned())
 }

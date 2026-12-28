@@ -2,17 +2,16 @@
 //! step through where it lists some. It opens over the search when one is chosen there, and by
 //! itself when a keyword is typed in an app, which gets the snippet back.
 
-use gpui::{
-    AnyElement, Context, FontWeight, KeyDownEvent, SharedString, Window, div, prelude::*, px, rgba,
-};
+use gpui::{AnyElement, Context, KeyDownEvent, SharedString, Window, div, prelude::*, px, rgba};
 
 use super::super::palette::Palette;
-use super::super::view::{KEYCAP, LIST, MUTED, SOFT};
+use super::super::view::{LIST, MUTED, SELECT, SOFT, footer};
 use super::edit::labelled;
 use super::field::{Field, Typed, mouse};
-use super::view::{action, divider, footer, heading, pill, put_label};
+use super::view::{heading, put_label};
 use super::{Drawer, Over};
 use crate::clipboard::view::{DIM, TEXT};
+use crate::controls::{action, main_action};
 use crate::sheen;
 use crate::snippets;
 use model::snippets::Id;
@@ -206,8 +205,7 @@ impl Palette {
             .pt(px(12.0))
             .overflow_y_scroll()
             .children(rows);
-        let put = action("snippet-put", put_label(copy), &["\u{21b5}"], true)
-            .font_weight(FontWeight::SEMIBOLD)
+        let put = main_action("snippet-put", put_label(copy), &["Enter"], true)
             .on_click(cx.listener(|this, _, window, cx| this.answer_ask(window, cx)));
         let cancel = action("snippet-leave", "Cancel", &["Esc"], true)
             .on_click(cx.listener(|this, _, _, cx| this.leave_ask(cx)));
@@ -216,10 +214,7 @@ impl Palette {
             .min_h_0()
             .relative()
             .child(form)
-            .child(footer(
-                None,
-                pill().child(put).child(divider()).child(cancel),
-            ))
+            .child(footer(div(), [put, cancel]))
             .into_any_element();
         let back = cx.listener(|this: &mut Palette, _: &gpui::ClickEvent, _, cx| {
             this.leave_ask(cx);
@@ -244,7 +239,7 @@ fn choices(
             .rounded(px(sheen::ROW_RADIUS))
             .border_1()
             .border_color(rgba(if on && focused { MUTED } else { 0 }))
-            .bg(rgba(if on { KEYCAP } else { SOFT }))
+            .bg(rgba(if on { SELECT } else { SOFT }))
             .text_size(px(13.0))
             .text_color(rgba(if on { TEXT } else { DIM }))
             .child(SharedString::from(option.clone()))

@@ -9,9 +9,9 @@ use gpui::{
 
 use super::palette::{Page, Palette, now};
 use super::store;
-use super::view::{FOOTER, KEYCAP, LIST, MUTED, ROW, SELECT, SOFT, keycap, search_bar};
+use super::view::{LIST, MUTED, ROW, SELECT, back, footer, search_bar};
 use crate::clipboard::view::{DIM, TEXT};
-use crate::icons::{Icon, icon};
+use crate::controls::{action, main_action};
 use crate::sheen;
 use model::calc::history::Past;
 
@@ -132,19 +132,7 @@ impl Palette {
         let Some(shelf) = self.shelf() else {
             return [div().into_any_element(), div().into_any_element()];
         };
-        let back = div()
-            .id("history-back")
-            .size(px(26.0))
-            .flex_none()
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(px(8.0))
-            .bg(rgba(SOFT))
-            .hover(|back| back.bg(rgba(KEYCAP)))
-            .child(icon(Icon::ChevronLeft, 16.0, rgba(DIM)))
-            .on_click(cx.listener(|this, _, _, cx| this.leave_page(cx)))
-            .into_any_element();
+        let back = back(cx.listener(|this, _, _, cx| this.leave_page(cx))).into_any_element();
         let search = search_bar(&shelf.query, "Search calculations\u{2026}", Some(back));
         let selected = shelf.selected;
         let scroll = shelf.scroll.clone();
@@ -179,7 +167,7 @@ impl Palette {
             .min_h_0()
             .relative()
             .child(list)
-            .child(footer(!listed.is_empty(), cx))
+            .child(past_footer(!listed.is_empty(), cx))
             .into_any_element();
         [search.into_any_element(), body]
     }
@@ -227,48 +215,11 @@ fn past_row(at: usize, past: &Past, selected: bool, cx: &mut Context<Palette>) -
         .into_any_element()
 }
 
-fn footer(any: bool, cx: &mut Context<Palette>) -> Div {
-    let action = |id: &'static str, label: &'static str, keys: &[&'static str]| {
-        div()
-            .id(id)
-            .h_full()
-            .flex()
-            .items_center()
-            .gap(px(6.0))
-            .pl(px(12.0))
-            .pr(px(7.0))
-            .rounded_full()
-            .when(!any, |action| action.opacity(0.4))
-            .hover(|action| action.bg(rgba(KEYCAP)))
-            .child(label)
-            .children(keys.iter().map(|key| keycap(*key)))
-    };
+fn past_footer(any: bool, cx: &mut Context<Palette>) -> Div {
     let selected = |this: &Palette| this.shelf().map_or(0, |shelf| shelf.selected);
-    let copy = action("history-copy", "Copy Answer", &["\u{21b5}"])
-        .font_weight(FontWeight::SEMIBOLD)
+    let copy = main_action("history-copy", "Copy Answer", &["Enter"], any)
         .on_click(cx.listener(move |this, _, _, cx| this.choose_past(selected(this), false, cx)));
-    let reuse = action("history-reuse", "Use Question", &["Ctrl", "\u{21b5}"])
+    let reuse = action("history-reuse", "Use Question", &["Ctrl", "Enter"], any)
         .on_click(cx.listener(move |this, _, _, cx| this.choose_past(selected(this), true, cx)));
-    div()
-        .absolute()
-        .bottom_0()
-        .left_0()
-        .right_0()
-        .h(px(FOOTER))
-        .flex()
-        .items_center()
-        .justify_end()
-        .px(px(12.0))
-        .child(
-            div()
-                .h(px(32.0))
-                .flex()
-                .items_center()
-                .rounded_full()
-                .bg(rgba(SOFT))
-                .text_size(px(13.0))
-                .child(copy)
-                .child(div().w(px(1.0)).h(px(18.0)).bg(rgba(KEYCAP)))
-                .child(reuse),
-        )
+    footer(div(), [copy, reuse])
 }

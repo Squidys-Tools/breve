@@ -8,6 +8,7 @@ use gpui::{
 
 use super::search::Found;
 use super::{Panel, RADIUS, State, WIDTH};
+use crate::controls;
 use crate::icons::{Icon, icon};
 use crate::os;
 use crate::sheen;
@@ -99,19 +100,9 @@ impl Panel {
             .occlude()
             .child(lines(format!("Send {what}"), "With LocalSend"))
             .child(
-                div()
-                    .id("close")
+                controls::round("close", Icon::Close, 32.0)
                     .occlude()
-                    .flex_none()
-                    .size(px(32.0))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded_full()
-                    .bg(rgba(0xffffff1c))
                     .cursor_pointer()
-                    .hover(|s| s.bg(rgba(0xffffff2e)))
-                    .child(icon(Icon::Close, 16.0, rgb(0xffffff)))
                     .on_click(cx.listener(|panel, _: &ClickEvent, window, _| panel.close(window))),
             )
     }

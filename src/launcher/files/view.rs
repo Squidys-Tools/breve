@@ -14,11 +14,13 @@ use super::look::{Body, Shown};
 use super::{FileRow, Palette, file_search};
 use crate::clipboard::detail::{CODE_INK, MONO, code};
 use crate::clipboard::view::{DIM, TEXT};
+use crate::controls::{action, held, main_action, note};
 use crate::file_search::Status;
 use crate::icons::{Icon, icon};
 use crate::launcher::hour_24;
-use crate::launcher::snippets::view::{action, back, divider, footer, pill};
-use crate::launcher::view::{ICON, LIST, MUTED, ROW, SELECT, SOFT, WIDTH, search_bar};
+use crate::launcher::view::{
+    ICON, LIST, MUTED, ROW, SELECT, SOFT, WIDTH, back, footer, search_bar,
+};
 use crate::sheen;
 use model::cleaner::grouped;
 use model::launcher::files::{date, is_code, kind};
@@ -128,34 +130,27 @@ impl Palette {
             }
             None => empty(status, finder.query.trim().is_empty()),
         };
-        let actions = pill()
-            .child(
-                action("file-open", "Open", &["\u{21b5}"], any)
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        if let Some(at) = this.finder().map(|finder| finder.selected) {
-                            this.open_file(at, cx);
-                        }
-                    })),
-            )
-            .child(divider())
-            .child(
-                action("file-place", "Open File Location", &["Ctrl", "O"], any).on_click(
-                    cx.listener(|this, _, _, cx| {
-                        if let Some(at) = this.finder().map(|finder| finder.selected) {
-                            this.open_location(at, cx);
-                        }
-                    }),
-                ),
-            )
-            .child(divider())
-            .child(
-                action("file-actions", "Actions", &["Ctrl", "K"], any).on_click(cx.listener(
-                    |this, _, _, cx| match (&this.panel, this.finder()) {
-                        (None, Some(finder)) => this.open_panel(finder.selected, cx),
-                        (Some(_), _) | (None, None) => this.close_panel(cx),
-                    },
-                )),
+        let open = main_action("file-open", "Open", &["Enter"], any).on_click(cx.listener(
+            |this, _, _, cx| {
+                if let Some(at) = this.finder().map(|finder| finder.selected) {
+                    this.open_file(at, cx);
+                }
+            },
+        ));
+        let place = action("file-place", "Open File Location", &["Ctrl", "O"], any).on_click(
+            cx.listener(|this, _, _, cx| {
+                if let Some(at) = this.finder().map(|finder| finder.selected) {
+                    this.open_location(at, cx);
+                }
+            }),
+        );
+        let actions = action("file-actions", "Actions", &["Ctrl", "K"], any)
+            .when(self.panel.is_some(), held)
+            .on_click(
+                cx.listener(|this, _, _, cx| match (&this.panel, this.finder()) {
+                    (None, Some(finder)) => this.open_panel(finder.selected, cx),
+                    (Some(_), _) | (None, None) => this.close_panel(cx),
+                }),
             );
         let said = match status {
             Status::Ready(count) => format!("{} files and folders", grouped(count as u64)),
@@ -167,7 +162,7 @@ impl Palette {
             .min_h_0()
             .relative()
             .child(content)
-            .child(footer(Some(said), actions))
+            .child(footer(note(said), [open, place, actions]))
             .into_any_element();
         [search.into_any_element(), body]
     }

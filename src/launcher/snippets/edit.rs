@@ -4,16 +4,16 @@
 
 use std::sync::Mutex;
 
-use gpui::{
-    AnyElement, Context, Div, FontWeight, KeyDownEvent, SharedString, div, prelude::*, px, rgba,
-};
+use gpui::{AnyElement, Context, Div, KeyDownEvent, SharedString, div, prelude::*, px, rgba};
 
 use super::super::palette::Palette;
-use super::super::view::{KEYCAP, LIST, MUTED, SOFT};
+use super::super::view::{LIST, MUTED, footer};
 use super::field::{Field, Typed, mouse};
-use super::view::{action, divider, footer, heading, pill};
+use super::view::heading;
 use super::{Drawer, Over};
 use crate::clipboard::view::{DIM, TEXT};
+use crate::controls::{action, main_action, note};
+use crate::sheen;
 use crate::snippets;
 use model::snippets::placeholder::OFFERED;
 use model::snippets::{Id, Problem, Snippet};
@@ -224,8 +224,7 @@ impl Palette {
                 .px(px(9.0))
                 .py(px(3.0))
                 .rounded_full()
-                .bg(rgba(SOFT))
-                .hover(|tag| tag.bg(rgba(KEYCAP)))
+                .map(sheen::button)
                 .text_size(px(12.0))
                 .text_color(rgba(DIM))
                 .child(label)
@@ -263,8 +262,7 @@ impl Palette {
                     .children(offered),
             )
             .child(labelled("Keyword", 34.0, field(keyword, Part::Keyword, cx)));
-        let save = action("snippet-save", "Save Snippet", &["Ctrl", "\u{21b5}"], true)
-            .font_weight(FontWeight::SEMIBOLD)
+        let save = main_action("snippet-save", "Save Snippet", &["Ctrl", "Enter"], true)
             .on_click(cx.listener(|this, _, _, cx| this.save_snippet(cx)));
         let cancel = action("snippet-cancel", "Cancel", &["Esc"], true)
             .on_click(cx.listener(|this, _, _, cx| this.leave_editor(cx)));
@@ -273,10 +271,7 @@ impl Palette {
             .min_h_0()
             .relative()
             .child(form)
-            .child(footer(
-                said,
-                pill().child(save).child(divider()).child(cancel),
-            ))
+            .child(footer(note(said.unwrap_or_default()), [save, cancel]))
             .into_any_element();
         let back = cx.listener(|this: &mut Palette, _: &gpui::ClickEvent, _, cx| {
             this.leave_editor(cx);

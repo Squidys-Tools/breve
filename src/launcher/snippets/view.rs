@@ -7,13 +7,11 @@ use gpui::{
 };
 
 use super::super::palette::Palette;
-use super::super::view::{
-    FOOTER, KEYCAP, LIST, MUTED, ROW, SEARCH, SELECT, SOFT, keycap, search_bar,
-};
+use super::super::view::{LIST, MUTED, ROW, SEARCH, SELECT, SOFT, back, footer, search_bar};
 use super::Over;
 use super::field::PLACEHOLDER;
-use crate::clipboard::view::{DIM, TEXT};
-use crate::icons::{Icon, icon};
+use crate::clipboard::view::TEXT;
+use crate::controls::{action, button, main_action, note, tag};
 use crate::os;
 use crate::sheen;
 use crate::snippets;
@@ -83,46 +81,43 @@ impl Palette {
         let said = drawer.note.clone();
         drop(found);
         drop(library);
-        let mut actions = pill().child(
-            action("snippet-enter", put_label(false), &["\u{21b5}"], any)
-                .font_weight(FontWeight::SEMIBOLD)
-                .on_click(cx.listener(|this, _, window, cx| {
+        let mut actions = vec![
+            main_action("snippet-enter", put_label(false), &["Enter"], any).on_click(cx.listener(
+                |this, _, window, cx| {
                     this.choose_snippet(false, window, cx);
-                })),
-        );
+                },
+            )),
+        ];
         // What is said about the last action takes the room of the less used ones.
         let all = said.is_none();
         if all && os::typing::reaches() {
-            actions = actions.child(divider()).child(
-                action("snippet-copy", "Copy", &["Ctrl", "\u{21b5}"], any).on_click(
+            actions.push(
+                action("snippet-copy", "Copy", &["Ctrl", "Enter"], any).on_click(
                     cx.listener(|this, _, window, cx| this.choose_snippet(true, window, cx)),
                 ),
             );
         }
         let delete = if doomed { "Delete for good" } else { "Delete" };
-        let mut actions = actions.child(divider()).child(
+        actions.push(
             action("snippet-edit", "Edit", &["Ctrl", "E"], any)
                 .on_click(cx.listener(|this, _, _, cx| this.edit_snippet(cx))),
         );
         if all {
-            actions = actions
-                .child(divider())
-                .child(
-                    action("snippet-delete", delete, &["Ctrl", "\u{232b}"], any)
-                        .on_click(cx.listener(|this, _, _, cx| this.delete_snippet(cx))),
-                )
-                .child(divider())
-                .child(
-                    action("snippet-new", "New", &["Ctrl", "N"], true)
-                        .on_click(cx.listener(|this, _, _, cx| this.new_snippet(cx))),
-                );
+            actions.push(
+                action("snippet-delete", delete, &["Ctrl", "Backspace"], any)
+                    .on_click(cx.listener(|this, _, _, cx| this.delete_snippet(cx))),
+            );
+            actions.push(
+                action("snippet-new", "New", &["Ctrl", "N"], true)
+                    .on_click(cx.listener(|this, _, _, cx| this.new_snippet(cx))),
+            );
         }
         let body = div()
             .flex_1()
             .min_h_0()
             .relative()
             .child(content)
-            .child(footer(said, actions))
+            .child(footer(note(said.unwrap_or_default()), actions))
             .into_any_element();
         [search.into_any_element(), body]
     }
@@ -146,7 +141,7 @@ fn name_row(at: usize, snippet: &Snippet, selected: bool, cx: &mut Context<Palet
                 .text_size(px(14.0))
                 .child(SharedString::from(snippet.name.clone())),
         )
-        .children(snippet.keyword.clone().map(cap))
+        .children((snippet.keyword.clone()).map(|keyword| tag(keyword).max_w(px(110.0)).truncate()))
         .on_mouse_move(cx.listener(move |this, _: &MouseMoveEvent, _, cx| {
             if let Some(drawer) = this.drawer_mut()
                 && drawer.selected != at
@@ -163,21 +158,6 @@ fn name_row(at: usize, snippet: &Snippet, selected: bool, cx: &mut Context<Palet
             this.choose_snippet(false, window, cx);
         }))
         .into_any_element()
-}
-
-/// A keyword, in a cap as keys are.
-fn cap(keyword: String) -> Div {
-    div()
-        .flex_none()
-        .max_w(px(110.0))
-        .truncate()
-        .px(px(6.0))
-        .py(px(1.0))
-        .rounded(px(5.0))
-        .bg(rgba(KEYCAP))
-        .text_size(px(12.0))
-        .text_color(rgba(DIM))
-        .child(SharedString::from(keyword))
 }
 
 fn preview(snippet: &Snippet) -> Stateful<Div> {
@@ -212,18 +192,6 @@ fn empty() -> Div {
 }
 
 fn none_yet(cx: &mut Context<Palette>) -> Div {
-    let button = |id: &'static str, label: &'static str| {
-        div()
-            .id(id)
-            .px(px(14.0))
-            .py(px(6.0))
-            .rounded_full()
-            .bg(rgba(SOFT))
-            .hover(|button| button.bg(rgba(KEYCAP)))
-            .text_size(px(13.0))
-            .text_color(rgba(TEXT))
-            .child(label)
-    };
     let new = button("first-snippet", "Create Snippet")
         .on_click(cx.listener(|this, _, _, cx| this.new_snippet(cx)));
     let import = button("import-snippets", "Import from Raycast").on_click(cx.listener(
@@ -242,23 +210,6 @@ fn none_yet(cx: &mut Context<Palette>) -> Div {
                 .child(new)
                 .child(import),
         )
-}
-
-pub(in crate::launcher) fn back(
-    leave: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-) -> Stateful<Div> {
-    div()
-        .id("snippets-back")
-        .size(px(26.0))
-        .flex_none()
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(px(8.0))
-        .bg(rgba(SOFT))
-        .hover(|back| back.bg(rgba(KEYCAP)))
-        .child(icon(Icon::ChevronLeft, 16.0, rgba(DIM)))
-        .on_click(leave)
 }
 
 /// The band across the top of the form and the questions, where the search has its field.
@@ -285,65 +236,4 @@ pub(super) fn heading(
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(title.into()),
         )
-}
-
-pub(in crate::launcher) fn pill() -> Div {
-    div()
-        .h(px(32.0))
-        .flex_none()
-        .flex()
-        .items_center()
-        .rounded_full()
-        .bg(rgba(SOFT))
-        .text_size(px(13.0))
-}
-
-pub(in crate::launcher) fn divider() -> Div {
-    div().w(px(1.0)).h(px(18.0)).bg(rgba(KEYCAP))
-}
-
-pub(in crate::launcher) fn action(
-    id: &'static str,
-    label: &'static str,
-    keys: &[&'static str],
-    usable: bool,
-) -> Stateful<Div> {
-    div()
-        .id(id)
-        .h_full()
-        .flex()
-        .items_center()
-        .gap(px(6.0))
-        .pl(px(12.0))
-        .pr(px(7.0))
-        .rounded_full()
-        .when(!usable, |action| action.opacity(0.4))
-        .hover(|action| action.bg(rgba(KEYCAP)))
-        .child(label)
-        .children(keys.iter().map(|key| keycap(*key)))
-}
-
-/// The band along the bottom: what there is to say, and what can be done.
-pub(in crate::launcher) fn footer(said: Option<String>, actions: Div) -> Div {
-    div()
-        .absolute()
-        .bottom_0()
-        .left_0()
-        .right_0()
-        .h(px(FOOTER))
-        .flex()
-        .items_center()
-        .gap(px(12.0))
-        .pl(px(20.0))
-        .pr(px(12.0))
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .text_size(px(13.0))
-                .text_color(rgba(DIM))
-                .children(said.map(SharedString::from)),
-        )
-        .child(actions)
 }
