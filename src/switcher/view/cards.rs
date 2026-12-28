@@ -6,7 +6,6 @@ use gpui::{AnyElement, Div, FontWeight, Pixels, div, img, prelude::*, px, rgba};
 use super::{FACE, HIGHLIGHT_RADIUS, HIGHLIGHT_REACH, STAND_IN, TEXT, View};
 use crate::switcher::shape::{Outline, THUMB_RADIUS};
 use gpui_glass::glide::{Glide, Place};
-use gpui_glass::look;
 use model::float::Rect;
 use model::switcher::{ROWS, fit};
 
@@ -45,7 +44,8 @@ impl View {
             .to(place);
     }
 
-    fn highlighted(&self) -> Option<Div> {
+    /// The chosen card's highlight, under the pictures.
+    pub(super) fn face(&self) -> Option<Div> {
         let place = self.highlight.as_ref()?.place();
         Some(
             div()
@@ -53,19 +53,10 @@ impl View {
                 .left(px(place.left))
                 .top(px(place.top))
                 .w(px(place.width))
-                .h(px(place.height)),
+                .h(px(place.height))
+                .rounded(px(HIGHLIGHT_RADIUS))
+                .bg(rgba(FACE)),
         )
-    }
-
-    /// The highlight's faint fill, under the pictures.
-    pub(super) fn face(&self) -> Option<Div> {
-        Some((self.highlighted()?.rounded(px(HIGHLIGHT_RADIUS))).bg(rgba(FACE)))
-    }
-
-    /// The highlight's glass, over the pictures and titles it glides across.
-    pub(super) fn lens(&self) -> Option<Div> {
-        let glass = look().glass().corner_radius(px(HIGHLIGHT_RADIUS));
-        Some(self.highlighted()?.child(glass))
     }
 
     /// The picture of a window that has no live one: the one kept of it, else its program's icon

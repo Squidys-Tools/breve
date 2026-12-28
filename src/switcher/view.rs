@@ -31,8 +31,8 @@ const TEXT: u32 = 0xfffffff0;
 /// The highlight's corners, and how far it reaches past its card, logical pixels.
 const HIGHLIGHT_RADIUS: f32 = 18.0;
 const HIGHLIGHT_REACH: f32 = 3.0;
-/// The faint face under the chosen card, which its glass goes over.
-const FACE: u32 = 0xffffff29;
+/// The fill under the chosen card.
+const FACE: u32 = 0xffffff40;
 
 pub(crate) struct View {
     frame: Frame,
@@ -395,7 +395,6 @@ impl Render for View {
             .children(self.face())
             .children(stand_ins)
             .children(labels)
-            .children(self.lens())
             .children(self.scrollbar(grid_height));
         let rim = self.frame.rim(outer_height).map(|rim| {
             div()

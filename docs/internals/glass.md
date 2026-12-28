@@ -48,7 +48,7 @@ they share the device.
 
 Whatever a control picks out or holds can be a small lens over what the window has already drawn: a switch's or
 slider's knob, a picker's choice and a HUD's level while they are held or move, and the highlight that glides between
-the window switcher's cards and Quick convert's petals. Buttons, menus and the chosen row of a list are plain
+Quick convert's petals. Buttons, menus and what is chosen in a list or the window switcher are plain
 fills, as macOS keeps glass off what lies on glass: over an even surface there is nothing to bend, a lit rim round
 every button is noise, and a lens sliding over rows bends the words being read. The windows' lenses can't do that: they are other windows, and only see
 what is behind breve. GPUI has no way to draw with what is under an element either, so
