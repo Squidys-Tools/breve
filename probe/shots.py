@@ -39,8 +39,9 @@ try:
     do("fold"); do("snippets"); shot("snippets", left, 0, 720, 490)
     do("fold"); do("emoji"); shot("emoji", left, 430, 720, 56)
     do("fold"); do("clipboard"); shot("clipboard", mid - 390, 0, 780, 510); chord(0x11, 0x4B); time.sleep(.8); shot("clipboard-actions", mid, 220, 385, 290)
-    do("fold"); do("open", "ledge"); shot("ledge", mid - 240, 0, 480, 200)
-    do("open", "settings"); s = 310
-    click(mid - s + 40, 155 - 20); time.sleep(1); shot("settings", mid - s - 20, 0, 660, 420)
+    for _ in range(3): chord(0x1B); time.sleep(.5)
+    do("open", "ledge", wait=3); shot("ledge", mid - 240, 0, 480, 200)
+    do("open", "settings", wait=3); s = 310; shot("settings-first", mid - s - 20, 0, 660, 420)
+    click(mid - s + 40, 132); time.sleep(1); shot("settings", mid - s - 20, 0, 660, 420)
 finally:
     app.kill(); app.wait()
