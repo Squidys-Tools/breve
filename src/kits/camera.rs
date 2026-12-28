@@ -16,7 +16,7 @@ use image::RgbaImage;
 
 use super::{Card, Effect, Kit, MenuItem, Stage, keep_press, panel};
 use crate::icons::{Icon, icon};
-use crate::{Island, config, icon as pictures, os};
+use crate::{Island, config, icon as pictures, os, sheen};
 use model::camera::{self, Event, Failure};
 
 /// The picture is 16:9, as webcams send; the page's padding goes around it.
@@ -229,12 +229,13 @@ impl Stage for State {
             .right(px(8.0))
             .size(px(CLOSE))
             .rounded_full()
-            .bg(rgba(0x0000008c))
-            .hover(|button| button.bg(rgba(0x000000cc)))
+            // Under the glass, which it lights.
+            .hover(|button| button.bg(rgba(0xffffff66)))
             .cursor_pointer()
             .flex()
             .items_center()
             .justify_center()
+            .child(sheen::over_picture())
             .child(icon(Icon::Close, 14.0, rgb(0xffffff)))
             .on_mouse_down(MouseButton::Left, cx.listener(keep_press))
             .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {

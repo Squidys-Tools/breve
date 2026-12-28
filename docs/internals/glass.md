@@ -50,7 +50,8 @@ Whatever a control picks out or holds can be a small lens over what the window h
 slider's knob and a picker's choice while they are held or move, and the highlight that glides between
 Quick convert's petals. Buttons, menus and what is chosen in a list or the window switcher are plain
 fills, as macOS keeps glass off what lies on glass: over an even surface there is nothing to bend, a lit rim round
-every button is noise, and a lens sliding over rows bends the words being read. The windows' lenses can't do that: they are other windows, and only see
+every button is noise, and a lens sliding over rows bends the words being read. A button over a picture is glass
+(`sheen::over_picture`): there is something to bend, and its smoke keeps a white icon readable on any. The windows' lenses can't do that: they are other windows, and only see
 what is behind breve. GPUI has no way to draw with what is under an element either, so
 [breve's fork](gpui-fork.md) has one: `gpui::Glass`, an element that fills its parent, and `Window::paint_glass`. Its two
 renderers bend the same way, from one shader written twice, line for line.
