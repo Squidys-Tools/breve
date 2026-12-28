@@ -8,13 +8,11 @@ use gpui::{
 };
 
 use super::Picker;
-use crate::clipboard::view::{DIM, TEXT};
-use crate::icons::{Icon, icon};
+use crate::clipboard::view::DIM;
+use crate::controls::{action, main_action};
 use crate::launcher::palette::Palette;
 use crate::launcher::store;
-use crate::launcher::view::{
-    FOOTER, KEYCAP, LIST, MUTED, SECTION, SOFT, WIDTH, keycap, search_bar,
-};
+use crate::launcher::view::{LIST, MUTED, SECTION, WIDTH, back, footer, search_bar};
 use crate::os;
 use model::emoji::grid::Line;
 
@@ -74,21 +72,8 @@ impl Palette {
         let Some(picker) = self.picker() else {
             return [div().into_any_element(), div().into_any_element()];
         };
-        let back = picker.back.then(|| {
-            div()
-                .id("emoji-back")
-                .size(px(26.0))
-                .flex_none()
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(px(8.0))
-                .bg(rgba(SOFT))
-                .hover(|back| back.bg(rgba(KEYCAP)))
-                .child(icon(Icon::ChevronLeft, 16.0, rgba(DIM)))
-                .on_click(cx.listener(|this, _, _, cx| this.leave_page(cx)))
-                .into_any_element()
-        });
+        let back = (picker.back)
+            .then(|| back(cx.listener(|this, _, _, cx| this.leave_page(cx))).into_any_element());
         let search = search_bar(&picker.query, "Search emoji\u{2026}", back);
         let grid = match picker.cells.is_empty() {
             true => empty(),
@@ -214,34 +199,19 @@ impl Palette {
                         .child(SharedString::from(title(emoji.name))),
                 )
         });
-        let action = |id: &'static str, label: &'static str, keys: &[&'static str]| {
-            div()
-                .id(id)
-                .h_full()
-                .flex()
-                .items_center()
-                .gap(px(6.0))
-                .pl(px(12.0))
-                .pr(px(7.0))
-                .rounded_full()
-                .when(selected.is_none(), |action| action.opacity(0.4))
-                .hover(|action| action.bg(rgba(KEYCAP)))
-                .active(|action| action.opacity(0.75))
-                .child(label)
-                .children(keys.iter().map(|key| keycap(*key)))
-        };
+        let any = selected.is_some();
         let primary = match os::paste::TYPES {
             true => "Paste Emoji",
             false => "Copy Emoji",
         };
-        let enter = action("emoji-enter", primary, &["\u{21b5}"])
-            .font_weight(FontWeight::SEMIBOLD)
-            .on_click(cx.listener(|this, _, window, cx| {
+        let enter = main_action("emoji-enter", primary, &["Enter"], any).on_click(cx.listener(
+            |this, _, window, cx| {
                 let at = this.picker().map_or(0, |picker| picker.selected);
                 this.choose_emoji(at, false, window, cx);
-            }));
+            },
+        ));
         let copy = os::paste::TYPES.then(|| {
-            action("emoji-copy", "Copy", &["Ctrl", "C"]).on_click(cx.listener(
+            action("emoji-copy", "Copy", &["Ctrl", "C"], any).on_click(cx.listener(
                 |this, _, window, cx| {
                     let at = this.picker().map_or(0, |picker| picker.selected);
                     this.choose_emoji(at, true, window, cx);
@@ -249,44 +219,11 @@ impl Palette {
             ))
         });
         let pinned = selected.is_some_and(|emoji| store::emoji_pins().contains(emoji.id));
-        let pin = action(
-            "emoji-pin",
-            if pinned { "Unpin" } else { "Pin" },
-            &["Ctrl", "\u{21e7}", "F"],
-        )
-        .on_click(cx.listener(|this, _, _, cx| this.pin_emoji(cx)));
-        let divider = || div().w(px(1.0)).h(px(18.0)).bg(rgba(KEYCAP));
-        let pill = div()
-            .h(px(32.0))
-            .flex_none()
-            .flex()
-            .items_center()
-            .rounded_full()
-            .bg(rgba(SOFT))
-            .text_size(px(13.0))
-            .child(enter)
-            .children(
-                copy.map(|copy| [divider().into_any_element(), copy.into_any_element()])
-                    .into_iter()
-                    .flatten(),
-            )
-            .child(divider())
-            .child(pin);
-        div()
-            .absolute()
-            .bottom_0()
-            .left_0()
-            .right_0()
-            .h(px(FOOTER))
-            .flex()
-            .items_center()
-            .gap(px(12.0))
-            .pl(px(20.0))
-            .pr(px(12.0))
-            .text_color(rgba(TEXT))
-            .children(named)
-            .child(div().flex_1())
-            .child(pill)
+        let pin = if pinned { "Unpin" } else { "Pin" };
+        let pin = action("emoji-pin", pin, &["Ctrl", "Shift", "F"], any)
+            .on_click(cx.listener(|this, _, _, cx| this.pin_emoji(cx)));
+        let left = div().pl(px(11.0)).children(named);
+        footer(left, [Some(enter), copy, Some(pin)].into_iter().flatten())
     }
 }
 

@@ -6,15 +6,15 @@
 use std::time::Duration;
 
 use gpui::{
-    AnyElement, Context, Div, FontWeight, MouseButton, MouseMoveEvent, MouseUpEvent, ObjectFit,
-    SharedString, Window, div, img, prelude::*, px, rgba,
+    AnyElement, App, ClickEvent, Context, Div, FontWeight, MouseButton, MouseMoveEvent,
+    MouseUpEvent, ObjectFit, SharedString, Stateful, Window, div, img, prelude::*, px, rgba,
 };
 
-use super::assign::{badge, keycaps};
 use super::commands;
 use super::palette::{Item, Page, Palette};
 use crate::clipboard::motion::{enter, fade_in};
 use crate::clipboard::view::{DIM, TEXT};
+use crate::controls::{self, FOOTER, action, held, key, main_action, tag};
 use crate::icons::{Icon, icon};
 use crate::{log, sheen};
 use model::launcher::actions::{Action, primary};
@@ -25,7 +25,6 @@ use model::launcher::{Entry, Kind};
 pub const WIDTH: f32 = 720.0;
 pub const HEIGHT: f32 = 484.0;
 pub const SEARCH: f32 = 56.0;
-pub const FOOTER: f32 = 48.0;
 pub const ROW: f32 = 44.0;
 pub const HEADER: f32 = 28.0;
 /// The list's height above the footer: one section header and eight rows.
@@ -42,10 +41,8 @@ const ALIAS: f32 = 170.0;
 const SHORTCUT: f32 = 180.0;
 /// White at 12%, for the chosen row.
 pub(super) const SELECT: u32 = 0xffffff1f;
-/// White at 8%, for hovered rows and the footer's controls.
+/// White at 8%, for hovered rows, fields and rules.
 pub(super) const SOFT: u32 = 0xffffff14;
-/// White at 12%, for keycaps and the panel's search field.
-pub(super) const KEYCAP: u32 = 0xffffff1f;
 /// White at 45%, for the search icon, kind labels and empty states.
 pub(super) const MUTED: u32 = 0xffffff73;
 /// White at 50%, for section headers.
@@ -55,20 +52,17 @@ const PLACEHOLDER: u32 = 0xffffff66;
 const HAIRLINE: u32 = 0xffffff14;
 const ROW_DELAY: Duration = Duration::from_millis(60);
 
-/// A key, as a small rounded cap.
-pub(super) fn keycap(label: impl Into<SharedString>) -> Div {
-    div()
-        .h(px(20.0))
-        .min_w(px(20.0))
-        .px(px(5.0))
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(px(5.0))
-        .bg(rgba(KEYCAP))
-        .text_size(px(11.0))
-        .text_color(rgba(TEXT))
-        .child(label.into())
+/// The band under the list or a page, over whatever it scrolls.
+pub(super) fn footer(
+    left: impl IntoElement,
+    actions: impl IntoIterator<Item = Stateful<Div>>,
+) -> Div {
+    controls::footer(left, actions).absolute().bottom_0()
+}
+
+/// The way back from a page to the list.
+pub(super) fn back(leave: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Stateful<Div> {
+    controls::round("back", Icon::ChevronLeft, 28.0).on_click(leave)
 }
 
 impl Palette {
@@ -254,9 +248,9 @@ impl Palette {
                 (div().w(px(beside)).flex_none().flex().items_center())
                     .justify_end()
                     .gap(px(8.0))
-                    .children(alias.map(badge))
+                    .children(alias.map(|alias| tag(alias.to_owned())))
                     .children(shortcut.map(|shortcut| {
-                        keycaps(*shortcut).when(refused, |keys| keys.opacity(0.4))
+                        controls::hotkey(*shortcut).when(refused, |keys| keys.opacity(0.4))
                     })),
             )
             .child(
@@ -294,9 +288,7 @@ impl Palette {
             .justify_between()
             .pr(px(14.0))
             .child(section_label(section))
-            .when(section == Section::Files, |header| {
-                header.child(keycap("Tab"))
-            })
+            .when(section == Section::Files, |header| header.child(key("Tab")))
             .into_any_element()
     }
 
@@ -397,60 +389,15 @@ impl Palette {
             },
             None => SharedString::from("Open Application"),
         };
-        let settings = div()
-            .id("settings")
-            .size(px(32.0))
-            .flex_none()
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded_full()
-            .bg(rgba(SOFT))
-            .hover(|button| button.bg(rgba(KEYCAP)))
-            .active(|button| button.opacity(0.7))
-            .text_size(px(16.0))
-            .text_color(rgba(DIM))
-            .child("\u{2261}")
+        let settings = controls::round("settings", Icon::SettingsSolid, 30.0)
             .on_click(cx.listener(|this, _, window, cx| this.open_settings(window, cx)));
-        let open = div()
-            .id("open")
-            .h_full()
-            .flex()
-            .items_center()
-            .gap(px(7.0))
-            .pl(px(12.0))
-            .pr(px(8.0))
-            .rounded_full()
-            .font_weight(FontWeight::SEMIBOLD)
-            .when(!has_entry, |open| open.opacity(0.4))
-            .when(has_entry, |open| {
-                open.hover(|open| open.bg(rgba(KEYCAP)))
-                    .active(|open| open.opacity(0.75))
-            })
-            .child(open_label)
-            .child(keycap("\u{21b5}"))
-            .on_click(cx.listener(|this, _, window, cx| {
+        let open = main_action("open", open_label, &["Enter"], has_entry).on_click(cx.listener(
+            |this, _, window, cx| {
                 this.activate(this.selected, false, window, cx);
-            }));
-        let actions_open = self.panel.is_some();
-        let actions = div()
-            .id("actions")
-            .h_full()
-            .flex()
-            .items_center()
-            .gap(px(6.0))
-            .pl(px(10.0))
-            .pr(px(6.0))
-            .rounded_full()
-            .when(actions_open, |actions| actions.bg(rgba(KEYCAP)))
-            .when(!actions_open, |actions| {
-                actions
-                    .hover(|actions| actions.bg(rgba(KEYCAP)))
-                    .active(|actions| actions.opacity(0.75))
-            })
-            .child("Actions")
-            .child(keycap("Ctrl"))
-            .child(keycap("K"))
+            },
+        ));
+        let actions = action("actions", "Actions", &["Ctrl", "K"], has_entry)
+            .when(self.panel.is_some(), held)
             .on_click(cx.listener(|this, _, _, cx| {
                 if this.panel.is_some() {
                     this.close_panel(cx);
@@ -458,29 +405,7 @@ impl Palette {
                     this.open_panel(this.selected, cx);
                 }
             }));
-        let pill = div()
-            .h(px(32.0))
-            .flex_none()
-            .flex()
-            .items_center()
-            .rounded_full()
-            .bg(rgba(SOFT))
-            .text_size(px(13.0))
-            .child(open)
-            .child(div().w(px(1.0)).h(px(18.0)).bg(rgba(KEYCAP)))
-            .child(actions);
-        div()
-            .absolute()
-            .bottom_0()
-            .left_0()
-            .right_0()
-            .h(px(FOOTER))
-            .flex()
-            .items_center()
-            .px(px(12.0))
-            .child(settings)
-            .child(div().flex_1())
-            .child(pill)
+        footer(settings, [open, actions])
     }
 
     fn body(&mut self, cx: &mut Context<Self>) -> AnyElement {

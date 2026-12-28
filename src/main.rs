@@ -15,6 +15,7 @@ mod booking;
 mod clipboard;
 mod command;
 mod config;
+mod controls;
 mod exe;
 mod file_search;
 mod forward;

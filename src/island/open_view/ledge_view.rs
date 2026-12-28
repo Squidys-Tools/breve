@@ -157,30 +157,24 @@ impl Island {
     /// A round icon button in the header; `on` lights it in the accent (the select button while
     /// picking).
     fn button(&self, button: Button, on: bool, cx: &mut Context<Self>) -> Stateful<Div> {
-        let (fill, color) = match on {
-            true => (rgba(ACCENT << 8 | 0x38), rgba(0x5eb0ffff)),
-            false => (rgba(0xffffff14), rgba(0xffffffd9)),
-        };
-        div()
-            .id(("ledge-button", button as usize))
-            .size(px(BUTTON))
-            .flex_shrink_0()
-            .rounded_full()
-            .flex()
-            .items_center()
-            .justify_center()
-            .bg(fill)
-            .cursor_pointer()
-            .hover(|style| style.bg(rgba(0xffffff2e)))
-            .child(icon(button.icon(), 16.0, color))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|_, _: &MouseDownEvent, _window, cx| cx.stop_propagation()),
-            )
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                cx.stop_propagation();
-                this.ledge_button(button, cx);
-            }))
+        let color = if on { 0x5eb0ffff } else { 0xffffffd9 };
+        crate::controls::round_in(
+            ("ledge-button", button as usize),
+            button.icon(),
+            BUTTON,
+            16.0,
+            rgba(color),
+        )
+        .when(on, |lit| lit.bg(rgba(ACCENT << 8 | 0x38)))
+        .cursor_pointer()
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|_, _: &MouseDownEvent, _window, cx| cx.stop_propagation()),
+        )
+        .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+            cx.stop_propagation();
+            this.ledge_button(button, cx);
+        }))
     }
 
     fn ledge_button(&mut self, button: Button, cx: &mut Context<Self>) {

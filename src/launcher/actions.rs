@@ -6,7 +6,6 @@ use gpui::{
 };
 
 use super::palette::{Palette, now};
-use super::view::{FOOTER, KEYCAP, MUTED, SOFT, keycap};
 use super::{commands, emoji, files, history, shortcuts, snippets, store};
 use crate::action_panel::{self, Key, Look};
 use crate::os;
@@ -15,13 +14,7 @@ use model::launcher::{Kind, Launch};
 
 pub(super) const LOOK: Look = Look {
     width: 320.0,
-    footer: FOOTER,
-    radius: 18.0,
     rows: 10,
-    pill: false,
-    lit: SOFT,
-    title: MUTED,
-    field: KEYCAP,
 };
 
 pub(super) type Panel = action_panel::Panel<String>;
@@ -350,8 +343,7 @@ impl Palette {
         let mut rows = Vec::new();
         for (row, action) in listed.iter().copied().enumerate() {
             let label = SharedString::from(action.label(quick).to_owned());
-            let keys = action.keys().iter().map(|label| keycap(*label));
-            let element = action_panel::row(row, label, keys, panel.lit(row), &LOOK)
+            let element = action_panel::row(row, label, action.keys(), panel.lit(row))
                 .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
                     if *hovered && let Some(panel) = this.panel.as_mut() {
                         panel.hover(row);

@@ -211,9 +211,9 @@ pub fn primary(
 pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     div()
         .id(id)
-        .px(px(9.0))
-        .py(px(2.0))
-        .rounded(px(6.0))
+        .px(px(10.0))
+        .py(px(3.0))
+        .rounded_full()
         .text_xs()
         .map(sheen::button)
         .cursor_pointer()

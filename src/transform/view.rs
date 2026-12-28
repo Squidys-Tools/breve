@@ -9,8 +9,9 @@ use gpui::{
 
 use super::widgets::{ACCENT, DIM, FAINT, button, primary, tile};
 use super::{Panel, RADIUS, State, THUMB, TILE, WIDTH};
+use crate::controls;
 use crate::icons::{Icon, icon};
-use crate::{os, sheen};
+use crate::os;
 use model::transform::{Action, actions, size, summary};
 
 const PAD: f32 = 14.0;
@@ -90,18 +91,9 @@ impl Panel {
                     ),
             )
             .child(
-                div()
-                    .id("close")
+                controls::round("close", Icon::Close, 32.0)
                     .occlude()
-                    .flex_none()
-                    .size(px(32.0))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded_full()
-                    .map(sheen::button)
                     .cursor_pointer()
-                    .child(icon(Icon::Close, 16.0, rgb(0xffffff)))
                     .on_click(cx.listener(|panel, _: &ClickEvent, window, _| panel.close(window))),
             )
     }

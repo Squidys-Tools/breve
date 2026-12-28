@@ -15,6 +15,7 @@ use super::detail;
 use super::motion::{enter, fade_in};
 use super::palette::Palette;
 use super::pictures::Want;
+use crate::controls;
 use crate::icons::{Icon, icon};
 use crate::sheen;
 use model::clip_kind::{self, Kind};
@@ -26,7 +27,6 @@ use model::favicon::icon_host;
 pub const WIDTH: f32 = 760.0;
 pub const HEIGHT: f32 = 500.0;
 const SEARCH: f32 = 60.0;
-pub const FOOTER: f32 = 46.0;
 pub const PAD: f32 = 10.0;
 const LIST: f32 = 286.0;
 pub const ROW: f32 = 38.0;
@@ -42,14 +42,12 @@ pub const SMALL_ICON: f32 = 16.0;
 pub const TEXT: u32 = 0xffffffeb;
 pub const DIM: u32 = 0xffffff85;
 pub const FAINT: u32 = 0xffffff57;
-/// The notch's frosted white, for what is chosen and for buttons.
+/// The notch's frosted white, for what is chosen.
 pub const SELECT: u32 = 0xffffff29;
 pub const HOVER: u32 = 0xffffff10;
-pub const FROST: u32 = 0xffffff1f;
 /// Droppy's white pill and the ink on it.
 pub const PILL: u32 = 0xf2f2f2;
 pub const ON_PILL: u32 = 0x1c1c1e;
-const KEY: u32 = 0xffffff24;
 /// Each filter option, as wide as the white pill that slides between them.
 const OPTION: f32 = 60.0;
 /// Rows arrive one after another, the first while the notch is still opening; past the tenth
@@ -88,22 +86,6 @@ pub fn target_wants(exe: &Path) -> [Want; 2] {
 fn site_icon(link: &str) -> Option<Want> {
     let host = icon_host(link)?;
     Some(Want::Site(super::icon_path(&host)?, host))
-}
-
-/// A key, as a little pill.
-pub fn key(label: &'static str) -> Div {
-    div()
-        .h(px(20.0))
-        .min_w(px(20.0))
-        .px(px(6.0))
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded_full()
-        .bg(rgba(KEY))
-        .text_size(px(10.5))
-        .text_color(rgba(TEXT))
-        .child(label)
 }
 
 /// A marked row's place in the order it will be pasted in.
@@ -185,18 +167,8 @@ impl Palette {
             .child(pill)
             .child(option("All", false))
             .child(option("Pinned", true));
-        let close = div()
-            .id("close")
-            .size(px(28.0))
-            .flex_none()
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded_full()
-            .map(sheen::button)
-            .active(|close| close.opacity(0.7))
-            .child(icon(Icon::Close, 12.0, rgb(0xffffff)))
-            .on_click(cx.listener(|this, _, _, cx| {
+        let close =
+            controls::round("close", Icon::Close, 28.0).on_click(cx.listener(|this, _, _, cx| {
                 this.fold(cx);
             }));
         div()
