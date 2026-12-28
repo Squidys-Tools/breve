@@ -57,6 +57,8 @@ const FLOATING_LENS_FLOOR: u32 = 0x00000090;
 const PALETTE_LENS_FLOOR: u32 = 0x000000a0;
 /// The tray icon's menu: one even shade of glass, dark enough that it only just shows.
 const MENU_FLOOR: u32 = 0x000000c4;
+/// The same over its clear lens: darker than the switcher's, for its small grey text.
+const MENU_LENS_FLOOR: u32 = 0x00000058;
 /// The window switcher's panel: one even shade, dark enough for its titles over any backdrop
 /// while the glass (and its lens) still shows.
 const PANEL_FLOOR: u32 = 0x0000008c;

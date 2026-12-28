@@ -5,8 +5,8 @@ use gpui::App;
 use gpui_glass::{Bar, DesktopGlass, Petals};
 
 use super::{
-    FLOATING_LENS_FLOOR, Frame, MENU_FLOOR, MENU_RADIUS, PALETTE_BLACK_UNTIL, PALETTE_LENS_FLOOR,
-    PANEL_FLOOR, PANEL_LENS_FLOOR, Place, STASH_FLOOR,
+    FLOATING_LENS_FLOOR, Frame, MENU_FLOOR, MENU_LENS_FLOOR, MENU_RADIUS, PALETTE_BLACK_UNTIL,
+    PALETTE_LENS_FLOOR, PANEL_FLOOR, PANEL_LENS_FLOOR, Place, STASH_FLOOR,
 };
 use crate::os;
 
@@ -30,6 +30,7 @@ impl Frame {
     pub fn menu(self) -> Self {
         let mut frame = self.floating();
         frame.floor = MENU_FLOOR;
+        frame.lens_floor = MENU_LENS_FLOOR;
         frame.radius = MENU_RADIUS;
         frame.even = true;
         frame

@@ -19,7 +19,8 @@ use model::float::Rect;
 /// How an [`open_window`] sits and is glazed.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Shape {
-    /// Centred where it opens, evenly glazed like a menu.
+    /// Centred where it opens, evenly glazed, with a menu's corners and the panel's lens where the
+    /// glass has one.
     Floating,
     /// Hanging from the top edge of the monitor it opens on, a notch of its own, with the open
     /// notch's lens where the glass has one.
@@ -153,8 +154,10 @@ pub(crate) fn open_window<V: 'static + Render>(
         };
         let mut frame = match (look::lens(), shape) {
             (Some(live), Shape::Hanging) => frame.with_hanging_lens(size_px, live, cx),
-            (Some(live), Shape::Disc | Shape::Panel) => frame.with_panel_lens(size_px, live, cx),
-            (Some(_), Shape::Floating) | (None, _) => frame,
+            (Some(live), Shape::Floating | Shape::Disc | Shape::Panel) => {
+                frame.with_panel_lens(size_px, live, cx)
+            }
+            (None, _) => frame,
         };
         if shape != Shape::Hanging {
             frame.float_at(center, scale);
