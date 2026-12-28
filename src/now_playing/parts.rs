@@ -1,68 +1,22 @@
-//! What the notch's player and the floating player are both made of: the art, the progress line
-//! and the media buttons.
+//! What the notch's player and the floating player are both made of: the art and the
+//! media buttons. The progress line is in `timeline`.
 
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, ClickEvent, Div, FontWeight, Hsla, ObjectFit, RenderImage, Stateful, div, img,
-    prelude::*, px, relative, rgb, rgba,
+    AnyElement, ClickEvent, Div, Hsla, ObjectFit, RenderImage, Stateful, div, img, prelude::*, px,
+    rgb, rgba,
 };
 
 use crate::icons::{self, Icon};
 use crate::log;
 use crate::now_playing::session::{self as media, Button};
-use model::media::{Controls, Progress, Repeat, clock};
+use model::media::{Controls, Repeat};
 
 pub(super) const DIM: u32 = 0xffffff80;
 pub(super) const GLYPH: u32 = 0xebebeb;
-const TIMES: f32 = 12.0;
-const TIME_WIDTH: f32 = 48.0;
-const BAR: f32 = 8.0;
 /// An empty art's fill.
 const WELL: u32 = 0xffffff14;
-
-/// Elapsed, the bar, and what is left, `TIMES` tall. Without a length (a live stream) the bar
-/// stays empty and the times blank, so the buttons don't jump.
-pub(super) fn timeline(progress: Option<Progress>) -> Div {
-    let time = |text: String| {
-        div()
-            .w(px(TIME_WIDTH))
-            .flex_shrink_0()
-            .text_size(px(12.0))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(rgba(DIM))
-            .child(text)
-    };
-    let (elapsed, left, fraction) = match progress {
-        Some(p) => (
-            clock(p.elapsed),
-            format!("−{}", clock(p.remaining())),
-            p.fraction(),
-        ),
-        None => (String::new(), String::new(), 0.0),
-    };
-    div()
-        .h(px(TIMES))
-        .flex()
-        .flex_row()
-        .items_center()
-        .child(time(elapsed))
-        .child(
-            div()
-                .flex_1()
-                .h(px(BAR))
-                .rounded_full()
-                .bg(rgba(0xffffff26))
-                .child(
-                    div()
-                        .h_full()
-                        .w(relative(fraction))
-                        .rounded_full()
-                        .bg(rgba(0xffffff99)),
-                ),
-        )
-        .child(time(left).flex().justify_end())
-}
 
 pub(super) fn art(
     art: Option<&Arc<RenderImage>>,

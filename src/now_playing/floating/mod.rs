@@ -22,7 +22,7 @@ use crate::now_playing::bars::Bars;
 use crate::now_playing::session::Update;
 use crate::{config, icon, log, os, tray};
 use model::float::{self, MARGIN};
-use model::media::{Event, NowPlaying};
+use model::media::{Event, NowPlaying, Seek};
 use model::pager::Swipe;
 use model::player::{Saved, Size};
 use model::spring::{Spring, SpringConfig};
@@ -70,6 +70,8 @@ pub(crate) struct Player {
     /// The pointer is over it: only then do the bars move.
     hovered: bool,
     swipe: Swipe,
+    /// The pointer on the progress bar.
+    seek: Seek,
     /// Hand the window to Windows' move loop once it is in place: it was pulled out of the
     /// notch and the button is still held.
     grab: bool,
@@ -172,6 +174,7 @@ impl Player {
             ticking: Booking::default(),
             hovered: false,
             swipe: Swipe::default(),
+            seek: Seek::default(),
             grab: false,
             persist,
             moves: 0,
@@ -181,6 +184,9 @@ impl Player {
     /// The island's media update, for the player's own copy.
     pub(crate) fn apply(&mut self, update: Update, cx: &mut Context<Self>) {
         let track = matches!(update.event, Event::Track(_) | Event::Gone);
+        if update.event.answers_seek() {
+            self.seek.heard();
+        }
         let mut changed = self.now.apply(update.event);
         if track {
             changed |= self.art.is_some() || update.art.is_some();

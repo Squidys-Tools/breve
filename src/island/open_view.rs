@@ -115,6 +115,15 @@ impl Island {
         }
     }
 
+    /// The pointer touched the player's progress bar.
+    pub(crate) fn touch_seek(&mut self, touch: media::Touch, cx: &mut Context<Self>) {
+        self.update_media(cx, |media, _, cx| media.touch_seek(touch, cx));
+        if touch == media::Touch::LetGo {
+            // The notch stayed open for it wherever the pointer went: look again whether to fold.
+            self.schedule_collapse(COLLAPSE_AFTER_LEAVE, cx);
+        }
+    }
+
     /// The one way into the settings page from its listeners: `update` changes its state, and
     /// the island applies what was changed.
     pub(crate) fn update_settings(
@@ -324,6 +333,7 @@ impl Island {
         let size = size | self.hud.step(dt);
         let paged = self.pager.step(dt);
         self.frame.hold(self.pager.held());
+        let paged = paged | self.media.step(dt, self.media_shown());
         size | paged | self.kits.step(dt) | self.settings.step(dt)
     }
 
@@ -368,6 +378,7 @@ impl Island {
         let page = self.open_cause.page();
         self.pager.opened(page);
         self.hud.home_opened();
+        self.media.opened();
         self.page_shown(page, cx);
     }
 

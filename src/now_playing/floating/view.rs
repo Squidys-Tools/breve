@@ -1,6 +1,6 @@
 //! How the floating player draws at each size: Mini (the art, the title and play/pause), Player
-//! (the notch's player) and Expanded (the cover over the player). Everything but the buttons is
-//! its caption, so it is moved by any of it.
+//! (the notch's player) and Expanded (the cover over the player). Everything but the buttons
+//! and the progress bar is its caption, so it is moved by any of it.
 
 use std::time::Instant;
 
@@ -13,12 +13,11 @@ use super::Player;
 use crate::icons::{self, Icon};
 use crate::log;
 use crate::now_playing::bars;
-use crate::now_playing::parts::{
-    self, DIM, control, has_modes, picture, play_pause_glyph, timeline,
-};
+use crate::now_playing::parts::{self, DIM, control, has_modes, picture, play_pause_glyph};
 use crate::now_playing::session::{self as media, Button};
+use crate::now_playing::timeline::{Under, timeline};
 use crate::os;
-use model::media::{Card, Controls};
+use model::media::{Card, Controls, Touch};
 use model::pager::Step;
 use model::player::Size;
 use model::spring::stretched;
@@ -59,7 +58,9 @@ impl Render for Player {
         let dt = (self.last_frame)
             .map(|t| now.duration_since(t).as_secs_f32())
             .unwrap_or(1.0 / 120.0);
-        let moving = self.width.step(dt) | self.height.step(dt);
+        let moving = self.width.step(dt)
+            | self.height.step(dt)
+            | self.seek.step(dt, self.open && self.size != Size::Mini);
         self.last_frame = moving.then_some(now);
         if moving {
             window.request_animation_frame();
@@ -119,6 +120,15 @@ impl Player {
         if enabled {
             media::press(button);
         }
+    }
+
+    /// The pointer touched the progress bar.
+    fn touch_seek(&mut self, touch: Touch, cx: &mut Context<Self>) {
+        if let Some(to) = self.seek.touch(touch, self.now.progress(Instant::now())) {
+            log(&format!("player seek {to:?}"));
+            media::seek(to);
+        }
+        cx.notify();
     }
 
     /// The player at its full size, so it is revealed (not squashed) while the window springs.
@@ -218,7 +228,18 @@ impl Player {
                 .child(titles(card, 15.0, 14.0))
                 .children(bars),
         };
-        let progress = self.now.progress(Instant::now());
+        let player = cx.entity().downgrade();
+        let line = timeline(
+            self.now.progress(Instant::now()),
+            &self.seek,
+            controls.seek,
+            Under::Caption,
+            move |touch, cx| {
+                player
+                    .update(cx, |this, cx| this.touch_seek(touch, cx))
+                    .ok();
+            },
+        );
         div()
             .size_full()
             .flex()
@@ -230,7 +251,7 @@ impl Player {
                 14.0
             }))
             .child(top)
-            .child(timeline(progress).mt(px(12.0)))
+            .child(line.mt(px(12.0)))
             .child(
                 div()
                     .relative()
