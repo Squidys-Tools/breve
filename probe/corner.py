@@ -10,9 +10,13 @@ for tag, exe in (("before", sys.argv[1]), ("after", sys.argv[2])):
     back = sp.Popen([sys.executable, HERE + r"\backdrop.py", HERE + r"\white.png"]); time.sleep(2)
     app = App(os.path.abspath(exe), tag, {}); mid = W_ // 2
     try:
-        app.do("open", "home"); time.sleep(1.2); click(mid - 60, 60, right=True)
-        menu = wait(lambda: titled(app.pid, "Breve menu"), 5); time.sleep(1)
-        if not menu: print(f"::notice title=corner {tag}::no menu"); continue
+        app.do("launcher"); time.sleep(2); key(0x1B); time.sleep(1.2); menu = None; tried = []
+        for px, py in ((mid - 60, 60), (mid, 40), (mid - 100, 90), (mid - 60, 60)):
+            app.do("fold"); move(mid, H_ - 200); time.sleep(.8); app.do("open", "home"); time.sleep(1.4); tried.append([(text(h), rect(h)) for h in windows(app.pid) if u.IsWindowVisible(h)])
+            click(px, py, right=True); menu = wait(lambda: titled(app.pid, "Breve menu"), 3)
+            if menu: break
+        time.sleep(1)
+        if not menu: print(f"::notice title=corner {tag}::no menu; {tried}; " + " | ".join(app.said(r"[^\n]+")[-12:]).replace("%", "%25"), flush=True); continue
         x, y, w, h = rect(menu); lit = [l for l in lenses(app.pid) if l[1]]
         # The last row, whose lit fill sits in the menu's own corner.
         move(x + w // 2, y + h - 34); time.sleep(.6); full = grab((x - 20, y - 20, w + 40, h + 40)); full.save(f"{OUT}/menu-white-{tag}.png")
