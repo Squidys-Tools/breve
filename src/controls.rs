@@ -81,15 +81,6 @@ pub(crate) fn hotkey(chosen: Hotkey) -> Div {
     keys(names.split('+').map(str::to_owned))
 }
 
-/// A shortcut where it is set: its keys, and round them a button when a press `changes` it.
-pub(crate) fn shortcut(id: impl Into<ElementId>, chosen: Hotkey, changes: bool) -> Stateful<Div> {
-    let shown = div().id(id).flex_none().child(hotkey(chosen));
-    match changes {
-        true => sheen::button(shown).p(px(KEY_GAP)).rounded_full(),
-        false => shown,
-    }
-}
-
 /// Something typed to reach a thing, an alias or a keyword: outlined, where a key is filled.
 pub(crate) fn tag(text: impl Into<SharedString>) -> Div {
     div()

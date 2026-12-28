@@ -6,7 +6,6 @@ use gpui::{Context, Div, SharedString, Stateful};
 
 use super::controls::{button, pressable};
 use super::page::{Effect, State};
-use crate::controls;
 use crate::kit_shortcut::{self, SLOTS, has_it};
 use crate::os::hotkey::Slot;
 use crate::{Island, launcher, os, quick_convert};
@@ -214,6 +213,10 @@ impl State {
 
     /// A shortcut's button; a click records a new one.
     pub(super) fn shortcut_button(&self, slot: Slot, cx: &mut Context<Island>) -> Stateful<Div> {
+        let label = match self.shortcuts.recording(slot) {
+            true => "Press keys".into(),
+            false => self.shortcuts.shortcut(slot).to_string(),
+        };
         let id = match slot {
             Slot::QuickConvert => "quick-convert-shortcut",
             Slot::Launcher => "launcher-shortcut",
@@ -223,15 +226,13 @@ impl State {
             Slot::Sound => "sound-shortcut",
         };
         // Wayland gives no app the keys to record: the desktop's own settings change them.
-        let changes = cfg!(windows);
-        let shown = match self.shortcuts.recording(slot) {
-            true => button(id, "Press keys", true),
-            false => controls::shortcut(id, self.shortcuts.shortcut(slot), changes),
-        };
-        if !changes {
-            return shown;
+        if cfg!(not(windows)) {
+            return button(id, label, false);
         }
-        pressable(shown, cx, move |state| state.record_shortcut(slot))
+        let primary = self.shortcuts.recording(slot);
+        pressable(button(id, label, primary), cx, move |state| {
+            state.record_shortcut(slot)
+        })
     }
 
     pub(super) fn shortcut_line(&self, slot: Slot, on: bool) -> SharedString {
