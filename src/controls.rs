@@ -50,7 +50,8 @@ pub(crate) fn key(name: impl Into<SharedString>) -> Div {
         .rounded_full()
         .bg(rgba(KEY_FILL))
         .text_size(px(11.0))
-        .font_weight(FontWeight::MEDIUM)
+        // Segoe UI has no medium: Windows would draw it semibold, heavier than the words beside it.
+        .font_weight(FontWeight::NORMAL)
         .text_color(rgba(KEY_TEXT));
     match glyph {
         Some(glyph) => cap.child(icon(glyph, GLYPH, rgba(KEY_TEXT))),
