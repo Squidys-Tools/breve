@@ -1,6 +1,8 @@
 //! How the island opens and folds: the entry points features reach it through, the size each mode
-//! and page wants, and the springs that take it there. The ledge's page is drawn in `ledge_view`.
+//! and page wants, and the springs that take it there. The ledge's page is drawn in `ledge_view`, its row of
+//! chips turned by `ledge_strip`.
 
+pub(super) mod ledge_strip;
 pub(super) mod ledge_view;
 
 use std::time::{Duration, Instant};
@@ -31,6 +33,10 @@ impl Island {
     /// The Kits page is on screen: a card's redraws are worth booking.
     pub(super) fn kits_visible(&self) -> bool {
         self.on_screen() == Mode::Open && self.pager.page() == Page::Kits
+    }
+
+    pub(super) fn ledge_visible(&self) -> bool {
+        self.on_screen() == Mode::Open && self.pager.page() == Page::Ledge
     }
 
     /// The one way into the kits from their listeners and tasks: `update` changes their state,

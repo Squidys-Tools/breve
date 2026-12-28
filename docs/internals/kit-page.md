@@ -35,8 +35,8 @@ Decisions behind [Kits](../user/kits.md). Each card is a [kit](kits.md) in
 - **A swipe turns one page.** Windows delivers a touchpad's two-finger swipe as horizontal wheel messages, as it
   does a tilt wheel and Shift with the wheel, so GPUI sees scroll deltas with no gesture phases. `model::pager`'s
   `Swipe` turns once a sideways scroll travels 30 px and ignores the rest until the scrolling pauses for 250 ms.
-  The ledge's chips take the swipe while they can still scroll that way, and the Kits page's strip while it has a
-  page that way. The vertical wheel never turns the page.
+  The ledge's chips and the Kits page's strip take the swipe while they have a page of their own that way
+  (`model::pages`, `src/paging.rs`). The vertical wheel never turns the page.
 - **Nothing runs off screen.** A card books its next redraw (the stats' next sample, the countdown's next
   second) from its own render as a `Booking`, and the callback redraws only while the island says the Kits page shows.
   The weather fetches from its render when one is due, so a retry waits for the next look. Off screen, the page

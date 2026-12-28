@@ -52,6 +52,8 @@ impl Island {
             .collect();
         icon::forget(icons, cx);
         tray::set_ledge_count(self.ledge.len());
+        let shown = self.ledge_visible();
+        self.pager.chips.refit(self.ledge.len(), shown);
         self.fit_tray();
         if let Some(writer) = &self.writer {
             writer.send(ledge::serialize(self.ledge.items()));
@@ -72,6 +74,8 @@ impl Island {
             return 0;
         }
         let count = added.len();
+        let shown = self.ledge_visible();
+        self.pager.chips.landed(self.ledge.len(), shown);
         self.resolve_kinds(added, cx);
         count
     }

@@ -51,11 +51,11 @@ use crate::autostart::RegString;
 use crate::booking::Booking;
 use crate::{Island, config, log};
 use model::glance::{Glance, Key};
-use model::kit_grid::Pages;
 use model::kit_options::Values;
 use model::kits::Lineup;
 use model::ledge::Item;
 use model::media;
+use model::pages::Pages;
 use model::spring::{Spring, SpringConfig};
 
 /// Saved under the kits' first name.
