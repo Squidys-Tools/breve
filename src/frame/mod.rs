@@ -47,11 +47,14 @@ pub const ACRYLIC_TINT: u32 = 0x0c101c8c;
 /// then fading to about 44% black at the bottom edge, so the backdrop's own colour shows
 /// through, darkened but not greyed. The stash is filled the same way, to a darker floor.
 const BLACK_UNTIL: f32 = 0.45;
+/// A palette's stays black further down, behind most of its list.
+const PALETTE_BLACK_UNTIL: f32 = 0.6;
 const GLASS_FLOOR: u32 = 0x00000070;
 /// The open notch's floor over the lens glass: lighter, so the bend shows. A floating window's is
-/// darker, since its text sits low, over whatever is behind it.
+/// darker, since its text sits low, over whatever is behind it, and a palette's more so.
 const LENS_FLOOR: u32 = 0x00000040;
 const FLOATING_LENS_FLOOR: u32 = 0x00000090;
+const PALETTE_LENS_FLOOR: u32 = 0x000000a0;
 /// The tray icon's menu: one even shade of glass, dark enough that it only just shows.
 const MENU_FLOOR: u32 = 0x000000c4;
 /// The window switcher's panel: one even shade, dark enough for its titles over any backdrop
@@ -180,8 +183,11 @@ pub struct Frame {
     drawn_scale: f32,
     /// Last requested from the OS, to skip redundant calls.
     applied: Option<Applied>,
-    /// How dark the glass is at the bottom edge (0xRRGGBBAA).
+    /// How far down it is solid black.
+    black_until: f32,
+    /// How dark the glass is at the bottom edge (0xRRGGBBAA), and over the lens.
     floor: u32,
+    lens_floor: u32,
     /// How the notch hung in each recent window height (physical). The window takes its new size
     /// a frame after it is asked for, so a frame is split by the size it has.
     hangs: Vec<(i32, Hang)>,
@@ -223,7 +229,9 @@ impl Frame {
             place: Place::Notch,
             drawn_scale: scale,
             applied: None,
+            black_until: BLACK_UNTIL,
             floor: GLASS_FLOOR,
+            lens_floor: LENS_FLOOR,
             hangs: Vec::new(),
             lift: 0.0,
             held: None,

@@ -93,7 +93,9 @@ glass, with a faint colour split and a lit rim (`crates/gpui_glass/src/windows/l
 macOS's clear glass on purpose, as it is there to look like Droppy's. No compositor effect displaces
 pixels, so this is a pixel shader of our own (HLSL, compiled at startup with `D3DCompile`), drawn with Direct3D 11
 into a composition swap chain. The hidden notch and the peek keep the compositor glass; so does the stash. The
-floating player has a lens of its own (below).
+floating player has a lens of its own (below). The launcher and the clipboard palette hang from the same edge and
+have the notch's lens, made as each opens. Their text sits low, where the notch's fill is lightest, so theirs stays
+black further down and ends darker (`Frame::hanging`).
 
 - **The page capsule is clear glass,** after iOS's floating bars, in the same shader and the same draw as the notch:
   both hang in one window, move together and read the same reading. Its face is true and smoked, darker the brighter
