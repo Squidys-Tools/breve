@@ -106,7 +106,7 @@ def run(exe, tag, bg):
         # The camera's close button.
         app.do("camera"); time.sleep(2); grab((mid - 300, 0, 600, 360)).save(f"{OUT}/camera-{bg}-{tag}.png"); app.do("camera"); app.do("fold"); time.sleep(1.2)
         # The menu, from the notch.
-        move(mid, 300); time.sleep(.3); move(mid, 0); time.sleep(1.2); click(mid - 60, 20, right=True)
+        app.do("open", "home"); time.sleep(1.2); click(mid - 60, 60, right=True)
         menu = wait(lambda: titled(app.pid, "Breve menu"), 4); time.sleep(.8)
         if menu:
             x, y, w, h = rect(menu); move(x + 150, y + 110); time.sleep(.4)
@@ -139,7 +139,8 @@ def run(exe, tag, bg):
             ms = [float(v) if unit == "ms" else float(v) * 1000 for v, unit in app.said(r"launcher first render ([\d.]+)(ms|s)")][n:]
             if ms: note(f"{tag} launcher first render over {len(ms)} openings: median {np.median(ms):.1f} ms, worst {max(ms):.1f} ms")
             note(f"{tag} 20 openings: private memory {before[0]:.0f} to {after[0]:.0f} MB, threads {before[1]} to {after[1]}, top-level windows {before[3]} to {after[3]}, lens windows {len(lenses(app.pid))}")
-            c0 = sum(me.cpu_times()[:2]); time.sleep(8); note(f"{tag} idle: {(sum(me.cpu_times()[:2]) - c0) / 8 * 100:.2f}% of one core over 8 s")
+            move(60, H_ // 2); time.sleep(6)
+            for part in range(3): c0 = sum(me.cpu_times()[:2]); time.sleep(5); note(f"{tag} idle, 5 s number {part + 1}: {(sum(me.cpu_times()[:2]) - c0) / 5 * 100:.2f}% of one core")
         for line in app.said(r"[^\n]*(?:lens|glass)[^\n]*")[:6]: note(f"{tag}/{bg} log: {line.strip()}")
     finally:
         app.stop(); back.kill()
