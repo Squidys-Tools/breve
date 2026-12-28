@@ -2,7 +2,10 @@
 //! keys themselves, and round buttons. Each sits as far inside what holds it as its corner is
 //! smaller, so the notch's corner, a button's end and a key's run parallel.
 
-use gpui::{Div, ElementId, FontWeight, Rgba, SharedString, Stateful, div, prelude::*, px, rgba};
+use gpui::{
+    Div, ElementId, FontWeight, Rgba, SharedString, Stateful, Transformation, div, prelude::*, px,
+    rgba, turns,
+};
 
 use crate::icons::{Icon, icon};
 use crate::sheen;
@@ -33,11 +36,14 @@ const TAG_EDGE: u32 = 0xffffff29;
 /// the characters for them.
 pub(crate) fn key(name: impl Into<SharedString>) -> Div {
     let name = name.into();
+    let symbol = |glyph| icon(glyph, GLYPH, rgba(KEY_TEXT));
     let glyph = match name.as_ref() {
-        "Enter" => Some(Icon::Enter),
-        "Backspace" => Some(Icon::Backspace),
-        "Up" => Some(Icon::ArrowUp),
-        "Down" => Some(Icon::ArrowDown),
+        "Enter" => Some(symbol(Icon::Enter)),
+        "Backspace" => Some(symbol(Icon::Backspace)),
+        "Up" => {
+            Some(symbol(Icon::ChevronDown).with_transformation(Transformation::rotate(turns(0.5))))
+        }
+        "Down" => Some(symbol(Icon::ChevronDown)),
         _ => None,
     };
     let cap = div()
@@ -54,7 +60,7 @@ pub(crate) fn key(name: impl Into<SharedString>) -> Div {
         .font_weight(FontWeight::NORMAL)
         .text_color(rgba(KEY_TEXT));
     match glyph {
-        Some(glyph) => cap.child(icon(glyph, GLYPH, rgba(KEY_TEXT))),
+        Some(glyph) => cap.child(glyph),
         None if name.chars().count() == 1 => cap.child(name),
         None => cap.px(px(7.0)).child(name),
     }
@@ -188,18 +194,18 @@ pub(crate) fn note(text: impl Into<SharedString>) -> Div {
 
 /// A round button of `side` with nothing but its icon.
 pub(crate) fn round(id: impl Into<ElementId>, glyph: Icon, side: f32) -> Stateful<Div> {
-    round_in(id, glyph, side, rgba(ICON))
+    // An even side keeps the icon on whole pixels in an even button.
+    round_in(id, glyph, side, (side / 4.0).round() * 2.0, rgba(ICON))
 }
 
-/// A round button with its icon in `color`.
+/// A round button with its icon `glyph_side` square, in `color`.
 pub(crate) fn round_in(
     id: impl Into<ElementId>,
     glyph: Icon,
     side: f32,
+    glyph_side: f32,
     color: Rgba,
 ) -> Stateful<Div> {
-    // An even side keeps the icon on whole pixels in an even button.
-    let glyph_side = (side / 4.0).round() * 2.0;
     sheen::button(div().id(id))
         .size(px(side))
         .flex_none()

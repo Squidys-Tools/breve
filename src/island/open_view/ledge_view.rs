@@ -162,6 +162,7 @@ impl Island {
             ("ledge-button", button as usize),
             button.icon(),
             BUTTON,
+            16.0,
             rgba(color),
         )
         .when(on, |lit| lit.bg(rgba(ACCENT << 8 | 0x38)))

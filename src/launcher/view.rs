@@ -389,7 +389,7 @@ impl Palette {
             },
             None => SharedString::from("Open Application"),
         };
-        let settings = controls::round("settings", Icon::Gear, 30.0)
+        let settings = controls::round("settings", Icon::SettingsSolid, 30.0)
             .on_click(cx.listener(|this, _, window, cx| this.open_settings(window, cx)));
         let open = main_action("open", open_label, &["Enter"], has_entry).on_click(cx.listener(
             |this, _, window, cx| {
