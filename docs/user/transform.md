@@ -7,7 +7,8 @@ background out of the files on the ledge or in the stash.
 
 Choose *Transform…* on a chip's or a stash tile's menu, or the arrows button at the top of the ledge. A panel opens in the
 bottom-right corner of the screen the pointer is on: the files at the top, a tile for each action that suits
-them, the chosen action's options, and one button. Drag its header to move it.
+them, the chosen action's options, and one button. The tiles stay where they are as you go through them; only the
+options below change. Drag its header to move it.
 
 While it works, the panel steps aside for a column of result cards, one per file (one for a zip, a PDF or a
 rename). Each shows its progress, then the size before and after. Click a card to open its result, or copy it

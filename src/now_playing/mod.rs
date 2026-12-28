@@ -17,6 +17,7 @@ pub(crate) mod session;
 #[cfg(target_os = "linux")]
 #[path = "../linux/now_playing/session.rs"]
 pub(crate) mod session;
+mod timeline;
 
 use std::cell::Cell;
 use std::sync::Arc;
@@ -34,11 +35,12 @@ use crate::frame::Glass;
 use crate::now_playing::art::ArtSizes;
 use crate::now_playing::bars::Bars;
 use crate::now_playing::buttons::{pop_out, pressing, switch};
-use crate::now_playing::parts::{DIM, art, has_modes, picture, timeline, transport};
+use crate::now_playing::parts::{DIM, art, has_modes, picture, transport};
 use crate::now_playing::session as media;
+use crate::now_playing::timeline::{Under, timeline};
 use crate::{Island, icon, log};
 use model::marquee;
-use model::media::{Card, Controls, Event, NowPlaying, Progress};
+use model::media::{Card, Controls, Event, NowPlaying, Progress, Seek, Touch};
 
 /// The art's side in the player; the peek shows it smaller.
 const ART: f32 = 48.0;
@@ -61,6 +63,8 @@ pub struct Media {
     art: Option<Arc<RenderImage>>,
     /// The bars' colour, from the art.
     accent: Option<[u8; 3]>,
+    /// The pointer on the progress bar.
+    seek: Seek,
     /// The progress bar's next second.
     ticking: Booking,
     bars: Bars,
@@ -136,9 +140,12 @@ impl Media {
         let track = matches!(update.event, Event::Track(_) | Event::Gone);
         // Only the open notch shows the position; apps report it every few seconds.
         let drawn = match update.event {
-            Event::Timeline(_) => shown.player,
+            Event::Timeline(_) | Event::Sought(_) | Event::SeekRefused => shown.player,
             _ => shown.open,
         };
+        if update.event.answers_seek() {
+            self.seek.heard();
+        }
         let mut changed = self.now.apply(update.event);
         if track {
             self.title_shown.set(None);
@@ -208,6 +215,16 @@ impl Media {
             self.tick(p, cx);
         }
         self.scroll_title(cx);
+        let island = cx.entity().downgrade();
+        let line = timeline(
+            progress,
+            &self.seek,
+            controls.seek,
+            Under::Notch,
+            move |touch, cx| {
+                (island.update(cx, |island, cx| island.touch_seek(touch, cx))).ok();
+            },
+        );
         let header = div()
             .h(px(ART))
             .flex()
@@ -271,7 +288,7 @@ impl Media {
             .px(px(PAD))
             .pt(px(14.0))
             .child(header)
-            .child(timeline(progress).mt(px(12.0)))
+            .child(line.mt(px(12.0)))
             .child(
                 div()
                     .relative()
@@ -317,6 +334,31 @@ impl Media {
                     island.media.pull = None;
                 }),
             )
+    }
+
+    /// The pointer touched the progress bar.
+    pub(crate) fn touch_seek(&mut self, touch: Touch, cx: &mut Context<Island>) -> Option<Effect> {
+        if let Some(to) = self.seek.touch(touch, self.now.progress(Instant::now())) {
+            log(&format!("media seek {to:?}"));
+            media::seek(to);
+        }
+        cx.notify();
+        matches!(touch, Touch::Press(_)).then_some(Effect::Pressed)
+    }
+
+    /// The notch opened: a pointer that left the bar as it folded was never heard to.
+    pub(crate) fn opened(&mut self) {
+        self.seek = Seek::default();
+    }
+
+    /// The progress bar is held: the notch stays wherever the pointer goes.
+    pub(crate) fn is_seeking(&self) -> bool {
+        self.seek.is_held()
+    }
+
+    /// Advance the progress bar's own motion; true while it runs.
+    pub(crate) fn step(&mut self, dt: f32, shown: Shown) -> bool {
+        self.seek.step(dt, shown.player)
     }
 
     /// The left button is held on the player and has moved: far enough, the player comes out

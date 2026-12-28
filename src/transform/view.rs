@@ -291,10 +291,13 @@ impl Panel {
 }
 
 impl Render for Panel {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.step(window, cx) {
+            window.request_animation_frame();
+        }
         let options = self.options_card(cx);
         let this = cx.entity().downgrade();
-        // Measures the laid-out content, so the window can be made exactly as tall.
+        // Measures the laid-out content, so the panel can be made exactly as tall.
         let measure = canvas(
             move |bounds, window, _| {
                 let height = f32::from(bounds.size.height);
@@ -326,7 +329,9 @@ impl Render for Panel {
             .on_drop(cx.listener(|panel, paths: &gpui::ExternalPaths, _, cx| {
                 panel.add(paths.paths().to_vec(), cx)
             }))
-            .size_full()
+            .w_full()
+            .h(px(self.height.value))
+            .overflow_hidden()
             .rounded(px(RADIUS))
             .bg(rgb(0x0c0c0e))
             .border_1()

@@ -6,6 +6,8 @@
 //! so neither the UI thread nor a GPUI handler ever waits on a player. Nothing runs between
 //! signals.
 
+mod position;
+
 use std::collections::HashMap;
 use std::sync::OnceLock;
 use std::sync::mpsc;
@@ -21,8 +23,9 @@ use zbus::{MatchRule, names::BusName};
 use crate::log::LogErr;
 use crate::now_playing::art::{self, Art, ArtSizes};
 use crate::os::file_path;
-use model::media::{Controls, Event, Repeat, Status, Timeline, Track};
+use model::media::{Controls, Event, Repeat, Status, Track};
 use model::sessions::{self, Sessions, Source};
+use position::{seek_on, timeline};
 
 const PREFIX: &str = "org.mpris.MediaPlayer2.";
 const PATH: &str = "/org/mpris/MediaPlayer2";
@@ -53,6 +56,7 @@ enum Wake {
     /// A player jumped within its track.
     Seeked(String),
     Press(Button),
+    Seek(Duration),
     Switch,
     /// The art at an https address came in, or couldn't be had.
     Art(String, Option<Art>),
@@ -83,6 +87,11 @@ pub fn spawn(art_size: ArtSizes) -> async_channel::Receiver<Update> {
 /// Ask the shown player to act; it answers with a properties signal. Never blocks.
 pub fn press(button: Button) {
     wake(Wake::Press(button));
+}
+
+/// Ask the shown player to play on from `to`. Never blocks.
+pub fn seek(to: Duration) {
+    wake(Wake::Seek(to));
 }
 
 /// Show the next player that is playing or paused.
@@ -348,6 +357,11 @@ fn run(
                 }
                 true
             }
+            Wake::Seek(to) => {
+                let sought =
+                    (watch.shown_player()).and_then(|player| seek_on(&player.proxy, to).log_err());
+                watch.send(sought.unwrap_or(Event::SeekRefused), None)
+            }
         };
         if !sent {
             break;
@@ -454,6 +468,7 @@ fn playback(proxy: &Proxy) -> Option<Event> {
             previous: can("CanGoPrevious"),
             play_pause: can("CanPlay") || can("CanPause"),
             next: can("CanGoNext"),
+            seek: can("CanSeek"),
             shuffle: proxy.get_property::<bool>("Shuffle").ok(),
             repeat: (proxy.get_property::<String>("LoopStatus").ok())
                 .map(|status| repeat_of(&status)),
@@ -465,27 +480,6 @@ fn playback(proxy: &Proxy) -> Option<Event> {
         controls,
         at,
     })
-}
-
-/// Where the track is now. MPRIS counts in microseconds and never signals the position as it
-/// moves, only a seek. `None` if it can't be read, so the last report stands.
-fn timeline(proxy: &Proxy) -> Option<Event> {
-    let micros = |value: i64| Duration::from_micros(value.max(0) as u64);
-    let metadata: HashMap<String, OwnedValue> = proxy.get_property("Metadata").ok()?;
-    let length = metadata.get("mpris:length").and_then(|value| {
-        i64::try_from(value.clone())
-            .ok()
-            .or_else(|| u64::try_from(value.clone()).ok().map(|v| v as i64))
-    });
-    let at = Instant::now();
-    let position = proxy.get_property::<i64>("Position").unwrap_or(0);
-    Some(Event::Timeline(length.filter(|length| *length > 0).map(
-        |length| Timeline {
-            position: micros(position),
-            length: micros(length),
-            at,
-        },
-    )))
 }
 
 /// The player's own name for itself, as its root interface's `Identity` gives it.

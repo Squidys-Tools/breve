@@ -25,6 +25,12 @@ session it shows an idle card of the same size, so the open notch doesn't jump w
   books frames; a rest books one wake for its end, and an open notch that closes books nothing more.
 - **Buttons** go to the same thread, which calls the session's `Try*Async` without waiting; the icon changes
   when the app reports its new state.
+- **Seeking** goes the same way, once, where the pointer lets the bar go (`model::media::Seek`): asking on every move
+  would stutter through the song. The bar stays there without waiting (`Event::Sought`), as apps report a new position
+  late or not at all, and goes back if the app refuses (`Event::SeekRefused`). An app says whether it takes a position
+  (`IsPlaybackPositionEnabled`, MPRIS's `CanSeek`); where it doesn't the bar isn't a control, and a drag on it pulls
+  the player out like one anywhere else. MPRIS wants the track named; for a player that names none it is asked for a step
+  from where it is.
 
 ## Floating player
 

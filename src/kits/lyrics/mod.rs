@@ -343,7 +343,9 @@ impl Kit for State {
 
     fn media(&mut self, event: &Event, visible: bool, cx: &mut Context<Island>) {
         let seek = match event {
-            Event::Timeline(_) | Event::Playback { .. } => true,
+            Event::Timeline(_) | Event::Playback { .. } | Event::Sought(_) | Event::SeekRefused => {
+                true
+            }
             Event::Gone | Event::Track(_) | Event::Source(_) => false,
         };
         let changed = self.now.apply(event.clone());

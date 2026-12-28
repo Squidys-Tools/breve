@@ -8,7 +8,7 @@ use gpui::{Context, Div, div, prelude::*, px, rgb, rgba};
 use super::widgets::{BLUE, field, note, picker, row, segmented};
 use super::{Field, Panel};
 use gpui_glass::controls::{Track, slider};
-use model::transform::{Action, Kind, rename_targets};
+use model::transform::{Action, Kind, actions, rename_targets};
 
 /// In `CompressFormat::ALL` order.
 pub const IMAGE_FORMATS: [&str; 7] = [
@@ -190,6 +190,19 @@ macro_rules! choice {
 }
 
 impl Panel {
+    /// How much taller than its first action's options any of these files' can be, by the rows each
+    /// has below: the panel opens this much above its corner, so picking an action never moves it.
+    pub(super) fn room_to_grow(&self) -> f32 {
+        let actions = actions(&self.kinds());
+        if actions.contains(&Action::Trim) {
+            42.0
+        } else if actions.first() == Some(&Action::Zip) {
+            20.0
+        } else {
+            0.0
+        }
+    }
+
     /// The options card for the chosen action, or `None` when it asks nothing.
     pub fn options_card(&self, cx: &mut Context<Self>) -> Option<Div> {
         let action = self.action?;

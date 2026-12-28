@@ -52,3 +52,7 @@ How [Transform](../user/transform.md) is built, and why.
   between them are too, unless the column overflows and scrolls. A card's picture is cropped to the card before
   it is drawn: GPUI rounds a covering image's overflowing bounds, not the box that clips it. The filmstrip's
   frames are decoded once, in parallel, when a clip is picked; an idle panel renders nothing.
+- **The panel grows from its top.** Anchored at the bottom, picking an action moved every tile by as much as the options
+  changed in height, and the next click landed on something else. The top is set once, high enough that the tallest
+  options of those files still end above the corner (`Panel::room_to_grow`), and the bottom edge springs. The window takes
+  the taller of the two heights for the whole way, so it is resized once and not every frame.

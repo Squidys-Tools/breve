@@ -7,10 +7,12 @@
 //! Button presses reach it the same way, so neither the UI thread nor a GPUI handler ever waits
 //! on the media app. Nothing runs between events.
 
+mod position;
+
 use std::collections::HashMap;
 use std::sync::OnceLock;
 use std::sync::mpsc;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use windows::Foundation::TypedEventHandler;
 use windows::Media::Control::{
@@ -23,8 +25,9 @@ use windows::Media::MediaPlaybackAutoRepeatMode as AutoRepeat;
 use crate::log::LogErr;
 use crate::now_playing::art::{self, Art, ArtSizes};
 use crate::os;
-use model::media::{Controls, Event, Repeat, Status, Timeline, Track};
+use model::media::{Controls, Event, Repeat, Status, Track};
 use model::sessions::{self, Sessions, Source};
+use position::{seek_on, timeline};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Button {
@@ -51,6 +54,9 @@ enum Wake {
     Playback,
     Timeline,
     Press(Button),
+    Seek(Duration),
+    /// The app would not go where it was asked to.
+    SeekRefused,
     Switch,
 }
 
@@ -81,6 +87,11 @@ pub fn spawn(art_size: ArtSizes) -> async_channel::Receiver<Update> {
 /// Ask the shown session's app to act; it answers with a playback event. Never blocks.
 pub fn press(button: Button) {
     wake(Wake::Press(button));
+}
+
+/// Ask the shown session's app to play on from `to`. Never blocks.
+pub fn seek(to: Duration) {
+    wake(Wake::Seek(to));
 }
 
 /// Show the next session that is playing or paused.
@@ -347,6 +358,11 @@ fn run(
                 press_on(&session, button).log_err();
                 true
             }
+            (Wake::Seek(to), Some(session)) => {
+                let sought = seek_on(&session, to, watch.wake).log_err();
+                watch.send(sought.unwrap_or(Event::SeekRefused), None)
+            }
+            (Wake::SeekRefused, _) | (Wake::Seek(_), None) => watch.send(Event::SeekRefused, None),
             (Wake::Properties | Wake::Timeline | Wake::Press(_), None) => true,
         };
         if !sent {
@@ -434,6 +450,7 @@ fn playback(session: &Session) -> Option<Event> {
                 || on(c.IsPlayEnabled())
                 || on(c.IsPauseEnabled()),
             next: on(c.IsNextEnabled()),
+            seek: on(c.IsPlaybackPositionEnabled()),
             shuffle,
             repeat,
         }
@@ -457,33 +474,4 @@ fn status_of(status: windows::core::Result<PlaybackStatus>) -> Option<Status> {
         Ok(PlaybackStatus::Changing) => None,
         _ => Some(Status::Idle),
     }
-}
-
-/// Where the track is, as of when the app last said. WinRT counts in 100 ns ticks; its clock
-/// starts in 1601. `None` if it can't be read, so the last report stands.
-fn timeline(session: &Session) -> Option<Event> {
-    const UNIX_IN_TICKS: i64 = 11_644_473_600 * 10_000_000;
-    let ticks = |t: i64| Duration::from_nanos(t.max(0) as u64 * 100);
-    let props = session.GetTimelineProperties().ok()?;
-    let get = || -> windows::core::Result<(i64, i64, i64, i64)> {
-        let start = props.StartTime()?.Duration;
-        Ok((
-            start,
-            props.EndTime()?.Duration,
-            props.Position()?.Duration,
-            props.LastUpdatedTime()?.UniversalTime,
-        ))
-    };
-    let (start, end, position, updated) = get().ok()?;
-    let now = Instant::now();
-    let updated = UNIX_EPOCH + ticks(updated - UNIX_IN_TICKS);
-    // A report from the future (a clock change) counts as now.
-    let age = SystemTime::now()
-        .duration_since(updated)
-        .unwrap_or_default();
-    Some(Event::Timeline((end > start).then(|| Timeline {
-        position: ticks(position - start),
-        length: ticks(end - start),
-        at: now.checked_sub(age).unwrap_or(now),
-    })))
 }
