@@ -33,7 +33,6 @@ pub const LIST: f32 = HEIGHT - SEARCH - FOOTER;
 pub const ICON: f32 = 24.0;
 const INSET: f32 = 8.0;
 const ROW_WIDTH: f32 = WIDTH - 2.0 * INSET;
-const ROW_RADIUS: f32 = 12.0;
 const ROW_PAD: f32 = 10.0;
 const GAP: f32 = 12.0;
 const KIND: f32 = 82.0;
@@ -231,7 +230,7 @@ impl Palette {
             .items_center()
             .gap(px(GAP))
             .px(px(ROW_PAD))
-            .rounded(px(ROW_RADIUS))
+            .rounded(px(sheen::ROW_RADIUS))
             .when(!selected, |row| row.hover(|row| row.bg(rgba(SOFT))))
             .child(
                 div()
@@ -316,7 +315,10 @@ impl Palette {
         self.fetch_icons(range.clone(), cx);
         let mut children = Vec::new();
         if !self.rows.is_empty() {
-            let highlight = self.highlight().rounded(px(ROW_RADIUS)).bg(rgba(SELECT));
+            let highlight = self
+                .highlight()
+                .rounded(px(sheen::ROW_RADIUS))
+                .bg(rgba(SELECT));
             children.push(fade_in(highlight, "highlight", ROW_DELAY).into_any_element());
         }
         for item_index in range {

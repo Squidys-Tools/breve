@@ -10,6 +10,9 @@ use crate::look;
 /// How much a sliding highlight trails, for each logical pixel a second, and the most.
 const TRAIL: f32 = 0.014;
 const MOST_TRAIL: f32 = 14.0;
+/// The corners of a row that can be chosen, and of whatever lights it: one everywhere, for rows of
+/// any height. Tiles are rounder.
+pub(crate) const ROW_RADIUS: f32 = 10.0;
 /// What darkens a button over a picture, and how much it blurs that at least.
 const SMOKE: u32 = 0x00000073;
 const LEAST_FROST: f32 = 0.35;

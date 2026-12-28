@@ -259,7 +259,7 @@ impl Palette {
         let highlight = (div().absolute().top(px(top)).left_0())
             .w(px(LIST))
             .h(px(height))
-            .rounded(px(ROW / 2.0))
+            .rounded(px(sheen::ROW_RADIUS))
             .bg(rgba(SELECT));
         let arrives = ROW_DELAY + ROW_STAGGER * self.selected.min(10) as u32;
         let mut children = vec![fade_in(highlight, "highlight", arrives).into_any_element()];
@@ -295,7 +295,7 @@ impl Palette {
                 .items_center()
                 .gap(px(GAP))
                 .px(px(ROW_PAD))
-                .rounded_full()
+                .rounded(px(sheen::ROW_RADIUS))
                 .when(!selected, |row| row.hover(|row| row.bg(rgba(HOVER))))
                 .child(
                     div()

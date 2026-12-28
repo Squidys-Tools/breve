@@ -15,6 +15,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use crate::os::HWND;
 use gpui::{App, Pixels, Size};
 
+use crate::sheen::ROW_RADIUS;
+use crate::tray::lines::PAD;
 use crate::{log, os};
 use gpui_glass::{self, Bar, DesktopGlass, Outline};
 use model::notch::Notch;
@@ -38,8 +40,9 @@ const CAPSULE_EDGE: u32 = 0xffffff24;
 const DWM_RADIUS: f32 = 8.0;
 /// The stash's corners, rounded all round.
 const FLOAT_RADIUS: f32 = 26.0;
-/// The tray icon's menu's corners.
-const MENU_RADIUS: f32 = 12.0;
+/// The tray icon's menu's corners: a row's, as far out as the menu's padding, so the gap round a
+/// row is even.
+const MENU_RADIUS: f32 = ROW_RADIUS + PAD;
 
 /// The acrylic fallback's own tint (0xRRGGBBAA).
 pub const ACRYLIC_TINT: u32 = 0x0c101c8c;

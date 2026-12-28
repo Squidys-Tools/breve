@@ -12,6 +12,7 @@ use gpui::{
 
 use crate::clipboard::motion::ease_out;
 use crate::clipboard::view::{DIM, FAINT, TEXT};
+use crate::sheen;
 use model::menu::step;
 
 const ROW: f32 = 34.0;
@@ -29,8 +30,8 @@ pub struct Look {
     pub radius: f32,
     /// The most rows it shows; more scroll.
     pub rows: usize,
-    /// Rows and the search field as pills, or with small corners.
-    pub pills: bool,
+    /// The search field as a pill, or with a row's corners.
+    pub pill: bool,
     pub lit: u32,
     pub title: u32,
     pub field: u32,
@@ -127,7 +128,7 @@ pub fn row(
     lit: bool,
     look: &Look,
 ) -> Stateful<Div> {
-    let row = div()
+    div()
         .id(("action", at))
         .h(px(ROW))
         .flex_none()
@@ -136,13 +137,10 @@ pub fn row(
         .gap(px(8.0))
         .pl(px(12.0))
         .pr(px(7.0))
+        .rounded(px(sheen::ROW_RADIUS))
         .when(lit, |row| row.bg(rgba(look.lit)))
         .child(div().flex_1().line_clamp(1).text_ellipsis().child(label))
-        .child(div().flex().gap(px(3.0)).children(keys));
-    match look.pills {
-        true => row.rounded_full(),
-        false => row.rounded(px(10.0)),
-    }
+        .child(div().flex().gap(px(3.0)).children(keys))
 }
 
 /// The panel over the bottom right of the window, titled `title`, inside a layer that covers the
@@ -188,9 +186,9 @@ pub fn field(look: &Look, content: impl IntoElement) -> AnyElement {
         .px(px(14.0))
         .bg(rgba(look.field))
         .child(content);
-    match look.pills {
+    match look.pill {
         true => field.rounded_full(),
-        false => field.rounded(px(10.0)),
+        false => field.rounded(px(sheen::ROW_RADIUS)),
     }
     .into_any_element()
 }

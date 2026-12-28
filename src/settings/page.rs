@@ -270,7 +270,7 @@ impl State {
             .px(px(8.0))
             .py(px(3.0))
             .line_height(px(16.0))
-            .rounded(px(9.0))
+            .rounded(px(sheen::ROW_RADIUS))
             .font_weight(FontWeight::SEMIBOLD)
             .map(|item| match current {
                 true => sheen::face(item),

@@ -10,6 +10,7 @@ use super::search::Found;
 use super::{Panel, RADIUS, State, WIDTH};
 use crate::icons::{Icon, icon};
 use crate::os;
+use crate::sheen;
 use crate::transform::widgets::{ACCENT, BLUE, DIM, FAINT, button, note, primary};
 use model::localsend::{Device, Kind};
 
@@ -130,7 +131,7 @@ impl Panel {
                 .items_center()
                 .gap(px(10.0))
                 .p(px(6.0))
-                .rounded(px(12.0))
+                .rounded(px(sheen::ROW_RADIUS))
                 .cursor_pointer()
                 .when(at == self.at, |s| s.bg(rgba(FAINT)))
                 .hover(|s| s.bg(rgba(0xffffff24)))

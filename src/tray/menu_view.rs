@@ -12,7 +12,7 @@ use gpui::{
 use super::lines::{GAP, HEADER, HEADER_ICON, Item, Line, PAD, ROW, WIDTH, height};
 use super::menu::Menu;
 use crate::icons::{self, Icon};
-use crate::update;
+use crate::{sheen, update};
 use model::menu::shown;
 use model::update::Nightly;
 
@@ -48,7 +48,7 @@ pub(crate) fn row(
         .gap(px(9.0))
         .pl(px(8.0))
         .pr(px(10.0))
-        .rounded(px(7.0))
+        .rounded(px(sheen::ROW_RADIUS))
         .when(highlighted, |row| row.bg(rgba(SELECT)))
         .when(!enabled, |row| row.opacity(0.35))
         .child(

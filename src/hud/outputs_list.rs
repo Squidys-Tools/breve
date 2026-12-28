@@ -10,6 +10,7 @@ use super::switcher::{BOTTOM, Place, ROW, TOP};
 use super::view::{cell, icon};
 use super::{Effect, GREEN, RED, SIZE, State};
 use crate::icons::{self, Icon};
+use crate::sheen;
 use crate::{Island, now_playing};
 use model::notch::{Notch, list_shown};
 use model::outputs::Kind;
@@ -168,7 +169,7 @@ impl State {
             .left_0()
             .right_0()
             .h(px(ROW - 2.0))
-            .rounded(px(10.0))
+            .rounded(px(sheen::ROW_RADIUS))
             .bg(rgba(MARK));
         let hover = cx.listener(|this, hovered: &bool, _window, cx| {
             this.update_hud(cx, |hud, _, _| {
@@ -228,7 +229,7 @@ impl State {
                 div()
                     .size_full()
                     .px(px(10.0))
-                    .rounded(px(10.0))
+                    .rounded(px(sheen::ROW_RADIUS))
                     .hover(|style| style.bg(rgba(HOVER)))
                     .flex()
                     .items_center()
