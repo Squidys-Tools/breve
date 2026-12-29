@@ -7,6 +7,13 @@ Decisions behind [the ledge](../user/ledge.md) and [the tray icon and settings](
 - **Startup never looks at the saved files.** A dead network share would stall launch. Chips come back as `…`
   and are settled off the UI thread, which drops entries whose files are gone. Files moved or deleted while
   parked are checked off the UI thread each time the notch opens.
+- **Four chips to a page, and a file that lands never moves the row.** Past four, the row turns a whole page at a
+  time (`src/island/open_view/ledge_strip.rs`, rules in `model::ledge` and `model::pages`, which the Kits page
+  shares), with a dot for each page in the header's empty middle, over the notch's black rather than its glass.
+  Pages are fixed, chips 1 to 4, 5 to 8 and so on, so the last may be part full: one that always ended on the
+  last chip would shift each time a file landed on it. The page's dot swells instead, unless the page shows. The
+  notch's size doesn't change with the count. A file parked while the ledge is off screen leaves the row on its
+  page, so opening shows it with nothing sliding. The row keeps its page when the notch folds.
 - **No rename on the ledge.** The island never takes focus, so it can't hold a text field. The stash's rename
   takes focus for the field and hands it back (see [Findings](findings.md)).
 - **A chip's picture is the shell's, except for PDFs.** Windows draws a PDF's thumbnail only through a handler

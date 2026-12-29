@@ -7,12 +7,13 @@ use std::time::Instant;
 
 use gpui::{
     AnyElement, ClickEvent, Context, Div, FontWeight, MouseButton, MouseDownEvent, Rgba,
-    ScrollEvent, ScrollHandle, Window, div, prelude::*, px, rgb, rgba,
+    ScrollEvent, Window, div, prelude::*, px, rgb, rgba,
 };
 
 use crate::frame::{CAPSULE, Held, STRIP};
 use crate::icons::{Icon, icon};
 use crate::island::COLLAPSE_AFTER_LEAVE;
+use crate::island::open_view::ledge_strip::Strip;
 use crate::{Island, Mode, config, log};
 use gpui_glass::controls::{Drawn, Knob, fade_in, pointer};
 use gpui_glass::look;
@@ -45,8 +46,8 @@ pub struct State {
     /// The room under the notch for the capsule, springing out and back with it.
     strip: Spring,
     swipe: Swipe,
-    /// The ledge's chips, which take a swipe until they can scroll no further.
-    pub chips: ScrollHandle,
+    /// The ledge's chips, which take a swipe until they have no page left its way.
+    pub(super) chips: Strip,
     /// The pages are on screen: they stay while the notch folds from them.
     pub shown: bool,
 }
@@ -59,7 +60,7 @@ impl Default for State {
             highlight: resting(Page::Home),
             strip: Spring::new(0.0, SpringConfig::ISLAND),
             swipe: Swipe::default(),
-            chips: ScrollHandle::new(),
+            chips: Strip::default(),
             shown: false,
         }
     }
@@ -80,7 +81,7 @@ impl State {
 
     /// Advance the springs; true while any still moves.
     pub fn step(&mut self, dt: f32) -> bool {
-        self.slide.step(dt) | self.strip.step(dt) | self.highlight.step(dt)
+        self.slide.step(dt) | self.strip.step(dt) | self.highlight.step(dt) | self.chips.step(dt)
     }
 
     /// The notch opened, on `page`.
@@ -149,8 +150,8 @@ impl Island {
         cx.notify();
     }
 
-    /// A sideways swipe turns the page, once the chips under the cursor can scroll no further. The
-    /// Kits page's strip keeps the swipes that turn its own pages.
+    /// A sideways swipe turns the page. The ledge's chips and the Kits page's strip keep the swipes that
+    /// turn their own pages.
     pub(crate) fn on_scroll(
         &mut self,
         event: &ScrollEvent,
@@ -164,21 +165,6 @@ impl Island {
             .delta
             .pixel_delta(window.line_height(), window.viewport_size());
         let (dx, dy) = (f32::from(delta.x), f32::from(delta.y));
-        let strip = match self.pager.page {
-            Page::Ledge => Some(&self.pager.chips),
-            Page::Home | Page::Kits | Page::Settings => None,
-        };
-        if let Some(strip) = strip
-            && strip.bounds().contains(&event.position)
-        {
-            // The strip has already moved by this scroll: look at where it was.
-            let before = f32::from(strip.offset().x) - dx;
-            let end = -f32::from(strip.max_offset().x);
-            let room = if dx < 0.0 { before - end } else { -before };
-            if room > 0.5 {
-                return;
-            }
-        }
         let turn = self.pager.swipe.scroll(dx, dy, Instant::now());
         if let Some(step) = turn
             && let Some(page) = self.pager.page.step(step)

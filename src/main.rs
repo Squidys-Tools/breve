@@ -54,6 +54,7 @@ mod os;
 #[cfg(target_os = "linux")]
 #[path = "linux/mod.rs"]
 mod os;
+mod paging;
 mod quick_convert;
 mod reveal;
 mod ring;

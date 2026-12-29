@@ -11,11 +11,10 @@ use gpui::{
 use crate::frame::OPEN;
 use crate::icons::{Icon, icon};
 use crate::island::chip::{self, ACCENT, CHIP};
+use crate::island::open_view::ledge_strip::{PITCH, ROW};
 use crate::{Island, os};
 use model::ledge::{Item, Kind};
 
-/// Between chips.
-const GAP: f32 = 6.0;
 /// A header button, round.
 const BUTTON: f32 = 28.0;
 const PAD: f32 = 10.0;
@@ -77,6 +76,8 @@ impl Island {
                 .flex_row()
                 .items_center()
                 .justify_between()
+                .relative()
+                .children(self.ledge_dots(cx))
                 .child(row(left))
                 .child(row(right))
         });
@@ -121,37 +122,28 @@ impl Island {
             }))
     }
 
-    /// The chips in a row that scrolls sideways. A chip cut by the row's edge fades with how much
-    /// of it is out of sight, so a full ledge shows there is more past the edge. Scrolling
-    /// re-renders the open notch.
+    /// The chips in a row that turns a page at a time. On its way, a chip cut by the row's edge fades
+    /// with how much of it is out of sight.
     fn chips(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let scroll = self.pager.chips.clone();
-        let (x, row) = (
-            f32::from(scroll.offset().x),
-            f32::from(scroll.bounds().size.width),
-        );
+        let along = self.pager.chips.along();
         let chips: Vec<_> = (self.ledge.items().iter().enumerate())
             .map(|(i, item)| {
-                let left = i as f32 * (CHIP.0 + GAP) + x;
+                let left = i as f32 * PITCH - along;
                 let right = left + CHIP.0;
-                let seen = (right.min(row) - left.max(0.0)).max(0.0) / CHIP.0;
-                let opacity = if row <= 0.0 || seen >= 1.0 {
-                    1.0
-                } else {
-                    0.15 + 0.5 * seen
-                };
-                div().opacity(opacity).child(self.chip(i, item, cx))
+                let seen = (right.min(ROW) - left.max(0.0)).max(0.0) / CHIP.0;
+                div()
+                    .w(px(PITCH))
+                    .flex_shrink_0()
+                    .opacity(seen)
+                    .child(self.chip(i, item, cx))
             })
             .collect();
         div()
             .id("chips")
-            .w_full()
-            .flex()
-            .flex_row()
-            .gap(px(GAP))
-            .overflow_x_scroll()
-            .track_scroll(&scroll)
-            .children(chips)
+            .w(px(ROW))
+            .overflow_hidden()
+            .on_scroll(cx.listener(Self::scroll_chips))
+            .child(div().relative().left(px(-along)).flex().children(chips))
     }
 
     /// A round icon button in the header; `on` lights it in the accent (the select button while

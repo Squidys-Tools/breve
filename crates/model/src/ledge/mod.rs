@@ -5,6 +5,7 @@
 //! files, not copies.
 
 mod item;
+mod pages;
 
 use std::path::{Path, PathBuf};
 
@@ -12,6 +13,7 @@ use crate::selection::Selection;
 
 pub(crate) use item::same_path;
 pub use item::{Item, Kind};
+pub use pages::{PAGE, page_of, pages};
 
 #[derive(Default)]
 pub struct Ledge {

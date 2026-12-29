@@ -1,18 +1,12 @@
 //! The Kits page's strip past four tiles: whole pages that a swipe, the wheel or a dot turns one
-//! at a time and that spring into place, never left part way. The rules are `model::kit_grid`'s.
+//! at a time and that spring into place, never left part way. The rules are `model::pages`'.
 
-use std::time::Instant;
+use gpui::{ClickEvent, Context, Div, ScrollEvent, Window, div, prelude::*, px};
 
-use gpui::{ClickEvent, Context, Div, ScrollDelta, ScrollEvent, Window, div, prelude::*, px};
-
-use super::page::{DOTS, PAD, white};
+use super::page::{DOTS, PAD};
 use super::{FULL, State};
 use crate::Island;
-use model::kit_grid::Scrolled;
-
-const DOT: f32 = 6.0;
-/// Around a dot, so it is easier to hit.
-const DOT_PAD: f32 = 3.0;
+use crate::paging::{self, DOT_CELL};
 
 impl State {
     /// How many pages the strip has.
@@ -29,24 +23,21 @@ impl State {
     /// A dot for each page under the tiles, the one that shows brighter; a click turns to it.
     pub(super) fn dots(&self, count: usize, cx: &mut Context<Island>) -> Div {
         let dots = (0..count).map(|at| {
-            let alpha = if at == self.pages.at() { 0.9 } else { 0.3 };
-            div()
-                .id(("kit-page", at))
-                .p(px(DOT_PAD))
-                .cursor_pointer()
-                .child(div().size(px(DOT)).rounded_full().bg(white(alpha)))
-                .on_click(cx.listener(move |island, _: &ClickEvent, _, cx| {
+            let shown = at == self.pages.at();
+            paging::dot(("kit-page", at), DOT_CELL, shown, 0.0).on_click(cx.listener(
+                move |island, _: &ClickEvent, _, cx| {
                     cx.stop_propagation();
                     island.update_kits(cx, |kits, _, _| {
                         kits.turn(at);
                         None
                     });
                     cx.notify();
-                }))
+                },
+            ))
         });
         div()
             .absolute()
-            .bottom(px((PAD + DOTS - DOT) / 2.0 - DOT_PAD))
+            .bottom(px((PAD + DOTS - DOT_CELL) / 2.0))
             .left_0()
             .right_0()
             .flex()
@@ -63,29 +54,12 @@ pub(super) fn scrolled(
     window: &mut Window,
     cx: &mut Context<Island>,
 ) {
-    let delta = event
-        .delta
-        .pixel_delta(window.line_height(), window.viewport_size());
-    let notch = match event.delta {
-        ScrollDelta::Lines(_) | ScrollDelta::Pages(_) => true,
-        ScrollDelta::Pixels(_) => false,
-    };
-    let mut scrolled = Scrolled::Passed;
-    island.update_kits(cx, |kits, _, _| {
+    island.update_kits(cx, |kits, _, cx| {
         let count = kits.page_count();
-        let (dx, dy) = (f32::from(delta.x), f32::from(delta.y));
-        scrolled = kits.pages.scroll(dx, dy, notch, count, Instant::now());
-        if scrolled == Scrolled::Turned {
+        if paging::scroll(&mut kits.pages, count, event, window, cx) {
             kits.turn(kits.pages.at());
+            cx.notify();
         }
         None
     });
-    match scrolled {
-        Scrolled::Turned => {
-            cx.stop_propagation();
-            cx.notify();
-        }
-        Scrolled::Kept => cx.stop_propagation(),
-        Scrolled::Passed => {}
-    }
 }
