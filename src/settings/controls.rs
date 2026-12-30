@@ -6,7 +6,7 @@ use gpui::{
 };
 
 use super::page::{Effect, State};
-use crate::{Island, sheen};
+use crate::{Island, halo, sheen};
 use gpui_glass::controls::{self, Picker, picker};
 
 pub(super) const DIM: u32 = 0xffffff80;
@@ -40,7 +40,7 @@ pub(super) fn pressable(
         }))
 }
 
-/// A label with a dim line under it, and its control on the right.
+/// A label with a small line under it, and its control on the right.
 pub(super) fn row(
     label: &str,
     description: impl Into<SharedString>,
@@ -59,15 +59,14 @@ pub(super) fn row(
                 .flex_1()
                 .min_w_0()
                 .flex()
-                .flex_col()
-                .child(div().truncate().child(label.to_owned()))
+                .flex_col_reverse()
                 .child(
                     div()
+                        .flex()
                         .text_size(px(10.5))
-                        .text_color(rgba(DIM))
-                        .truncate()
-                        .child(description.into()),
-                ),
+                        .child(halo::line(description)),
+                )
+                .child(div().truncate().child(label.to_owned())),
         )
         .child(control)
 }

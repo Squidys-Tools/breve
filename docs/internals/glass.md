@@ -98,6 +98,14 @@ floating player has a lens of its own (below). The launcher and the clipboard pa
 have the notch's lens, made as each opens. Their text sits low, where the notch's fill is lightest, so theirs stays
 black further down and ends darker (`Frame::hanging`).
 
+- **Its small text brings its own dark** (`halo::line`). The fill lets three quarters of what is behind through at the
+  notch's bottom edge, so over a white window half-clear white text there had 2:1 contrast. Darkening the glass, by
+  its fill or in the lens, takes the glass away wherever the window behind is bright, and glass is what the notch is
+  for. So sizes and descriptions are as white as their names, set apart by their size, with a soft glow behind the
+  words alone: the glass round them stays clear, and over a dark window it can't be seen. Names get none: they read
+  as they are, and the glows of long ones ran together into a dark band. The glow is a box shadow of an empty box, as
+  GPUI draws none behind text.
+
 - **The page capsule is clear glass,** after iOS's floating bars, in the same shader and the same draw as the notch:
   both hang in one window, move together and read the same reading. Its face is true and smoked, darker the brighter
   it is behind so white icons read over anything; its rim turns light inward, so what is near an edge shows twice,

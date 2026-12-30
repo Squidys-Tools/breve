@@ -2,7 +2,7 @@
 //! right. The Kit Store is one of them (`store`). It reads what it shows when it is turned to, and changes things through
 //! `Island::update_settings`.
 
-use gpui::{Context, Div, FontWeight, MouseButton, div, prelude::*, px, rgb, rgba};
+use gpui::{Context, Div, FontWeight, MouseButton, div, prelude::*, px, rgba};
 
 use super::about::about;
 use super::controls::{LINE, PAD_Y, button, dot, grid, keep_press, pressable, row, segments};
@@ -17,7 +17,7 @@ use crate::kits::{CATALOG, options};
 use crate::localsend::receive;
 use crate::os::hotkey::Slot;
 use crate::settings::Setting;
-use crate::{Island, app_icon, clipboard, config, kits, os, sheen, snippets, update};
+use crate::{Island, app_icon, clipboard, config, halo, kits, os, sheen, snippets, update};
 use model::icon_choice::Choice;
 use model::kit_options::Values;
 use model::kits::Lineup;
@@ -280,10 +280,9 @@ impl State {
                 false => item
                     .border_1()
                     .border_color(rgba(0x00000000))
-                    .text_color(rgba(0xffffff8c))
-                    .hover(|item| item.text_color(rgb(0xffffff))),
+                    .hover(|item| item.bg(rgba(0xffffff0d))),
             })
-            .child(section.label())
+            .child(halo::line(section.label()))
             .children((section == Section::About && ready).then(dot))
         });
         div()
