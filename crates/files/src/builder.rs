@@ -137,11 +137,6 @@ impl Text {
         self.text.push(0);
     }
 
-    fn name(&self, name: u32) -> &[u8] {
-        let name = name as usize;
-        &self.text[self.at[name] as usize..self.at[name + 1] as usize - 1]
-    }
-
     fn finish(mut self) -> Text {
         self.at.push(self.text.len() as u32);
         self
@@ -283,9 +278,19 @@ pub fn write<W: Write + Seek>(tree: Tree, now: u32, note: &[u8], out: W) -> io::
     rank(&tree.text, &mut names, &above, now);
     let by_rank = reorder(&tree.text, &mut names);
 
-    let mut text = Text::default();
-    let mut original = Vec::new();
-    let mut original_at = Vec::with_capacity(by_rank.len() + 1);
+    // The folders' names again by themselves, to find the folders a path's words name.
+    let mut named: Vec<u32> = names.folders.clone();
+    named.sort_unstable();
+    named.dedup();
+    let mut folder_text = Text::default();
+    let mut folder_names = named.iter().copied().peekable();
+
+    // The names are most of the index, so they go to the file a batch at a time.
+    let mut writer = Writer::new(out)?;
+    let text_start = writer.begin()?;
+    let mut text = Vec::new();
+    let mut text_length = 0;
+    let mut text_at = Vec::with_capacity(by_rank.len() + 1);
     let mut word_starts = Vec::new();
     let mut letters = Vec::with_capacity(by_rank.len());
     let mut collector = Collector::default();
@@ -294,44 +299,65 @@ pub fn write<W: Write + Seek>(tree: Tree, now: u32, note: &[u8], out: W) -> io::
         (folded.par_iter_mut().zip(some)).for_each(|(folded, &name)| {
             folded.refill(names.of[name as usize].of(&tree.text));
         });
-        for (folded, &name) in folded.iter().zip(some) {
-            let base = text.text.len();
-            word_starts.resize((base + folded.text.len() + 1).div_ceil(64), 0u64);
+        for folded in &folded[..some.len()] {
+            word_starts.resize((text_length + folded.text.len() + 1).div_ceil(64), 0u64);
             for &start in &folded.starts {
-                let at = base + start as usize;
+                let at = text_length + start as usize;
                 word_starts[at / 64] |= 1 << (at % 64);
             }
-            text.push(&folded.text);
+            if folder_names.next_if_eq(&(text_at.len() as u32)).is_some() {
+                folder_text.push(&folded.text);
+            }
+            text_at.push(text_length as u32);
+            text.extend_from_slice(&folded.text);
+            text.push(0);
+            text_length += folded.text.len() + 1;
             letters.push(fold::summary(folded));
-            original_at.push(original.len() as u32);
-            original.extend_from_slice(names.of[name as usize].of(&tree.text));
             collector.add(folded);
         }
+        writer.extend(&text)?;
+        text.clear();
     }
-    original_at.push(original.len() as u32);
-    drop((folded, by_rank, names.of, tree.text));
-    let (entries, folder_names) = (names.entries, names.folders);
-    let text = text.finish();
+    text_at.push(text_length as u32);
+    drop(folded);
+    let folder_text = folder_text.finish();
     let collected = collector.finish();
-    if text.text.len() > u32::MAX as usize || !collected.is_whole() {
+    if text_length > u32::MAX as usize || !collected.is_whole() {
         return Err(too_many());
     }
-
-    // The folders' names again by themselves, to find the folders a path's words name.
-    let mut named: Vec<u32> = folder_names.clone();
-    named.sort_unstable();
-    named.dedup();
-    let mut folder_text = Text::default();
-    for &name in &named {
-        folder_text.push(text.name(name));
+    writer.end(Column::Text, text_start);
+    writer.column(Column::TextAt, &text_at)?;
+    drop(text_at);
+    writer.column(Column::Starts, &word_starts)?;
+    drop(word_starts);
+    writer.column(Column::Letters, &letters)?;
+    drop(letters);
+    let original_start = writer.begin()?;
+    let mut original_length = 0;
+    let mut original_at = Vec::with_capacity(by_rank.len() + 1);
+    for some in by_rank.chunks(FOLDED_AT_ONCE) {
+        for &name in some {
+            let name = names.of[name as usize].of(&tree.text);
+            original_at.push(original_length);
+            original_length += name.len() as u32;
+            text.extend_from_slice(name);
+        }
+        writer.extend(&text)?;
+        text.clear();
     }
-    let folder_text = folder_text.finish();
+    original_at.push(original_length);
+    writer.end(Column::Original, original_start);
+    writer.column(Column::OriginalAt, &original_at)?;
+    let count = by_rank.len();
+    drop((original_at, text, by_rank, names.of, tree.text));
+    let (entries, folder_names) = (names.entries, names.folders);
+
     let of: Vec<u32> = (folder_names.iter())
         .map(|name| named.partition_point(|other| other < name) as u32)
         .collect();
     let (named_at, named) = grouped(&of, named.len());
 
-    let mut counts = vec![0u32; text.at.len() - 1];
+    let mut counts = vec![0u32; count];
     for entry in &entries {
         counts[entry.name as usize] += 1;
     }
@@ -340,18 +366,6 @@ pub fn write<W: Write + Seek>(tree: Tree, now: u32, note: &[u8], out: W) -> io::
     let folder = |at: usize| &tree.folders[order.folder[at] as usize];
     let column = |of: &dyn Fn(usize) -> u64| (0..folders).map(of).collect::<Vec<u64>>();
 
-    let mut writer = Writer::new(out)?;
-    writer.column(Column::Text, &text.text)?;
-    writer.column(Column::TextAt, &text.at)?;
-    drop(text);
-    writer.column(Column::Starts, &word_starts)?;
-    drop(word_starts);
-    writer.column(Column::Letters, &letters)?;
-    drop(letters);
-    writer.column(Column::Original, &original)?;
-    drop(original);
-    writer.column(Column::OriginalAt, &original_at)?;
-    drop(original_at);
     writer.column(Column::EntriesAt, &entries_at)?;
     drop(entries_at);
     writer.column(Column::Place, &each(&entries, |entry| entry.place))?;

@@ -159,3 +159,92 @@ fn a_damaged_index_is_built_again() {
     assert!(refresh(&mut library));
     assert_eq!(found(&library, &disk.0, "a.txt"), ["a.txt"]);
 }
+
+#[test]
+fn a_change_of_places_reads_only_what_is_new() {
+    let disk = Folder::new("places");
+    let kept = Folder::new("places-kept");
+    for file in [
+        "drive/Work/a note.txt",
+        "drive/Work/old/b note.txt",
+        "drive/Work/old/keep/c note.txt",
+        "stick/Photos/d note.txt",
+    ] {
+        disk.write(file);
+    }
+    // A part at a time: a path with slashes can't be opened by its long form on Windows.
+    let path = |folder: &&str| -> PathBuf { disk.0.join(folder).iter().collect() };
+    let of = |roots: &[&str], without: &[&str]| Scope {
+        roots: roots.iter().map(path).collect(),
+        without: without.iter().map(path).collect(),
+        ..Scope::default()
+    };
+    let files = || fs::read_dir(&kept.0).unwrap().next().unwrap().unwrap();
+    let mut library = Library::open(Some(kept.0.clone()), of(&["drive"], &[]));
+    refresh(&mut library);
+    let built = files().file_name();
+    let (a, b, c, d) = (
+        "drive/Work/a note.txt",
+        "drive/Work/old/b note.txt",
+        "drive/Work/old/keep/c note.txt",
+        "stick/Photos/d note.txt",
+    );
+    let old = ["drive/Work/old"];
+    let cases: [(Scope, &[&str]); 8] = [
+        (of(&["drive", "stick"], &[]), &[a, b, c, d]),
+        (of(&["drive", "drive/Work", "stick"], &[]), &[a, b, c, d]),
+        (of(&["drive", "stick"], &old), &[a, d]),
+        (of(&["drive", "drive/Work/old/keep"], &old), &[a, c]),
+        (of(&["drive"], &[]), &[a, b, c]),
+        (of(&["drive/Work/old", "stick"], &[]), &[b, c, d]),
+        (of(&["."], &[]), &[a, b, c, d]),
+        (of(&["drive"], &[]), &[a, b, c]),
+    ];
+    for (scope, expected) in cases {
+        library.set_scope(scope.clone());
+        assert!(library.index().is_some(), "the old one serves meanwhile");
+        refresh(&mut library);
+        assert_eq!(found(&library, &disk.0, "note"), expected, "{scope:?}");
+        assert!(!refresh(&mut library), "nothing changed");
+        assert_eq!(files().file_name(), built, "nothing was built again");
+        // A later run starts from the index as it was built, and gets there too.
+        let mut later = Library::open(Some(kept.0.clone()), scope.clone());
+        assert!(later.index().is_some());
+        refresh(&mut later);
+        assert_eq!(found(&later, &disk.0, "note"), expected, "{scope:?}");
+        // A place is no file of its own to find, as those built in are not.
+        let count = library.index().unwrap().len();
+        assert_eq!(count, later.index().unwrap().len());
+    }
+}
+
+#[test]
+fn a_large_place_is_built_in_and_a_stopped_change_leaves_the_index_alone() {
+    let disk = Folder::new("large");
+    let kept = Folder::new("large-kept");
+    disk.write("small/first.txt");
+    for at in 0..8_100 {
+        disk.write(&format!("big/in/file {at}.txt"));
+    }
+    let of = |roots: &[&str]| Scope {
+        roots: roots.iter().map(|root| disk.0.join(root)).collect(),
+        ..Scope::default()
+    };
+    let mut library = Library::open(Some(kept.0.clone()), of(&["small"]));
+    refresh(&mut library);
+    library.set_scope(of(&["small", "big"]));
+    assert!(!library.refresh(Pace::Now, &AtomicBool::new(true)).unwrap());
+    assert_eq!(library.index().unwrap().len(), 1);
+    assert!(refresh(&mut library));
+    assert!(!library.index().unwrap().is_changed());
+    assert_eq!(found(&library, &disk.0, "8099"), ["big/in/file 8099.txt"]);
+    assert_eq!(found(&library, &disk.0, "first"), ["small/first.txt"]);
+
+    let mut later = Library::open(Some(kept.0.clone()), of(&["small", "big"]));
+    assert!(!refresh(&mut later), "it was kept with its places");
+    later.set_scope(of(&["small"]));
+    assert!(refresh(&mut later));
+    assert_eq!(later.index().unwrap().len(), 1);
+    assert!(later.tidy().unwrap());
+    assert_eq!(found(&later, &disk.0, "first"), ["small/first.txt"]);
+}

@@ -28,7 +28,7 @@ const LEFT_OUT: [&str; 14] = [
 const CACHE_TAG: &[u8] = b"CACHEDIR.TAG";
 
 /// Which files are indexed, as chosen in the settings.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Scope {
     /// Folders and drives, with everything under them.
     pub roots: Vec<PathBuf>,
@@ -41,11 +41,11 @@ pub struct Scope {
 }
 
 impl Scope {
-    /// A number for this choice: an index of another scope is built again.
-    pub fn fingerprint(&self) -> u64 {
+    /// A number for what is left out wherever it is. An index made with another is built again,
+    /// since nothing tells where those files are; one of other folders is only brought up to them.
+    pub(crate) fn fingerprint(&self) -> u64 {
         let mut hasher = DefaultHasher::new();
-        self.hash(&mut hasher);
-        LEFT_OUT.hash(&mut hasher);
+        (self.hidden, self.caches, LEFT_OUT).hash(&mut hasher);
         hasher.finish()
     }
 }
@@ -88,6 +88,11 @@ impl Rules {
             }
         }
         roots
+    }
+
+    /// The folders gone into by these rules or by `other`, and not by both.
+    pub fn differently_closed<'a>(&'a self, other: &'a Rules) -> impl Iterator<Item = &'a Path> {
+        (self.closed.symmetric_difference(&other.closed)).map(PathBuf::as_path)
     }
 
     /// Whether reading `outer` gets to `folder`: a home on a partition of its own is not read with

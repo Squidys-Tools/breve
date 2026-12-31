@@ -80,77 +80,38 @@ impl Tree {
         });
     }
 
+    /// Add everything in `other`, whose roots stay roots. Together they must have less than 4 GB of
+    /// names.
+    pub(crate) fn append(&mut self, other: Tree) {
+        let text = self.text.len() as u32;
+        let folders = self.folders.len() as u32;
+        let moved = |name: Name| Name {
+            start: name.start + text,
+            ..name
+        };
+        self.text.extend_from_slice(&other.text);
+        self.folders
+            .extend(other.folders.into_iter().map(|folder| TreeFolder {
+                parent: match folder.parent {
+                    NO_PARENT => NO_PARENT,
+                    parent => parent + folders,
+                },
+                name: moved(folder.name),
+                ..folder
+            }));
+        self.files
+            .extend(other.files.into_iter().map(|file| TreeFile {
+                folder: file.folder + folders,
+                name: moved(file.name),
+                ..file
+            }));
+    }
+
     pub fn len(&self) -> usize {
         self.folders.len() + self.files.len()
     }
 
     pub fn is_empty(&self) -> bool {
         self.folders.is_empty()
-    }
-}
-
-/// What one thread read of a tree. Its folders carry their numbers in the whole.
-#[derive(Default)]
-pub(crate) struct Part {
-    tree: Tree,
-    numbers: Vec<u32>,
-}
-
-impl Part {
-    /// How many bytes of names it has.
-    pub fn text(&self) -> usize {
-        self.tree.text.len()
-    }
-
-    pub fn folder(&mut self, id: u32, parent: u32, name: &[u8], stamp: i64, number: u64) {
-        self.tree.folder(parent, name, stamp, number);
-        self.numbers.push(id);
-    }
-
-    pub fn file(&mut self, folder: u32, name: &[u8], modified: u32) {
-        self.tree.file(folder, name, modified);
-    }
-}
-
-impl Tree {
-    /// The whole tree from the parts read of it, which have every number from 0 once between them.
-    pub(crate) fn merge(parts: Vec<Part>) -> Tree {
-        let count = parts.iter().map(|part| part.numbers.len()).sum();
-        let files: usize = parts.iter().map(|part| part.tree.files.len()).sum();
-        let nowhere = TreeFolder {
-            parent: NO_PARENT,
-            name: Name::default(),
-            stamp: 0,
-            number: 0,
-        };
-        let mut whole = Tree {
-            text: Vec::with_capacity(parts.iter().map(|part| part.tree.text.len()).sum()),
-            folders: vec![nowhere; count],
-            // With room for the folders too, for the index's entries to take its place.
-            files: Vec::with_capacity(files + count),
-        };
-        for part in parts {
-            let shift = whole.text.len() as u32;
-            let moved = |name: Name| Name {
-                start: name.start + shift,
-                ..name
-            };
-            whole.text.extend_from_slice(&part.tree.text);
-            for (folder, &id) in part.tree.folders.iter().zip(&part.numbers) {
-                if let Some(slot) = whole.folders.get_mut(id as usize) {
-                    *slot = TreeFolder {
-                        name: moved(folder.name),
-                        ..*folder
-                    };
-                }
-            }
-            whole
-                .files
-                .extend(part.tree.files.iter().map(|file| TreeFile {
-                    name: moved(file.name),
-                    ..*file
-                }));
-        }
-        whole
     }
 }

@@ -190,24 +190,25 @@ fn catch_up(library: &mut Option<Library>, pace: Pace, stop: &AtomicBool) {
         *library = None;
         return publish(None);
     }
-    if library
-        .as_ref()
-        .is_none_or(|library| *library.scope() != scope)
-    {
-        let folder = folder().map(|folder| folder.join("files"));
-        if let Some(folder) = &folder {
-            std::fs::create_dir_all(folder).log_err();
+    let library = match library {
+        Some(library) => {
+            if *library.scope() != scope {
+                library.set_scope(scope);
+            }
+            library
         }
-        let opened = Library::open(folder, scope);
-        if opened.index().is_none() {
-            lock(&STATE).is_of_others = true;
-            read_home_first(opened.scope(), pace, stop);
+        None => {
+            let folder = folder().map(|folder| folder.join("files"));
+            if let Some(folder) = &folder {
+                std::fs::create_dir_all(folder).log_err();
+            }
+            library.insert(Library::open(folder, scope))
         }
-        *library = Some(opened);
-    }
-    let Some(library) = library else {
-        return;
     };
+    if library.index().is_none() {
+        lock(&STATE).is_of_others = true;
+        read_home_first(library.scope(), pace, stop);
+    }
     // The index as it was left serves until this has caught up, and one of other places until
     // these are read.
     if let Some(index) = library.index() {

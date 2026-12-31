@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 use std::io::Cursor;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::base::Base;
@@ -99,7 +99,8 @@ impl Index {
 
     /// How many files and folders it has.
     pub fn len(&self) -> usize {
-        let added = self.added.iter().filter(|added| !added.gone).count();
+        let added = self.added.iter().filter(|added| self.is_there(added));
+        let added = added.count();
         self.entries - self.gone_count + added
     }
 
@@ -112,9 +113,19 @@ impl Index {
         self.gone_count != 0 && bit(&self.gone, entry)
     }
 
+    /// Whether an added entry can be found: a root is no entry of its own.
+    pub(crate) fn is_there(&self, added: &Added) -> bool {
+        !added.gone && (added.place & FOLDER == 0 || self.inside(added.place) != NO_PARENT)
+    }
+
     /// Whether so much changed that the index should be built again, from [`Index::tree`].
     pub fn is_worn(&self) -> bool {
-        self.gone_count + self.added.len() > MOST_CHANGES
+        self.wears(0)
+    }
+
+    /// Whether it would be with `more` changes.
+    pub(crate) fn wears(&self, more: usize) -> bool {
+        self.gone_count + self.added.len() + more > MOST_CHANGES
     }
 
     pub fn is_changed(&self) -> bool {
@@ -258,14 +269,60 @@ impl Index {
         built.chain(added).collect()
     }
 
+    pub(crate) fn has_folder(&self, folder: u32) -> bool {
+        match self.added_folder(folder) {
+            Some(added) => !self.added[added.entry as usize].gone,
+            None => !bit(&self.gone_folders, folder as usize),
+        }
+    }
+
+    /// The folders nothing else leads to.
+    pub(crate) fn roots(&self) -> Vec<u32> {
+        // Everything under a root comes after it, and then the next root.
+        let base = self.base();
+        let count = base.folders() as u32;
+        let mut at = 0;
+        let built = std::iter::from_fn(|| {
+            let root = (at < count).then_some(at)?;
+            at = base.under(root).end.max(root + 1);
+            Some(root)
+        });
+        let added = (self.added_folders.iter().zip(count..))
+            .filter(|(folder, _)| folder.parent == NO_PARENT)
+            .map(|(_, id)| id);
+        (built.chain(added))
+            .filter(|&root| self.has_folder(root))
+            .collect()
+    }
+
+    /// The folder at `path`, if it is in the index.
+    pub(crate) fn folder_at(&self, path: &Path) -> Option<u32> {
+        self.roots().into_iter().find_map(|root| {
+            let root_path = os::path_of(self.folder_name(root).to_vec());
+            let mut rest = path.strip_prefix(root_path).ok()?.iter();
+            rest.try_fold(root, |folder, name| {
+                let children = self.children(folder).into_iter();
+                let mut folders = children.filter(|&entry| self.is_folder(entry));
+                let entry = folders.find(|&entry| self.name(entry) == name.as_encoded_bytes())?;
+                Some(self.place(entry) & !FOLDER)
+            })
+        })
+    }
+
     /// The entry is gone from the disk, and with a folder everything under it.
     pub fn remove(&mut self, entry: EntryId) {
         let place = self.place(entry);
         self.bury(entry);
-        if place & FOLDER == 0 {
-            return;
+        if place & FOLDER != 0 {
+            self.remove_folder(place & !FOLDER);
         }
-        let folder = place & !FOLDER;
+    }
+
+    /// `folder` is no longer in the index, nor anything under it. Its entry stays, which a root has none of.
+    pub(crate) fn remove_folder(&mut self, folder: u32) {
+        if let Some(entry) = self.added_folder(folder).map(|folder| folder.entry) {
+            self.added[entry as usize].gone = true;
+        }
         let file = Arc::clone(&self.file);
         let base = Base::new(&file);
         let under = base.under(folder);
