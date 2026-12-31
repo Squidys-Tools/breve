@@ -172,9 +172,11 @@ fn a_change_of_places_reads_only_what_is_new() {
     ] {
         disk.write(file);
     }
+    // A part at a time: a path with slashes can't be opened by its long form on Windows.
+    let path = |folder: &&str| -> PathBuf { disk.0.join(folder).iter().collect() };
     let of = |roots: &[&str], without: &[&str]| Scope {
-        roots: roots.iter().map(|root| disk.0.join(root)).collect(),
-        without: without.iter().map(|folder| disk.0.join(folder)).collect(),
+        roots: roots.iter().map(path).collect(),
+        without: without.iter().map(path).collect(),
         ..Scope::default()
     };
     let files = || fs::read_dir(&kept.0).unwrap().next().unwrap().unwrap();
