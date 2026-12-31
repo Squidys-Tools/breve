@@ -336,7 +336,7 @@ impl<'a> Search<'a> {
     fn added(&self, best: &mut Best, of: fn(&Self, &Added) -> Option<u32>) {
         for (at, added) in self.index.added.iter().enumerate() {
             let rank = u32::from(added.rank);
-            if !added.gone
+            if self.index.is_there(added)
                 && rank < best.bar()
                 && self.admits(added.place)
                 && let Some(cost) = of(self, added)

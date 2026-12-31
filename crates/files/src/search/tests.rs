@@ -241,7 +241,8 @@ fn slowly(index: &Index, query: &Query, limit: usize) -> Vec<u32> {
         let added = (entry as usize)
             .checked_sub(base.entries())
             .map(|at| &index.added[at]);
-        if added.is_some_and(|added| added.gone) || added.is_none() && index.is_gone(entry as usize)
+        if added.is_some_and(|added| !index.is_there(added))
+            || added.is_none() && index.is_gone(entry as usize)
         {
             continue;
         }

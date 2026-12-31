@@ -90,23 +90,31 @@ impl<'a> Paths<'a> {
     }
 }
 
-/// Read `folders` again and make the index say what they have now. Whether it changed.
+/// Read `folders` again and make the index say what they have now, until `stop` is set. Whether it
+/// changed.
 pub(crate) fn reread(
     index: &mut Index,
     folders: &[u32],
     rules: &Rules,
-    pace: Pace,
+    stop: &AtomicBool,
     now: u32,
 ) -> io::Result<bool> {
     let mut listing = Listing::default();
     let mut any = false;
     for &folder in folders {
+        if stop.load(Ordering::Relaxed) {
+            break;
+        }
+        // One left out since is still on the disk.
+        if !index.has_folder(folder) {
+            continue;
+        }
         let path = os::path_of(index.folder_path(folder, os::SEPARATOR));
         if os::list(&path, &mut listing).is_err() {
             continue;
         }
         index.set_stamp(folder, listing.stamp);
-        any |= update(index, folder, &path, &listing, rules, pace, now)?;
+        any |= update(index, folder, &path, &listing, rules, stop, now)?;
     }
     Ok(any)
 }
@@ -117,7 +125,7 @@ fn update(
     path: &Path,
     listing: &Listing,
     rules: &Rules,
-    pace: Pace,
+    stop: &AtomicBool,
     now: u32,
 ) -> io::Result<bool> {
     let children = index.children(folder);
@@ -149,14 +157,8 @@ fn update(
     for item in fresh {
         let name = listing.name(item);
         if item.folder {
-            let tree = crawl(
-                &[os::join(path, name)],
-                rules,
-                pace,
-                &AtomicBool::new(false),
-                u32::MAX as usize,
-            )?;
-            graft(index, folder, name, &tree, now);
+            let tree = crawl(&[os::join(path, name)], rules, stop, u32::MAX as usize)?;
+            graft(index, folder, Some(name), &tree, now);
         } else {
             index.add_file(folder, name, item.modified, now);
         }
@@ -164,12 +166,13 @@ fn update(
     Ok(any)
 }
 
-/// Add a folder that wasn't there, with everything read under it.
-fn graft(index: &mut Index, folder: u32, name: &[u8], tree: &Tree, now: u32) {
+/// Add a folder that wasn't there, with everything read under it. Without a `name` it is a root,
+/// whose name in the tree is its own.
+pub(crate) fn graft(index: &mut Index, folder: u32, name: Option<&[u8]>, tree: &Tree, now: u32) {
     let mut numbers = Vec::with_capacity(tree.folders.len());
     for found in &tree.folders {
         let (parent, name) = match found.parent {
-            NO_PARENT => (folder, name),
+            NO_PARENT => (folder, name.unwrap_or(tree.text(found.name))),
             parent => (numbers[parent as usize], tree.text(found.name)),
         };
         numbers.push(index.add_folder(parent, name, found.stamp, found.number));

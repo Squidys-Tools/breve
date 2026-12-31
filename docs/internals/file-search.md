@@ -39,10 +39,17 @@ places.
   switched off stays off and one away for a while isn't forgotten. A disk on a USB port calls itself fixed on Windows, so
   what tells them apart is the bus it is on; on Linux `/sys` does, through encryption and joined drives. A drive mounted
   more than once counts once, or each snapshot of a btrfs system would be read as a drive.
+- **A change of places reads only what is new.** The index keeps the places it was built for. One of other places is
+  brought to them: roots no longer chosen are taken out, new ones read, and where a folder is now left out or no longer
+  is, the folder it is in is read again. A few new files go in the overlay, more are built in. Only a change of what is
+  left out everywhere, such as hidden files, reads everything again, since the index doesn't know where those were.
+- **Reading takes two cores at the lowest priority**, however many there are, and so does building (`crawl::gently`).
+  Whole drives take minutes when Windows and its virus scanner look at every folder, and a slow disk is no quicker with
+  more threads. Only looking for changes, which someone may be waiting for, uses more.
 - **Home is read first.** With no index yet, one of home alone answers until the drives are read.
 - **A link is a file**, and isn't followed: no loops, and nothing listed twice.
 - **A build lets go of what it has used.** The list of files becomes the list of entries in the same memory, names are
-  folded a batch at a time rather than all kept, and the columns go straight to the file (`builder::write`). Keeping a
+  folded and written a batch at a time, and the columns go straight to the file (`builder::write`). Keeping a
   second copy of anything there costs a hundred megabytes at a few million files.
 - **An index holds 4 GB of names**, some 200 million files, since places in the text are 32-bit. Past that breve stops
   reading and says so (`Status::TooMany`), and searches the index it had, if any.

@@ -178,16 +178,32 @@ impl<W: Write + Seek> Writer<W> {
     }
 
     pub fn column<T: bytemuck::NoUninit>(&mut self, column: Column, data: &[T]) -> io::Result<()> {
+        let start = self.append(bytemuck::cast_slice(data))?;
+        self.end(column, start);
+        Ok(())
+    }
+
+    /// Start a column that is written with [`Self::extend`] and then [`Self::end`], for one too large
+    /// to have in memory as a whole. Where it starts.
+    pub fn begin(&mut self) -> io::Result<usize> {
+        self.append(&[])
+    }
+
+    pub fn extend(&mut self, data: &[u8]) -> io::Result<()> {
+        self.out.write_all(data)?;
+        self.length += data.len();
+        Ok(())
+    }
+
+    /// The column that started at `start` ends here.
+    pub fn end(&mut self, column: Column, start: usize) {
         assert_eq!(
             column as usize, self.written,
             "columns are written in order"
         );
-        let data: &[u8] = bytemuck::cast_slice(data);
-        let start = self.append(data)?;
         self.header[2 + self.written * 2] = (start as u64).to_le();
-        self.header[3 + self.written * 2] = (data.len() as u64).to_le();
+        self.header[3 + self.written * 2] = ((self.length - start) as u64).to_le();
         self.written += 1;
-        Ok(())
     }
 
     pub fn finish(mut self, note: &[u8]) -> io::Result<()> {

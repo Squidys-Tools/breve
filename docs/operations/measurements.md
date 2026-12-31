@@ -110,5 +110,9 @@ Everything counts every match and passes its answer between processes, which bre
 The first index of those files takes breve 6 to 12 s when Windows has the folders in memory, against 6 s for
 Everything 1.5, which reads the drive's file table as an administrator. Straight after the runner starts, nothing is in
 memory and its disk is slow: 7 to 11 minutes, as long with 4 threads as with 32, against 1.5 to 1.7 minutes for
-Everything 1.4. Catching up takes 25 to 100 ms. The index is 56 bytes a file (81 MB), and building it peaks at 192 to
-198 MB of private memory.
+Everything 1.4. Catching up takes 25 to 100 ms. The index is 56 bytes a file (81 MB).
+
+Those builds read with four threads. Reading now takes two at the lowest priority: 1.17 million files on the runner's
+`C:`, already in memory, take 7.3 to 7.5 s and 13 to 14 s of CPU time, against 6.7 s and 15 to 21 s, and peak at 96 MB
+of private memory in a process of its own, against 110 MB. Adding a folder of 500 files to that index takes 0.04 s,
+under 0.1 s of CPU time and 6 MB, where reading everything again took 6.4 to 6.7 s, 15 to 21 s and 115 to 120 MB.
