@@ -33,3 +33,6 @@ The mistakes that keep biting in breve's GPUI code. Each one compiles; most abor
 - **Don't trust `WindowOptions::focus` to keep a window inactive** on Windows; see [Findings](findings.md).
 - **`group_active` alone never fires.** An element gets no hitbox for it, so it never hears the press. Give the
   element a `group` of its own, or anything else that needs a hitbox (`hover`, a listener).
+- **An `img` is never shorter than its picture's own shape makes it**, even with a size on both axes: a picture taller
+  than its box spills out below, and `ObjectFit::Cover` crops to that larger element. Give the `img` the box's
+  `aspect_ratio` too, as the Camera kit does.
