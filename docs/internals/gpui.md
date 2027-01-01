@@ -26,7 +26,8 @@ The mistakes that keep biting in breve's GPUI code. Each one compiles; most abor
   `scripts/measure-use.ps1`.
 - **A window is shown once its first frame is drawn**, on Windows, and draws nothing while it is hidden or cloaked.
   Code that sets its style must keep `WS_VISIBLE` as it finds it: with the bit set early, Windows takes the window for
-  shown and GPUI's own showing does nothing.
+  shown and GPUI's own showing does nothing. GPUI shows it before any task its first draw spawned has run, so one that
+  is placed by `Frame::sync` opens with `show: false` and is activated after that (`frame::open_window`).
 - **A window opens on a later turn.** `open_window` returns a `Task`, and the window, its `HWND` and its
   entity exist only once it resolves; `frame::when_open` runs what needs them then. Code that checks whether
   one is open (a `Global` holding its handle) can see none while one is still opening.

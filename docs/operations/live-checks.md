@@ -42,6 +42,10 @@ footprint on a release build (see [Building](building.md)). Each script states i
   and how much of each probe's colour shows, so it runs headless too (a GitHub Windows runner). The minimized
   probe's blue still shows through its kept picture, and neither hidden probe is offered. Needs the Window
   switcher kit on, as a new lineup has it.
+- `e2e-launcher.ps1`: presses Alt+Space over a window of its own sixteen times, letting go of Alt sooner or later, and
+  follows the launcher's window about every millisecond: it only ever shows at the top centre, grows without a
+  stall, has the focus, and goes on Escape. Uses a data folder of its own. Its timings on a GitHub runner, which draws
+  in software, are slower than a PC's.
 - `e2e-shortcuts.ps1`: gives a small app of its own, in the Start menu for the run, a shortcut and an alias in the
   launcher with real keystrokes, then checks the shortcut opens it, brings it forward from behind another window
   without opening a second, and does the same for the Settings app; that keys another program holds are refused; and

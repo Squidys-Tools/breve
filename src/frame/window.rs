@@ -105,6 +105,9 @@ pub(crate) fn open_window<V: 'static + Render>(
     let mut glass = forced.unwrap_or(Glass::Blur);
     let black = forced.is_none() && look::is_black();
     let logical = |v: i32| px(v as f32 / scale);
+    // It opens whole at the point it hangs from the middle of: [`Frame::sync`] puts it in its
+    // place, and only then may it show.
+    let placed_first = shape == Shape::Hanging && os::SHOWS_ONCE_PLACED;
     let at = point(logical(origin.0), logical(origin.1));
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds::new(
@@ -117,7 +120,7 @@ pub(crate) fn open_window<V: 'static + Render>(
             traffic_light_position: None,
         }),
         focus: activate,
-        show: true,
+        show: !placed_first,
         kind: match shape {
             Shape::Panel => os::panel_kind(at),
             Shape::Hanging => os::window_kind(true, at, activate),
@@ -133,7 +136,7 @@ pub(crate) fn open_window<V: 'static + Render>(
         window_min_size: Some(size(px(1.0), px(1.0))),
         ..Default::default()
     };
-    cx.open_window(options, move |window, cx| {
+    let opening = cx.open_window(options, move |window, cx| {
         let hwnd = os::hwnd_of(window);
         let mut backdrop = None;
         if let Some(hwnd) = hwnd {
@@ -204,6 +207,15 @@ pub(crate) fn open_window<V: 'static + Render>(
             frame.float_at(center, scale);
         }
         cx.new(|cx| build(hwnd, frame, window, cx))
+    });
+    if !placed_first {
+        return opening;
+    }
+    cx.spawn(async move |cx| {
+        // The first draw queued the move before this resumes.
+        let opened = opening.await?;
+        opened.update(cx, |_, window, _| window.activate_window())?;
+        Ok(opened)
     })
 }
 

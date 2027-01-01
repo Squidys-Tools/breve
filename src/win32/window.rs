@@ -407,6 +407,9 @@ pub fn restore_foreground(previous: HWND) {
 /// Win32 changes a window by its handle from anywhere: nothing to hold.
 pub fn attach(_cx: &gpui::App) {}
 
+/// A window can be made hidden, moved and sized, and shown then.
+pub const SHOWS_ONCE_PLACED: bool = true;
+
 /// A borderless popup; `apply_overlay_styles` makes it the overlay.
 pub fn window_kind(
     _hanging: bool,
