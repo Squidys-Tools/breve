@@ -1,7 +1,7 @@
 //! The ledge: the files parked on the notch, the page of them that shows, and how each comes and goes.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Instant;
 
 use model::ledge::{self, Kind, Ledge};
@@ -68,8 +68,8 @@ impl Shelf {
         ledge::pages(self.ledge.len())
     }
 
-    pub fn picture_of(&self, path: &Path) -> Option<&Picture> {
-        self.pictures.get(path)
+    pub fn pictures(&self) -> impl Iterator<Item = (&PathBuf, &Picture)> {
+        self.pictures.iter()
     }
 
     pub(crate) fn park(&mut self, paths: Vec<PathBuf>, on_screen: bool, asks: &mut Vec<Ask>) {

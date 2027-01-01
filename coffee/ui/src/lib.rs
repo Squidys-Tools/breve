@@ -1,12 +1,20 @@
 //! breve's surfaces, drawn with Coffee. A view here reads the state in [`breve_core::App`] and turns
 //! presses into its [`Act`]s; it decides nothing. What belongs to the system goes through [`Host`].
 
+mod clip_detail;
+pub mod clipboard;
 mod files;
 mod home;
+mod hung;
 mod icon;
+mod keys;
 mod kits;
+pub mod launcher;
 mod line;
 mod notch;
+mod palette;
+mod panel;
+mod pictures;
 mod settings;
 mod style;
 mod switch;
@@ -15,7 +23,9 @@ use std::time::Instant;
 
 use breve_core::{Act, App, Ask, Event, Pulse};
 
+pub use clipboard::ClipboardView;
 pub use icon::{Icon, icon};
+pub use launcher::LauncherView;
 pub use notch::NotchView;
 
 /// The operating system, as breve sees it: what it asks, and, through [`Breve::hear`], what it is told.

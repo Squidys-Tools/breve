@@ -17,3 +17,4 @@ breve-core.workspace = true
 breve-ui.workspace = true
 coffee.workspace = true
 model.workspace = true
+jiff = { version = "0.2.46", default-features = false, features = ["std"] }

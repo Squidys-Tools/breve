@@ -1,7 +1,9 @@
 //! The stand-in desktop: a wallpaper, the notch hanging over it, and keys that stand in for the system.
 
-use breve_core::{Event as Heard, layout};
-use breve_ui::{Breve, NotchView};
+use breve_core::clipboard::Act as Clip;
+use breve_core::launcher::Act as Launch;
+use breve_core::{Act, Event as Heard, layout};
+use breve_ui::{Breve, ClipboardView, LauncherView, NotchView, clipboard, launcher};
 use coffee::*;
 
 use crate::host;
@@ -9,14 +11,23 @@ use crate::host;
 pub struct Desk {
     breve: Entity<Breve>,
     notch: Entity<NotchView>,
+    launcher: Entity<LauncherView>,
+    clipboard: Entity<ClipboardView>,
     wallpaper: Pixels,
 }
 
 impl Desk {
-    pub fn new(breve: Entity<Breve>, notch: Entity<NotchView>) -> Self {
+    pub fn new(
+        breve: Entity<Breve>,
+        notch: Entity<NotchView>,
+        launcher: Entity<LauncherView>,
+        clipboard: Entity<ClipboardView>,
+    ) -> Self {
         Self {
             breve,
             notch,
+            launcher,
+            clipboard,
             wallpaper: host::wallpaper(),
         }
     }
@@ -29,18 +40,30 @@ impl Desk {
 impl View for Desk {
     fn render(&mut self, cx: &mut Cx) -> Node {
         let width = cx.window_size().w;
+        let stage = |wide: f32| {
+            stack()
+                .absolute()
+                .top(0)
+                .left((width - wide) / 2.0)
+                .passthrough()
+        };
         let mut desk = stack()
             .size_full()
             .clip()
             .child(image(&self.wallpaper).absolute().inset(0).w_full().h_full())
-            .child(
-                stack()
-                    .absolute()
-                    .top(0)
-                    .left((width - layout::STAGE.0) / 2.0)
-                    .passthrough()
-                    .child(view(&self.notch)),
-            );
+            .child(stage(layout::STAGE.0).child(view(&self.notch)));
+        desk = desk
+            .child(stage(launcher::STAGE.0).child(view(&self.launcher)))
+            .child(stage(clipboard::STAGE.0).child(view(&self.clipboard)));
+        let toggles = [
+            ("l", Act::Launcher(Launch::Toggle)),
+            ("y", Act::Clipboard(Clip::Toggle)),
+        ];
+        for (key, act) in toggles {
+            desk = desk.on_key(key, move |this: &mut Desk, _, cx| {
+                this.breve.update(cx, |breve, _| breve.act(act.clone()));
+            });
+        }
         for (key, event) in host::keys() {
             desk = desk.on_key(key, move |this: &mut Desk, _, cx| {
                 for event in event() {

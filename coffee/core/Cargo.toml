@@ -11,6 +11,8 @@ workspace = true
 
 [dependencies]
 model.workspace = true
+# What time and day it is, as the calculator's rules take it. The system says it; nothing here looks.
+jiff = { version = "0.2.46", default-features = false, features = ["std"] }
 
 [dev-dependencies]
 model = { workspace = true, features = ["test-support"] }

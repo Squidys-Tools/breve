@@ -3,6 +3,8 @@
 An experiment: breve rebuilt from first principles on [Coffee](https://github.com/Cafekery/Coffee) instead of GPUI. It is
 a workspace of its own, and nothing in the app that ships uses it.
 
+The notch with its files, kits and settings, the launcher and clipboard history are rebuilt. The rest of breve is not.
+
 It runs in a browser only, over a desktop that is a picture. The public Coffee draws on macOS, iOS and the web, and has no
 Linux or Windows backend.
 

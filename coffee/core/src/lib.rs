@@ -6,19 +6,27 @@
 //! is on: time comes in as an argument, and the one thing it asks for back is when to be ticked next
 //! ([`Pulse`]). So any moment of breve's can be reached in a test, and at rest it costs nothing.
 
+pub mod clipboard;
+pub mod clock;
 pub mod kits;
+pub mod launcher;
 pub mod layout;
 pub mod ledge;
 pub mod notch;
+pub mod panel;
 pub mod player;
 pub mod settings;
+pub mod sheet;
 pub mod status;
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use jiff::Zoned;
+use model::clip_batch::Batch;
 use model::glance::{Glance, Key};
 use model::hud::{Lock, Power};
+use model::launcher::Launch;
 use model::media;
 use model::open_cause::OpenCause;
 use model::pager::{Page, Step};
@@ -55,6 +63,10 @@ pub enum Event {
     Glance(Key, Glance),
     GlanceOver(Key),
     Kit(kits::Event),
+    Launcher(launcher::Event),
+    Clipboard(clipboard::Event),
+    /// What time it is: once as breve starts, and again when that jumps.
+    Time(Zoned),
 }
 
 /// What the person does on one of breve's own surfaces.
@@ -71,13 +83,15 @@ pub enum Act {
     Player(player::Act),
     Ledge(ledge::Act),
     Kit(kits::Act),
+    Launcher(launcher::Act),
+    Clipboard(clipboard::Act),
     Set(settings::Setting, bool),
     Section(settings::Section),
 }
 
 /// What breve wants the system to do. The host carries each out on a thread of its own if it takes
 /// any time, and answers, where there is an answer, with an [`Event`].
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Debug, PartialEq)]
 pub enum Ask {
     Media(player::Press),
     Seek(Duration),
@@ -96,6 +110,26 @@ pub enum Ask {
     KeepAwake(bool),
     /// Take a reading for the stats kit.
     Sample,
+    /// A palette is open and is typed into, or has gone: who has the keyboard.
+    Keys(bool),
+    /// List the apps and the commands.
+    Entries,
+    /// The icons of these apps.
+    Icons(Vec<String>),
+    /// Fetch what a dollar is worth in each currency.
+    Rates,
+    FindFiles(String),
+    Launch(String, Launch),
+    /// A command that is the system's to carry out.
+    Command(String),
+    CopyText(String),
+    CopyFiles(Vec<PathBuf>),
+    Keep(launcher::Keep, String),
+    /// Put these on the clipboard one after another, pasting each into the app that was in front.
+    Paste(Vec<Batch>),
+    Copy(Vec<Batch>),
+    Store(clipboard::Store),
+    ClipPictures(Vec<clipboard::Of>),
 }
 
 /// When [`App::tick`] has to run next.
@@ -117,6 +151,24 @@ pub(crate) fn sooner(a: Option<Instant>, b: Option<Instant>) -> Option<Instant> 
     }
 }
 
+/// What something that happens is given: when it is, and where what it asks for goes.
+pub(crate) struct Turn<'a> {
+    pub now: Instant,
+    pub clock: &'a clock::Clock,
+    pub asks: &'a mut Vec<Ask>,
+}
+
+/// A [`Turn`] out of an [`App`]'s own fields, which leaves the rest of it to be lent.
+macro_rules! turn {
+    ($app:ident, $now:expr) => {
+        Turn {
+            now: $now,
+            clock: &$app.clock,
+            asks: &mut $app.asks,
+        }
+    };
+}
+
 /// How long the first frame of a motion is taken to be.
 const FIRST_FRAME: f32 = 1.0 / 120.0;
 
@@ -127,6 +179,9 @@ pub struct App {
     pub status: status::Status,
     pub kits: kits::Kits,
     pub settings: settings::Settings,
+    pub launcher: launcher::Launcher,
+    pub clipboard: clipboard::Clipboard,
+    pub clock: clock::Clock,
     now: Instant,
     /// When the last moving frame was, while anything moves.
     frame: Option<Instant>,
@@ -142,6 +197,9 @@ impl App {
             status: status::Status::default(),
             kits: kits::Kits::default(),
             settings: settings::Settings::default(),
+            launcher: launcher::Launcher::default(),
+            clipboard: clipboard::Clipboard::default(),
+            clock: clock::Clock::default(),
             now,
             frame: None,
             asks: Vec::new(),
@@ -180,6 +238,9 @@ impl App {
             Event::Glance(key, glance) => self.status.glances.set(key, glance, now),
             Event::GlanceOver(key) => self.status.glances.remove(&key, now),
             Event::Kit(event) => self.kits.hear(event, now),
+            Event::Launcher(event) => self.launcher.hear(event, &mut turn!(self, now)),
+            Event::Clipboard(event) => self.clipboard.hear(event, &mut turn!(self, now)),
+            Event::Time(time) => self.clock.set(time, now),
         }
     }
 
@@ -200,9 +261,32 @@ impl App {
                 }
             }
             Act::Kit(act) => self.kits.act(act, now, &mut self.asks),
+            Act::Launcher(act) => {
+                if let Some(command) = self.launcher.act(act, &mut turn!(self, now)) {
+                    self.command(command, now);
+                }
+            }
+            Act::Clipboard(act) => self.clipboard.act(act, &mut turn!(self, now)),
             Act::Set(setting, on) => self.settings.set(setting, on, &mut self.asks),
             Act::Section(section) => self.settings.section = section,
         }
+    }
+
+    /// Run a command by the name the launcher lists it under. What isn't breve's own is the system's.
+    fn command(&mut self, id: String, now: Instant) {
+        match id.as_str() {
+            "breve:open ledge" => self.open_at(Page::Ledge, now),
+            "breve:open settings" => self.open_at(Page::Settings, now),
+            "breve:clear-ledge" => self.act(Act::Ledge(ledge::Act::Clear), now),
+            "breve:clipboard" => self.act(Act::Clipboard(clipboard::Act::Toggle), now),
+            "breve:clear-clipboard" => self.clipboard.clear(&mut turn!(self, now)),
+            _ => self.asks.push(Ask::Command(id)),
+        }
+    }
+
+    fn open_at(&mut self, page: Page, now: Instant) {
+        self.open(OpenCause::Opened, now);
+        self.turn(page);
     }
 
     fn open(&mut self, cause: OpenCause, now: Instant) {
@@ -262,9 +346,19 @@ impl App {
             self.status.size(),
         );
         let notch = self.notch.tick(now, dt);
-        let moving = [player, kits, status, notch, self.ledge.tick(dt, open)]
-            .into_iter()
-            .fold(Pulse::Rest, Pulse::and);
+        let launcher = self.launcher.tick(dt);
+        let clipboard = self.clipboard.tick(dt, &mut turn!(self, now));
+        let moving = [
+            player,
+            kits,
+            status,
+            notch,
+            launcher,
+            clipboard,
+            self.ledge.tick(dt, open),
+        ]
+        .into_iter()
+        .fold(Pulse::Rest, Pulse::and);
 
         self.frame = (moving == Pulse::Frame).then_some(now);
         moving

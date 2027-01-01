@@ -11,6 +11,8 @@ pub const FAINT: Color = rgba(0xffffff4d);
 pub const FACE: Color = rgba(0xffffff1a);
 pub const LIT: Color = rgba(0xffffff33);
 pub const PRESSED: Color = rgba(0xffffff47);
+/// The chosen row of a list.
+pub const SELECTED: Color = rgba(0xffffff1f);
 pub const BLUE: Color = rgb(0x0a84ff);
 pub const GREEN: Color = rgb(0x34c759);
 pub const ORANGE: Color = rgb(0xff9f0a);

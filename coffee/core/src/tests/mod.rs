@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use model::media::{Controls, Event as Media, Status, Timeline, Touch, Track};
@@ -6,6 +6,9 @@ use model::open_cause::OpenCause;
 use model::pager::Page;
 
 use super::*;
+
+mod clipboard;
+mod launcher;
 
 /// breve and a clock of its own, moved by hand.
 struct Desk {

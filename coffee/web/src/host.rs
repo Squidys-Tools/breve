@@ -4,8 +4,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use crate::apps;
 use breve_core::player::{Press, status};
-use breve_core::{Ask, Event, Picture, kits};
+use breve_core::{Ask, Event, Picture, clipboard, kits, launcher};
 use breve_ui::{Breve, Host};
 use coffee::Pixels;
 use model::calendar::{Date, Weekday};
@@ -115,6 +116,32 @@ impl Host for Stand {
                     }),
                 })));
             }
+            Ask::Entries => {
+                answers.push(Event::Launcher(launcher::Event::Entries(apps::entries())))
+            }
+            Ask::Icons(ids) => {
+                let icons = ids
+                    .into_iter()
+                    .filter_map(|id| Some((id.clone(), apps::icon(&id)?)));
+                answers.extend(
+                    icons.map(|(id, icon)| Event::Launcher(launcher::Event::Icon(id, icon))),
+                );
+            }
+            Ask::FindFiles(search) => {
+                let found = apps::files(&search);
+                answers.push(Event::Launcher(launcher::Event::Files(search, found)));
+            }
+            Ask::Launch(..) | Ask::Command(_) | Ask::CopyText(_) | Ask::CopyFiles(_) => {}
+            Ask::ClipPictures(all) => {
+                let made = all
+                    .into_iter()
+                    .filter_map(|of| Some((of.clone(), apps::picture(&of)?)));
+                answers.extend(
+                    made.map(|(of, made)| Event::Clipboard(clipboard::Event::Picture(of, made))),
+                );
+            }
+            Ask::Paste(_) | Ask::Copy(_) | Ask::Store(_) => {}
+            Ask::Rates | Ask::Keep(..) | Ask::Keys(_) => {}
             Ask::Seek(_)
             | Ask::OpenPath(_)
             | Ask::ShowInFolder(_)
@@ -157,6 +184,9 @@ fn files() -> Vec<PathBuf> {
 /// What the stand-in system has to say for itself before anyone touches it.
 pub fn settle_in(breve: &mut Breve) {
     let stand = Stand::new();
+    if let Some(time) = apps::time() {
+        breve.hear(Event::Time(time));
+    }
     breve.hear(Event::Media(Media::Track(Track::new(
         "Halcyon Days",
         "Nora Vale",
@@ -168,6 +198,7 @@ pub fn settle_in(breve: &mut Breve) {
         Date::new(2026, 12, 31),
         Weekday::Monday,
     )));
+    breve.hear(Event::Clipboard(clipboard::Event::Kept(apps::copies())));
     let hour = |hour, temperature, condition| Hour {
         hour,
         temperature,
@@ -248,7 +279,7 @@ pub fn keys() -> [(&'static str, Say); 9] {
 }
 
 /// A made-up picture: `paint` gives each pixel's red, green and blue, 0 to 1, for where it is.
-fn paint(width: u32, height: u32, paint: impl Fn(f32, f32) -> [f32; 3]) -> Picture {
+pub fn paint(width: u32, height: u32, paint: impl Fn(f32, f32) -> [f32; 3]) -> Picture {
     let mut bgra = Vec::with_capacity((width * height * 4) as usize);
     for y in 0..height {
         for x in 0..width {
@@ -270,13 +301,13 @@ fn paint(width: u32, height: u32, paint: impl Fn(f32, f32) -> [f32; 3]) -> Pictu
     }
 }
 
-fn mix(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
+pub fn mix(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
     let t = t.clamp(0.0, 1.0);
     std::array::from_fn(|i| a[i] + (b[i] - a[i]) * t)
 }
 
 /// How much of a soft disc at `centre` covers the point.
-fn disc((x, y): (f32, f32), centre: (f32, f32), radius: f32, soft: f32) -> f32 {
+pub fn disc((x, y): (f32, f32), centre: (f32, f32), radius: f32, soft: f32) -> f32 {
     ((radius - (x - centre.0).hypot(y - centre.1)) / soft + 0.5).clamp(0.0, 1.0)
 }
 
@@ -293,7 +324,7 @@ fn cover() -> Picture {
     })
 }
 
-fn sunset(width: u32, height: u32, seed: f32) -> Picture {
+pub fn sunset(width: u32, height: u32, seed: f32) -> Picture {
     let lean = (seed * 0.37).sin() * 0.2;
     paint(width, height, move |x, y| {
         let sky = mix([0.28, 0.32, 0.62], [0.98, 0.62, 0.44], y * 1.5 + lean);

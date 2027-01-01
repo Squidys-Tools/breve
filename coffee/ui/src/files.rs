@@ -1,14 +1,14 @@
 //! The ledge's page: the parked files, four to a page, under the buttons that act on them.
 
-use std::collections::HashMap;
 use std::path::PathBuf;
 
 use breve_core::ledge::{Act as On, Shelf};
-use breve_core::{Act, App, Picture};
+use breve_core::{Act, App};
 use coffee::*;
 use model::ledge::{Item, Kind, PAGE};
 
 use crate::notch::{NotchView, does};
+use crate::pictures::Pictures;
 use crate::style::*;
 use crate::{Icon, icon};
 
@@ -20,33 +20,7 @@ const ICON: f32 = 54.0;
 /// How far a pressed file is dragged before it comes along.
 const PULL: f32 = 6.0;
 
-/// The files' pictures as the GPU has them.
-#[derive(Default)]
-pub struct Pictures(HashMap<PathBuf, (Picture, Pixels)>);
-
-impl Pictures {
-    /// Keep a picture for each file that has one, and for no others.
-    pub fn keep(&mut self, shelf: &Shelf) {
-        let items = shelf.ledge.items();
-        self.0
-            .retain(|path, _| items.iter().any(|item| item.path == *path));
-        for item in items {
-            let Some(picture) = shelf.picture_of(&item.path) else {
-                continue;
-            };
-            if self
-                .0
-                .get(&item.path)
-                .is_none_or(|(kept, _)| !kept.is(picture))
-            {
-                let pixels = Pixels::new(picture.width, picture.height, 2.0, picture.bgra.to_vec());
-                self.0.insert(item.path.clone(), (picture.clone(), pixels));
-            }
-        }
-    }
-}
-
-pub fn files(app: &App, pictures: &Pictures, pointed: Option<usize>) -> Node {
+pub fn files(app: &App, pictures: &Pictures<PathBuf>, pointed: Option<usize>) -> Node {
     let shelf = &app.ledge;
     if shelf.ledge.is_empty() {
         return col()
@@ -127,10 +101,16 @@ fn header(shelf: &Shelf) -> Node {
         .child(right)
 }
 
-fn chip(shelf: &Shelf, pictures: &Pictures, at: usize, item: &Item, pointed: bool) -> Node {
+fn chip(
+    shelf: &Shelf,
+    pictures: &Pictures<PathBuf>,
+    at: usize,
+    item: &Item,
+    pointed: bool,
+) -> Node {
     let picked = shelf.ledge.is_selected(at);
-    let picture = match pictures.0.get(&item.path) {
-        Some((_, pixels)) => image(pixels).w(ICON).h(ICON).contain().rounded(6),
+    let picture = match pictures.of(&item.path) {
+        Some(pixels) => image(pixels).w(ICON).h(ICON).contain().rounded(6),
         None => row()
             .w(ICON - 8.0)
             .h(ICON - 8.0)

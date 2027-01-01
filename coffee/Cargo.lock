@@ -7,6 +7,7 @@ name = "breve-core"
 version = "0.0.0"
 dependencies = [
  "breve-model",
+ "jiff",
 ]
 
 [[package]]
@@ -42,6 +43,7 @@ dependencies = [
  "breve-model",
  "breve-ui",
  "instant-coffee",
+ "jiff",
 ]
 
 [[package]]
