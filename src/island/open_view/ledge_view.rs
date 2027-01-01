@@ -11,7 +11,7 @@ use gpui::{
 use crate::frame::OPEN;
 use crate::icons::{Icon, icon};
 use crate::island::chip::{self, ACCENT, CHIP};
-use crate::island::open_view::ledge_strip::{PITCH, ROW};
+use crate::island::open_view::ledge_strip::ROW;
 use crate::{Island, os};
 use model::ledge::{Item, Kind};
 
@@ -52,7 +52,11 @@ impl Island {
         let picking = self.ledge.is_picking();
         let picked = !self.ledge.selection().is_empty();
         let targets = self.ledge.picked_or_all();
-        let has_files = targets.iter().any(|item| item.kind == Kind::File);
+        let empty = self.ledge.is_empty();
+        let leaving = self.pager.chips.row().leaving();
+        // The buttons stay as they are while the last files leave under them.
+        let has_files = targets.iter().any(|item| item.kind == Kind::File)
+            || (empty && leaving.iter().any(|chip| chip.item().kind == Kind::File));
         let mut left = vec![self.button(Button::Select, picking, cx)];
         if picked {
             left.push(self.button(Button::Compress, false, cx));
@@ -65,43 +69,45 @@ impl Island {
         right.push(self.button(Button::Stash, false, cx));
         right.push(self.button(Button::Remove, false, cx));
         let row = |buttons: Vec<Stateful<Div>>| div().flex().gap(px(6.0)).children(buttons);
-        let empty = self.ledge.is_empty();
-        // An empty ledge has nothing for the buttons to act on, and its hint takes the whole page.
-        let header = (!empty).then(|| {
+        let (files, hint) = self.pager.chips.shown();
+        // An empty ledge has nothing for the buttons to act on, but keeps their room, so the last files
+        // leave from where they were.
+        let header = div()
+            .w_full()
+            .h(px(BUTTON))
+            .flex_shrink_0()
+            .when(files > 0.0, |header| {
+                header
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .justify_between()
+                    .relative()
+                    .opacity(files)
+                    .children(self.ledge_dots(cx))
+                    .child(row(left))
+                    .child(row(right))
+            });
+        let hint = (hint > 0.0).then(|| {
             div()
-                .w_full()
-                .h(px(BUTTON))
-                .flex_shrink_0()
-                .flex()
-                .flex_row()
-                .items_center()
-                .justify_between()
-                .relative()
-                .children(self.ledge_dots(cx))
-                .child(row(left))
-                .child(row(right))
-        });
-
-        let body = if empty {
-            div()
-                .flex_1()
+                .absolute()
+                .inset_0()
                 .flex()
                 .flex_col()
                 .items_center()
                 .justify_center()
                 .gap(px(6.0))
+                .opacity(hint)
                 .text_sm()
                 .text_color(rgba(0xffffff99))
                 .child(icon(Icon::Download, 24.0, rgba(0xffffff80)))
                 .child("Drop files here")
-                .into_any_element()
-        } else {
-            self.chips(cx).into_any_element()
-        };
+        });
 
         let (_, h) = OPEN;
         div()
             .id("ledge")
+            .relative()
             .w_full()
             .h(px(h))
             .flex_shrink_0()
@@ -109,10 +115,10 @@ impl Island {
             .flex_col()
             .px(px(PAD))
             .pt(px(PAD))
-            .when(empty, |ledge| ledge.pb(px(PAD)))
             .gap(px(6.0))
-            .children(header)
-            .child(body)
+            .children(hint)
+            .child(header)
+            .child(self.chips(cx))
             // A chip's click stops here; one anywhere else on the ledge lets the selection go.
             .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
                 if this.ledge.is_picking() {
@@ -122,28 +128,23 @@ impl Island {
             }))
     }
 
-    /// The chips in a row that turns a page at a time. On its way, a chip cut by the row's edge fades
-    /// with how much of it is out of sight.
+    /// The chips in a row that turns a page at a time, those on their way out under the rest.
     fn chips(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let along = self.pager.chips.along();
-        let chips: Vec<_> = (self.ledge.items().iter().enumerate())
-            .map(|(i, item)| {
-                let left = i as f32 * PITCH - along;
-                let right = left + CHIP.0;
-                let seen = (right.min(ROW) - left.max(0.0)).max(0.0) / CHIP.0;
-                div()
-                    .w(px(PITCH))
-                    .flex_shrink_0()
-                    .opacity(seen)
-                    .child(self.chip(i, item, cx))
-            })
+        let row = self.pager.chips.row();
+        let leaving = row.leaving().iter().map(|chip| self.leaving_chip(chip));
+        let here: Vec<_> = (row.here().iter().enumerate())
+            .map(|(index, chip)| self.chip(index, chip, cx))
             .collect();
         div()
             .id("chips")
+            .relative()
             .w(px(ROW))
+            .h(px(CHIP.1))
+            .flex_shrink_0()
             .overflow_hidden()
             .on_scroll(cx.listener(Self::scroll_chips))
-            .child(div().relative().left(px(-along)).flex().children(chips))
+            .children(leaving)
+            .children(here)
     }
 
     /// A round icon button in the header; `on` lights it in the accent (the select button while
@@ -170,6 +171,10 @@ impl Island {
     }
 
     fn ledge_button(&mut self, button: Button, cx: &mut Context<Self>) {
+        // The last files are on their way out, and the buttons with them.
+        if self.ledge.is_empty() {
+            return;
+        }
         let targets = self.ledge.picked_or_all();
         let paths = |items: &[Item]| -> Vec<PathBuf> {
             items.iter().map(|item| item.path.clone()).collect()

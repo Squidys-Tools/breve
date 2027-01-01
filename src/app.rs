@@ -82,6 +82,7 @@ impl Island {
         let mut moved = false;
         for (from, to) in renamed {
             if self.ledge.rename(from, to.clone()) {
+                self.pager.chips.rename(from, to);
                 if let Some(icon) = self.icons.remove(from) {
                     self.icons.insert(to.clone(), icon);
                 }

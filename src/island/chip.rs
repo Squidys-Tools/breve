@@ -1,25 +1,27 @@
 //! A chip: one file on the ledge as the open notch draws it, and what can be done with it (open it,
 //! pick it with Ctrl or Shift, drag it out, the actions in its right-click menu).
 
+mod face;
 pub(crate) mod menu;
 
 use std::io;
 use std::path::PathBuf;
 
 use gpui::{
-    App, ClickEvent, ClipboardItem, ClipboardKind, Context, Div, FontWeight, MouseButton,
-    MouseDownEvent, MouseMoveEvent, ObjectFit, div, hsla, img, prelude::*, px, rgb, rgba,
+    App, ClickEvent, ClipboardItem, ClipboardKind, Context, MouseButton, MouseDownEvent,
+    MouseMoveEvent, div, prelude::*, px, rgba,
 };
 
 use crate::icons::{Icon, icon};
 use crate::log::LogErr;
 use crate::os::HWND;
 use model::archive::Verb;
-use model::ledge::Item;
+use model::ledge::{Chip, Item};
 
 use crate::island::COLLAPSE_AFTER_RELEASE;
+use crate::island::open_view::ledge_strip::PITCH;
 use crate::os::{self, DragOutcome};
-use crate::{Island, archive, halo, log};
+use crate::{Island, archive, log};
 
 pub(crate) use menu::{ACTIONS, Action};
 
@@ -31,29 +33,9 @@ pub(crate) const CHIP: (f32, f32) = (104.0, 106.0);
 /// the pick.
 pub const ICON: f32 = 54.0;
 const FRAME: f32 = 66.0;
+const FRAME_TOP: f32 = 6.0;
 /// A picked chip's colour (0xRRGGBB).
 pub(crate) const ACCENT: u32 = 0x0a84ff;
-
-/// While picking, the corner of every chip's picture: a ring, filled with a tick once picked.
-fn check(picked: bool) -> Div {
-    let badge = div()
-        .absolute()
-        .top(px(-3.0))
-        .right(px(-3.0))
-        .size(px(20.0))
-        .rounded_full()
-        .flex()
-        .items_center()
-        .justify_center()
-        .border_2();
-    match picked {
-        true => badge
-            .bg(rgb(ACCENT))
-            .border_color(rgb(0xffffff))
-            .child(icon(Icon::Tick, 12.0, rgb(0xffffff))),
-        false => badge.bg(rgba(0x00000080)).border_color(rgba(0xffffffb3)),
-    }
-}
 
 /// Run `work` on a thread of its own, for shell calls that pump messages or take a while.
 pub(crate) fn on_thread(name: &str, work: impl FnOnce() + Send + 'static) -> bool {
@@ -84,19 +66,23 @@ impl Island {
     /// rest of the selection, if it is picked), click to open it (or pick it, while picking),
     /// Ctrl- or Shift-click to pick it, right-click for its actions, the corner cross to remove
     /// it from the ledge (not from disk).
+    ///
+    /// What the pointer reaches is in its place at once, and only its looks glide there: after a chip's
+    /// cross the next chip's is under the pointer, so clicking on never opens a file.
     pub(crate) fn chip(
         &self,
         index: usize,
-        item: &Item,
+        chip: &Chip,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
-        let picking = self.ledge.is_picking();
-        let selected = self.ledge.is_selected(index);
+        let place = index as f32 * PITCH;
+        let strip = &self.pager.chips;
         let remove = div()
             .id(("remove", index))
             .absolute()
-            .top(px(-2.0))
-            .right(px(-2.0))
+            .top(px(FRAME_TOP - 2.0))
+            .right(px((CHIP.0 - FRAME) / 2.0 - 2.0))
+            .opacity(strip.seen(place) * face::solid(chip))
             .size(px(18.0))
             .rounded_full()
             .bg(rgba(0x000000c8))
@@ -120,45 +106,6 @@ impl Island {
                 this.remove_item(index, cx);
             }));
 
-        let picture = match self.icons.get(&item.path) {
-            Some(icon) => img(icon.clone())
-                .size(px(ICON))
-                .rounded(px(6.0))
-                .object_fit(ObjectFit::Contain)
-                .into_any_element(),
-            None => div()
-                .size(px(ICON - 8.0))
-                .rounded(px(10.0))
-                .bg(hsla(item.badge_hue(), 0.55, 0.45, 1.0))
-                .flex()
-                .items_center()
-                .justify_center()
-                .text_xs()
-                .font_weight(FontWeight::BOLD)
-                .child(item.badge_label())
-                .into_any_element(),
-        };
-        let mut frame = div()
-            .size_full()
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(px(14.0))
-            .group_hover("chip", |style| style.bg(rgba(0xffffff12)))
-            .child(picture);
-        // Picked shows on the picture alone, an accent ring and a ticked badge, never a fill
-        // behind the whole chip.
-        if selected {
-            frame = frame
-                .bg(rgba(ACCENT << 8 | 0x1f))
-                .border_2()
-                .border_color(rgb(ACCENT));
-        }
-        let corner = match picking {
-            true => check(selected).into_any_element(),
-            false => remove.into_any_element(),
-        };
-
         let island = cx.entity().downgrade();
         let paths = move |cx: &gpui::App| {
             let targets = island
@@ -172,13 +119,10 @@ impl Island {
         };
         os::draggable(div().id(("chip", index)), paths)
             .group("chip")
+            .absolute()
+            .left(px(place - strip.along()))
             .w(px(CHIP.0))
             .h(px(CHIP.1))
-            .flex_shrink_0()
-            .flex()
-            .flex_col()
-            .items_center()
-            .pt(px(6.0))
             .cursor_pointer()
             .on_mouse_down(
                 MouseButton::Left,
@@ -230,39 +174,11 @@ impl Island {
                     this.chip_menu(index, cx);
                 }),
             )
-            // The corner after the frame, so it is drawn over the frame's ring.
             .child(
-                div()
-                    .relative()
-                    .size(px(FRAME))
-                    .flex_shrink_0()
-                    .child(frame)
-                    .child(corner),
+                self.face(chip, self.pick(index))
+                    .left(px(chip.left() - place)),
             )
-            .child(
-                div()
-                    .mt(px(4.0))
-                    .w(px(CHIP.0))
-                    .flex()
-                    .flex_col_reverse()
-                    .child(
-                        div()
-                            .flex()
-                            .justify_center()
-                            .text_size(px(11.0))
-                            .line_height(px(14.0))
-                            .child(halo::line(item.detail())),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(12.0))
-                            .line_height(px(16.0))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_center()
-                            .truncate()
-                            .child(item.name()),
-                    ),
-            )
+            .children((!self.ledge.is_picking()).then_some(remove))
     }
 
     /// A click opens the chip, or picks it (with Ctrl or Shift, or while picking).

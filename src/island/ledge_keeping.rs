@@ -42,8 +42,23 @@ impl Island {
 
     pub(crate) fn ledge_changed(&mut self, cx: &mut Context<Self>) {
         log(&format!("ledge now {}", self.ledge.len()));
+        tray::set_ledge_count(self.ledge.len());
+        let shown = self.ledge_visible();
+        self.pager.chips.refit(self.ledge.items(), shown);
+        self.forget_pictures(cx);
+        self.fit_tray();
+        if let Some(writer) = &self.writer {
+            writer.send(ledge::serialize(self.ledge.items()));
+        }
+        cx.notify();
+    }
+
+    /// Free the pictures of files that are off the ledge and out of its row.
+    fn forget_pictures(&mut self, cx: &mut Context<Self>) {
+        let leaving = self.pager.chips.row().leaving();
         let gone: Vec<PathBuf> = (self.icons.keys())
             .filter(|path| !self.ledge.items().iter().any(|item| &item.path == *path))
+            .filter(|path| !leaving.iter().any(|chip| &chip.item().path == *path))
             .cloned()
             .collect();
         let icons = gone
@@ -51,14 +66,17 @@ impl Island {
             .filter_map(|path| self.icons.remove(path))
             .collect();
         icon::forget(icons, cx);
-        tray::set_ledge_count(self.ledge.len());
+    }
+
+    /// Advance the row of chips, and let go of the pictures of those that are out; true while it moves.
+    pub(super) fn step_chips(&mut self, dt: f32, cx: &mut Context<Self>) -> bool {
         let shown = self.ledge_visible();
-        self.pager.chips.refit(self.ledge.len(), shown);
-        self.fit_tray();
-        if let Some(writer) = &self.writer {
-            writer.send(ledge::serialize(self.ledge.items()));
+        let leaving = self.pager.chips.row().leaving().len();
+        let moving = self.pager.chips.step(dt, shown);
+        if self.pager.chips.row().leaving().len() < leaving {
+            self.forget_pictures(cx);
         }
-        cx.notify();
+        moving
     }
 
     /// Park dropped paths on the ledge; returns how many were new.
@@ -95,6 +113,8 @@ impl Island {
                     {
                         icon::forget(vec![old], cx);
                     }
+                    let shown = this.ledge_visible();
+                    this.pager.chips.refit(this.ledge.items(), shown);
                     cx.notify();
                 });
                 if updated.is_err() {
@@ -112,6 +132,7 @@ impl Island {
         if paths.is_empty() {
             return;
         }
+        self.pager.chips.restore(self.ledge.items());
         self.resolve_kinds(paths, cx);
         self.prune_missing(cx);
     }
