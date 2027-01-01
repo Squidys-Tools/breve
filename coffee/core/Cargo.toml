@@ -1,0 +1,16 @@
+[package]
+name = "breve-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "All of breve but its pixels and its operating system: what it knows, and what happens next"
+
+[lints]
+workspace = true
+
+[dependencies]
+model.workspace = true
+
+[dev-dependencies]
+model = { workspace = true, features = ["test-support"] }

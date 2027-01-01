@@ -1,0 +1,19 @@
+[package]
+name = "breve-web"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "breve in a browser page, over a stand-in desktop: for looking at it, not for using it"
+
+[lints]
+workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+breve-core.workspace = true
+breve-ui.workspace = true
+coffee.workspace = true
+model.workspace = true

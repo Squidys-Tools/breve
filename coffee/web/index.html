@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" href="data:,">
+    <title>breve on Coffee</title>
+    <style>
+        html, body, #coffee { width: 100%; height: 100%; margin: 0; background: #223; }
+        body { overflow: hidden; overscroll-behavior: none; }
+        #coffee { display: block; touch-action: none; user-select: none; outline: none; }
+        #keys { position: fixed; bottom: 14px; width: 100%; text-align: center; pointer-events: none;
+            font: 13px system-ui, sans-serif; color: #fffc; text-shadow: 0 1px 3px #0008; }
+        #keys a { color: inherit; pointer-events: auto; }
+        pre { padding: 1em; white-space: pre-wrap; color: white; }
+    </style>
+</head>
+<body>
+    <canvas id="coffee" tabindex="0"></canvas>
+    <div id="keys">Rest at the top edge. Keys: V volume, M mute, B brightness, P power, C Caps Lock,
+        H headphones, D download, F four files, G six files.
+        <a href="https://instant.coffee">Made with Coffee</a></div>
+    <script type="module">
+        import './wasi.js';
+        import { mount } from './coffee.js';
+        const canvas = document.getElementById('coffee');
+        try {
+            globalThis.coffee = await mount(canvas, './app.wasm');
+            canvas.focus();
+        } catch (error) {
+            const message = document.createElement('pre');
+            message.textContent = `breve could not start: ${error.message}`;
+            canvas.replaceWith(message);
+            throw error;
+        }
+    </script>
+</body>
+</html>
