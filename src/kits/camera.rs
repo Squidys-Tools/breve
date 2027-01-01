@@ -19,7 +19,7 @@ use crate::icons::{Icon, icon};
 use crate::{Island, config, icon as pictures, os, sheen};
 use model::camera::{self, Event, Failure};
 
-/// The picture is 16:9, as webcams send; the page's padding goes around it.
+/// 16:9, as most webcams send, others cropped to it; the page's padding goes around it.
 const PICTURE: (f32, f32) = (480.0, 270.0);
 const PAD: f32 = 10.0;
 const RADIUS: f32 = 18.0;
@@ -125,6 +125,8 @@ impl State {
         match &self.look {
             Look::Live(frame) => img(Arc::clone(frame))
                 .size_full()
+                // Else it takes a taller frame's shape and grows past the box, uncropped.
+                .aspect_ratio(PICTURE.0 / PICTURE.1)
                 .rounded(px(RADIUS))
                 .object_fit(ObjectFit::Cover)
                 .into_any_element(),
