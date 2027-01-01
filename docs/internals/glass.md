@@ -164,6 +164,13 @@ black further down and ends darker (`Frame::hanging`).
   answers `HTTRANSPARENT`, which hands clicks to the player. Its reading is the player's largest size plus a
   margin all round: a move inside the margin draws the old reading shifted, and only one past it points the live
   copy elsewhere, at the same size.
+- **The panels in the corner have the same lens** (`src/frame/corner.rs`: Transform, and LocalSend's two). They can be
+  dragged and stay up, so theirs follows the screen too. Their text sits as low as a palette's, so they are filled as
+  one. Their window is larger than they are and keeps still while they come up and leave: a window that grew from its
+  bottom edge would be moved and resized each frame, and GPUI, a frame behind, would draw that edge where it was. So
+  the lens and the region are given the panel's outline inside the window. Window-wide acrylic would fill all of it, so
+  where that is the only glass they are filled dark instead. Hidden while its result cards are up, Transform's panel
+  lets its lens go, as a capture goes on for a hidden window.
 - **Its cost is paid at startup.** Creating the device and compiling the shader takes about 100 ms (70 of it the
   compile), done when the notch is made so the first open doesn't stall. The device and the shader are shared
   by both lenses. The device stays: about 24 MB more private memory and two more threads at idle, and no idle CPU.
@@ -224,7 +231,8 @@ the counterpart of the live glass, behind every window, with the lens over it wh
 - **Where there is no such blur (Sway, labwc), the lens stands in**, for windows that stay put until they close: the
   switcher, the palettes and the menus. It has to read the screen before the window first shows, so it is given where
   the window opens as its glass is made. The stash and the floating player move and stay up, where a reading would go
-  stale, so there they are only filled darker.
+  stale, so there they are only filled darker. The panels in the corner can move too, but go once their job is done:
+  they read their whole display as they open, which holds wherever they are dragged until what is behind changes.
 
 ## Consequences, and the GPUI details that had to be got right
 

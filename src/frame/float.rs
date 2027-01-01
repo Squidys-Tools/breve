@@ -74,6 +74,22 @@ impl Frame {
         self
     }
 
+    /// The same glass as [`Self::hanging`], for the same text, floating: a panel in a corner.
+    pub(super) fn cornered(self) -> Self {
+        let mut frame = self.hanging().floating();
+        frame.lens_floor = PALETTE_LENS_FLOOR;
+        frame
+    }
+
+    /// The notch's lens for a floating window that can be dragged, at most `reach` (logical pixels):
+    /// it follows the screen whatever the *Live glass* setting says, as a reading goes stale with the
+    /// first move.
+    pub(super) fn with_following_lens(mut self, reach: (f32, f32), cx: &mut App) -> Self {
+        self.backdrop =
+            (self.backdrop.take()).map(|backdrop| backdrop.with_floating_lens(reach, true, cx));
+        self
+    }
+
     /// A notch of its own hanging from the top edge, darker low down than the island's so the text
     /// there reads over any backdrop: the launcher and the clipboard palette.
     pub fn hanging(mut self) -> Self {

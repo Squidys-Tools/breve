@@ -10,7 +10,6 @@ mod cards;
 mod clip;
 mod engines;
 pub mod fetch;
-mod height;
 pub mod image;
 mod job;
 mod launch;
@@ -26,19 +25,17 @@ pub(crate) mod widgets;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Instant;
 
-use crate::os::HWND;
 use gpui::{
-    App, AsyncApp, Bounds, Context, Entity, FocusHandle, Global, KeyDownEvent, RenderImage,
-    TitlebarOptions, WeakEntity, Window, WindowBackgroundAppearance, WindowBounds, WindowHandle,
-    WindowOptions, point, prelude::*, px, size,
+    App, AsyncApp, Context, Entity, FocusHandle, Global, KeyDownEvent, RenderImage, WeakEntity,
+    Window, WindowHandle,
 };
 
+use crate::frame::corner::{self, Corner, Cornered, Stand};
 use crate::log::LogErr;
 use crate::os::{self, MenuEntry};
 use crate::{Island, frame, icon, log};
-use model::spring::{Spring, SpringConfig};
+use model::rise::Holds;
 use model::transform::{Action, Kind, actions};
 
 pub(crate) use engines::beside;
@@ -46,16 +43,13 @@ pub(crate) use launch::run;
 pub use options::Options;
 pub use steps::Steps;
 
-/// The panel's width; its height follows what it shows.
+/// The panel's width; its height follows what it shows, up to about this.
 const WIDTH: f32 = 384.0;
-/// From the work area's edges.
-const MARGIN: f32 = 16.0;
+const TALLEST: f32 = 680.0;
 /// The files' thumbnails' height.
 const THUMB: f32 = 44.0;
 /// The files' tiles' width.
 const TILE: f32 = 80.0;
-/// The panel's corners, which the window's region follows.
-const RADIUS: f32 = 22.0;
 
 struct Open(WindowHandle<Panel>);
 
@@ -100,18 +94,14 @@ pub struct Panel {
     state: State,
     focus: FocusHandle,
     scale: f32,
-    /// The panel's height, on its way to its content's.
-    height: Spring,
-    /// The window's own, which holds the panel all the way.
-    window_height: f32,
-    /// Its content has been measured, and its window put in its corner: the top stays there.
-    placed: bool,
-    last_frame: Option<Instant>,
+    corner: Corner,
     /// The clip Trim and Make GIF show, once it is loaded.
     clip: Option<clip::Clip>,
     /// The result cards of the run in progress.
     cards: Option<WindowHandle<cards::Cards>>,
     hwnd: usize,
+    /// Its window is hidden while the cards are up.
+    aside: bool,
 }
 
 /// Open the panel with `paths`, or add them to the one that is open and bring it forward.
@@ -119,12 +109,16 @@ pub fn open(cx: &mut App, island: &Entity<Island>, paths: Vec<PathBuf>) {
     if let Some(handle) = cx.try_global::<Open>().map(|open| open.0)
         && handle
             .update(cx, |panel, window, cx| {
+                if panel.corner.is_leaving() {
+                    return false;
+                }
                 panel.add(paths.clone(), cx);
                 if let Some(hwnd) = os::hwnd_of(window) {
                     os::raise(hwnd);
                 }
+                true
             })
-            .is_ok()
+            .unwrap_or(false)
     {
         return;
     }
@@ -132,81 +126,57 @@ pub fn open(cx: &mut App, island: &Entity<Island>, paths: Vec<PathBuf>) {
         return;
     }
     log(&format!("transform {} files", paths.len()));
-    let Some((_, work, scale)) = os::cursor_monitor() else {
-        return;
-    };
-    let w = (WIDTH * scale).round() as i32;
-    let h = (240.0 * scale).round() as i32;
-    // The bottom-right corner, as Droppy's, once its height is known (`fit_height`).
-    let margin = (MARGIN * scale).round() as i32;
-    let x = work.right - margin - w;
-    let y = work.bottom - margin - h;
-    let logical = |v: i32| px(v as f32 / scale);
-    let options = WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
-            point(logical(x), logical(y)),
-            size(logical(w), logical(h)),
-        ))),
-        titlebar: Some(TitlebarOptions {
-            title: Some("Transform".into()),
-            appears_transparent: false,
-            traffic_light_position: None,
-        }),
-        focus: true,
-        show: true,
-        kind: os::free_kind(point(logical(x), logical(y))),
-        is_resizable: false,
-        is_minimizable: false,
-        window_background: WindowBackgroundAppearance::Transparent,
-        window_min_size: Some(size(px(1.0), px(1.0))),
-        ..Default::default()
+    let stand = Stand {
+        title: "Transform",
+        width: WIDTH,
+        tallest: TALLEST,
+        holds: Holds::Top,
+        activate: true,
     };
     let island = island.downgrade();
-    let opened = cx.open_window(options, move |window, cx| {
-        let raw = os::hwnd_of(window).map_or(0, |hwnd| hwnd.0 as usize);
-        if let Some(hwnd) = os::hwnd_of(window) {
-            os::apply_focus_styles(hwnd);
-            os::raise(hwnd);
-            cx.defer(move |_| {
-                let hwnd = HWND(raw as *mut _);
-                os::move_window(hwnd, x, y, w, h, true);
-                os::set_clip(hwnd, height::rounded(w, h, scale));
-            });
-        }
-        let panel = cx.new(|cx| {
-            let focus = cx.focus_handle();
-            window.focus(&focus, cx);
-            let mut panel = Panel {
-                island,
-                files: Vec::new(),
-                action: None,
-                options: Options::default(),
-                field: None,
-                state: State::Ready,
-                focus,
-                scale,
-                height: Spring::new(240.0, SpringConfig::FOLD),
-                window_height: 240.0,
-                placed: false,
-                last_frame: None,
-                clip: None,
-                cards: None,
-                hwnd: raw,
-            };
-            panel.add(paths, cx);
-            panel
-        });
-        let weak = panel.downgrade();
+    let opened = corner::open(cx, stand, move |corner, window, cx| {
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
+        let weak = cx.weak_entity();
         window.on_window_should_close(cx, move |_, cx| {
-            weak.update(cx, |panel, _| panel.cancel()).ok();
+            weak.update(cx, |panel: &mut Panel, _| panel.cancel()).ok();
             true
         });
+        let mut panel = Panel {
+            island,
+            files: Vec::new(),
+            action: None,
+            options: Options::default(),
+            field: None,
+            state: State::Ready,
+            focus,
+            scale: window.scale_factor(),
+            corner,
+            clip: None,
+            cards: None,
+            hwnd: os::hwnd_of(window).map_or(0, |hwnd| hwnd.0 as usize),
+            aside: false,
+        };
+        panel.add(paths, cx);
         panel
     });
+    let Some(opened) = opened else {
+        return;
+    };
     frame::when_open(cx, opened, |opened, cx| match opened {
         Ok(handle) => cx.set_global(Open(handle)),
         Err(err) => eprintln!("breve: could not open Transform: {err}"),
     });
+}
+
+impl Cornered for Panel {
+    fn corner(&mut self) -> &mut Corner {
+        &mut self.corner
+    }
+
+    fn room_to_grow(&self) -> f32 {
+        self.options_to_grow()
+    }
 }
 
 impl Panel {
@@ -309,9 +279,9 @@ impl Panel {
     }
 
     /// Close the panel; a job still running is cancelled first.
-    pub fn close(&mut self, window: &mut Window) {
+    pub fn close(&mut self, cx: &mut Context<Self>) {
         self.cancel();
-        window.remove_window();
+        self.corner.leave(cx);
     }
 
     /// Show `choices` in a menu at the cursor, and give the one picked to `apply`. The menu
@@ -359,7 +329,10 @@ impl Panel {
         .detach();
     }
 
-    fn on_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    fn on_key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if self.corner.is_leaving() {
+            return;
+        }
         let key = &event.keystroke;
         let command = key.modifiers.control || key.modifiers.alt || key.modifiers.platform;
         if let Some(field) = self.field {
@@ -392,7 +365,7 @@ impl Panel {
         }
         match key.key.as_str() {
             "escape" if self.running() => self.cancel(),
-            "escape" => return self.close(window),
+            "escape" => return self.close(cx),
             "enter" => self.start(cx),
             _ => return,
         }

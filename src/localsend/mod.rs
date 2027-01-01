@@ -15,24 +15,19 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use gpui::{
-    AnyWindowHandle, App, AsyncApp, Bounds, Context, FocusHandle, Global, KeyDownEvent,
-    TitlebarOptions, Window, WindowBackgroundAppearance, WindowBounds, WindowHandle, WindowOptions,
-    point, prelude::*, px, size,
-};
+use gpui::{App, AsyncApp, Context, FocusHandle, Global, KeyDownEvent, Window, WindowHandle};
 
-use crate::os::HWND;
+use crate::frame::corner::{self, Corner, Cornered, Stand};
 use crate::{frame, log, os};
 use connection::Stop;
+use model::rise::Holds;
 use search::{Found, Search};
 use send::{Event, Outcome};
 
 const WIDTH: f32 = 340.0;
-/// Before it is measured.
-const HEIGHT: f32 = 200.0;
-/// From the work area's edges.
-const MARGIN: f32 = 16.0;
-const RADIUS: f32 = 22.0;
+/// With a full list of devices. The window has room for it from the start, so it never has to
+/// resize from its top as they come.
+const TALLEST: f32 = 400.0;
 /// How long the good news stays up.
 const LINGER: Duration = Duration::from_secs(4);
 
@@ -74,15 +69,23 @@ pub struct Panel {
     at: usize,
     state: State,
     focus: FocusHandle,
-    height: f32,
-    window: AnyWindowHandle,
+    corner: Corner,
 }
 
-fn rounded(width: i32, height: i32, scale: f32) -> os::Clip {
-    os::Clip::Rounded {
-        width,
-        height,
-        radius: (RADIUS * scale).round() as i32,
+impl Cornered for Panel {
+    fn corner(&mut self) -> &mut Corner {
+        &mut self.corner
+    }
+}
+
+/// How LocalSend's panels stand in the corner.
+fn stand(title: &'static str, activate: bool) -> Stand {
+    Stand {
+        title,
+        width: WIDTH,
+        tallest: TALLEST,
+        holds: Holds::Bottom,
+        activate,
     }
 }
 
@@ -94,74 +97,40 @@ pub fn open(cx: &mut App, paths: Vec<PathBuf>) {
     if let Some(handle) = cx.try_global::<Open>().map(|open| open.0)
         && handle
             .update(cx, |panel, window, cx| {
+                if panel.corner.is_leaving() {
+                    return false;
+                }
                 panel.replace(paths.clone(), cx);
                 if let Some(hwnd) = os::hwnd_of(window) {
                     os::raise(hwnd);
                 }
+                true
             })
-            .is_ok()
+            .unwrap_or(false)
     {
         return;
     }
-    let Some((_, work, scale)) = os::cursor_monitor() else {
-        return;
-    };
     log(&format!("localsend {} paths", paths.len()));
-    let physical = |v: f32| (v * scale).round() as i32;
-    let logical = |v: i32| px(v as f32 / scale);
-    let (w, h) = (physical(WIDTH), physical(HEIGHT));
-    let x = work.right - physical(MARGIN) - w;
-    let y = work.bottom - physical(MARGIN) - h;
-    let options = WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
-            point(logical(x), logical(y)),
-            size(logical(w), logical(h)),
-        ))),
-        titlebar: Some(TitlebarOptions {
-            title: Some("LocalSend".into()),
-            appears_transparent: false,
-            traffic_light_position: None,
-        }),
-        focus: true,
-        show: true,
-        kind: os::free_kind(point(logical(x), logical(y))),
-        is_resizable: false,
-        is_minimizable: false,
-        window_background: WindowBackgroundAppearance::Transparent,
-        window_min_size: Some(size(px(1.0), px(1.0))),
-        ..Default::default()
-    };
-    let opened = cx.open_window(options, move |window, cx| {
-        if let Some(hwnd) = os::hwnd_of(window) {
-            os::apply_focus_styles(hwnd);
-            os::raise(hwnd);
-            let raw = hwnd.0 as usize;
-            cx.defer(move |_| {
-                let hwnd = HWND(raw as *mut _);
-                os::move_window(hwnd, x, y, w, h, true);
-                os::set_clip(hwnd, rounded(w, h, scale));
-            });
-        }
-        let panel = cx.new(|cx| {
-            let focus = cx.focus_handle();
-            window.focus(&focus, cx);
-            Panel {
-                paths,
-                devices: Vec::new(),
-                at: 0,
-                state: Panel::look(cx),
-                focus,
-                height: HEIGHT,
-                window: window.window_handle(),
-            }
-        });
-        let weak = panel.downgrade();
+    let opened = corner::open(cx, stand("LocalSend", true), move |corner, window, cx| {
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
+        let weak = cx.weak_entity();
         window.on_window_should_close(cx, move |_, cx| {
-            weak.update(cx, |panel, _| panel.stop()).ok();
+            weak.update(cx, |panel: &mut Panel, _| panel.stop()).ok();
             true
         });
-        panel
+        Panel {
+            paths,
+            devices: Vec::new(),
+            at: 0,
+            state: Panel::look(cx),
+            focus,
+            corner,
+        }
     });
+    let Some(opened) = opened else {
+        return;
+    };
     frame::when_open(cx, opened, |opened, cx| match opened {
         Ok(handle) => cx.set_global(Open(handle)),
         Err(err) => eprintln!("breve: could not open LocalSend: {err}"),
@@ -281,14 +250,15 @@ impl Panel {
     }
 
     fn leave_soon(&mut self, cx: &mut Context<Self>) {
-        let window = self.window;
         cx.spawn(async move |this, cx: &mut AsyncApp| {
             cx.background_executor().timer(LINGER).await;
             // New files may have come meanwhile.
-            let done = this.update(cx, |this, _| matches!(this.state, State::Sent { .. }));
-            if done.unwrap_or(false) {
-                (window.update(cx, |_, window, _| window.remove_window())).ok();
-            }
+            this.update(cx, |this, cx| {
+                if matches!(this.state, State::Sent { .. }) {
+                    this.corner.leave(cx);
+                }
+            })
+            .ok();
         })
         .detach();
     }
@@ -300,18 +270,21 @@ impl Panel {
     }
 
     /// Close the panel; what is being sent stops.
-    fn close(&mut self, window: &mut Window) {
+    fn close(&mut self, cx: &mut Context<Self>) {
         self.stop();
-        window.remove_window();
+        self.corner.leave(cx);
     }
 
-    fn on_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    fn on_key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if self.corner.is_leaving() {
+            return;
+        }
         let key = &event.keystroke;
         let command = key.modifiers.control || key.modifiers.alt || key.modifiers.platform;
         match (key.key.as_str(), &mut self.state) {
             ("escape", State::Sending { stop, .. }) => stop.stop(),
             ("escape", State::Pin { .. } | State::Failed { .. }) => self.choose_again(cx),
-            ("escape", State::Choosing { .. } | State::Sent { .. }) => return self.close(window),
+            ("escape", State::Choosing { .. } | State::Sent { .. }) => return self.close(cx),
             ("up", State::Choosing { .. }) => self.at = self.at.saturating_sub(1),
             ("down", State::Choosing { .. }) => {
                 self.at = (self.at + 1).min(self.devices.len().saturating_sub(1));
@@ -349,35 +322,4 @@ impl Panel {
             self.send(to, Some(typed), cx);
         }
     }
-
-    /// Keep the window as tall as its content, measured after layout (see `view`).
-    fn fit_height(&mut self, wanted: f32, window: &mut Window, cx: &mut Context<Self>) {
-        if (wanted - self.height).abs() < 0.5 {
-            return;
-        }
-        self.height = wanted;
-        let Some(hwnd) = os::hwnd_of(window) else {
-            return;
-        };
-        fit(hwnd, wanted, window.scale_factor(), cx);
-    }
-}
-
-/// Make the window at `hwnd` as tall as its content, its bottom where it was, from a foreground
-/// task: a resize from `render` or a GPUI callback would re-enter GPUI.
-fn fit(hwnd: HWND, wanted: f32, scale: f32, cx: &App) {
-    let (w, h) = (
-        (WIDTH * scale).round() as i32,
-        (wanted * scale).round() as i32,
-    );
-    let raw = hwnd.0 as usize;
-    cx.spawn(async move |_: &mut AsyncApp| {
-        let hwnd = HWND(raw as *mut _);
-        let Some(r) = os::window_rect(hwnd) else {
-            return;
-        };
-        os::move_window(hwnd, r.left, r.bottom - h, w, h, false);
-        os::set_clip(hwnd, rounded(w, h, scale));
-    })
-    .detach();
 }

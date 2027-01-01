@@ -68,32 +68,9 @@ impl Frame {
                 .child(content)
         };
 
-        // Black at the top, giving way to glass near the bottom: Droppy's dynamic glass, on the
-        // stash as on the notch. The closed notch is black all the way down, like the
-        // real one. The band is measured on the height the body is growing to, so the glass
-        // rises out of the black as it opens rather than the black sliding down with it.
         let h = notch.height.max(1.0);
-        let reach = target_height.max(h);
-        let black_px = (reach * self.black_until).max(PEEK.1).min(reach);
-        let black_until = (black_px / h).min(1.0);
-        let glass_share = if reach > black_px {
-            ((h - black_px) / (reach - black_px)).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
-        let edge_fill = |floor: u32| {
-            let alpha = 255.0 - glass_share * (255.0 - (floor & 0xff) as f32);
-            let bottom = (floor & 0xffffff00) | alpha.round() as u32;
-            linear_gradient(
-                180.0,
-                linear_color_stop(black, black_until),
-                linear_color_stop(rgba(bottom), 1.0),
-            )
-        };
-        let fill = match self.shade() {
-            Shade::Even(fill) => fill,
-            Shade::Edge(floor) => edge_fill(floor),
-        };
+        let black_px = self.black_band(target_height.max(h));
+        let fill = self.fill(h, target_height);
         let (body, radius) = if self.is_floating() {
             let radius = self.float_radius(h);
             (body(fill).left_0().size_full().rounded(px(radius)), radius)
@@ -198,20 +175,65 @@ impl Frame {
         ]
     }
 
+    /// How far down a body on its way to `reach` tall is solid black.
+    fn black_band(&self, reach: f32) -> f32 {
+        (reach * self.black_until).max(PEEK.1).min(reach)
+    }
+
+    /// Black at the top, giving way to glass near the bottom: Droppy's dynamic glass, on the
+    /// stash as on the notch. The closed notch is black all the way down, like the
+    /// real one. The band is measured on the height the body is growing to, so the glass
+    /// rises out of the black as it opens rather than the black sliding down with it.
+    pub(super) fn fill(&self, height: f32, reach: f32) -> Background {
+        let floor = match self.shade() {
+            Shade::Even(fill) => return fill,
+            Shade::Edge(floor) => floor,
+        };
+        let h = height.max(1.0);
+        let reach = reach.max(h);
+        let black_px = self.black_band(reach);
+        let glass_share = if reach > black_px {
+            ((h - black_px) / (reach - black_px)).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let alpha = 255.0 - glass_share * (255.0 - (floor & 0xff) as f32);
+        let bottom = (floor & 0xffffff00) | alpha.round() as u32;
+        linear_gradient(
+            180.0,
+            linear_color_stop(rgba(0x000000ff), (black_px / h).min(1.0)),
+            linear_color_stop(rgba(bottom), 1.0),
+        )
+    }
+
+    /// The light along the bottom edge of a floating body `size` big and its `corners`, on its way to
+    /// `reach` tall, for a window that paints its body itself.
+    pub(super) fn bottom_rim(&self, size: (f32, f32), corners: f32, reach: f32) -> AnyElement {
+        let lit = self.look() != Glass::Solid && size.1 >= PEEK.1;
+        let from = self.black_band(reach.max(size.1)).min(size.1);
+        canvas(
+            |_, _, _| {},
+            move |bounds, (), window, _| {
+                if lit {
+                    paint_rim(
+                        window,
+                        bounds.origin,
+                        (0.0, size.0),
+                        (from, size.1),
+                        corners,
+                    );
+                }
+            },
+        )
+        .absolute()
+        .size_full()
+        .into_any_element()
+    }
+
     /// A floating body's fill as [`Frame::draw`] paints it, for a window that paints its body
     /// itself (the window switcher, around DWM's thumbnails), for a body `height` tall.
     pub fn body_fill(&self, height: f32) -> Background {
-        match self.shade() {
-            Shade::Even(fill) => fill,
-            Shade::Edge(floor) => {
-                let knee = (height * self.black_until).max(PEEK.1).min(height);
-                linear_gradient(
-                    180.0,
-                    linear_color_stop(rgba(0x000000ff), (knee / height.max(1.0)).min(1.0)),
-                    linear_color_stop(rgba(floor), 1.0),
-                )
-            }
-        }
+        self.fill(height, height)
     }
 
     /// The edge round an evenly glazed floating body `height` tall.

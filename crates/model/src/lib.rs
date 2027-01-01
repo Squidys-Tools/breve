@@ -74,6 +74,7 @@ pub mod pdf_image;
 pub mod pdf_place;
 pub mod player;
 pub mod ring_menu;
+pub mod rise;
 pub mod screen_text;
 pub mod selection;
 pub mod sessions;
