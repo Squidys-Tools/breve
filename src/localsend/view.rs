@@ -3,19 +3,22 @@
 
 use gpui::{
     AnyElement, ClickEvent, Context, Div, FontWeight, IntoElement, Render, SharedString, Window,
-    canvas, div, prelude::*, px, rgb, rgba,
+    div, prelude::*, px, rgb, rgba,
 };
 
 use super::search::Found;
-use super::{Panel, RADIUS, State, WIDTH};
+use super::{Panel, State, WIDTH};
 use crate::controls;
+use crate::frame::corner;
 use crate::icons::{Icon, icon};
 use crate::os;
 use crate::sheen;
-use crate::transform::widgets::{ACCENT, BLUE, DIM, FAINT, button, note, primary};
+use crate::transform::widgets::{BLUE, FAINT, SOFT, bar, button, note, primary, problem};
 use model::localsend::{Device, Kind};
 
 pub(super) const PAD: f32 = 14.0;
+/// How wide a transfer's bar is.
+pub(super) const ACROSS: f32 = WIDTH - 2.0 * PAD;
 /// About five devices; more scroll.
 const LIST: f32 = 270.0;
 
@@ -55,33 +58,9 @@ pub(super) fn lines(title: impl Into<SharedString>, under: impl Into<SharedStrin
             div()
                 .truncate()
                 .text_xs()
-                .text_color(rgba(DIM))
+                .text_color(rgba(SOFT))
                 .child(under.into()),
         )
-}
-
-/// How far a transfer is, from 0 to 1.
-pub(super) fn bar(done: f32) -> Div {
-    div().h(px(6.0)).rounded_full().bg(rgba(0xffffff1f)).child(
-        div()
-            .h_full()
-            .w(px((WIDTH - 2.0 * PAD) * done.clamp(0.0, 1.0)))
-            .rounded_full()
-            .bg(rgb(ACCENT)),
-    )
-}
-
-/// The panel itself, around its content.
-pub(super) fn shell(content: Div) -> Div {
-    div()
-        .size_full()
-        .rounded(px(RADIUS))
-        .bg(rgb(0x0c0c0e))
-        .border_1()
-        .border_color(rgba(0xffffff1f))
-        .text_color(rgb(0xffffff))
-        .text_sm()
-        .child(content)
 }
 
 impl Panel {
@@ -103,7 +82,7 @@ impl Panel {
                 controls::round("close", Icon::Close, 32.0)
                     .occlude()
                     .cursor_pointer()
-                    .on_click(cx.listener(|panel, _: &ClickEvent, window, _| panel.close(window))),
+                    .on_click(cx.listener(|panel, _: &ClickEvent, _, cx| panel.close(cx))),
             )
     }
 
@@ -179,7 +158,7 @@ impl Panel {
                     .on_click(cx.listener(|panel, _: &ClickEvent, _, _| panel.stop()));
                 column
                     .child(Self::about(to, says).child(stop))
-                    .child(bar(progress.unwrap_or(0.0)))
+                    .child(bar(progress.unwrap_or(0.0), ACROSS))
                     .into_any_element()
             }
             State::Pin { to, typed, wrong } => {
@@ -222,7 +201,7 @@ impl Panel {
                 let again = to.clone();
                 column
                     .child(Self::about(to, "Not sent"))
-                    .child(div().text_xs().text_color(rgb(0xff453a)).child(why.clone()))
+                    .child(problem(why.clone()))
                     .child(primary("again", "Try again", true).on_click(cx.listener(
                         move |panel, _: &ClickEvent, _, cx| panel.send(again.clone(), None, cx),
                     )))
@@ -238,33 +217,19 @@ impl Panel {
 }
 
 impl Render for Panel {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let this = cx.entity().downgrade();
-        // Measures the laid-out content, so the window can be made exactly as tall.
-        let measure = canvas(
-            move |bounds, window, _| {
-                let height = f32::from(bounds.size.height);
-                window.on_next_frame(move |window, cx| {
-                    this.update(cx, |panel, cx| panel.fit_height(height, window, cx))
-                        .ok();
-                });
-            },
-            |_, _, _, _| {},
-        )
-        .absolute()
-        .size_full();
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let content = div()
-            .relative()
             .flex()
             .flex_col()
             .gap(px(12.0))
             .p(px(PAD))
-            .child(measure)
             .child(self.header(cx))
             .child(self.body(cx));
-        shell(content)
+        corner::draw(self, content, window, cx)
             .id("panel")
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::on_key))
+            .text_color(rgb(0xffffff))
+            .text_sm()
     }
 }

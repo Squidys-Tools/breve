@@ -6,15 +6,20 @@ use std::rc::Rc;
 use crate::icons::{Icon, icon};
 use crate::sheen;
 use gpui::{
-    AnyElement, App, Div, ElementId, FontWeight, SharedString, Stateful, Window, div,
-    linear_color_stop, linear_gradient, prelude::*, px, rgb, rgba,
+    AnyElement, App, Div, ElementId, FontWeight, SharedString, Stateful, Window, div, prelude::*,
+    px, rgb, rgba,
 };
 
-pub const ACCENT: u32 = 0x5e5ce6;
+/// What is chosen, and the button that goes ahead: white with black on it, as the settings' pickers.
+pub const CHOSEN: u32 = 0xffffff;
+pub const INK: u32 = 0x000000;
+const CHOSEN_HOVER: u32 = 0xffffffd9;
 pub const BLUE: u32 = 0x0a84ff;
-/// The top of a chosen blue segment, lit as glass is.
-const BLUE_LIT: u32 = 0x4aa3ff;
 pub const DIM: u32 = 0xffffff8c;
+/// Small text low in a panel, where the glass is clearest: grey there is lost over a white window.
+pub const SOFT: u32 = 0xffffffcc;
+/// A problem's badge: red text would be lost there too.
+const RED: u32 = 0xff453a;
 pub const FAINT: u32 = 0xffffff14;
 
 /// One option: its label on the left and its control on the right.
@@ -33,9 +38,27 @@ pub fn row(label: impl Into<SharedString>, control: impl IntoElement) -> Div {
 pub fn note(text: impl Into<SharedString>) -> Div {
     div()
         .text_xs()
-        .text_color(rgba(DIM))
+        .text_color(rgba(SOFT))
         .line_height(px(16.0))
         .child(text.into())
+}
+
+/// What went wrong.
+pub fn problem(text: impl Into<SharedString>) -> Div {
+    let badge = div()
+        .flex_none()
+        .size(px(16.0))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_full()
+        .bg(rgb(RED))
+        .child(icon(Icon::Close, 10.0, rgb(0xffffff)));
+    div()
+        .flex()
+        .gap(px(8.0))
+        .child(badge)
+        .child(note(text).flex_1().min_w_0().text_color(rgb(0xffffff)))
 }
 
 /// macOS-style segmented control; `pick` hears the chosen index.
@@ -60,12 +83,9 @@ pub fn segmented(
                 .py(px(3.0))
                 .rounded(px(5.0))
                 .when(i == at, |s| {
-                    s.bg(linear_gradient(
-                        180.0,
-                        linear_color_stop(rgb(BLUE_LIT), 0.0),
-                        linear_color_stop(rgb(BLUE), 1.0),
-                    ))
-                    .font_weight(FontWeight::MEDIUM)
+                    s.bg(rgb(CHOSEN))
+                        .text_color(rgb(INK))
+                        .font_weight(FontWeight::MEDIUM)
                 })
                 .when(i != at, |s| s.hover(|s| s.bg(rgba(0xffffff12))))
                 .child(label)
@@ -143,7 +163,7 @@ pub fn field(
 /// An action tile in the grid: a square-ish button with its glyph and the label under it.
 pub fn tile(
     id: impl Into<ElementId>,
-    glyph: AnyElement,
+    glyph: Icon,
     label: &'static str,
     selected: bool,
 ) -> Stateful<Div> {
@@ -163,9 +183,13 @@ pub fn tile(
                 .items_center()
                 .justify_center()
                 .rounded(px(10.0))
-                .bg(if selected { rgb(ACCENT) } else { rgba(FAINT) })
+                .bg(if selected { rgb(CHOSEN) } else { rgba(FAINT) })
                 .when(!selected, |s| s.hover(|s| s.bg(rgba(0xffffff24))))
-                .child(glyph),
+                .child(icon(
+                    glyph,
+                    22.0,
+                    rgb(if selected { INK } else { 0xffffff }),
+                )),
         )
         .child(
             div()
@@ -183,7 +207,7 @@ pub fn tile(
         )
 }
 
-/// The big button at the bottom, in the accent colour.
+/// The big button at the bottom, that goes ahead.
 pub fn primary(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -199,12 +223,24 @@ pub fn primary(
         .rounded_full()
         .font_weight(FontWeight::SEMIBOLD)
         .text_sm()
-        .bg(rgb(ACCENT))
+        .text_color(rgb(INK))
+        .bg(rgb(CHOSEN))
         .when(!enabled, |s| s.opacity(0.4))
         .when(enabled, |s| {
-            s.cursor_pointer().hover(|s| s.bg(rgb(0x6e6cf0)))
+            s.cursor_pointer().hover(|s| s.bg(rgba(CHOSEN_HOVER)))
         })
         .child(label.into())
+}
+
+/// How far something is, from 0 to 1, along a track `width` wide.
+pub fn bar(done: f32, width: f32) -> Div {
+    div().h(px(6.0)).rounded_full().bg(rgba(0xffffff40)).child(
+        div()
+            .h_full()
+            .w(px(width * done.clamp(0.0, 1.0)))
+            .rounded_full()
+            .bg(rgb(CHOSEN)),
+    )
 }
 
 /// A small text button.

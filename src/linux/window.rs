@@ -373,11 +373,13 @@ pub fn window_rect(hwnd: HWND) -> Option<Rect> {
     })
 }
 
-/// Only X11 lets a window step aside and come back.
-pub fn set_visible(hwnd: HWND, visible: bool) {
+/// Hide a window, or show it again: whether the system can at all. Only X11 lets a window step aside
+/// and come back.
+pub fn set_visible(hwnd: HWND, visible: bool) -> bool {
     if x11::on() {
         x11::set_visible(xid(hwnd), visible);
     }
+    x11::on()
 }
 
 /// The window with the keyboard. Wayland tells only when it is one of breve's own.

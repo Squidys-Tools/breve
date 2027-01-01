@@ -313,8 +313,10 @@ pub enum Clip {
     Nothing,
     /// The whole window (the acrylic fallback, which DWM rounds itself).
     Everything,
-    /// A rounded rectangle filling the window: the stash.
+    /// A rounded rectangle: the stash, filling its window, or a panel standing in a larger one.
     Rounded {
+        left: i32,
+        top: i32,
         width: i32,
         height: i32,
         radius: i32,
@@ -362,12 +364,15 @@ pub fn set_clip(hwnd: HWND, clip: Clip) {
             Clip::Everything => None,
             Clip::Nothing => Some(CreateRectRgn(0, 0, 0, 0)),
             Clip::Rounded {
+                left,
+                top,
                 width,
                 height,
                 radius,
             } => {
                 let d = 2 * (radius - REGION_SLACK).max(0);
-                Some(CreateRoundRectRgn(0, 0, width + 1, height + 1, d, d))
+                let (right, bottom) = (left + width + 1, top + height + 1);
+                Some(CreateRoundRectRgn(left, top, right, bottom, d, d))
             }
             Clip::Column {
                 width,
@@ -452,8 +457,8 @@ pub fn window_rect(hwnd: HWND) -> Option<Rect> {
 }
 
 /// Hide a window, or show it again without activating it. Like [`move_window`], run it from a
-/// foreground task: it sends messages to the window synchronously.
-pub fn set_visible(hwnd: HWND, visible: bool) {
+/// foreground task: it sends messages to the window synchronously. Whether the system can at all.
+pub fn set_visible(hwnd: HWND, visible: bool) -> bool {
     let how = if visible { SW_SHOWNA } else { SW_HIDE };
     unsafe {
         #[expect(
@@ -462,6 +467,7 @@ pub fn set_visible(hwnd: HWND, visible: bool) {
         )]
         let _ = ShowWindow(hwnd, how);
     }
+    true
 }
 
 pub fn foreground_window() -> HWND {
