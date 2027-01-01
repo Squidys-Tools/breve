@@ -211,7 +211,7 @@ impl Render for Island {
             .last_frame
             .map(|t| now.duration_since(t).as_secs_f32() / config::get().slow_motion)
             .unwrap_or(1.0 / 120.0);
-        let moving = self.step_springs(dt) | self.step_leaving(dt, cx);
+        let moving = self.step_springs(dt, cx) | self.step_leaving(dt, cx);
         self.last_frame = moving.then_some(now);
         if moving {
             window.request_animation_frame();

@@ -334,10 +334,10 @@ impl Island {
     }
 
     /// Advance every spring of the island's; true while any still moves.
-    pub(crate) fn step_springs(&mut self, dt: f32) -> bool {
+    pub(crate) fn step_springs(&mut self, dt: f32, cx: &mut Context<Self>) -> bool {
         let size = self.width.step(dt) | self.height.step(dt);
         let size = size | self.hud.step(dt);
-        let paged = self.pager.step(dt);
+        let paged = self.pager.step(dt) | self.step_chips(dt, cx);
         self.frame.hold(self.pager.held());
         let paged = paged | self.media.step(dt, self.media_shown());
         size | paged | self.kits.step(dt) | self.settings.step(dt)

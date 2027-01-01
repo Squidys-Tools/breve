@@ -6,6 +6,7 @@
 
 mod item;
 mod pages;
+mod row;
 
 use std::path::{Path, PathBuf};
 
@@ -14,6 +15,7 @@ use crate::selection::Selection;
 pub(crate) use item::same_path;
 pub use item::{Item, Kind};
 pub use pages::{PAGE, page_of, pages};
+pub use row::{Chip, GLIDE, Row};
 
 #[derive(Default)]
 pub struct Ledge {
