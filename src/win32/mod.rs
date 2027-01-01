@@ -1,6 +1,7 @@
 //! The Win32 glue GPUI doesn't expose: the overlay window, the focusable windows, drag and drop,
 //! the shell, and the global mouse hook, plus the small helpers they share.
 
+mod acrylic;
 pub mod adverts;
 pub mod apps;
 pub mod arrange;
@@ -59,6 +60,7 @@ mod veil;
 pub mod volume;
 mod window;
 
+pub use acrylic::{round_corners, set_acrylic};
 pub use dialog::{bring_to_front, raise};
 pub use dragdrop::{DragOutcome, DropEvent, drag_files_out, draggable, watch_drop_refusals};
 pub use hook::{HookEvent, pause_gestures, press, set_edge, spawn_mouse_hook};
@@ -70,8 +72,8 @@ pub use veil::{free_kind, panel_kind, place_veil, veil_kind};
 pub use window::{
     Capsule, Clip, apply_focus_styles, apply_overlay_styles, attach, cursor_monitor, cursor_over,
     foreground_window, fullscreen_over, monitor_at, monitor_top_center, move_window,
-    move_window_under, note_edge, note_hover, restore_foreground, round_corners, set_acrylic,
-    set_clip, set_visible, window_kind, window_rect,
+    move_window_under, note_edge, note_hover, restore_foreground, set_clip, set_visible,
+    window_kind, window_rect,
 };
 
 use std::ffi::c_void;
