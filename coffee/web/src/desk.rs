@@ -3,10 +3,9 @@
 use breve_core::clipboard::Act as Clip;
 use breve_core::launcher::Act as Launch;
 use breve_core::{Act, Event as Heard, layout};
+use breve_stand::{keys, wallpaper};
 use breve_ui::{Breve, ClipboardView, LauncherView, NotchView, clipboard, launcher};
 use coffee::*;
-
-use crate::host;
 
 pub struct Desk {
     breve: Entity<Breve>,
@@ -28,7 +27,7 @@ impl Desk {
             notch,
             launcher,
             clipboard,
-            wallpaper: host::wallpaper(),
+            wallpaper: wallpaper(),
         }
     }
 
@@ -64,7 +63,7 @@ impl View for Desk {
                 this.breve.update(cx, |breve, _| breve.act(act.clone()));
             });
         }
-        for (key, event) in host::keys() {
+        for (key, event) in keys() {
             desk = desk.on_key(key, move |this: &mut Desk, _, cx| {
                 for event in event() {
                     this.hear(event, cx);

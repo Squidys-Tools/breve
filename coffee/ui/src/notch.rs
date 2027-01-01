@@ -17,6 +17,20 @@ use crate::hung::Hung;
 use crate::pictures::Pictures;
 use crate::{Breve, files, home, kits, line, settings, switch};
 
+/// Hidden, the notch is only the top row of the screen above where it hangs.
+pub const EDGE: (f32, f32) = (layout::DROP.0, 2.0);
+
+/// The shape it is, or nothing while it is hidden.
+pub fn hung(look: Look) -> Option<Hung> {
+    (look.height >= 1.0).then_some(Hung {
+        stage: layout::STAGE.0,
+        width: look.width,
+        height: look.height,
+        lift: look.lift,
+        reach: look.reach,
+    })
+}
+
 pub struct NotchView {
     pub(crate) breve: Entity<Breve>,
     /// The next tick breve asked for.
@@ -104,17 +118,9 @@ impl View for NotchView {
         self.pictures.keep(app.ledge.pictures());
         let look = app.notch.look();
         let stage = stack().w(layout::STAGE.0).h(layout::STAGE.1).passthrough();
-        if look.height < 1.0 {
+        let Some(hung) = hung(look) else {
             (self.on_body, self.on_switch) = (false, false);
             return stage.child(edge());
-        }
-
-        let hung = Hung {
-            stage: layout::STAGE.0,
-            width: look.width,
-            height: look.height,
-            lift: look.lift,
-            reach: look.reach,
         };
         let page = app.notch.page();
         let inside = match app.notch.on_screen() {
@@ -188,14 +194,13 @@ impl NotchView {
     }
 }
 
-/// Hidden, the notch is only the top row of the screen above where it hangs.
 fn edge() -> Node {
     stack()
         .absolute()
         .center_x()
         .top(0)
-        .w(layout::DROP.0)
-        .h(2)
+        .w(EDGE.0)
+        .h(EDGE.1)
         .on_hover(|this: &mut NotchView, e, cx| this.hear(Heard::Edge(e.value > 0.0), cx))
         .on_drag_over(|this: &mut NotchView, e, cx| {
             if e.phase == Phase::Began {

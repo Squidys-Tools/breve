@@ -1,0 +1,31 @@
+[package]
+name = "breve-linux"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "breve on Linux: a window on the screen's edge, and what Coffee's browser half asks of a page"
+build = "build.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+breve-core.workspace = true
+breve-stand.workspace = true
+breve-ui.workspace = true
+coffee.workspace = true
+# A text field's rules: the caret, the selection and undo.
+model.workspace = true
+# The window.
+smithay-client-toolkit = { version = "0.21", default-features = false, features = ["calloop", "xkbcommon", "system"] }
+wayland-client = { version = "0.31", features = ["system"] }
+# Finds the system's Wayland libraries as it starts, so that building needs none of their headers.
+wayland-backend = { version = "0.3", features = ["client_system", "dlopen"] }
+wayland-egl = "0.32"
+# Drawing, on the system's own OpenGL ES.
+khronos-egl = { version = "6", features = ["dynamic"] }
+glow = "0.18"
+# Words: finding fonts, shaping and filling letters.
+cosmic-text = { version = "0.19", default-features = false, features = ["std", "swash", "fontconfig"] }
+unicode-segmentation = "1"

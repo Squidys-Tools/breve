@@ -44,6 +44,31 @@ impl Hung {
         Notch::new(self.width, self.height, true)
     }
 
+    /// What of the window the body covers, `middle` being where it hangs from: its square part, and a strip for each
+    /// row of pixels its round corners take in from the sides.
+    pub fn held(&self, middle: f32) -> Vec<Rect> {
+        let radius = self.shape().radius.ceil();
+        let (left, bottom) = (middle - self.width / 2.0, self.height - self.lift);
+        let square = Rect {
+            x: left,
+            y: 0.0,
+            w: self.width,
+            h: (bottom - radius).max(0.0),
+        };
+        let strips = (0..radius as u32).filter_map(|row| {
+            let down = row as f32 + 0.5;
+            let side = radius - (radius * radius - down * down).sqrt();
+            let y = bottom - radius + row as f32;
+            (y >= 0.0).then_some(Rect {
+                x: left + side,
+                y,
+                w: self.width - 2.0 * side,
+                h: 1.0,
+            })
+        });
+        std::iter::once(square).chain(strips).collect()
+    }
+
     /// The glass itself, which what it shows goes in.
     pub fn body(&self, app: &App) -> Node {
         let black = app.settings.is_on(Setting::Black);

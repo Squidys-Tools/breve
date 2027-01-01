@@ -1,6 +1,8 @@
 # breve rebuilt on Coffee, as an experiment. A workspace of its own, so nothing here reaches the app's own Cargo.lock.
 [workspace]
-members = ["core", "ui", "web"]
+members = ["core", "ui", "stand", "web", "linux"]
+# Coffee itself, as prepare.sh leaves it: a workspace of its own.
+exclude = ["framework"]
 resolver = "3"
 
 [workspace.package]
@@ -11,11 +13,12 @@ publish = false
 
 [workspace.dependencies]
 breve-core = { path = "core" }
+breve-stand = { path = "stand" }
 breve-ui = { path = "ui" }
 # breve's rules, unchanged: pure Rust with no UI in it.
 model = { package = "breve-model", path = "../crates/model" }
 # PolyForm Perimeter and Coffee's own terms, not MIT (README.md, Licence).
-coffee = { package = "instant-coffee", git = "https://github.com/Cafekery/Coffee", rev = "aaa750de782430a1e07223aa09017a735509c83c" }
+coffee = { package = "instant-coffee", path = "framework/crates/coffee" }
 
 [profile.dev.package.instant-coffee]
 opt-level = 1

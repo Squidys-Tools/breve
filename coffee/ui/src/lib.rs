@@ -15,6 +15,7 @@ mod notch;
 mod palette;
 mod panel;
 mod pictures;
+mod reach;
 mod settings;
 mod style;
 mod switch;
@@ -27,6 +28,7 @@ pub use clipboard::ClipboardView;
 pub use icon::{Icon, icon};
 pub use launcher::LauncherView;
 pub use notch::NotchView;
+pub use reach::reach;
 
 /// The operating system, as breve sees it: what it asks, and, through [`Breve::hear`], what it is told.
 pub trait Host: 'static {

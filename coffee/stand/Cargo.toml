@@ -1,0 +1,17 @@
+[package]
+name = "breve-stand"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "A stand-in system for breve, with made-up music, files and weather: for looking at it, not for using it"
+
+[lints]
+workspace = true
+
+[dependencies]
+breve-core.workspace = true
+breve-ui.workspace = true
+coffee.workspace = true
+model.workspace = true
+jiff = { version = "0.2.46", default-features = false, features = ["std"] }

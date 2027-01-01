@@ -28,6 +28,12 @@ pub struct Stand {
     busy: u64,
 }
 
+impl Default for Stand {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Stand {
     pub fn new() -> Self {
         Self {
