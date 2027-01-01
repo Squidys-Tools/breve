@@ -358,15 +358,16 @@ impl Palette {
             .map(|spring| spring.step(dt))
             .contains(&true);
         self.last_frame = moving.then_some(now);
-        if moving {
-            window.request_animation_frame();
-        } else if self.folding {
+        // Out of sight, not at rest: the spring swings on unseen for half a second more.
+        if self.folding && self.height.value < 1.0 {
             // Not from inside the draw: the window is gone once this update ends.
             cx.spawn_in(window, async move |this, cx| {
                 this.update_in(cx, |this, window, _| this.close(window))
                     .log_err();
             })
             .detach();
+        } else if moving {
+            window.request_animation_frame();
         }
         moving
     }

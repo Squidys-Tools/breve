@@ -100,6 +100,9 @@ fn popup_parent() -> Option<(AnyWindowHandle, Point<Pixels>)> {
     })
 }
 
+/// The compositor places a window as it shows it.
+pub const SHOWS_ONCE_PLACED: bool = false;
+
 /// How a window of breve's is made: on Wayland a layer surface over everything that never takes
 /// the keyboard. `hanging` ones are centred on the top edge by the compositor; the rest sit `at`
 /// from the top left. A window that `activates` (a menu, a palette) is a popup of [`popup_parent`]
