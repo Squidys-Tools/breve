@@ -11,7 +11,8 @@ use gpui::{App, AsyncApp, Context, Entity, WeakEntity};
 
 use super::engines;
 use super::job::{Input, Outcome, spawn};
-use super::{MARGIN, Open, Options, Panel, State, cards};
+use super::{Open, Options, Panel, State, cards};
+use crate::frame::corner::MARGIN;
 use crate::{Island, os};
 use model::float::Rect;
 use model::transform::{Action, Kind, actions};
@@ -80,26 +81,50 @@ impl Panel {
         };
         cx.notify();
         let sources = self.paths();
+        let anchor = self.corner.rect();
         let hwnd = self.hwnd;
         cx.spawn(async move |this, cx: &mut AsyncApp| {
             // The panel steps aside for the cards, where it stood.
             // Hidden first, so the focus goes back to what was under it before the cards
             // note who has it; shown again if they can't open.
-            let anchor = os::window_rect(HWND(hwnd as *mut _));
-            os::set_visible(HWND(hwnd as *mut _), false);
+            let aside = os::set_visible(HWND(hwnd as *mut _), false);
+            this.update(cx, |panel, cx| panel.stepped_aside(aside, cx))
+                .ok();
             let cancel = running.cancel.clone();
-            let opened = match anchor {
-                Some(anchor) => cards::open(cx, anchor, action, sources, cancel).await,
-                None => None,
-            };
-            if opened.is_none() {
-                os::set_visible(HWND(hwnd as *mut _), true);
-            }
-            if this.update(cx, |panel, _| panel.cards = opened).is_err() {
+            let opened = cards::open(cx, anchor, action, sources, cancel).await;
+            let alive = this.update(cx, |panel, cx| {
+                panel.cards = opened;
+                if opened.is_none() {
+                    panel.come_back(false, cx);
+                }
+            });
+            if alive.is_err() {
                 return;
             }
             let result = running.next(opened, cx).await;
             this.update(cx, |panel, cx| panel.finished(result, cx)).ok();
+        })
+        .detach();
+    }
+
+    /// The window was hidden, where it can be: its glass stops following the screen.
+    fn stepped_aside(&mut self, aside: bool, cx: &mut Context<Self>) {
+        self.aside = aside;
+        if aside {
+            self.corner.step_aside(cx);
+        }
+    }
+
+    /// Show the window again, coming up as it first did, and give it the focus if `focus`.
+    fn come_back(&mut self, focus: bool, cx: &mut Context<Self>) {
+        self.aside = false;
+        let hwnd = self.hwnd;
+        cx.spawn(async move |this, cx: &mut AsyncApp| {
+            os::set_visible(HWND(hwnd as *mut _), true);
+            if focus {
+                os::raise(HWND(hwnd as *mut _));
+            }
+            this.update(cx, |_, cx| cx.notify()).ok();
         })
         .detach();
     }
@@ -118,8 +143,10 @@ impl Panel {
                     cards.update(cx, |cards, _, cx| cards.finish(cx)).ok();
                 }
                 self.state = State::Ready;
-                // Done: the cards have it from here.
-                if let Some(open) = cx.try_global::<Open>() {
+                // Done: the cards have it from here. Hidden, it draws nothing that could slide out.
+                if !self.aside {
+                    self.corner.leave(cx);
+                } else if let Some(open) = cx.try_global::<Open>() {
                     let handle: gpui::AnyWindowHandle = open.0.into();
                     cx.defer(move |cx| {
                         handle
@@ -140,14 +167,7 @@ impl Panel {
                 } else {
                     State::Failed(err.to_string())
                 };
-                let hwnd = self.hwnd;
-                cx.spawn(async move |_, _: &mut AsyncApp| {
-                    os::set_visible(HWND(hwnd as *mut _), true);
-                    if stopped {
-                        os::raise(HWND(hwnd as *mut _));
-                    }
-                })
-                .detach();
+                self.come_back(stopped, cx);
             }
         }
         cx.notify();

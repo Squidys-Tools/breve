@@ -14,6 +14,8 @@ pub enum Clip {
     Nothing,
     Everything,
     Rounded {
+        left: i32,
+        top: i32,
         width: i32,
         height: i32,
         radius: i32,
@@ -73,9 +75,14 @@ fn input_region(hwnd: HWND, clip: Clip) -> Option<Vec<(i32, i32, i32, i32)>> {
         Clip::Nothing if is_island(hwnd) => None,
         Clip::Nothing => Some(Vec::new()),
         Clip::Everything => None,
-        Clip::Rounded { width, height, .. } | Clip::Column { width, height, .. } => {
-            Some(vec![(0, 0, width, height)])
-        }
+        Clip::Rounded {
+            left,
+            top,
+            width,
+            height,
+            ..
+        } => Some(vec![(left, top, width, height)]),
+        Clip::Column { width, height, .. } => Some(vec![(0, 0, width, height)]),
         Clip::Notch {
             width,
             height,

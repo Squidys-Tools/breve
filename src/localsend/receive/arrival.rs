@@ -4,18 +4,17 @@
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, AsyncApp, Bounds, ClickEvent, Context, Global, Render, TitlebarOptions,
-    Window, WindowBackgroundAppearance, WindowBounds, WindowHandle, WindowOptions, canvas, div,
-    point, prelude::*, px, rgb, size,
+    AnyElement, App, AsyncApp, ClickEvent, Context, Global, Render, Window, WindowHandle, div,
+    prelude::*, px, rgb,
 };
 
 use super::desk::{Answer, Desk, Event, Over};
+use crate::frame;
+use crate::frame::corner::{self, Corner, Cornered};
 use crate::icons::{Icon, icon};
-use crate::localsend::view::{PAD, badge, bar, glyph, lines, shell};
-use crate::localsend::{HEIGHT, LINGER, MARGIN, WIDTH, fit, rounded};
-use crate::os::HWND;
-use crate::transform::widgets::{button, primary};
-use crate::{frame, os};
+use crate::localsend::view::{ACROSS, PAD, badge, glyph, lines};
+use crate::localsend::{LINGER, stand};
+use crate::transform::widgets::{bar, button, primary, problem};
 use model::localsend::Device;
 
 struct Open(WindowHandle<Arrival>);
@@ -32,15 +31,26 @@ enum State {
     },
 }
 
-struct Arrival {
+/// Who wants to send what.
+struct Asked {
     from: Device,
     what: String,
     size: u64,
     desk: Arc<Desk>,
+}
+
+struct Arrival {
+    asked: Asked,
     state: State,
-    height: f32,
     /// Counts the questions, so an old one's wait to leave doesn't close a new one.
     turn: u32,
+    corner: Corner,
+}
+
+impl Cornered for Arrival {
+    fn corner(&mut self) -> &mut Corner {
+        &mut self.corner
+    }
 }
 
 /// Show what the listener heard.
@@ -53,20 +63,17 @@ pub fn hear(event: Event, cx: &mut App) {
             size,
             desk,
         } => {
-            let asked = Arrival {
+            let asked = Asked {
                 from,
                 what,
                 size,
                 desk,
-                state: State::Asking,
-                height: HEIGHT,
-                turn: 0,
             };
             ask(asked, open, cx);
         }
         Event::Withdrawn => {
             if let Some(open) = open {
-                (open.update(cx, |_, window, _| window.remove_window())).ok();
+                (open.update(cx, |arrival, _, cx| arrival.corner.leave(cx))).ok();
             }
         }
         Event::Progress(progress) => {
@@ -80,12 +87,12 @@ pub fn hear(event: Event, cx: &mut App) {
         }
         Event::Over(over) => {
             if let Some(open) = open {
-                (open.update(cx, |arrival, window, cx| {
+                (open.update(cx, |arrival, _, cx| {
                     // Whoever cancelled it here knows.
                     if over.stopped && over.came == 0 {
-                        window.remove_window();
+                        arrival.corner.leave(cx);
                     } else {
-                        arrival.over(&over, open, cx);
+                        arrival.over(&over, cx);
                     }
                 }))
                 .ok();
@@ -95,62 +102,36 @@ pub fn hear(event: Event, cx: &mut App) {
 }
 
 /// Ask on the panel that is still up from the last one, or a new one.
-fn ask(mut asked: Arrival, open: Option<WindowHandle<Arrival>>, cx: &mut App) {
-    if let Some(open) = open
-        && let Ok((turn, height)) =
-            open.update(cx, |arrival, _, _| (arrival.turn + 1, arrival.height))
-    {
-        (asked.turn, asked.height) = (turn, height);
+fn ask(asked: Asked, open: Option<WindowHandle<Arrival>>, cx: &mut App) {
+    let mut asked = Some(asked);
+    if let Some(open) = open {
         (open.update(cx, |arrival, _, cx| {
-            *arrival = asked;
-            cx.notify();
+            if !arrival.corner.is_leaving()
+                && let Some(asked) = asked.take()
+            {
+                arrival.asked = asked;
+                arrival.state = State::Asking;
+                arrival.turn += 1;
+                cx.notify();
+            }
         }))
         .ok();
-        return;
     }
+    let Some(asked) = asked else {
+        return;
+    };
     let desk = asked.desk.clone();
-    let Some((_, work, scale)) = os::cursor_monitor() else {
+    let opened = corner::open(cx, stand("Receive files", false), move |corner, _, _| {
+        Arrival {
+            asked,
+            state: State::Asking,
+            turn: 0,
+            corner,
+        }
+    });
+    let Some(opened) = opened else {
         return desk.answer(Answer::No);
     };
-    let physical = |v: f32| (v * scale).round() as i32;
-    let logical = |v: i32| px(v as f32 / scale);
-    let (w, h) = (physical(WIDTH), physical(HEIGHT));
-    let x = work.right - physical(MARGIN) - w;
-    let y = work.bottom - physical(MARGIN) - h;
-    let at = point(logical(x), logical(y));
-    let options = WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
-            at,
-            size(logical(w), logical(h)),
-        ))),
-        titlebar: Some(TitlebarOptions {
-            title: Some("Receive files".into()),
-            appears_transparent: false,
-            traffic_light_position: None,
-        }),
-        focus: false,
-        show: true,
-        kind: os::window_kind(false, at, false),
-        is_resizable: false,
-        is_minimizable: false,
-        window_background: WindowBackgroundAppearance::Transparent,
-        window_min_size: Some(size(px(1.0), px(1.0))),
-        ..Default::default()
-    };
-    let previous = os::foreground_window();
-    let opened = cx.open_window(options, move |window, cx| {
-        if let Some(hwnd) = os::hwnd_of(window) {
-            os::apply_overlay_styles(hwnd);
-            let (raw, previous) = (hwnd.0 as usize, previous.0 as usize);
-            cx.defer(move |_| {
-                let hwnd = HWND(raw as *mut _);
-                os::move_window(hwnd, x, y, w, h, true);
-                os::set_clip(hwnd, rounded(w, h, scale));
-                os::restore_foreground(HWND(previous as *mut _));
-            });
-        }
-        cx.new(|_| asked)
-    });
     frame::when_open(cx, opened, move |opened, cx| match opened {
         Ok(handle) => cx.set_global(Open(handle)),
         Err(err) => {
@@ -161,7 +142,7 @@ fn ask(mut asked: Arrival, open: Option<WindowHandle<Arrival>>, cx: &mut App) {
 }
 
 impl Arrival {
-    fn over(&mut self, over: &Over, window: WindowHandle<Arrival>, cx: &mut Context<Self>) {
+    fn over(&mut self, over: &Over, cx: &mut Context<Self>) {
         let (came, of) = (over.came, over.of);
         let says = match (&over.why, came) {
             (Some(why), 0) => why.clone(),
@@ -179,12 +160,12 @@ impl Arrival {
             // Bad news takes longer to read.
             let linger = if well { LINGER } else { LINGER * 2 };
             cx.background_executor().timer(linger).await;
-            if this
-                .update(cx, |this, _| this.turn == turn)
-                .unwrap_or(false)
-            {
-                (window.update(cx, |_, window, _| window.remove_window())).ok();
-            }
+            this.update(cx, |this, cx| {
+                if this.turn == turn {
+                    this.corner.leave(cx);
+                }
+            })
+            .ok();
         })
         .detach();
     }
@@ -196,24 +177,24 @@ impl Arrival {
                 .flex()
                 .items_center()
                 .gap(px(10.0))
-                .child(badge(glyph(&self.from)))
-                .child(lines(self.from.name.clone(), says))
+                .child(badge(glyph(&self.asked.from)))
+                .child(lines(self.asked.from.name.clone(), says))
         };
         match &self.state {
             State::Asking => {
-                let size = model::transform::size(self.size);
+                let size = model::transform::size(self.asked.size);
                 let answer = |answer| {
-                    cx.listener(move |arrival: &mut Self, _: &ClickEvent, window, cx| {
-                        arrival.desk.answer(answer);
+                    cx.listener(move |arrival: &mut Self, _: &ClickEvent, _, cx| {
+                        arrival.asked.desk.answer(answer);
                         match answer {
                             Answer::Yes => arrival.state = State::Coming(0.0),
-                            Answer::No | Answer::Withdrawn => window.remove_window(),
+                            Answer::No | Answer::Withdrawn => arrival.corner.leave(cx),
                         }
                         cx.notify();
                     })
                 };
                 column
-                    .child(about(format!("Wants to send {}, {size}", self.what)))
+                    .child(about(format!("Wants to send {}, {size}", self.asked.what)))
                     .child(
                         div()
                             .flex()
@@ -240,59 +221,31 @@ impl Arrival {
                     .into_any_element()
             }
             State::Coming(progress) => {
-                let stop = button("stop", "Cancel")
-                    .on_click(cx.listener(|arrival, _: &ClickEvent, _, _| arrival.desk.stop()));
-                let says = format!("Receiving {}, {:.0}%", self.what, progress * 100.0);
+                let stop = button("stop", "Cancel").on_click(
+                    cx.listener(|arrival, _: &ClickEvent, _, _| arrival.asked.desk.stop()),
+                );
+                let says = format!("Receiving {}, {:.0}%", self.asked.what, progress * 100.0);
                 column
                     .child(about(says).child(stop))
-                    .child(bar(*progress))
+                    .child(bar(*progress, ACROSS))
                     .into_any_element()
             }
             State::Over { well: true, says } => about(says.clone())
                 .child(icon(Icon::CheckCircle, 22.0, rgb(0x30d158)))
                 .into_any_element(),
             State::Over { well: false, says } => column
-                .child(about(format!("Sending {}", self.what)))
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(rgb(0xff453a))
-                        .child(says.clone()),
-                )
+                .child(about(format!("Sending {}", self.asked.what)))
+                .child(problem(says.clone()))
                 .into_any_element(),
         }
     }
 }
 
 impl Render for Arrival {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let this = cx.entity().downgrade();
-        // Measures the laid-out content, so the window can be made exactly as tall.
-        let measure = canvas(
-            move |bounds, window, _| {
-                let height = f32::from(bounds.size.height);
-                window.on_next_frame(move |window, cx| {
-                    this.update(cx, |arrival, cx| {
-                        if (height - arrival.height).abs() >= 0.5
-                            && let Some(hwnd) = os::hwnd_of(window)
-                        {
-                            arrival.height = height;
-                            fit(hwnd, height, window.scale_factor(), cx);
-                        }
-                    })
-                    .ok();
-                });
-            },
-            |_, _, _, _| {},
-        )
-        .absolute()
-        .size_full();
-        shell(
-            div()
-                .relative()
-                .p(px(PAD))
-                .child(measure)
-                .child(self.body(cx)),
-        )
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let content = div().p(px(PAD)).child(self.body(cx));
+        corner::draw(self, content, window, cx)
+            .text_color(rgb(0xffffff))
+            .text_sm()
     }
 }

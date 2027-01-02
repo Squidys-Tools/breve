@@ -3,21 +3,22 @@
 //! action's options, and the button that runs it. While it runs, the result cards take over.
 
 use gpui::{
-    AnyElement, ClickEvent, Context, Div, FontWeight, IntoElement, ObjectFit, Render, Window,
-    canvas, div, img, prelude::*, px, rgb, rgba,
+    ClickEvent, Context, Div, FontWeight, IntoElement, ObjectFit, Render, Window, div, img,
+    prelude::*, px, rgb, rgba,
 };
 
-use super::widgets::{ACCENT, DIM, FAINT, button, primary, tile};
-use super::{Panel, RADIUS, State, THUMB, TILE, WIDTH};
+use super::widgets::{CHOSEN, DIM, FAINT, INK, bar, button, primary, problem, tile};
+use super::{Panel, State, THUMB, TILE, WIDTH};
 use crate::controls;
+use crate::frame::corner;
 use crate::icons::{Icon, icon};
 use crate::os;
 use model::transform::{Action, actions, size, summary};
 
 const PAD: f32 = 14.0;
 
-fn glyph(action: Action) -> AnyElement {
-    let i = match action {
+fn glyph(action: Action) -> Icon {
+    match action {
         Action::Compress => Icon::Compress,
         Action::Convert => Icon::Convert,
         Action::Resize => Icon::Resize,
@@ -29,11 +30,10 @@ fn glyph(action: Action) -> AnyElement {
         Action::CombinePdf => Icon::Combine,
         Action::Zip => Icon::Zip,
         Action::Rename => Icon::Rename,
-    };
-    icon(i, 22.0, rgb(0xffffff)).into_any_element()
+    }
 }
 
-/// The Transform icon: a lilac page with a white badge of blue arrows.
+/// The Transform icon: a page with a badge of arrows.
 fn badge() -> Div {
     div()
         .relative()
@@ -43,10 +43,8 @@ fn badge() -> Div {
         .items_center()
         .justify_center()
         .rounded(px(10.0))
-        .bg(rgb(0x232326))
-        .border_1()
-        .border_color(rgba(0xffffff14))
-        .child(icon(Icon::File, 22.0, rgb(0x9c9aff)))
+        .bg(rgba(FAINT))
+        .child(icon(Icon::File, 22.0, rgb(0xffffff)))
         .child(
             div()
                 .absolute()
@@ -57,8 +55,8 @@ fn badge() -> Div {
                 .items_center()
                 .justify_center()
                 .rounded_full()
-                .bg(rgb(0xffffff))
-                .child(icon(Icon::Convert, 10.0, rgb(0x0a84ff))),
+                .bg(rgb(CHOSEN))
+                .child(icon(Icon::Convert, 10.0, rgb(INK))),
         )
 }
 
@@ -94,7 +92,7 @@ impl Panel {
                 controls::round("close", Icon::Close, 32.0)
                     .occlude()
                     .cursor_pointer()
-                    .on_click(cx.listener(|panel, _: &ClickEvent, window, _| panel.close(window))),
+                    .on_click(cx.listener(|panel, _: &ClickEvent, _, cx| panel.close(cx))),
             )
     }
 
@@ -257,26 +255,13 @@ impl Panel {
                                 cx.listener(|panel, _: &ClickEvent, _, _| panel.cancel()),
                             )),
                     )
-                    .child(
-                        div().h(px(6.0)).rounded_full().bg(rgba(0xffffff1f)).child(
-                            div()
-                                .h_full()
-                                .w(px((WIDTH - 2.0 * PAD) * progress.clamp(0.0, 1.0)))
-                                .rounded_full()
-                                .bg(rgb(ACCENT)),
-                        ),
-                    )
+                    .child(bar(*progress, WIDTH - 2.0 * PAD))
             }
             State::Failed(message) => div()
                 .flex()
                 .flex_col()
                 .gap(px(8.0))
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(rgb(0xff453a))
-                        .child(message.clone()),
-                )
+                .child(problem(message.clone()))
                 .child(self.run_button(action, cx)),
             State::Ready => self.run_button(action, cx),
         }
@@ -292,52 +277,25 @@ impl Panel {
 
 impl Render for Panel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if self.step(window, cx) {
-            window.request_animation_frame();
-        }
         let options = self.options_card(cx);
-        let this = cx.entity().downgrade();
-        // Measures the laid-out content, so the panel can be made exactly as tall.
-        let measure = canvas(
-            move |bounds, window, _| {
-                let height = f32::from(bounds.size.height);
-                window.on_next_frame(move |window, cx| {
-                    this.update(cx, |panel, cx| panel.fit_height(height, window, cx))
-                        .ok();
-                });
-            },
-            |_, _, _, _| {},
-        )
-        .absolute()
-        .size_full();
         let content = div()
-            .relative()
             .flex()
             .flex_col()
             .gap(px(12.0))
             .p(px(PAD))
-            .child(measure)
             .child(self.header(cx))
             .child(self.files_row(cx))
             .child(self.grid(cx))
             .children(options.map(|o| o.mt(px(2.0))))
             .child(self.footer(cx));
-        div()
+        corner::draw(self, content, window, cx)
             .id("panel")
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::on_key))
             .on_drop(cx.listener(|panel, paths: &gpui::ExternalPaths, _, cx| {
                 panel.add(paths.paths().to_vec(), cx)
             }))
-            .w_full()
-            .h(px(self.height.value))
-            .overflow_hidden()
-            .rounded(px(RADIUS))
-            .bg(rgb(0x0c0c0e))
-            .border_1()
-            .border_color(rgba(0xffffff1f))
             .text_color(rgb(0xffffff))
             .text_sm()
-            .child(content)
     }
 }

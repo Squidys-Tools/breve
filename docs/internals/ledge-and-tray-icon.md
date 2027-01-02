@@ -14,6 +14,13 @@ Decisions behind [the ledge](../user/ledge.md) and [the tray icon and settings](
   last chip would shift each time a file landed on it. The page's dot swells instead, unless the page shows. The
   notch's size doesn't change with the count. A file parked while the ledge is off screen leaves the row on its
   page, so opening shows it with nothing sliding. The row keeps its page when the notch folds.
+- **Files spring in and out; the row stays still.** Each chip has springs of its own, for its place and its size
+  (`model::ledge::Row`): one that lands grows where it belongs, several at once a moment apart, and one that leaves
+  shrinks where it was. Only the chips after one that left move, gliding up without a bounce. A chip that has left is
+  drawn until it is out, so its picture is freed then and not when the ledge lets it go, but nothing can be done with
+  it. The chips' hit areas are in their places at once and only their looks glide: with them gliding, a second
+  click where a chip's cross was would open the next file instead of taking it off. Off screen what leaves is gone at
+  once, and what lands springs in when the ledge next shows, as the notch opens for a drop.
 - **No rename on the ledge.** The island never takes focus, so it can't hold a text field. The stash's rename
   takes focus for the field and hands it back (see [Findings](findings.md)).
 - **A chip's picture is the shell's, except for PDFs.** Windows draws a PDF's thumbnail only through a handler

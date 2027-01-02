@@ -47,7 +47,7 @@ pub struct State {
     strip: Spring,
     swipe: Swipe,
     /// The ledge's chips, which take a swipe until they have no page left its way.
-    pub(super) chips: Strip,
+    pub(crate) chips: Strip,
     /// The pages are on screen: they stay while the notch folds from them.
     pub shown: bool,
 }
@@ -79,9 +79,9 @@ impl State {
         self.slide.value
     }
 
-    /// Advance the springs; true while any still moves.
+    /// Advance the springs, the ledge's chips' aside; true while any still moves.
     pub fn step(&mut self, dt: f32) -> bool {
-        self.slide.step(dt) | self.strip.step(dt) | self.highlight.step(dt) | self.chips.step(dt)
+        self.slide.step(dt) | self.strip.step(dt) | self.highlight.step(dt)
     }
 
     /// The notch opened, on `page`.

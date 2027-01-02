@@ -47,8 +47,8 @@ How [Transform](../user/transform.md) is built, and why.
   little better on hair, worse on hard edges; running two models wasn't worth twice the time. The weights stay
   loaded only while a batch holds them (`background::hold`): they take about a gigabyte.
 - **Windows and focus.** The panel takes the focus, like the clipboard palette, since it is typed into; the island
-  and the result cards never do. The panel's window is transparent outside its rounded corners, with a region a
-  pixel looser so they are click-through too (as the stash's); the cards' window has one per card, so the gaps
+  and the result cards never do. The panel's window is larger than the panel, with a region
+  that keeps the rest click-through ([Glass](glass.md)); the cards' window has one per card, so the gaps
   between them are too, unless the column overflows and scrolls. A card's picture is cropped to the card before
   it is drawn: GPUI rounds a covering image's overflowing bounds, not the box that clips it. The filmstrip's
   frames are decoded once, in parallel, when a clip is picked; an idle panel renders nothing.
@@ -56,3 +56,5 @@ How [Transform](../user/transform.md) is built, and why.
   changed in height, and the next click landed on something else. The top is set once, high enough that the tallest
   options of those files still end above the corner (`Panel::room_to_grow`), and the bottom edge springs. The window takes
   the taller of the two heights for the whole way, so it is resized once and not every frame.
+- **It comes and goes as the notch does, turned over** (`model::rise`): up out of its bottom edge on the notch's opening
+  spring, back down through it in the time the notch takes to leave.

@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use gpui::{Context, Div, div, prelude::*, px, rgb, rgba};
 
-use super::widgets::{BLUE, field, note, picker, row, segmented};
+use super::widgets::{BLUE, SOFT, field, note, picker, row, segmented};
 use super::{Field, Panel};
 use gpui_glass::controls::{Track, slider};
 use model::transform::{Action, Kind, actions, rename_targets};
@@ -192,7 +192,7 @@ macro_rules! choice {
 impl Panel {
     /// How much taller than its first action's options any of these files' can be, by the rows each
     /// has below: the panel opens this much above its corner, so picking an action never moves it.
-    pub(super) fn room_to_grow(&self) -> f32 {
+    pub(super) fn options_to_grow(&self) -> f32 {
         let actions = actions(&self.kinds());
         if actions.contains(&Action::Trim) {
             42.0
@@ -387,7 +387,7 @@ impl Panel {
                     .items_center()
                     .gap(px(4.0))
                     .child(self.field_for(Field::ZipName, "Archive", 150.0, cx))
-                    .child(div().text_xs().text_color(rgba(0xffffff8c)).child(".zip")),
+                    .child(div().text_xs().text_color(rgba(SOFT)).child(".zip")),
             )],
             Action::Rename => {
                 let names = rename_targets(&self.paths(), &o.rename, 1);

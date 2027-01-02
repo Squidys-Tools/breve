@@ -121,7 +121,7 @@ Keep this honest: remove a gap you close, add one you find and leave.
   refraction) shows what was behind the notch as it opened unless *Live glass* is on. A live lens skips frames
   that report no change and slows to 10 a second once the screen holds still, but only where Windows reports
   changes (Windows 11 24H2); elsewhere it costs GPU for as long as the notch is open, and CPU and GPU for as
-  long as a floating player is out, even over a still desktop. For a moment after it opens the player's lens
+  long as a floating player or a Transform or LocalSend panel is out, even over a still desktop. For a moment after it opens the player's lens
   shows the screen as it was. On a CI runner (build 26100) the capture starts and reports frames only as what is
   behind changes; how the lens looks there, and what following at 30 a second costs, are unmeasured.
   *Frosted* adds no blur to the host backdrop (`BREVE_GLASS=host`), only its denser tint. The lenses are untested on a second monitor and at scales other

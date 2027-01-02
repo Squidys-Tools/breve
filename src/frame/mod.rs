@@ -3,14 +3,15 @@
 //! The OS window is always exactly the shape (docs/internals/notch.md, glass.md).
 
 mod bar;
+pub(crate) mod corner;
 mod float;
 mod paint;
 mod window;
 
 pub(crate) use bar::Held;
-pub(crate) use window::{Popup, Shape, open_glass, open_window, when_open};
-
-use std::sync::atomic::{AtomicUsize, Ordering};
+pub(crate) use window::{
+    Popup, Shape, keep_on_top, open_glass, open_window, release_top, when_open,
+};
 
 use crate::os::HWND;
 use gpui::{App, Pixels, Size};
@@ -71,23 +72,6 @@ const PANEL_LENS_FLOOR: u32 = 0x00000040;
 pub const STASH_FLOOR: u32 = 0x000000e0;
 /// A light rim along the bottom edge, fading out up the sides where the notch turns black.
 const RIM: u32 = 0xffffff38;
-
-/// The window that stays in front of every other frame while it is open (the clipboard palette,
-/// which hangs where the island does), as a raw handle; 0 for none. A frame that appears is
-/// raised to just under it rather than over it.
-static ON_TOP: AtomicUsize = AtomicUsize::new(0);
-
-/// Keep `hwnd` in front of every other frame until [`release_top`].
-pub(crate) fn keep_on_top(hwnd: HWND) {
-    ON_TOP.store(hwnd.0 as usize, Ordering::Relaxed);
-}
-
-/// `hwnd` no longer stays in front; a newer one that took its place does.
-pub(crate) fn release_top(hwnd: HWND) {
-    ON_TOP
-        .compare_exchange(hwnd.0 as usize, 0, Ordering::Relaxed, Ordering::Relaxed)
-        .ok();
-}
 
 /// How the notch is filled. `BREVE_GLASS` can force one, for A/B comparison and for the
 /// automated blur check (`tint` and `clear` are its controls).
@@ -421,6 +405,8 @@ impl Frame {
             os::Clip::Everything
         } else if floating {
             os::Clip::Rounded {
+                left: 0,
+                top: 0,
                 width: size.0,
                 height: size.1,
                 radius: px(radius),
@@ -469,9 +455,7 @@ impl Frame {
             if let Some(shape) = &shape {
                 shape.set(origin, size, s, glass, capsule, open);
             }
-            let on_top = ON_TOP.load(Ordering::Relaxed);
-            if appearing && on_top != 0 && on_top != hwnd.0 as usize {
-                let above = HWND(on_top as *mut _);
+            if appearing && let Some(above) = window::on_top(hwnd) {
                 os::move_window_under(hwnd, origin.0, origin.1, size.0, size.1, above);
             } else {
                 os::move_window(hwnd, origin.0, origin.1, size.0, size.1, appearing);

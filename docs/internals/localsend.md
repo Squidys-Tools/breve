@@ -32,3 +32,5 @@ Decisions behind [sending and receiving with LocalSend](../user/localsend.md) (`
 - **The thread of the offer stays until the transfer is over**, so a sender that goes silent frees the desk for the next one,
   and its half-written file is deleted. Quitting waits for that too.
 - **The panel never takes the focus**, unlike the sending one, since it comes by itself.
+- **Both panels hold their bottom edge** and grow up as devices are found, in the glass and with the motion of
+  [Transform's](transform.md). Their window has room for a full list from the start, so it never resizes.
