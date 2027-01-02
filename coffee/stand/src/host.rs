@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use crate::apps;
 use crate::work::{self, Work};
 use breve_core::player::{Press, status};
-use breve_core::{Ask, Event, Picture, clipboard, kits, launcher, transform};
+use breve_core::{Ask, Event, Picture, clipboard, kits, launcher, stash, transform};
 use breve_ui::{Breve, Host};
 use coffee::Pixels;
 use model::calendar::{Date, Weekday};
@@ -151,6 +151,10 @@ impl Host for Stand {
             Ask::Paste(_) | Ask::Copy(_) | Ask::Store(_) => {}
             Ask::Rates | Ask::Keep(..) | Ask::Keys(_) => {}
             Ask::Run(job) => self.work.run(&job, Instant::now()),
+            Ask::Rename(from, name) => {
+                let to = from.with_file_name(name);
+                answers.push(Event::Stash(stash::Event::Renamed(from, Ok(to))));
+            }
             Ask::StopRun => self.work.stop(Instant::now()),
             Ask::Clip(path) => answers.push(work::clip(path)),
             Ask::PickFiles => {
@@ -162,7 +166,7 @@ impl Host for Stand {
             | Ask::ShowInFolder(_)
             | Ask::DragOut(_)
             | Ask::Zip(_)
-            | Ask::Stash(_)
+            | Ask::SaveStash(_)
             | Ask::SaveLedge(_)
             | Ask::SaveSetting(..)
             | Ask::Chime
@@ -251,8 +255,9 @@ pub fn settle_in(breve: &mut Breve) {
 type Say = fn() -> Vec<Event>;
 
 /// What each key has the system say.
-pub fn keys() -> [(&'static str, Say); 11] {
+pub fn keys() -> [(&'static str, Say); 12] {
     [
+        ("j", || vec![Event::Stash(stash::Event::Shaken)]),
         ("i", || vec![Event::Dropped(pictures())]),
         ("o", || vec![Event::Dropped(vec![files().swap_remove(4)])]),
         ("v", || {

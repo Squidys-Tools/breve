@@ -13,9 +13,10 @@ use model::notch::SETTLE;
 use model::open_cause::OpenCause;
 use model::pager::Page;
 
+use crate::drag::{Pull, is_from_outside};
 use crate::hung::Hung;
 use crate::pictures::Pictures;
-use crate::{Breve, files, home, kits, line, settings, switch};
+use crate::{Acts, Breve, files, home, kits, line, settings, switch};
 
 /// Hidden, the notch is only the top row of the screen above where it hangs.
 pub const EDGE: (f32, f32) = (layout::DROP.0, 2.0);
@@ -44,6 +45,15 @@ pub struct NotchView {
     /// may say it was entered before the other says it was left.
     on_body: bool,
     on_switch: bool,
+    /// The player is being pulled out by its art.
+    pub(crate) pulled: bool,
+    pub(crate) pull: Pull,
+}
+
+impl Acts for NotchView {
+    fn act(&mut self, act: Act, cx: &mut Cx) {
+        NotchView::act(self, act, cx);
+    }
 }
 
 impl NotchView {
@@ -56,6 +66,8 @@ impl NotchView {
             pointed: None,
             on_body: false,
             on_switch: false,
+            pulled: false,
+            pull: Pull::default(),
         }
     }
 
@@ -154,6 +166,7 @@ impl View for NotchView {
                 this.hear(Heard::Dropped(e.paths.iter().map(Into::into).collect()), cx);
             })
             .on_drag_over(|this: &mut NotchView, e, cx| match e.phase {
+                _ if !is_from_outside(e) => {}
                 Phase::Began => this.hear(Heard::Drag(true), cx),
                 Phase::Ended => this.hear(Heard::Drag(false), cx),
                 _ => {}
@@ -203,7 +216,7 @@ fn edge() -> Node {
         .h(EDGE.1)
         .on_hover(|this: &mut NotchView, e, cx| this.hear(Heard::Edge(e.value > 0.0), cx))
         .on_drag_over(|this: &mut NotchView, e, cx| {
-            if e.phase == Phase::Began {
+            if e.phase == Phase::Began && is_from_outside(e) {
                 this.hear(Heard::Drag(true), cx);
             }
         })

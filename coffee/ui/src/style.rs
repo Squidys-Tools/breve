@@ -105,3 +105,18 @@ pub fn dots<V: 'static>(
             .on_click(move |this: &mut V, _, cx| turn(this, page, cx))
     }))
 }
+
+/// A file type's colour: one lightness for all, so no type shouts.
+pub fn hue(hue: f32) -> Color {
+    let (s, l) = (0.55, 0.45);
+    let channel = |offset: f32| {
+        let k = (offset + hue * 12.0) % 12.0;
+        l - s * f32::min(l, 1.0 - l) * (k - 3.0).min(9.0 - k).clamp(-1.0, 1.0)
+    };
+    Color {
+        r: channel(0.0),
+        g: channel(8.0),
+        b: channel(4.0),
+        a: 1.0,
+    }
+}

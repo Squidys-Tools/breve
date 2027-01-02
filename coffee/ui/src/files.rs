@@ -17,8 +17,6 @@ const PITCH: f32 = CHIP.0 + 6.0;
 const ROW: f32 = PAGE as f32 * PITCH;
 const FRAME: f32 = 66.0;
 const ICON: f32 = 54.0;
-/// How far a pressed file is dragged before it comes along.
-const PULL: f32 = 6.0;
 
 pub fn files(app: &App, pictures: &Pictures<PathBuf>, pointed: Option<usize>) -> Node {
     let shelf = &app.ledge;
@@ -187,8 +185,7 @@ fn chip(
             this.act(Act::Ledge(On::Click { at, ctrl, shift }), cx);
         })
         .on_drag(move |this: &mut NotchView, e, cx| {
-            let pulled = e.delta.x.hypot(e.delta.y) >= PULL;
-            if e.phase == Phase::Changed && pulled && cx.cancel_drag() {
+            if this.pull.is_far(e) && cx.cancel_drag() {
                 this.act(Act::Ledge(On::DragOut(at)), cx);
             }
         })
@@ -208,19 +205,4 @@ fn check(picked: bool) -> Node {
         .bg(if picked { BLUE } else { rgba(0x00000080) })
         .border(2, if picked { INK } else { rgba(0xffffffb3) })
         .child(picked.then(|| icon(Icon::Tick, 12.0, INK)))
-}
-
-/// A file type's colour: one lightness for all, so no type shouts.
-fn hue(hue: f32) -> Color {
-    let (s, l) = (0.55, 0.45);
-    let channel = |offset: f32| {
-        let k = (offset + hue * 12.0) % 12.0;
-        l - s * f32::min(l, 1.0 - l) * (k - 3.0).min(9.0 - k).clamp(-1.0, 1.0)
-    };
-    Color {
-        r: channel(0.0),
-        g: channel(8.0),
-        b: channel(4.0),
-        a: 1.0,
-    }
 }

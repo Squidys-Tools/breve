@@ -8,6 +8,8 @@
 
 pub mod clipboard;
 pub mod clock;
+pub mod float;
+pub mod floating;
 pub mod kits;
 pub mod launcher;
 pub mod layout;
@@ -17,6 +19,7 @@ pub mod panel;
 pub mod player;
 pub mod settings;
 pub mod sheet;
+pub mod stash;
 pub mod status;
 pub mod transform;
 
@@ -67,6 +70,7 @@ pub enum Event {
     Launcher(launcher::Event),
     Clipboard(clipboard::Event),
     Transform(transform::Event),
+    Stash(stash::Event),
     /// What time it is: once as breve starts, and again when that jumps.
     Time(Zoned),
 }
@@ -88,6 +92,8 @@ pub enum Act {
     Launcher(launcher::Act),
     Clipboard(clipboard::Act),
     Transform(transform::Act),
+    Stash(stash::Act),
+    Floating(floating::Act),
     Set(settings::Setting, bool),
     Section(settings::Section),
 }
@@ -112,9 +118,11 @@ pub enum Ask {
     PickFiles,
     /// How long this video or sound is, and a few moments of it.
     Clip(PathBuf),
-    Stash(Vec<PathBuf>),
+    /// Give this file another name, in the folder it is in.
+    Rename(PathBuf, String),
     /// Keep the ledge, as [`model::ledge::serialize`] writes it.
     SaveLedge(String),
+    SaveStash(String),
     SaveSetting(settings::Setting, bool),
     Chime,
     KeepAwake(bool),
@@ -151,6 +159,8 @@ pub enum Keys {
     Palette,
     /// What stands in the corner, which has them while it is the one in front.
     Corner,
+    /// The stash, while a file in it is renamed.
+    Stash,
 }
 
 /// When [`App::tick`] has to run next.
@@ -203,10 +213,14 @@ pub struct App {
     pub launcher: launcher::Launcher,
     pub clipboard: clipboard::Clipboard,
     pub transform: transform::Transform,
+    pub stash: stash::Stash,
+    pub floating: floating::Floating,
     pub clock: clock::Clock,
     now: Instant,
     /// When the last moving frame was, while anything moves.
     frame: Option<Instant>,
+    /// Who was last said to have the keyboard.
+    keys: Keys,
     asks: Vec<Ask>,
 }
 
@@ -222,6 +236,9 @@ impl App {
             launcher: launcher::Launcher::default(),
             clipboard: clipboard::Clipboard::default(),
             transform: transform::Transform::default(),
+            stash: stash::Stash::default(),
+            floating: floating::Floating::default(),
+            keys: Keys::None,
             clock: clock::Clock::default(),
             now,
             frame: None,
@@ -251,10 +268,12 @@ impl App {
             }
             Event::Stat(answers) => {
                 self.transform.stat(&answers);
+                self.stash.stat(&answers);
                 self.ledge.stat(answers);
             }
             Event::Thumbnail(path, picture) => {
                 self.transform.pictured(&path, &picture);
+                self.stash.pictured(&path, &picture);
                 self.ledge.picture(path, picture);
             }
             Event::Media(event) => self.player.hear(event),
@@ -273,6 +292,7 @@ impl App {
                 let made = self.transform.hear(event, &mut turn!(self, now));
                 self.ledge.park(made, self.ledge_shows(), &mut self.asks);
             }
+            Event::Stash(event) => self.stash.hear(event, &mut turn!(self, now)),
             Event::Time(time) => self.clock.set(time, now),
         }
     }
@@ -292,7 +312,14 @@ impl App {
                 let files = self.ledge.files();
                 self.transform.open(files, &mut turn!(self, now));
             }
+            Act::Ledge(ledge::Act::Stash) => {
+                let files = self.ledge.give(&mut self.asks);
+                self.stash.take(files, &mut self.asks);
+            }
             Act::Ledge(act) => {
+                if let ledge::Act::TookOut(paths) = &act {
+                    self.stash.took_out(paths, &mut self.asks);
+                }
                 if let Some(step) = self.ledge.act(act, now, &mut self.asks) {
                     self.step(step);
                 }
@@ -305,6 +332,12 @@ impl App {
             }
             Act::Clipboard(act) => self.clipboard.act(act, &mut turn!(self, now)),
             Act::Transform(act) => self.transform.act(act, &mut turn!(self, now)),
+            Act::Stash(act) => {
+                if let Some(files) = self.stash.act(act, &mut turn!(self, now)) {
+                    self.transform.open(files, &mut turn!(self, now));
+                }
+            }
+            Act::Floating(act) => self.floating.act(act, now, &mut self.asks),
             Act::Set(setting, on) => self.settings.set(setting, on, &mut self.asks),
             Act::Section(section) => self.settings.section = section,
         }
@@ -317,6 +350,8 @@ impl App {
             "breve:open settings" => self.open_at(Page::Settings, now),
             "breve:clear-ledge" => self.act(Act::Ledge(ledge::Act::Clear), now),
             "breve:clipboard" => self.act(Act::Clipboard(clipboard::Act::Toggle), now),
+            "breve:stash" if self.stash.files.is_empty() => {}
+            "breve:stash" => self.act(Act::Stash(stash::Act::Toggle), now),
             "breve:clear-clipboard" => self.clipboard.clear(&mut turn!(self, now)),
             _ => self.asks.push(Ask::Command(id)),
         }
@@ -368,8 +403,10 @@ impl App {
         self.now = now;
 
         let open = self.notch.on_screen() == Mode::Open;
-        let home = self.shows(Page::Home);
-        let heard = home || self.notch.on_screen() == Mode::Drop;
+        let home = self.shows(Page::Home) || self.floating.shows_time();
+        let heard = self.shows(Page::Home)
+            || self.notch.on_screen() == Mode::Drop
+            || self.floating.is_heard();
         let player = self.player.tick(now, dt, home, heard, &mut self.asks);
         let kits = (self.kits).tick(now, dt, self.shows(Page::Kits), &mut self.asks);
         for (key, glance) in self.kits.news() {
@@ -378,7 +415,8 @@ impl App {
         let live = self.kits.live();
         let status = self.status.tick(now, live);
 
-        self.notch.hold(self.player.seek.is_held());
+        self.notch
+            .hold(self.player.seek.is_held() || self.floating.is_pulled());
         self.notch.fit(
             layout::page(self.notch.page(), &self.kits, self.ledge.ledge.len()),
             self.status.size(),
@@ -395,13 +433,32 @@ impl App {
             launcher,
             clipboard,
             transform,
+            self.stash.tick(now, dt),
+            self.floating.tick(dt),
             self.ledge.tick(dt, open),
         ]
         .into_iter()
         .fold(Pulse::Rest, Pulse::and);
 
+        let keys = self.typed_into();
+        if keys != self.keys {
+            self.keys = keys;
+            self.asks.push(Ask::Keys(keys));
+        }
         self.frame = (moving == Pulse::Frame).then_some(now);
         moving
+    }
+
+    fn typed_into(&self) -> Keys {
+        if self.launcher.sheet.is_open() || self.clipboard.sheet.is_open() {
+            Keys::Palette
+        } else if self.stash.rename.is_some() {
+            Keys::Stash
+        } else if self.transform.has_keys() {
+            Keys::Corner
+        } else {
+            Keys::None
+        }
     }
 }
 

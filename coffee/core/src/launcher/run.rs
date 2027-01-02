@@ -73,11 +73,11 @@ impl Launcher {
                         .as_ref()
                         .map(|answer| Ask::CopyText(answer.value.clone())),
                 );
-                self.close(turn);
+                self.close();
             }
             Action::CopyQuestion => {
                 turn.asks.push(Ask::CopyText(self.query.trim().to_owned()));
-                self.close(turn);
+                self.close();
             }
             Action::PutAnswerInSearch => {
                 if let Some(answer) = self.answer.take() {
@@ -111,7 +111,7 @@ impl Launcher {
         self.frecency.record(&id, turn.clock.seconds(turn.now));
         turn.asks
             .push(Ask::Keep(Keep::Frecency, self.frecency.to_json()));
-        self.close(turn);
+        self.close();
         Some(id)
     }
 
@@ -123,7 +123,7 @@ impl Launcher {
     ) {
         if let Some(path) = path {
             turn.asks.push(ask(path));
-            self.close(turn);
+            self.close();
         }
     }
 

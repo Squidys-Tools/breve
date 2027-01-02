@@ -121,13 +121,8 @@ impl Shelf {
             Act::ShowInFolder => {
                 asks.extend(self.targets().into_iter().next().map(Ask::ShowInFolder));
             }
-            Act::Stash => {
-                let paths = self.targets();
-                self.take(&paths, asks);
-                asks.push(Ask::Stash(paths));
-            }
-            // breve's own, before it comes here.
-            Act::Transform => {}
+            // breve's own, before they come here.
+            Act::Transform | Act::Stash => {}
             Act::Clear => {
                 let paths = self.targets();
                 self.take(&paths, asks);
@@ -158,6 +153,13 @@ impl Shelf {
 
     fn targets(&self) -> Vec<PathBuf> {
         paths(&self.ledge.picked_or_all())
+    }
+
+    /// Let what is picked go, or everything.
+    pub(crate) fn give(&mut self, asks: &mut Vec<Ask>) -> Vec<PathBuf> {
+        let paths = self.targets();
+        self.take(&paths, asks);
+        paths
     }
 
     fn take(&mut self, paths: &[PathBuf], asks: &mut Vec<Ask>) {

@@ -10,7 +10,7 @@ use model::hud::{Battery, Hud, Lock, LockKey, SEGMENTS, lit};
 use model::stay_awake;
 use model::transform::size;
 
-use crate::home::{bars, picture};
+use crate::playing::{bars, picture};
 use crate::style::*;
 use crate::{Icon, icon};
 

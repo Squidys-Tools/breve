@@ -11,6 +11,7 @@ use coffee::*;
 use model::transform::{Action, actions, size, summary};
 
 use crate::controls::{self, go, list_height, menu_button, segments, slider, well};
+use crate::drag::Grab;
 use crate::pictures::Pictures;
 use crate::slab::slab;
 use crate::style::*;
@@ -25,8 +26,7 @@ pub struct TransformView {
     breve: Entity<Breve>,
     pub(crate) pictures: Pictures<PathBuf>,
     pub(crate) frames: Pictures<usize>,
-    /// What a drag of the panel has to take from where the pointer is on the screen.
-    grabbed: Option<Point>,
+    grab: Grab,
     /// The end of the clip's range that is being dragged.
     pub(crate) pulled: Option<breve_core::transform::End>,
 }
@@ -37,7 +37,7 @@ impl TransformView {
             breve,
             pictures: Pictures::default(),
             frames: Pictures::default(),
-            grabbed: None,
+            grab: Grab::default(),
             pulled: None,
         }
     }
@@ -298,15 +298,8 @@ fn header(transform: &Transform) -> Node {
         )
         // The panel goes with the pointer, so where that is in the panel says nothing.
         .on_drag(move |this: &mut TransformView, e, cx| {
-            let at = e.window_pos;
-            let from = *this.grabbed.get_or_insert(Point {
-                x: at.x - dragged.0,
-                y: at.y - dragged.1,
-            });
-            this.act(On::Drag(at.x - from.x, at.y - from.y), cx);
-            if e.phase == Phase::Ended {
-                this.grabbed = None;
-            }
+            let (x, y) = this.grab.follow(e, dragged);
+            this.act(On::Drag(x, y), cx);
         })
 }
 

@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use breve_core::transform;
+use breve_core::{floating, stash, transform};
 use coffee::Rect;
 use model::rise::SIDE;
 use smithay_client_toolkit::compositor::{CompositorState, FrameCallbackData, Region};
@@ -28,17 +28,37 @@ pub enum Place {
     Top,
     /// In the bottom right corner, clear of panels.
     Corner,
+    /// Floating wherever it was put.
+    Stash,
+    Player,
+}
+
+/// What breve wants of a window.
+#[derive(Clone, Debug, Default)]
+pub struct Wish {
+    /// Where presses are breve's, from the window's top left.
+    pub held: Vec<Rect>,
+    /// How far from its corner it is, or for one that floats, where its middle is from the middle of the screen's top edge.
+    pub at: (f32, f32),
+    /// There is something in it to type into, for a click to give it the keyboard.
+    pub typed: bool,
 }
 
 /// The corner's window from the edges, as far as the panel in it is meant to be.
 const MARGIN: i32 = 16;
 
 impl Place {
-    /// What of Coffee's canvas it shows.
-    pub fn part(self) -> Rect {
-        let (x, (w, h)) = match self {
-            Place::Top => (0.0, hanging::TOP),
-            Place::Corner => (hanging::TOP.0, transform::STAGE),
+    /// What of Coffee's canvas it shows: each is beside the one before.
+    pub const fn part(self) -> Rect {
+        let (before, (w, h)) = match self {
+            Place::Top => (None, hanging::TOP),
+            Place::Corner => (Some(Place::Top), transform::STAGE),
+            Place::Stash => (Some(Place::Corner), stash::STAGE),
+            Place::Player => (Some(Place::Stash), floating::STAGE),
+        };
+        let x = match before {
+            Some(before) => before.part().x + before.part().w,
+            None => 0.0,
         };
         Rect { x, y: 0.0, w, h }
     }
@@ -59,7 +79,10 @@ pub struct Pane {
     pub waiting: bool,
     held: Option<Held>,
     keys: KeyboardInteractivity,
-    dragged: (i32, i32),
+    /// Whether it was to have the keyboard, and to take it from a click.
+    wanted: (bool, bool),
+    at: (i32, i32),
+    screen: (i32, i32),
     /// What it shows.
     version: Option<u64>,
 }
@@ -67,6 +90,8 @@ pub struct Pane {
 impl Pane {
     pub fn new(
         place: Place,
+        at: (f32, f32),
+        screen: (i32, i32),
         globals: &GlobalList,
         queue: &QueueHandle<Window>,
         compositor: &CompositorState,
@@ -83,6 +108,10 @@ impl Pane {
                 layer.set_exclusive_zone(-1);
             }
             Place::Corner => layer.set_anchor(Anchor::BOTTOM | Anchor::RIGHT),
+            Place::Stash | Place::Player => {
+                layer.set_anchor(Anchor::TOP | Anchor::LEFT);
+                layer.set_exclusive_zone(-1);
+            }
         }
         let keys = KeyboardInteractivity::None;
         layer.set_keyboard_interactivity(keys);
@@ -96,7 +125,9 @@ impl Pane {
             waiting: false,
             held: None,
             keys,
-            dragged: (0, 0),
+            wanted: (false, false),
+            at: whole(at),
+            screen,
             version: None,
         };
         pane.stand();
@@ -198,7 +229,19 @@ impl Pane {
         Ok(())
     }
 
-    pub fn take_keys(&mut self, keys: KeyboardInteractivity) {
+    /// Be typed into from now on, or only once it is clicked, or never.
+    pub fn take_keys(&mut self, now: bool, clicked: bool) {
+        if self.wanted != (now, clicked) {
+            self.wanted = (now, clicked);
+            self.set_keys(match (now, clicked) {
+                (true, _) => KeyboardInteractivity::Exclusive,
+                (false, true) => KeyboardInteractivity::OnDemand,
+                (false, false) => KeyboardInteractivity::None,
+            });
+        }
+    }
+
+    fn set_keys(&mut self, keys: KeyboardInteractivity) {
         if self.keys != keys {
             self.keys = keys;
             self.layer.set_keyboard_interactivity(keys);
@@ -206,43 +249,61 @@ impl Pane {
         }
     }
 
-    /// The keyboard has come to it. A palette keeps every key, while what stands in the corner only asks for them first.
+    /// The keyboard has come to it. A palette keeps every key, while the others only ask for them first.
     pub fn has_keys(&mut self) {
-        if self.place == Place::Corner {
-            self.take_keys(KeyboardInteractivity::OnDemand);
+        if self.place != Place::Top {
+            self.set_keys(KeyboardInteractivity::OnDemand);
         }
     }
 
-    /// Stand this far from its corner.
-    pub fn drag(&mut self, to: (f32, f32)) {
-        let to = (to.0.round() as i32, to.1.round() as i32);
-        if self.dragged != to {
-            self.dragged = to;
+    pub fn put(&mut self, at: (f32, f32)) {
+        let at = whole(at);
+        if self.at != at {
+            self.at = at;
             self.stand();
             self.layer.commit();
         }
     }
 
     /// Where on Coffee's canvas the screen's own edges are, as far as they can be told: left, top, right and bottom.
-    pub fn screen(&self, size: (i32, i32)) -> [f32; 4] {
+    pub fn edges(&self) -> [f32; 4] {
         let part = self.place.part();
-        let right = part.x + part.w + (self.margins().0) as f32;
-        let bottom = part.h + self.margins().1 as f32;
-        [right - size.0 as f32, bottom - size.1 as f32, right, bottom]
+        let (wide, tall) = (self.screen.0 as f32, self.screen.1 as f32);
+        let (x, y) = self.margins();
+        let (left, top) = match self.place {
+            Place::Corner => (wide - part.w - x as f32, tall - part.h - y as f32),
+            Place::Top | Place::Stash | Place::Player => (x as f32, y as f32),
+        };
+        let (left, top) = (part.x - left, part.y - top);
+        [left, top, left + wide, top + tall]
     }
 
-    /// From the right and from the bottom.
+    /// From the edges it is held to, across and down.
     fn margins(&self) -> (i32, i32) {
-        let (x, y) = self.dragged;
-        (MARGIN - SIDE as i32 - x, MARGIN - y)
+        let (x, y) = self.at;
+        let part = self.place.part();
+        match self.place {
+            Place::Top => (0, 0),
+            Place::Corner => (MARGIN - SIDE as i32 - x, MARGIN - y),
+            Place::Stash | Place::Player => (
+                self.screen.0 / 2 + x - part.w as i32 / 2,
+                y - part.h as i32 / 2,
+            ),
+        }
     }
 
     fn stand(&mut self) {
-        if self.place == Place::Corner {
-            let (right, bottom) = self.margins();
-            self.layer.set_margin(0, right, bottom, 0);
+        let (x, y) = self.margins();
+        match self.place {
+            Place::Top => {}
+            Place::Corner => self.layer.set_margin(0, x, y, 0),
+            Place::Stash | Place::Player => self.layer.set_margin(y, 0, 0, x),
         }
     }
+}
+
+fn whole(at: (f32, f32)) -> (i32, i32) {
+    (at.0.round() as i32, at.1.round() as i32)
 }
 
 fn ask_for_next(layer: &LayerSurface, queue: &QueueHandle<Window>) {

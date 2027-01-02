@@ -3,8 +3,8 @@
 An experiment: breve rebuilt from first principles on [Coffee](https://github.com/Cafekery/Coffee) instead of GPUI. It is
 a workspace of its own, and nothing in the app that ships uses it.
 
-The notch with its files, kits and settings, the launcher, clipboard history and Transform are rebuilt. The rest of breve
-is not.
+The notch with its files, kits and settings, the launcher, clipboard history, Transform, the stash and the floating
+player are rebuilt. The rest of breve is not.
 
 It runs in real windows on Linux, and in a browser page. In both, the music, files, weather and apps it shows are made
 up, and Transform's work is too.
@@ -41,7 +41,7 @@ drawn again, and the one in the corner is only there while something stands in i
 None of Coffee is kept in this repository. `linux` was written for breve with Coffee's scripts as the guide to what each
 call has to do. It is for breve alone: see Licence. When Coffee has a Linux half of its own, `linux` is what goes.
 
-It does not do yet: input methods, copying and pasting inside a field, screen readers, and blurring what is behind the glass,
+It does not do yet: dragging files in and out, input methods, copying and pasting inside a field, screen readers, and blurring what is behind the glass,
 which only the compositor can.
 
 breve's rules come from `crates/model`, unchanged. The notch keeps breve's own springs: a Coffee transition starts from a
@@ -61,8 +61,9 @@ On Linux, on a compositor with layer surfaces (Sway, Hyprland, KDE and others, n
 cargo run --release -p breve-linux --target x86_64-unknown-linux-gnu
 ```
 
-Move the pointer to the middle of the screen's top edge. `breve-linux launcher` and `breve-linux clipboard`, run beside it,
-call those up, and `breve-linux i` and then `breve-linux transform` open Transform on two made-up pictures, as a shortcut of your desktop's can.
+Move the pointer to the middle of the screen's top edge. Run beside it, as a shortcut of your desktop's can,
+`breve-linux launcher`, `clipboard`, `stash` and `player` call those up. `breve-linux i` drops two made-up pictures on the
+notch, and `breve-linux transform` then opens Transform on them.
 
 In a browser:
 

@@ -17,7 +17,7 @@ use model::launcher::{Entry, Kind};
 
 use crate::panel::{Panel, Step};
 use crate::sheet::Sheet;
-use crate::{Ask, Keys, Picture, Pulse, Turn};
+use crate::{Ask, Picture, Pulse, Turn};
 
 mod rows;
 mod run;
@@ -166,17 +166,17 @@ impl Launcher {
     /// The command to run that the launcher leaves to breve, if the act comes to one.
     pub(crate) fn act(&mut self, act: Act, turn: &mut Turn) -> Option<String> {
         match act {
-            Act::Toggle if self.sheet.is_open() => self.close(turn),
+            Act::Toggle if self.sheet.is_open() => self.close(),
             Act::Toggle => {
                 self.query.clear();
                 self.files.clear();
                 self.panel = None;
-                turn.asks.extend([Ask::Entries, Ask::Keys(Keys::Palette)]);
+                turn.asks.push(Ask::Entries);
                 self.sheet.open();
                 self.list(None, turn);
             }
             Act::Back if self.panel.is_some() => self.panel = None,
-            Act::Back | Act::Close => self.close(turn),
+            Act::Back | Act::Close => self.close(),
             Act::Type(typed) => self.type_in(typed, turn),
             Act::Step(step) => self.step(step),
             Act::Show(items) => self.show(items, turn),
@@ -203,10 +203,9 @@ impl Launcher {
         None
     }
 
-    fn close(&mut self, turn: &mut Turn) {
+    fn close(&mut self) {
         if self.sheet.is_open() {
             self.sheet.close();
-            turn.asks.push(Ask::Keys(Keys::None));
         }
     }
 

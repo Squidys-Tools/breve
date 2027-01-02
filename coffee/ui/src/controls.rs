@@ -71,6 +71,17 @@ pub fn list_height(count: usize) -> f32 {
     count as f32 * CHOICE + 2.0 * LIST_PAD
 }
 
+/// What a list or a menu stands on.
+pub fn sheet() -> Node {
+    col()
+        .p(LIST_PAD)
+        .rounded(13)
+        .opaque()
+        .bg(rgba(0x1c1c1ef7))
+        .border(1, EDGE)
+        .shadow(Shadow::FLOAT)
+}
+
 /// The list itself.
 pub fn list<V: 'static>(
     labels: &[&str],
@@ -99,14 +110,7 @@ pub fn list<V: 'static>(
             .child(text(label).size(BODY).color(INK))
             .on_click(move |this: &mut V, _, cx| pick(this, index, cx))
     });
-    col()
-        .p(LIST_PAD)
-        .rounded(13)
-        .opaque()
-        .bg(rgba(0x1c1c1ef7))
-        .border(1, EDGE)
-        .shadow(Shadow::FLOAT)
-        .children(lines)
+    sheet().children(lines)
 }
 
 /// A track with a knob on it at `share` of its width.

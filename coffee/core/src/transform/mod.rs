@@ -1,6 +1,7 @@
 //! Transform: a panel in the screen's corner that turns files into something else, and the cards that show it at work.
 //! What suits which files is `model::transform`; the work is the system's, asked for with [`Ask::Run`].
 
+mod act;
 mod cards;
 mod options;
 
@@ -10,10 +11,10 @@ use std::time::{Duration, Instant};
 
 use model::rise::{Body, Holds, ROOM, Rise, SIDE};
 use model::transform::{Action, Kind, actions};
-use model::transform_card::Made;
 
-use crate::{Ask, Keys, Picture, Pulse, Turn};
+use crate::{Ask, Picture, Pulse, Turn};
 
+pub use act::{Act, Event};
 pub use cards::{Card, Cards, Status};
 pub use options::{Choice, Control, End, Field, Options, Row, labels, name};
 
@@ -67,45 +68,6 @@ pub struct Job {
     pub options: Options,
 }
 
-#[derive(Clone, Debug)]
-pub enum Event {
-    /// More files were picked in the system's own window for it.
-    Picked(Vec<PathBuf>),
-    Clip(Clip),
-    /// File `at` of the run is this far, and is busy with something other than the action itself, as while a tool is
-    /// fetched.
-    Step(usize, f32, Option<String>),
-    /// What the run made of file `at`.
-    Made(usize, Made, PathBuf),
-    /// It is over, and this is what goes on the ledge.
-    Finished(Vec<PathBuf>),
-    /// It is over with nothing made, for this reason, or because it was stopped.
-    Ended(Option<String>),
-}
-
-#[derive(Clone, Debug)]
-pub enum Act {
-    Close,
-    Remove(usize),
-    /// Ask for more files.
-    Add,
-    Pick(Action),
-    Choose(Choice, usize),
-    /// Open the list of a choice, or put it away.
-    List(Option<Choice>),
-    Quality(f32),
-    Range(End, f32),
-    Type(Field, String),
-    Run,
-    Stop,
-    /// The panel was dragged to this far from its corner.
-    Drag(f32, f32),
-    Hover(bool),
-    Dismiss(usize),
-    Copy(usize),
-    OpenFile(usize),
-}
-
 pub struct Transform {
     pub files: Vec<File>,
     pub action: Option<Action>,
@@ -124,6 +86,8 @@ pub struct Transform {
     top: f32,
     /// A run is on, and the panel stands aside for its cards.
     aside: bool,
+    /// It is there to be typed into.
+    keys: bool,
 }
 
 impl Default for Transform {
@@ -141,6 +105,7 @@ impl Default for Transform {
             rise: None,
             top: 0.0,
             aside: false,
+            keys: false,
         }
     }
 }
@@ -199,6 +164,10 @@ impl Transform {
         (self.action).map_or(Vec::new(), |action| {
             self.options.rows(action, &self.paths(), self.kind())
         })
+    }
+
+    pub(crate) fn has_keys(&self) -> bool {
+        self.keys
     }
 
     pub fn is_running(&self) -> bool {
@@ -272,7 +241,7 @@ impl Transform {
         turn.asks.push(Ask::Stat(new));
         if self.rise.is_none() {
             self.rise = Some(Rise::new(WIDTH, TALLEST, Holds::Top));
-            turn.asks.push(Ask::Keys(Keys::Corner));
+            self.keys = true;
         }
         self.changed(turn);
     }
@@ -342,9 +311,7 @@ impl Transform {
                     rise.restart();
                 }
                 // Stopped by hand, it takes the keyboard back. A problem can come while you are elsewhere.
-                if stopped {
-                    turn.asks.push(Ask::Keys(Keys::Corner));
-                }
+                self.keys = stopped;
             }
         }
         Vec::new()
@@ -438,7 +405,7 @@ impl Transform {
             && let Some(rise) = self.rise.as_mut().filter(|rise| !rise.is_leaving())
         {
             rise.leave();
-            turn.asks.push(Ask::Keys(Keys::None));
+            self.keys = false;
         }
     }
 
@@ -455,7 +422,8 @@ impl Transform {
             files,
             options,
         };
-        turn.asks.extend([Ask::Keys(Keys::None), Ask::Run(job)]);
+        self.keys = false;
+        turn.asks.push(Ask::Run(job));
     }
 
     pub(crate) fn tick(&mut self, now: Instant, dt: f32) -> Pulse {

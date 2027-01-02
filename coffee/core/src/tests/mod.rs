@@ -8,6 +8,7 @@ use model::pager::Page;
 use super::*;
 
 mod clipboard;
+mod floats;
 mod launcher;
 mod transform;
 

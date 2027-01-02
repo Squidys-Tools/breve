@@ -6,6 +6,7 @@ mod clip;
 mod clip_detail;
 pub mod clipboard;
 mod controls;
+mod drag;
 mod files;
 mod home;
 mod hung;
@@ -18,9 +19,12 @@ mod notch;
 mod palette;
 mod panel;
 mod pictures;
+mod player;
+mod playing;
 mod reach;
 mod settings;
 mod slab;
+mod stash;
 mod style;
 mod switch;
 mod transform;
@@ -28,12 +32,15 @@ mod transform;
 use std::time::Instant;
 
 use breve_core::{Act, App, Ask, Event, Pulse};
+use coffee::Cx;
 
 pub use clipboard::ClipboardView;
 pub use icon::{Icon, icon};
 pub use launcher::LauncherView;
 pub use notch::NotchView;
-pub use reach::{reach, reach_in_corner};
+pub use player::PlayerView;
+pub use reach::{reach, reach_in_corner, reach_in_player, reach_in_stash};
+pub use stash::StashView;
 pub use transform::{TransformView, transform_keys};
 
 /// The operating system, as breve sees it: what it asks, and, through [`Breve::hear`], what it is told.
@@ -46,6 +53,11 @@ pub trait Host: 'static {
     fn due(&mut self, _now: Instant, _answers: &mut Vec<Event>) -> Option<Instant> {
         None
     }
+}
+
+/// A view that passes on what the person does in it.
+pub(crate) trait Acts: 'static {
+    fn act(&mut self, act: Act, cx: &mut Cx);
 }
 
 /// breve itself, shared by every surface of it that is open.

@@ -12,7 +12,7 @@ use model::clipboard::{Added, Content, Entry, History};
 
 use crate::panel::{Panel, Step, in_view};
 use crate::sheet::Sheet;
-use crate::{Ask, Keys, Picture, Pulse, Turn};
+use crate::{Ask, Picture, Pulse, Turn};
 
 pub const SIZE: (f32, f32) = (760.0, 500.0);
 pub const SEARCH: f32 = 60.0;
@@ -144,14 +144,13 @@ impl Clipboard {
 
     pub(crate) fn act(&mut self, act: Act, turn: &mut Turn) {
         match act {
-            Act::Toggle if self.sheet.is_open() => self.close(turn),
+            Act::Toggle if self.sheet.is_open() => self.close(),
             Act::Toggle => {
                 self.query.clear();
                 self.marked.clear();
                 self.panel = None;
                 self.pinned_only = false;
                 self.sheet.open();
-                turn.asks.push(Ask::Keys(Keys::Palette));
                 self.list(false, turn);
             }
             Act::Back if self.panel.is_some() => self.panel = None,
@@ -160,7 +159,7 @@ impl Clipboard {
                 self.query.clear();
                 self.list(false, turn);
             }
-            Act::Back | Act::Close => self.close(turn),
+            Act::Back | Act::Close => self.close(),
             Act::Type(typed) => match &mut self.panel {
                 Some(panel) => panel.type_in(typed),
                 None if typed == self.query => {}
@@ -208,10 +207,9 @@ impl Clipboard {
         }
     }
 
-    fn close(&mut self, turn: &mut Turn) {
+    fn close(&mut self) {
         if self.sheet.is_open() {
             self.sheet.close();
-            turn.asks.push(Ask::Keys(Keys::None));
         }
     }
 
@@ -244,7 +242,7 @@ impl Clipboard {
                     Action::Paste => Ask::Paste(all),
                     _ => Ask::Copy(all),
                 });
-                self.close(turn);
+                self.close();
             }
             Action::Mark => self.marked.push(id),
             Action::Unmark => self.marked.retain(|marked| *marked != id),

@@ -20,7 +20,7 @@ use smithay_client_toolkit::seat::pointer::cursor_shape::CursorShapeManager;
 use smithay_client_toolkit::seat::{Capability, SeatHandler, SeatState};
 use smithay_client_toolkit::shell::WaylandSurface;
 use smithay_client_toolkit::shell::wlr_layer::{
-    KeyboardInteractivity, LayerShell, LayerShellHandler, LayerSurface, LayerSurfaceConfigure,
+    LayerShell, LayerShellHandler, LayerSurface, LayerSurfaceConfigure,
 };
 use smithay_client_toolkit::{delegate_dispatch2, delegate_registry, registry_handlers};
 use smithay_client_toolkit::seat::relative_pointer::RelativePointerState;
@@ -59,7 +59,6 @@ pub struct Window {
     scale: f32,
     gone: bool,
     wishes: Wishes,
-    keys: Keys,
     pointer: Option<WlPointer>,
     /// Says how far the pointer went, whatever is under it.
     relatives: RelativePointerState,
@@ -92,7 +91,16 @@ pub fn run() -> Outcome<()> {
 
     let compositor = CompositorState::bind(&globals, &handle)?;
     let layers = LayerShell::bind(&globals, &handle)?;
-    let top = Pane::new(Place::Top, &globals, &handle, &compositor, &layers);
+    let here = (0.0, 0.0);
+    let top = Pane::new(
+        Place::Top,
+        here,
+        (0, 0),
+        &globals,
+        &handle,
+        &compositor,
+        &layers,
+    );
     let graphics = Graphics::new(connection.backend().display_ptr().cast())?;
     let mut window = Window {
         registry: RegistryState::new(&globals),
@@ -112,7 +120,6 @@ pub fn run() -> Outcome<()> {
         scale: 1.0,
         gone: false,
         wishes: Wishes::default(),
-        keys: Keys::None,
         pointer: None,
         cursor: None,
         entered: None,
@@ -187,40 +194,46 @@ impl Window {
 
     /// Have windows, presses and keys be where breve now wants them.
     fn follow_wishes(&mut self) -> Outcome<()> {
-        let has_corner = self.panes.iter().any(|pane| pane.place == Place::Corner);
-        if self.wishes.corner.get() != has_corner {
-            match has_corner {
-                true => self.panes.retain(|pane| pane.place != Place::Corner),
-                false => self.panes.push(Pane::new(
-                    Place::Corner,
+        let wishes = Rc::clone(&self.wishes.panes);
+        let wishes = wishes.borrow();
+        self.panes
+            .retain(|pane| wishes.iter().any(|(place, _)| *place == pane.place));
+        for (place, wish) in wishes.iter() {
+            if self.panes.iter().all(|pane| pane.place != *place) {
+                self.panes.push(Pane::new(
+                    *place,
+                    wish.at,
+                    self.screen(),
                     &self.globals,
                     &self.queue,
                     &self.compositor,
                     &self.layers,
-                )),
+                ));
             }
-            // A new one has no keys yet.
-            self.keys = Keys::None;
         }
         self.fill()?;
-        let keys = self.wishes.keys.get();
-        let held = self.wishes.held.borrow();
-        for pane in &mut self.panes {
-            let (held, palette) = match pane.place {
-                Place::Top => (&held.0, Keys::Palette),
-                Place::Corner => (&held.1, Keys::Corner),
-            };
-            pane.hold(held, &self.compositor)?;
-            pane.drag(self.wishes.dragged.get());
-            if keys != self.keys {
-                pane.take_keys(match keys == palette {
-                    true => KeyboardInteractivity::Exclusive,
-                    false => KeyboardInteractivity::None,
-                });
+        let keys = match self.wishes.keys.get() {
+            Keys::None => None,
+            Keys::Palette => Some(Place::Top),
+            Keys::Corner => Some(Place::Corner),
+            Keys::Stash => Some(Place::Stash),
+        };
+        for (place, wish) in wishes.iter() {
+            let pane = self.panes.iter_mut().find(|pane| pane.place == *place);
+            if let Some(pane) = pane {
+                pane.hold(&wish.held, &self.compositor)?;
+                pane.put(wish.at);
+                pane.take_keys(keys == Some(*place), wish.typed);
             }
         }
-        self.keys = keys;
         Ok(())
+    }
+
+    /// How large the screen is, in points.
+    fn screen(&self) -> (i32, i32) {
+        let screen = self.outputs.outputs().next();
+        let size = screen.and_then(|screen| self.outputs.info(&screen)?.logical_size);
+        size.unwrap_or((1920, 1080))
     }
 
     pub fn scale_to(&mut self, scale: f32) {
@@ -250,11 +263,9 @@ impl Window {
     /// The button is down on a window that may move meanwhile, where compositors differ on what they call the pointer's
     /// place in it. It gives the screen's edges, which are as far as the pointer goes.
     pub fn may_move(&mut self, surface: &WlSurface) -> Option<[f32; 4]> {
-        let screen = self.outputs.outputs().next();
-        let size = self.outputs.info(&screen?)?.logical_size?;
         self.relative.as_ref()?;
         let pane = self.pane(surface)?;
-        (pane.place == Place::Corner).then(|| pane.screen(size))
+        (pane.place != Place::Top).then(|| pane.edges())
     }
 
     /// The keyboard has come to a window of breve's.

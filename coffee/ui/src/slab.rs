@@ -3,6 +3,7 @@
 
 use breve_core::App;
 use breve_core::settings::Setting;
+use breve_core::transform::Look;
 use coffee::*;
 use model::notch::{MAX_RADIUS, SETTLE};
 use model::rise::Body;
@@ -21,6 +22,12 @@ pub fn place(body: Body) -> Rect {
         w: body.width,
         h: body.height,
     }
+}
+
+/// `content`, `tall`, in the middle of a body that springs about its own, so that it is uncovered and not squashed.
+pub fn middle(look: Look, tall: f32, content: Node) -> Node {
+    let top = (look.body.height - tall) / 2.0;
+    stack().child(content.absolute().left(0).top(top))
 }
 
 /// The body with `content` in it, laid out `full` wide whatever the body's width is as it comes up, and `shown` so far.
