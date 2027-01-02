@@ -42,6 +42,8 @@ pub struct Texture {
     pub id: NativeTexture,
     pub kind: Kind,
     pub size: (u32, u32),
+    /// Differs where the pixels do.
+    pub version: u64,
 }
 
 /// The unit everything but the table is bound to.
@@ -87,6 +89,7 @@ impl Texture {
             id,
             kind,
             size,
+            version: 0,
         })
     }
 

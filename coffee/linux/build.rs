@@ -30,9 +30,27 @@ fn main() -> Result<(), Failure> {
         }
     };
     let out = PathBuf::from(env::var("OUT_DIR")?);
-    fs::write(out.join("scene.vert"), whole("vertex")?)?;
-    fs::write(out.join("scene.frag"), whole("fragment")?)?;
+    fs::write(
+        out.join("scene.vert"),
+        part(whole("vertex")?, "p / viewport", "(p - origin) / viewport")?,
+    )?;
+    let pixel = "vec2(gl_FragCoord.x, viewport.y - gl_FragCoord.y)";
+    fs::write(
+        out.join("scene.frag"),
+        part(whole("fragment")?, pixel, &format!("{pixel} + origin"))?,
+    )?;
     Ok(())
+}
+
+/// Have a shader draw what is at `origin` on Coffee's canvas at the corner of a window, as a page never has to.
+fn part(shader: String, from: &str, to: &str) -> Result<String, Failure> {
+    let viewport = "uniform vec2 viewport;";
+    match (shader.matches(from).count(), shader.contains(viewport)) {
+        (1, true) => Ok(shader
+            .replace(viewport, "uniform vec2 viewport, origin;")
+            .replace(from, to)),
+        _ => Err(format!("{FROM}: a shader no longer says `{from}` once").into()),
+    }
 }
 
 /// Every `name = `…`` in the script, a function's too, by name.

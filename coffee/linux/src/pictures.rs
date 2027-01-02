@@ -1,6 +1,7 @@
 //! The pictures Coffee hands over, and the filled shapes it sends afresh with every frame.
 
 use std::collections::HashMap;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
 
 use glow::Context;
@@ -23,23 +24,31 @@ impl Pictures {
     }
 
     pub fn keep(&mut self, gl: &Rc<Context>, id: u32, size: (u32, u32), bgra: &[u8]) {
-        let (kind, cover) = match id >= SHAPES {
+        let is_shape = id >= SHAPES;
+        let (kind, cover) = match is_shape {
             true => (
                 Kind::Cover,
                 bgra.iter().skip(3).step_by(4).copied().collect(),
             ),
             false => (Kind::Bgra, Vec::new()),
         };
-        let pixels = if id >= SHAPES { &cover } else { bgra };
-        let same = self.spare.remove(&id).filter(|old| old.size == size);
-        let texture = match same.map_or_else(|| Texture::new(gl, kind, size), Ok) {
+        let pixels = if is_shape { &cover } else { bgra };
+        let mut hasher = DefaultHasher::new();
+        pixels.hash(&mut hasher);
+        let version = hasher.finish();
+        let fits = self.spare.remove(&id).filter(|old| old.size == size);
+        let mut texture = match fits.map_or_else(|| Texture::new(gl, kind, size), Ok) {
             Ok(texture) => texture,
             Err(error) => {
                 eprintln!("breve: no room for a picture: {error}");
                 return;
             }
         };
-        texture.write((0, 0), size, pixels);
+        // An icon that stands still is the same shape every frame.
+        if texture.version != version {
+            texture.write((0, 0), size, pixels);
+            texture.version = version;
+        }
         self.kept.insert(id, texture);
     }
 

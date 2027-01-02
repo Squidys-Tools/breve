@@ -4,8 +4,10 @@
 use breve_core::{App, clipboard, launcher, layout};
 use coffee::Rect;
 
+use crate::cards::places;
 use crate::hung::Hung;
 use crate::notch;
+use crate::slab::place;
 
 /// What takes presses, `middle` being where breve hangs from the window's top edge.
 pub fn reach(app: &App, middle: f32) -> Vec<Rect> {
@@ -37,4 +39,15 @@ pub fn reach(app: &App, middle: f32) -> Vec<Rect> {
         }
     }
     held
+}
+
+/// The same of the stage in the screen's corner.
+pub fn reach_in_corner(app: &App) -> Vec<Rect> {
+    let transform = &app.transform;
+    if let Some(cards) = &transform.cards {
+        return places(cards);
+    }
+    (transform.look().into_iter())
+        .map(|look| place(look.body))
+        .collect()
 }

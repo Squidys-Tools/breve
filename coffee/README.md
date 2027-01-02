@@ -3,9 +3,11 @@
 An experiment: breve rebuilt from first principles on [Coffee](https://github.com/Cafekery/Coffee) instead of GPUI. It is
 a workspace of its own, and nothing in the app that ships uses it.
 
-The notch with its files, kits and settings, the launcher and clipboard history are rebuilt. The rest of breve is not.
+The notch with its files, kits and settings, the launcher, clipboard history and Transform are rebuilt. The rest of breve
+is not.
 
-It runs in a real window on Linux, and in a browser page. In both, the music, files, weather and apps it shows are made up.
+It runs in real windows on Linux, and in a browser page. In both, the music, files, weather and apps it shows are made
+up, and Transform's work is too.
 
 ## How it is built
 
@@ -15,7 +17,7 @@ It runs in a real window on Linux, and in a browser page. In both, the music, fi
 - **`ui`** draws that state and turns presses into acts. Its `Host` trait is all it knows of a system. The notch's window
   is a stage that never changes size; only the shape on it springs, and `reach` says which of it takes clicks.
 - **`stand`** is the made-up system.
-- **`linux`** is the window: a layer surface on Wayland, drawn with OpenGL ES.
+- **`linux`** is the windows: layer surfaces on Wayland, drawn with OpenGL ES.
 - **`web`** is the page.
 
 ### Coffee on Linux
@@ -31,6 +33,10 @@ it asks for. `linux` then does what the page's scripts do on the web:
 | the browser's words | cosmic-text, on textures of breve's own |
 | the browser's text field | breve's own, from `crates/model` |
 | the browser's pointer, keys, timers and frames | Wayland's |
+
+That half of Coffee has one window, and breve has several. So everything is laid out side by side on one canvas as large as
+all of them, and each layer surface shows its part of it (`linux/src/pane.rs`). One that has nothing new in its part is not
+drawn again, and the one in the corner is only there while something stands in it.
 
 None of Coffee is kept in this repository. `linux` was written for breve with Coffee's scripts as the guide to what each
 call has to do. It is for breve alone: see Licence. When Coffee has a Linux half of its own, `linux` is what goes.
@@ -56,7 +62,7 @@ cargo run --release -p breve-linux --target x86_64-unknown-linux-gnu
 ```
 
 Move the pointer to the middle of the screen's top edge. `breve-linux launcher` and `breve-linux clipboard`, run beside it,
-call those up, as a shortcut of your desktop's can.
+call those up, and `breve-linux i` and then `breve-linux transform` open Transform on two made-up pictures, as a shortcut of your desktop's can.
 
 In a browser:
 

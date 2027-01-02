@@ -8,7 +8,8 @@ use smithay_client_toolkit::seat::keyboard::{
 use smithay_client_toolkit::seat::pointer::{
     BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, PointerEvent, PointerEventKind, PointerHandler,
 };
-use smithay_client_toolkit::shell::WaylandSurface;
+use smithay_client_toolkit::seat::relative_pointer::{RelativeMotionEvent, RelativePointerHandler};
+use smithay_client_toolkit::reexports::protocols::wp::relative_pointer::zv1::client::zwp_relative_pointer_v1::ZwpRelativePointerV1;
 use wayland_client::protocol::wl_keyboard::WlKeyboard;
 use wayland_client::protocol::wl_pointer::WlPointer;
 use wayland_client::protocol::wl_surface::WlSurface;
@@ -53,6 +54,33 @@ fn button(code: u32) -> Option<u32> {
     }
 }
 
+/// Where the pointer is on Coffee's canvas.
+#[derive(Default)]
+pub struct Pointing {
+    at: (f32, f32),
+    /// It is followed by how far it goes, within these edges: left, top, right and bottom.
+    within: Option<[f32; 4]>,
+}
+
+impl RelativePointerHandler for Window {
+    fn relative_pointer_motion(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &ZwpRelativePointerV1,
+        _: &WlPointer,
+        event: RelativeMotionEvent,
+    ) {
+        if let Some([left, top, right, bottom]) = self.pointing.within {
+            let (x, y) = self.pointing.at;
+            let x = (x + event.delta.0 as f32).clamp(left, right);
+            let y = (y + event.delta.1 as f32).clamp(top, bottom);
+            self.pointing.at = (x, y);
+            exports::pointer(Pointer::Move, (x, y), 0, 0, keys::bits(self.modifiers));
+        }
+    }
+}
+
 impl PointerHandler for Window {
     fn pointer_frame(
         &mut self,
@@ -63,7 +91,22 @@ impl PointerHandler for Window {
     ) {
         let held = keys::bits(self.modifiers);
         for event in events {
-            let at = (event.position.0 as f32, event.position.1 as f32);
+            let Some(corner) = self.corner_of(&event.surface) else {
+                continue;
+            };
+            let moved = match event.kind {
+                PointerEventKind::Enter { .. } => true,
+                PointerEventKind::Motion { .. } => self.pointing.within.is_none(),
+                PointerEventKind::Leave { .. }
+                | PointerEventKind::Press { .. }
+                | PointerEventKind::Release { .. }
+                | PointerEventKind::Axis { .. } => false,
+            };
+            if moved {
+                let (x, y) = event.position;
+                self.pointing.at = (corner.0 + x as f32, corner.1 + y as f32);
+            }
+            let at = self.pointing.at;
             match event.kind {
                 PointerEventKind::Enter { serial } => {
                     self.entered(serial);
@@ -72,16 +115,19 @@ impl PointerHandler for Window {
                 PointerEventKind::Leave { .. } => {
                     exports::pointer(Pointer::Exit, at, 0, 0, held);
                 }
+                PointerEventKind::Motion { .. } if !moved => {}
                 PointerEventKind::Motion { .. } => {
                     exports::pointer(Pointer::Move, at, 0, 0, held);
                 }
                 PointerEventKind::Press { button: code, .. } => {
+                    self.pointing.within = self.may_move(&event.surface);
                     if let Some(button) = button(code) {
                         let clicks = self.presses.count(button, at);
                         exports::pointer(Pointer::Down, at, button, clicks, held);
                     }
                 }
                 PointerEventKind::Release { button: code, .. } => {
+                    self.pointing.within = None;
                     if let Some(button) = button(code) {
                         exports::pointer(Pointer::Up, at, button, self.presses.clicks, held);
                     }
@@ -133,7 +179,7 @@ impl KeyboardHandler for Window {
         _: &[u32],
         _: &[Keysym],
     ) {
-        if surface == self.layer.wl_surface() {
+        if self.has_keys(surface) {
             exports::focus(true);
         }
     }
@@ -143,12 +189,10 @@ impl KeyboardHandler for Window {
         _: &Connection,
         _: &QueueHandle<Self>,
         _: &WlKeyboard,
-        surface: &WlSurface,
+        _: &WlSurface,
         _: u32,
     ) {
-        if surface == self.layer.wl_surface() {
-            exports::focus(false);
-        }
+        exports::focus(false);
     }
 
     fn press_key(

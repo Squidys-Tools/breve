@@ -1,8 +1,10 @@
 //! Draws a frame: Coffee's table of shapes, words and pictures, handed to Coffee's own shaders.
 
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::ops::Range;
 use std::rc::Rc;
 
+use coffee::Rect;
 use glow::{
     Context, HasContext, NativeProgram, NativeTexture, NativeUniformLocation, NativeVertexArray,
 };
@@ -32,11 +34,28 @@ pub struct Painter {
     empty: NativeVertexArray,
     first: Option<NativeUniformLocation>,
     viewport: Option<NativeUniformLocation>,
+    origin: Option<NativeUniformLocation>,
     scale: Option<NativeUniformLocation>,
     table: Texture,
     records: Vec<f32>,
-    /// The window, in the screen's own pixels.
-    pub size: (u32, u32),
+    /// The frame's rows, and how many pixels one of its points is.
+    rows: Vec<Row>,
+    scale_is: f32,
+}
+
+/// A row of the table, as far as drawing it goes.
+struct Row {
+    needs: Needs,
+    /// Nothing of it is outside this: left, top, right and bottom.
+    clip: [f32; 4],
+    version: u64,
+}
+
+/// A frame's rows in one part of the canvas.
+pub struct Part {
+    at: Rect,
+    needs: Vec<Needs>,
+    pub version: u64,
 }
 
 /// What a row of the table needs bound to be drawn.
@@ -49,7 +68,7 @@ enum Needs {
 }
 
 impl Painter {
-    pub fn new(gl: Rc<Context>, size: (u32, u32)) -> Outcome<Self> {
+    pub fn new(gl: Rc<Context>) -> Outcome<Self> {
         let program = program(&gl)?;
         let table = Texture::new(&gl, Kind::Table, (COLUMNS, 64))?;
         // SAFETY: the context is current on this thread, the only one there is.
@@ -66,12 +85,14 @@ impl Painter {
             Ok(Self {
                 first: at("first"),
                 viewport: at("viewport"),
+                origin: at("origin"),
                 scale: at("scale"),
                 program,
                 empty,
                 table,
                 records: Vec::new(),
-                size,
+                rows: Vec::new(),
+                scale_is: 1.0,
                 gl,
             })
         }
@@ -81,28 +102,31 @@ impl Painter {
         &self.gl
     }
 
-    pub fn paint(&mut self, records: &[f32], scale: f32, letters: &Letters, pictures: &Pictures) {
-        let (width, height) = self.size;
-        // SAFETY: as in `new`.
-        unsafe {
-            self.gl.viewport(0, 0, width as i32, height as i32);
-            self.gl.clear(glow::COLOR_BUFFER_BIT);
-            self.gl
-                .uniform_2_f32(self.viewport.as_ref(), width as f32, height as f32);
-            self.gl.uniform_1_f32(self.scale.as_ref(), scale);
-        }
+    /// Take a frame's table, to draw parts of.
+    pub fn take(&mut self, records: &[f32], scale: f32, letters: &Letters, pictures: &Pictures) {
+        self.scale_is = scale;
         let mut table = std::mem::take(&mut self.records);
         table.clear();
         table.extend_from_slice(records);
         let (rows, _) = table.as_chunks_mut::<RECORD>();
-        let needs: Vec<Needs> = rows
-            .iter_mut()
-            .map(|row| settle(row, letters, pictures))
+        self.rows = (rows.iter_mut())
+            .map(|row| {
+                let needs = settle(row, letters, pictures);
+                let mut hasher = DefaultHasher::new();
+                row.map(f32::to_bits).hash(&mut hasher);
+                if let Some(picture) = pictures.get(row[1] as u32).filter(|_| row[0] != WORDS) {
+                    picture.version.hash(&mut hasher);
+                }
+                Row {
+                    needs,
+                    clip: [row[24], row[25], row[24] + row[26], row[25] + row[27]],
+                    version: hasher.finish(),
+                }
+            })
             .collect();
         if let Err(error) = self.hand_over(&table) {
             eprintln!("breve: a frame was not drawn: {error}");
-        } else {
-            self.draw(&needs);
+            self.rows.clear();
         }
         self.records = table;
     }
@@ -124,17 +148,50 @@ impl Painter {
         Ok(())
     }
 
-    /// As few calls as the order allows: a row joins those before it unless it needs another picture.
-    fn draw(&self, needs: &[Needs]) {
+    /// What of the frame is in this part of the canvas: each row's need, and a number that differs if any of it does.
+    pub fn part(&self, part: Rect) -> Part {
+        let mut hasher = DefaultHasher::new();
+        let needs = (self.rows.iter())
+            .map(|row| {
+                let [left, top, right, bottom] = row.clip;
+                let meets = left < part.x + part.w
+                    && right > part.x
+                    && top < part.y + part.h
+                    && bottom > part.y;
+                if !meets || row.needs == Needs::Skip {
+                    return Needs::Skip;
+                }
+                row.version.hash(&mut hasher);
+                row.needs
+            })
+            .collect();
+        Part {
+            at: part,
+            needs,
+            version: hasher.finish(),
+        }
+    }
+
+    /// Draw a part over the whole of the window that is current, `size` pixels large, in as few calls as the order allows:
+    /// a row joins those before it unless it needs another picture.
+    pub fn draw(&self, part: &Part, size: (u32, u32)) {
         // SAFETY: as in `new`.
         unsafe {
+            self.gl.viewport(0, 0, size.0 as i32, size.1 as i32);
+            self.gl.clear(glow::COLOR_BUFFER_BIT);
+            let viewport = self.viewport.as_ref();
+            self.gl
+                .uniform_2_f32(viewport, size.0 as f32, size.1 as f32);
+            let (x, y) = (part.at.x * self.scale_is, part.at.y * self.scale_is);
+            self.gl.uniform_2_f32(self.origin.as_ref(), x, y);
+            self.gl.uniform_1_f32(self.scale.as_ref(), self.scale_is);
             self.gl.active_texture(glow::TEXTURE0);
             self.gl.bind_texture(glow::TEXTURE_2D, Some(self.table.id));
             self.gl.active_texture(crate::texture::PICTURES);
         }
         let mut start = 0;
         let mut picture = None;
-        for (row, need) in needs.iter().enumerate() {
+        for (row, need) in part.needs.iter().enumerate() {
             match *need {
                 Needs::Nothing => {}
                 Needs::Picture(next) => {
@@ -150,7 +207,7 @@ impl Painter {
                 }
             }
         }
-        self.rows(start..needs.len(), picture);
+        self.rows(start..part.needs.len(), picture);
     }
 
     fn rows(&self, rows: Range<usize>, picture: Option<NativeTexture>) {

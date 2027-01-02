@@ -12,7 +12,7 @@ use model::clipboard::{Added, Content, Entry, History};
 
 use crate::panel::{Panel, Step, in_view};
 use crate::sheet::Sheet;
-use crate::{Ask, Picture, Pulse, Turn};
+use crate::{Ask, Keys, Picture, Pulse, Turn};
 
 pub const SIZE: (f32, f32) = (760.0, 500.0);
 pub const SEARCH: f32 = 60.0;
@@ -151,7 +151,7 @@ impl Clipboard {
                 self.panel = None;
                 self.pinned_only = false;
                 self.sheet.open();
-                turn.asks.push(Ask::Keys(true));
+                turn.asks.push(Ask::Keys(Keys::Palette));
                 self.list(false, turn);
             }
             Act::Back if self.panel.is_some() => self.panel = None,
@@ -211,7 +211,7 @@ impl Clipboard {
     fn close(&mut self, turn: &mut Turn) {
         if self.sheet.is_open() {
             self.sheet.close();
-            turn.asks.push(Ask::Keys(false));
+            turn.asks.push(Ask::Keys(Keys::None));
         }
     }
 

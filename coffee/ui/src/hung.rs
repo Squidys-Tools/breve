@@ -12,7 +12,7 @@ use model::notch::Notch;
 const BLACK_UNTIL: f32 = 0.45;
 const GLASS: Color = rgba(0x00000070);
 const FROSTED: Color = rgba(0x000000a6);
-const RIM: Color = rgba(0xffffff38);
+pub const RIM: Color = rgba(0xffffff38);
 /// How much the glass blurs what is behind it.
 const BLUR: f32 = 18.0;
 
@@ -26,6 +26,36 @@ pub struct Hung {
     pub lift: f32,
     /// The height it is on its way to, which its black is measured on.
     pub reach: f32,
+}
+
+/// How far down a body on its way to `reach` is black.
+pub fn black_until(reach: f32) -> f32 {
+    (reach * BLACK_UNTIL).max(LINE).min(reach)
+}
+
+/// Fill a body `height` tall, on its way to `reach`, with breve's glass. The black is measured on the height it is
+/// growing to, so the glass rises out of it rather than the black sliding down.
+pub fn glazed(body: Node, app: &App, height: f32, reach: f32) -> Node {
+    let solid = app.settings.is_on(Setting::Black);
+    let glass = match (solid, app.settings.is_on(Setting::Frosted)) {
+        (true, _) => Color::BLACK,
+        (false, true) => FROSTED,
+        (false, false) => GLASS,
+    };
+    let height = height.max(1.0);
+    let black = black_until(reach);
+    let risen = if reach > black {
+        ((height - black) / (reach - black)).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let floor = Color::BLACK.alpha(1.0 - risen * (1.0 - glass.a));
+    let fill = Gradient::linear(
+        180.0,
+        &[((black / height).min(1.0), Color::BLACK), (1.0, floor)],
+    );
+    body.when(!solid, |n| n.backdrop_blur(BLUR))
+        .bg_gradient(fill)
 }
 
 impl Hung {
@@ -71,14 +101,8 @@ impl Hung {
 
     /// The glass itself, which what it shows goes in.
     pub fn body(&self, app: &App) -> Node {
-        let black = app.settings.is_on(Setting::Black);
-        let glass = match (black, app.settings.is_on(Setting::Frosted)) {
-            (true, _) => Color::BLACK,
-            (false, true) => FROSTED,
-            (false, false) => GLASS,
-        };
         let radius = self.shape().radius;
-        stack()
+        let glass = stack()
             .absolute()
             .left((self.stage - self.width) / 2.0)
             .top(-self.lift)
@@ -86,9 +110,8 @@ impl Hung {
             .h(self.height)
             .corners(0, 0, radius, radius)
             .clip()
-            .opaque()
-            .when(!black, |n| n.backdrop_blur(BLUR))
-            .bg_gradient(self.fill(glass))
+            .opaque();
+        glazed(glass, app, self.height, self.reach)
     }
 
     /// The flares and the light, over the body.
@@ -99,23 +122,6 @@ impl Hung {
             .into_iter()
             .chain(lit.then(|| self.rim(shape.radius)))
             .collect()
-    }
-
-    /// The black is measured on the height it is growing to, so the glass rises out of it rather than
-    /// the black sliding down.
-    fn fill(&self, glass: Color) -> Gradient {
-        let height = self.height.max(1.0);
-        let black = (self.reach * BLACK_UNTIL).max(LINE).min(self.reach);
-        let risen = if self.reach > black {
-            ((height - black) / (self.reach - black)).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
-        let floor = Color::BLACK.alpha(1.0 - risen * (1.0 - glass.a));
-        Gradient::linear(
-            180.0,
-            &[((black / height).min(1.0), Color::BLACK), (1.0, floor)],
-        )
     }
 
     /// Softer than a circle, as a MacBook's are.
@@ -144,7 +150,7 @@ impl Hung {
 
     /// The light fades out up the sides to where the body is black.
     fn rim(&self, radius: f32) -> Node {
-        let from = (self.reach * BLACK_UNTIL).max(LINE).min(self.height);
+        let from = black_until(self.reach).min(self.height);
         let tall = (self.height - from).max(radius).min(self.height);
         stack()
             .absolute()

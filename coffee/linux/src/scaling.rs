@@ -17,7 +17,14 @@ pub struct Scaled;
 /// A compositor without both of these has whole scales only.
 pub struct Scaling {
     viewport: WpViewport,
-    _wishes: WpFractionalScaleV1,
+    wishes: WpFractionalScaleV1,
+}
+
+impl Drop for Scaling {
+    fn drop(&mut self) {
+        self.viewport.destroy();
+        self.wishes.destroy();
+    }
 }
 
 impl Scaling {
@@ -30,7 +37,7 @@ impl Scaling {
         let manager: WpFractionalScaleManagerV1 = globals.bind(queue, 1..=1, Scaled).ok()?;
         Some(Self {
             viewport: viewporter.get_viewport(surface, queue, Scaled),
-            _wishes: manager.get_fractional_scale(surface, queue, Scaled),
+            wishes: manager.get_fractional_scale(surface, queue, Scaled),
         })
     }
 

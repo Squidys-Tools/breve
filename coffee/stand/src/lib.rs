@@ -2,5 +2,6 @@
 
 mod apps;
 mod host;
+mod work;
 
 pub use host::{Stand, keys, settle_in, wallpaper};

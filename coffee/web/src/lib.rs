@@ -4,7 +4,7 @@
 mod desk;
 
 use breve_stand::{Stand, settle_in};
-use breve_ui::{Breve, ClipboardView, LauncherView, NotchView};
+use breve_ui::{Breve, ClipboardView, LauncherView, NotchView, TransformView};
 use coffee::*;
 
 coffee::app!(|cx| {
@@ -13,6 +13,9 @@ coffee::app!(|cx| {
     let notch = cx.new(NotchView::new(breve));
     let launcher = cx.new(LauncherView::new(breve));
     let clipboard = cx.new(ClipboardView::new(breve));
-    let desk = cx.new(desk::Desk::new(breve, notch, launcher, clipboard));
+    let transform = cx.new(TransformView::new(breve));
+    let desk = cx.new(desk::Desk::new(
+        breve, notch, launcher, clipboard, transform,
+    ));
     cx.window(Window::new("breve").size(960, 560), desk);
 });

@@ -17,7 +17,7 @@ use model::launcher::{Entry, Kind};
 
 use crate::panel::{Panel, Step};
 use crate::sheet::Sheet;
-use crate::{Ask, Picture, Pulse, Turn};
+use crate::{Ask, Keys, Picture, Pulse, Turn};
 
 mod rows;
 mod run;
@@ -171,7 +171,7 @@ impl Launcher {
                 self.query.clear();
                 self.files.clear();
                 self.panel = None;
-                turn.asks.extend([Ask::Entries, Ask::Keys(true)]);
+                turn.asks.extend([Ask::Entries, Ask::Keys(Keys::Palette)]);
                 self.sheet.open();
                 self.list(None, turn);
             }
@@ -206,7 +206,7 @@ impl Launcher {
     fn close(&mut self, turn: &mut Turn) {
         if self.sheet.is_open() {
             self.sheet.close();
-            turn.asks.push(Ask::Keys(false));
+            turn.asks.push(Ask::Keys(Keys::None));
         }
     }
 

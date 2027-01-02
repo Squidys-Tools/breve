@@ -18,6 +18,7 @@ pub mod player;
 pub mod settings;
 pub mod sheet;
 pub mod status;
+pub mod transform;
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -65,6 +66,7 @@ pub enum Event {
     Kit(kits::Event),
     Launcher(launcher::Event),
     Clipboard(clipboard::Event),
+    Transform(transform::Event),
     /// What time it is: once as breve starts, and again when that jumps.
     Time(Zoned),
 }
@@ -85,6 +87,7 @@ pub enum Act {
     Kit(kits::Act),
     Launcher(launcher::Act),
     Clipboard(clipboard::Act),
+    Transform(transform::Act),
     Set(settings::Setting, bool),
     Section(settings::Section),
 }
@@ -101,7 +104,14 @@ pub enum Ask {
     ShowInFolder(PathBuf),
     DragOut(Vec<PathBuf>),
     Zip(Vec<PathBuf>),
-    Transform(Vec<PathBuf>),
+    /// Turn these files into something else, telling how it goes with [`transform::Event`]s.
+    Run(transform::Job),
+    /// Stop that, and leave nothing of it.
+    StopRun,
+    /// Have files picked in the system's own window for it.
+    PickFiles,
+    /// How long this video or sound is, and a few moments of it.
+    Clip(PathBuf),
     Stash(Vec<PathBuf>),
     /// Keep the ledge, as [`model::ledge::serialize`] writes it.
     SaveLedge(String),
@@ -110,8 +120,8 @@ pub enum Ask {
     KeepAwake(bool),
     /// Take a reading for the stats kit.
     Sample,
-    /// A palette is open and is typed into, or has gone: who has the keyboard.
-    Keys(bool),
+    /// Who of breve has the keyboard now.
+    Keys(Keys),
     /// List the apps and the commands.
     Entries,
     /// The icons of these apps.
@@ -130,6 +140,17 @@ pub enum Ask {
     Copy(Vec<Batch>),
     Store(clipboard::Store),
     ClipPictures(Vec<clipboard::Of>),
+}
+
+/// What of breve is typed into.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Keys {
+    #[default]
+    None,
+    /// A palette, which has every key until it goes.
+    Palette,
+    /// What stands in the corner, which has them while it is the one in front.
+    Corner,
 }
 
 /// When [`App::tick`] has to run next.
@@ -181,6 +202,7 @@ pub struct App {
     pub settings: settings::Settings,
     pub launcher: launcher::Launcher,
     pub clipboard: clipboard::Clipboard,
+    pub transform: transform::Transform,
     pub clock: clock::Clock,
     now: Instant,
     /// When the last moving frame was, while anything moves.
@@ -199,6 +221,7 @@ impl App {
             settings: settings::Settings::default(),
             launcher: launcher::Launcher::default(),
             clipboard: clipboard::Clipboard::default(),
+            transform: transform::Transform::default(),
             clock: clock::Clock::default(),
             now,
             frame: None,
@@ -226,8 +249,14 @@ impl App {
                 self.ledge.park(paths, self.ledge_shows(), &mut self.asks);
                 self.open(OpenCause::Dropped, now);
             }
-            Event::Stat(answers) => self.ledge.stat(answers),
-            Event::Thumbnail(path, picture) => self.ledge.picture(path, picture),
+            Event::Stat(answers) => {
+                self.transform.stat(&answers);
+                self.ledge.stat(answers);
+            }
+            Event::Thumbnail(path, picture) => {
+                self.transform.pictured(&path, &picture);
+                self.ledge.picture(path, picture);
+            }
             Event::Media(event) => self.player.hear(event),
             Event::Art(art) => self.player.art = art,
             Event::Peak(level) => self.player.peak(level),
@@ -240,6 +269,10 @@ impl App {
             Event::Kit(event) => self.kits.hear(event, now),
             Event::Launcher(event) => self.launcher.hear(event, &mut turn!(self, now)),
             Event::Clipboard(event) => self.clipboard.hear(event, &mut turn!(self, now)),
+            Event::Transform(event) => {
+                let made = self.transform.hear(event, &mut turn!(self, now));
+                self.ledge.park(made, self.ledge_shows(), &mut self.asks);
+            }
             Event::Time(time) => self.clock.set(time, now),
         }
     }
@@ -255,6 +288,10 @@ impl App {
                 }
             }
             Act::Player(act) => self.player.act(act, now, &mut self.asks),
+            Act::Ledge(ledge::Act::Transform) => {
+                let files = self.ledge.files();
+                self.transform.open(files, &mut turn!(self, now));
+            }
             Act::Ledge(act) => {
                 if let Some(step) = self.ledge.act(act, now, &mut self.asks) {
                     self.step(step);
@@ -267,6 +304,7 @@ impl App {
                 }
             }
             Act::Clipboard(act) => self.clipboard.act(act, &mut turn!(self, now)),
+            Act::Transform(act) => self.transform.act(act, &mut turn!(self, now)),
             Act::Set(setting, on) => self.settings.set(setting, on, &mut self.asks),
             Act::Section(section) => self.settings.section = section,
         }
@@ -348,6 +386,7 @@ impl App {
         let notch = self.notch.tick(now, dt);
         let launcher = self.launcher.tick(dt);
         let clipboard = self.clipboard.tick(dt, &mut turn!(self, now));
+        let transform = self.transform.tick(now, dt);
         let moving = [
             player,
             kits,
@@ -355,6 +394,7 @@ impl App {
             notch,
             launcher,
             clipboard,
+            transform,
             self.ledge.tick(dt, open),
         ]
         .into_iter()

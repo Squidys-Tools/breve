@@ -1,8 +1,11 @@
 //! breve's surfaces, drawn with Coffee. A view here reads the state in [`breve_core::App`] and turns
 //! presses into its [`Act`]s; it decides nothing. What belongs to the system goes through [`Host`].
 
+mod cards;
+mod clip;
 mod clip_detail;
 pub mod clipboard;
+mod controls;
 mod files;
 mod home;
 mod hung;
@@ -17,8 +20,10 @@ mod panel;
 mod pictures;
 mod reach;
 mod settings;
+mod slab;
 mod style;
 mod switch;
+mod transform;
 
 use std::time::Instant;
 
@@ -28,12 +33,19 @@ pub use clipboard::ClipboardView;
 pub use icon::{Icon, icon};
 pub use launcher::LauncherView;
 pub use notch::NotchView;
-pub use reach::reach;
+pub use reach::{reach, reach_in_corner};
+pub use transform::{TransformView, transform_keys};
 
 /// The operating system, as breve sees it: what it asks, and, through [`Breve::hear`], what it is told.
 pub trait Host: 'static {
     /// Carry out `ask`. Anything it can answer at once goes in `answers`; the rest it says later.
     fn ask(&mut self, ask: Ask, answers: &mut Vec<Event>);
+
+    /// Add to `answers` what has come of earlier asks by `now`, and say when to look again. A host that is told by the
+    /// system has no need of it.
+    fn due(&mut self, _now: Instant, _answers: &mut Vec<Event>) -> Option<Instant> {
+        None
+    }
 }
 
 /// breve itself, shared by every surface of it that is open.
@@ -66,12 +78,17 @@ impl Breve {
         for ask in self.app.asks() {
             self.host.ask(ask, &mut answers);
         }
+        let again = self.host.due(now, &mut answers);
         if !answers.is_empty() {
             for answer in answers {
                 self.app.hear(answer, now);
             }
             pulse = self.app.tick(now);
         }
-        pulse
+        match (pulse, again) {
+            (Pulse::At(at), Some(again)) => Pulse::At(at.min(again)),
+            (Pulse::Rest, Some(again)) => Pulse::At(again),
+            (Pulse::Frame, _) | (_, None) => pulse,
+        }
     }
 }

@@ -15,5 +15,6 @@ crate-type = ["cdylib"]
 [dependencies]
 breve-core.workspace = true
 breve-stand.workspace = true
+model.workspace = true
 breve-ui.workspace = true
 coffee.workspace = true

@@ -9,6 +9,7 @@ use super::*;
 
 mod clipboard;
 mod launcher;
+mod transform;
 
 /// breve and a clock of its own, moved by hand.
 struct Desk {

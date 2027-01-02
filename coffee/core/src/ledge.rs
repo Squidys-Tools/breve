@@ -121,18 +121,13 @@ impl Shelf {
             Act::ShowInFolder => {
                 asks.extend(self.targets().into_iter().next().map(Ask::ShowInFolder));
             }
-            Act::Transform => {
-                let files: Vec<_> = (self.ledge.picked_or_all().into_iter())
-                    .filter(|item| item.kind == Kind::File)
-                    .map(|item| item.path)
-                    .collect();
-                asks.push(Ask::Transform(files));
-            }
             Act::Stash => {
                 let paths = self.targets();
                 self.take(&paths, asks);
                 asks.push(Ask::Stash(paths));
             }
+            // breve's own, before it comes here.
+            Act::Transform => {}
             Act::Clear => {
                 let paths = self.targets();
                 self.take(&paths, asks);
@@ -151,6 +146,14 @@ impl Shelf {
             }
         }
         None
+    }
+
+    /// What can be transformed of what is picked, or of everything.
+    pub(crate) fn files(&self) -> Vec<PathBuf> {
+        (self.ledge.picked_or_all().into_iter())
+            .filter(|item| item.kind == Kind::File)
+            .map(|item| item.path)
+            .collect()
     }
 
     fn targets(&self) -> Vec<PathBuf> {

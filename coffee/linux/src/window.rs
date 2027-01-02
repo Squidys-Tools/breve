@@ -1,12 +1,12 @@
-//! breve's window: a layer surface hanging from the screen's top edge, and the loop that runs it.
+//! The loop that runs breve's windows (`pane`), and what the compositor tells them.
 //!
 //! It draws when Coffee asks for a frame and the compositor is ready for one, and otherwise sleeps.
 
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use smithay_client_toolkit::compositor::{
-    CompositorHandler, CompositorState, FrameCallbackData, Region,
-};
+use breve_core::Keys;
+use smithay_client_toolkit::compositor::{CompositorHandler, CompositorState};
 use smithay_client_toolkit::output::{OutputHandler, OutputState};
 use smithay_client_toolkit::reexports::calloop::generic::Generic;
 use smithay_client_toolkit::reexports::calloop::{
@@ -20,11 +20,12 @@ use smithay_client_toolkit::seat::pointer::cursor_shape::CursorShapeManager;
 use smithay_client_toolkit::seat::{Capability, SeatHandler, SeatState};
 use smithay_client_toolkit::shell::WaylandSurface;
 use smithay_client_toolkit::shell::wlr_layer::{
-    Anchor, KeyboardInteractivity, Layer, LayerShell, LayerShellHandler, LayerSurface,
-    LayerSurfaceConfigure,
+    KeyboardInteractivity, LayerShell, LayerShellHandler, LayerSurface, LayerSurfaceConfigure,
 };
 use smithay_client_toolkit::{delegate_dispatch2, delegate_registry, registry_handlers};
-use wayland_client::globals::registry_queue_init;
+use smithay_client_toolkit::seat::relative_pointer::RelativePointerState;
+use smithay_client_toolkit::reexports::protocols::wp::relative_pointer::zv1::client::zwp_relative_pointer_v1::ZwpRelativePointerV1;
+use wayland_client::globals::{GlobalList, registry_queue_init};
 use wayland_client::protocol::wl_keyboard::WlKeyboard;
 use wayland_client::protocol::wl_output::{Transform, WlOutput};
 use wayland_client::protocol::wl_pointer::WlPointer;
@@ -34,38 +35,36 @@ use wayland_client::{Connection, QueueHandle};
 
 use crate::calls;
 use crate::desk;
-use crate::egl::Canvas;
+use crate::egl::Graphics;
 use crate::exports;
 use crate::failure::Outcome;
-use crate::hanging::{self, SIZE, Wishes};
-use crate::input::Presses;
+use crate::hanging::{self, Wishes};
+use crate::input::{Pointing, Presses};
 use crate::paint::Painter;
+use crate::pane::{Pane, Place};
 use crate::pointer::shape;
-use crate::scaling::Scaling;
-
-/// A whole pixel of the window that presses go to: left, top, width and height.
-type Held = Vec<(i32, i32, i32, i32)>;
 
 pub struct Window {
     registry: RegistryState,
     outputs: OutputState,
     seats: SeatState,
+    globals: GlobalList,
     compositor: CompositorState,
+    layers: LayerShell,
     queue: QueueHandle<Window>,
     timers: LoopHandle<'static, Window>,
-    pub layer: LayerSurface,
-    scaling: Option<Scaling>,
-    canvas: Option<Canvas>,
+    graphics: Rc<Graphics>,
+    /// The one at the top first, which is always there.
+    panes: Vec<Pane>,
     scale: f32,
-    /// The compositor has said where the window is, so it may be drawn.
-    placed: bool,
-    /// A frame was shown, and the next has to wait until the compositor asks.
-    waiting: bool,
     gone: bool,
     wishes: Wishes,
-    held: Held,
-    has_keys: bool,
+    keys: Keys,
     pointer: Option<WlPointer>,
+    /// Says how far the pointer went, whatever is under it.
+    relatives: RelativePointerState,
+    relative: Option<ZwpRelativePointerV1>,
+    pub pointing: Pointing,
     cursors: Option<CursorShapeManager>,
     cursor: Option<WpCursorShapeDeviceV1>,
     /// The pointer's last arrival, which a change of its shape has to name, and the shape it has.
@@ -83,7 +82,6 @@ pub fn run() -> Outcome<()> {
     let handle = queue.handle();
     let mut events: EventLoop<'static, Window> = EventLoop::try_new()?;
     WaylandSource::new(connection.clone(), queue).insert(events.handle())?;
-
     let calls = Generic::new(calls::listen()?, Interest::READ, Mode::Level);
     events.handle().insert_source(calls, |_, listener, _| {
         if let Some(words) = calls::hear(listener) {
@@ -94,33 +92,27 @@ pub fn run() -> Outcome<()> {
 
     let compositor = CompositorState::bind(&globals, &handle)?;
     let layers = LayerShell::bind(&globals, &handle)?;
-    let surface = compositor.create_surface(&handle);
-    let layer = layers.create_layer_surface(&handle, surface, Layer::Overlay, Some("breve"), None);
-    layer.set_anchor(Anchor::TOP);
-    layer.set_size(SIZE.0 as u32, SIZE.1 as u32);
-    layer.set_exclusive_zone(-1);
-    layer.set_keyboard_interactivity(KeyboardInteractivity::None);
-    let scaling = Scaling::new(&globals, &handle, layer.wl_surface());
-    layer.commit();
-
+    let top = Pane::new(Place::Top, &globals, &handle, &compositor, &layers);
+    let graphics = Graphics::new(connection.backend().display_ptr().cast())?;
     let mut window = Window {
         registry: RegistryState::new(&globals),
         outputs: OutputState::new(&globals, &handle),
         seats: SeatState::new(&globals, &handle),
-        compositor,
-        timers: events.handle(),
         cursors: CursorShapeManager::bind(&globals, &handle).ok(),
+        relatives: RelativePointerState::bind(&globals, &handle),
+        relative: None,
+        pointing: Pointing::default(),
+        timers: events.handle(),
+        graphics: Rc::new(graphics),
+        panes: vec![top],
+        globals,
+        compositor,
+        layers,
         queue: handle,
-        layer,
-        scaling,
-        canvas: None,
         scale: 1.0,
-        placed: false,
-        waiting: false,
         gone: false,
         wishes: Wishes::default(),
-        held: Held::new(),
-        has_keys: false,
+        keys: Keys::None,
         pointer: None,
         cursor: None,
         entered: None,
@@ -129,16 +121,11 @@ pub fn run() -> Outcome<()> {
         modifiers: Modifiers::default(),
         presses: Presses::default(),
     };
-    while !window.placed {
+    while !window.panes.iter().all(|pane| pane.placed) {
         events.dispatch(None, &mut window)?;
     }
-    let (canvas, gl) = Canvas::new(
-        connection.backend().display_ptr().cast(),
-        window.layer.wl_surface(),
-        window.pixels(),
-    )?;
-    window.canvas = Some(canvas);
-    let painter = Painter::new(gl, window.pixels())?;
+    window.fill()?;
+    let painter = Painter::new(window.graphics.gl())?;
     desk::with(|desk| desk.painter = Some(painter));
     hanging::hang(window.wishes.clone());
     window.resized();
@@ -165,13 +152,10 @@ pub fn run() -> Outcome<()> {
 }
 
 impl Window {
-    fn pixels(&self) -> (u32, u32) {
-        let pixels = |length: f32| (length * self.scale).round().max(1.0) as u32;
-        (pixels(SIZE.0), pixels(SIZE.1))
-    }
-
+    /// Coffee wants a frame, and every window has shown the last one.
     fn may_draw(&self) -> bool {
-        self.placed && !self.waiting && desk::with(|desk| desk.wants_frame)
+        let ready = self.panes.iter().all(|pane| !pane.waiting);
+        ready && desk::with(|desk| desk.wants_frame)
     }
 
     fn draw(&mut self) -> Outcome<()> {
@@ -180,47 +164,63 @@ impl Window {
             desk.now()
         });
         exports::frame(now);
-        self.follow_wishes();
-        let surface = self.layer.wl_surface();
-        surface.frame(&self.queue, FrameCallbackData(surface.clone()));
-        self.waiting = true;
-        match &self.canvas {
-            Some(canvas) => canvas.show(),
-            None => Ok(()),
+        self.follow_wishes()?;
+        for pane in &mut self.panes {
+            pane.show(&self.queue, self.scale)?;
         }
+        // Where nothing changed, the next frame still comes no sooner than the screen's.
+        if self.may_draw()
+            && let Some(top) = self.panes.first_mut()
+        {
+            top.wait(&self.queue);
+        }
+        Ok(())
     }
 
-    /// Have presses and keys go where breve now wants them. It takes with the frame that is shown next.
-    fn follow_wishes(&mut self) {
-        let held: Held = (self.wishes.held.borrow().iter())
-            .map(|rect| {
-                let (left, right) = (rect.x.floor(), (rect.x + rect.w).ceil());
-                let (top, bottom) = (rect.y.floor(), (rect.y + rect.h).ceil());
-                let size = ((right - left) as i32, (bottom - top) as i32);
-                (left as i32, top as i32, size.0, size.1)
-            })
-            .collect();
-        if held != self.held {
-            match Region::new(&self.compositor) {
-                Ok(region) => {
-                    for &(x, y, width, height) in &held {
-                        region.add(x, y, width, height);
-                    }
-                    let surface = self.layer.wl_surface();
-                    surface.set_input_region(Some(region.wl_region()));
-                    self.held = held;
-                }
-                Err(error) => eprintln!("breve: where it takes clicks did not change: {error}"),
+    /// Give their pixels to the windows that have been placed.
+    fn fill(&mut self) -> Outcome<()> {
+        for pane in self.panes.iter_mut().filter(|pane| pane.placed) {
+            pane.fill(&self.graphics, self.scale)?;
+        }
+        Ok(())
+    }
+
+    /// Have windows, presses and keys be where breve now wants them.
+    fn follow_wishes(&mut self) -> Outcome<()> {
+        let has_corner = self.panes.iter().any(|pane| pane.place == Place::Corner);
+        if self.wishes.corner.get() != has_corner {
+            match has_corner {
+                true => self.panes.retain(|pane| pane.place != Place::Corner),
+                false => self.panes.push(Pane::new(
+                    Place::Corner,
+                    &self.globals,
+                    &self.queue,
+                    &self.compositor,
+                    &self.layers,
+                )),
+            }
+            // A new one has no keys yet.
+            self.keys = Keys::None;
+        }
+        self.fill()?;
+        let keys = self.wishes.keys.get();
+        let held = self.wishes.held.borrow();
+        for pane in &mut self.panes {
+            let (held, palette) = match pane.place {
+                Place::Top => (&held.0, Keys::Palette),
+                Place::Corner => (&held.1, Keys::Corner),
+            };
+            pane.hold(held, &self.compositor)?;
+            pane.drag(self.wishes.dragged.get());
+            if keys != self.keys {
+                pane.take_keys(match keys == palette {
+                    true => KeyboardInteractivity::Exclusive,
+                    false => KeyboardInteractivity::None,
+                });
             }
         }
-        let keys = self.wishes.keys.get();
-        if keys != self.has_keys {
-            self.has_keys = keys;
-            self.layer.set_keyboard_interactivity(match keys {
-                true => KeyboardInteractivity::Exclusive,
-                false => KeyboardInteractivity::None,
-            });
-        }
+        self.keys = keys;
+        Ok(())
     }
 
     pub fn scale_to(&mut self, scale: f32) {
@@ -230,22 +230,37 @@ impl Window {
         }
     }
 
-    fn resized(&self) {
-        let Some(canvas) = &self.canvas else {
-            return;
-        };
-        let pixels = self.pixels();
-        canvas.resize(pixels);
-        match &self.scaling {
-            Some(scaling) => scaling.show_at(SIZE),
-            None => self.layer.wl_surface().set_buffer_scale(self.scale as i32),
+    fn resized(&mut self) {
+        for pane in &mut self.panes {
+            pane.resize(self.scale);
         }
-        desk::with(|desk| {
-            if let Some(painter) = &mut desk.painter {
-                painter.size = pixels;
-            }
-        });
-        exports::resize(SIZE.0, SIZE.1, self.scale);
+        exports::resize(hanging::SIZE.0, hanging::SIZE.1, self.scale);
+    }
+
+    fn pane(&mut self, surface: &WlSurface) -> Option<&mut Pane> {
+        (self.panes.iter_mut()).find(|pane| pane.surface() == surface)
+    }
+
+    /// Where on Coffee's canvas the top left of this window is.
+    pub fn corner_of(&mut self, surface: &WlSurface) -> Option<(f32, f32)> {
+        let part = self.pane(surface)?.place.part();
+        Some((part.x, part.y))
+    }
+
+    /// The button is down on a window that may move meanwhile, where compositors differ on what they call the pointer's
+    /// place in it. It gives the screen's edges, which are as far as the pointer goes.
+    pub fn may_move(&mut self, surface: &WlSurface) -> Option<[f32; 4]> {
+        let screen = self.outputs.outputs().next();
+        let size = self.outputs.info(&screen?)?.logical_size?;
+        self.relative.as_ref()?;
+        let pane = self.pane(surface)?;
+        (pane.place == Place::Corner).then(|| pane.screen(size))
+    }
+
+    /// The keyboard has come to a window of breve's.
+    pub fn has_keys(&mut self, surface: &WlSurface) -> bool {
+        let pane = self.pane(surface);
+        pane.map(Pane::has_keys).is_some()
     }
 
     pub fn entered(&mut self, serial: u32) {
@@ -274,7 +289,7 @@ impl CompositorHandler for Window {
         _: &WlSurface,
         scale: i32,
     ) {
-        if self.scaling.is_none() {
+        if self.panes.iter().all(|pane| !pane.has_own_scale()) {
             self.scale_to(scale as f32);
         }
     }
@@ -288,8 +303,10 @@ impl CompositorHandler for Window {
     ) {
     }
 
-    fn frame(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlSurface, _: u32) {
-        self.waiting = false;
+    fn frame(&mut self, _: &Connection, _: &QueueHandle<Self>, surface: &WlSurface, _: u32) {
+        if let Some(pane) = self.pane(surface) {
+            pane.waiting = false;
+        }
     }
 
     fn surface_enter(
@@ -312,19 +329,26 @@ impl CompositorHandler for Window {
 }
 
 impl LayerShellHandler for Window {
-    fn closed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &LayerSurface) {
-        self.gone = true;
+    fn closed(&mut self, _: &Connection, _: &QueueHandle<Self>, layer: &LayerSurface) {
+        let pane = self.pane(layer.wl_surface());
+        self.gone |= pane.is_some_and(|pane| pane.place == Place::Top);
     }
 
     fn configure(
         &mut self,
         _: &Connection,
         _: &QueueHandle<Self>,
-        _: &LayerSurface,
+        layer: &LayerSurface,
         _: LayerSurfaceConfigure,
         _: u32,
     ) {
-        self.placed = true;
+        let Some(pane) = self.pane(layer.wl_surface()) else {
+            return;
+        };
+        if !std::mem::replace(&mut pane.placed, true) {
+            // It has been drawn for, and not yet on.
+            desk::with(|desk| desk.wants_frame = true);
+        }
     }
 }
 
@@ -349,6 +373,9 @@ impl SeatHandler for Window {
                         let cursors = self.cursors.as_ref();
                         self.cursor =
                             cursors.map(|cursors| cursors.get_shape_device(&pointer, queue));
+                        // A compositor without it has panels that stay where they are.
+                        let relative = self.relatives.get_relative_pointer(&pointer, queue);
+                        self.relative = relative.ok();
                         self.pointer = Some(pointer);
                     }
                     Err(error) => eprintln!("breve: no pointer: {error}"),

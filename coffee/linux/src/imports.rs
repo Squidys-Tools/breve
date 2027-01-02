@@ -66,7 +66,7 @@ unsafe extern "C" fn coffee_host_present(records: *const f32, count: usize, scal
     };
     desk::with(|desk| {
         if let Some(painter) = &mut desk.painter {
-            painter.paint(records, scale, &desk.letters, &desk.pictures);
+            painter.take(records, scale, &desk.letters, &desk.pictures);
         }
     });
 }

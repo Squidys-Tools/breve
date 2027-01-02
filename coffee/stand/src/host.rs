@@ -1,12 +1,13 @@
 //! The stand-in system: it answers breve's asks with made-up music, files, weather and readings.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crate::apps;
+use crate::work::{self, Work};
 use breve_core::player::{Press, status};
-use breve_core::{Ask, Event, Picture, clipboard, kits, launcher};
+use breve_core::{Ask, Event, Picture, clipboard, kits, launcher, transform};
 use breve_ui::{Breve, Host};
 use coffee::Pixels;
 use model::calendar::{Date, Weekday};
@@ -26,6 +27,7 @@ pub struct Stand {
     beat: u32,
     /// How many of the processor's ticks so far were spent working, of a hundred to a reading.
     busy: u64,
+    work: Work,
 }
 
 impl Default for Stand {
@@ -48,6 +50,7 @@ impl Stand {
             playing: true,
             beat: 0,
             busy: 0,
+            work: Work::default(),
         }
     }
 
@@ -84,14 +87,13 @@ impl Host for Stand {
             }
             Ask::Stat(paths) => {
                 for path in paths {
-                    let sizes = FILES.iter().find(|(name, _)| path.ends_with(name));
-                    let size = sizes.map_or(48_213, |(_, size)| *size);
+                    let size = size_of(&path);
                     let is_picture = path
                         .extension()
-                        .is_some_and(|ext| ext == "png" || ext == "jpg");
+                        .is_some_and(|ext| ext == "png" || ext == "jpg" || ext == "mp4");
                     answers.push(Event::Stat(vec![(path.clone(), size == 0, Some(size))]));
                     if is_picture {
-                        answers.push(Event::Thumbnail(path, sunset(108, 72, size as f32)));
+                        answers.push(Event::Thumbnail(path, sunset(216, 144, size as f32)));
                     }
                 }
             }
@@ -148,12 +150,18 @@ impl Host for Stand {
             }
             Ask::Paste(_) | Ask::Copy(_) | Ask::Store(_) => {}
             Ask::Rates | Ask::Keep(..) | Ask::Keys(_) => {}
+            Ask::Run(job) => self.work.run(&job, Instant::now()),
+            Ask::StopRun => self.work.stop(Instant::now()),
+            Ask::Clip(path) => answers.push(work::clip(path)),
+            Ask::PickFiles => {
+                let more = PathBuf::from("/home/me/Mountain hut.png");
+                answers.push(Event::Transform(transform::Event::Picked(vec![more])));
+            }
             Ask::Seek(_)
             | Ask::OpenPath(_)
             | Ask::ShowInFolder(_)
             | Ask::DragOut(_)
             | Ask::Zip(_)
-            | Ask::Transform(_)
             | Ask::Stash(_)
             | Ask::SaveLedge(_)
             | Ask::SaveSetting(..)
@@ -161,6 +169,15 @@ impl Host for Stand {
             | Ask::KeepAwake(_) => {}
         }
     }
+
+    fn due(&mut self, now: Instant, answers: &mut Vec<Event>) -> Option<Instant> {
+        self.work.due(now, answers)
+    }
+}
+
+pub fn size_of(path: &Path) -> u64 {
+    let file = FILES.iter().find(|(name, _)| path.ends_with(name));
+    file.map_or(48_213, |(_, size)| *size)
 }
 
 fn at(position: Duration) -> Event {
@@ -185,6 +202,11 @@ fn files() -> Vec<PathBuf> {
         .iter()
         .map(|(name, _)| PathBuf::from("/home/me").join(name))
         .collect()
+}
+
+fn pictures() -> Vec<PathBuf> {
+    let files = files();
+    vec![files[0].clone(), files[5].clone()]
 }
 
 /// What the stand-in system has to say for itself before anyone touches it.
@@ -229,8 +251,10 @@ pub fn settle_in(breve: &mut Breve) {
 type Say = fn() -> Vec<Event>;
 
 /// What each key has the system say.
-pub fn keys() -> [(&'static str, Say); 9] {
+pub fn keys() -> [(&'static str, Say); 11] {
     [
+        ("i", || vec![Event::Dropped(pictures())]),
+        ("o", || vec![Event::Dropped(vec![files().swap_remove(4)])]),
         ("v", || {
             vec![Event::Volume {
                 level: 0.62,

@@ -1,20 +1,27 @@
-//! What is in the window: every surface of breve's that hangs from the screen's edge, each on its own stage in the middle.
+//! Coffee's one canvas, and breve on it: what hangs from the screen's top edge, and beside it what stands in its corner.
+//! Which window shows which part is `pane`'s.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::time::Instant;
 
-use breve_core::{Act, Ask, Event, clipboard, launcher, layout};
+use breve_core::{Act, Ask, Event, Keys, clipboard, launcher, layout, ledge, transform};
 use breve_stand::{Stand, keys, settle_in};
-use breve_ui::{Breve, ClipboardView, Host, LauncherView, NotchView, reach};
+use breve_ui::{
+    Breve, ClipboardView, Host, LauncherView, NotchView, TransformView, reach, reach_in_corner,
+    transform_keys,
+};
 use coffee::*;
 use model::open_cause::OpenCause;
+
+use crate::pane::Place;
 
 thread_local! {
     static BREVE: Cell<Option<Entity<Breve>>> = const { Cell::new(None) };
 }
 
-/// The window, large enough for the largest of them.
-pub const SIZE: (f32, f32) = (
+/// The part for what hangs, large enough for the largest of it.
+pub const TOP: (f32, f32) = (
     largest([
         layout::STAGE.0,
         breve_ui::launcher::STAGE.0,
@@ -27,6 +34,12 @@ pub const SIZE: (f32, f32) = (
     ]),
 );
 
+/// The whole canvas.
+pub const SIZE: (f32, f32) = (
+    TOP.0 + transform::STAGE.0,
+    largest([TOP.1, transform::STAGE.1, 0.0]),
+);
+
 const fn largest([a, b, c]: [f32; 3]) -> f32 {
     a.max(b).max(c)
 }
@@ -36,6 +49,7 @@ fn called(words: &str) -> Option<Act> {
     match words {
         "launcher" => Some(Act::Launcher(launcher::Act::Toggle)),
         "clipboard" => Some(Act::Clipboard(clipboard::Act::Toggle)),
+        "transform" => Some(Act::Ledge(ledge::Act::Transform)),
         "notch" => Some(Act::Open(OpenCause::Opened)),
         _ => None,
     }
@@ -59,27 +73,33 @@ pub fn call(words: String) {
     });
 }
 
-/// What the window itself has to follow.
+/// What the windows have to follow.
 #[derive(Clone, Default)]
 pub struct Wishes {
-    /// Where presses are breve's.
-    pub held: Rc<RefCell<Vec<Rect>>>,
-    /// A palette is being typed into.
-    pub keys: Rc<Cell<bool>>,
+    /// Where presses are breve's, in the window at the top and in the one in the corner.
+    pub held: Rc<RefCell<(Vec<Rect>, Vec<Rect>)>>,
+    /// Something stands in the corner, and how far from it.
+    pub corner: Rc<Cell<bool>>,
+    pub dragged: Rc<Cell<(f32, f32)>>,
+    pub keys: Rc<Cell<Keys>>,
 }
 
-/// The stand-in system, but for who has the keyboard, which is the window's to say.
+/// The stand-in system, but for who has the keyboard, which is the windows' to say.
 struct Linux {
     stand: Stand,
-    keys: Rc<Cell<bool>>,
+    keys: Rc<Cell<Keys>>,
 }
 
 impl Host for Linux {
     fn ask(&mut self, ask: Ask, answers: &mut Vec<Event>) {
         match ask {
-            Ask::Keys(wanted) => self.keys.set(wanted),
+            Ask::Keys(keys) => self.keys.set(keys),
             ask => self.stand.ask(ask, answers),
         }
+    }
+
+    fn due(&mut self, now: Instant, answers: &mut Vec<Event>) -> Option<Instant> {
+        self.stand.due(now, answers)
     }
 }
 
@@ -88,26 +108,46 @@ struct Hanging {
     notch: Entity<NotchView>,
     launcher: Entity<LauncherView>,
     clipboard: Entity<ClipboardView>,
+    transform: Entity<TransformView>,
     wishes: Wishes,
 }
 
 impl View for Hanging {
     fn render(&mut self, cx: &mut Cx) -> Node {
-        let held = reach(&self.breve.read(cx).app, SIZE.0 / 2.0);
-        *self.wishes.held.borrow_mut() = held;
+        let app = &self.breve.read(cx).app;
+        *self.wishes.held.borrow_mut() = (reach(app, TOP.0 / 2.0), reach_in_corner(app));
+        self.wishes.corner.set(app.transform.is_seen());
+        self.wishes.dragged.set(app.transform.dragged);
         let stage = |wide: f32| {
             stack()
                 .absolute()
                 .top(0)
-                .left((SIZE.0 - wide) / 2.0)
+                .left((TOP.0 - wide) / 2.0)
                 .passthrough()
         };
-        stack()
+        // Clipped, so that nothing in one window is drawn in the other.
+        let part = |place: Place| {
+            let part = place.part();
+            stack()
+                .absolute()
+                .top(part.y)
+                .left(part.x)
+                .w(part.w)
+                .h(part.h)
+                .clip()
+                .passthrough()
+        };
+        let root = stack()
             .size_full()
             .passthrough()
-            .child(stage(layout::STAGE.0).child(view(&self.notch)))
-            .child(stage(breve_ui::launcher::STAGE.0).child(view(&self.launcher)))
-            .child(stage(breve_ui::clipboard::STAGE.0).child(view(&self.clipboard)))
+            .child(
+                part(Place::Top)
+                    .child(stage(layout::STAGE.0).child(view(&self.notch)))
+                    .child(stage(breve_ui::launcher::STAGE.0).child(view(&self.launcher)))
+                    .child(stage(breve_ui::clipboard::STAGE.0).child(view(&self.clipboard))),
+            )
+            .child(part(Place::Corner).child(view(&self.transform)));
+        transform_keys::<Self>(root, self.breve)
     }
 }
 
@@ -124,6 +164,7 @@ pub fn hang(wishes: Wishes) {
             notch: cx.new(NotchView::new(breve)),
             launcher: cx.new(LauncherView::new(breve)),
             clipboard: cx.new(ClipboardView::new(breve)),
+            transform: cx.new(TransformView::new(breve)),
             breve,
             wishes,
         };

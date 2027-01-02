@@ -18,6 +18,7 @@ mod input;
 mod keys;
 mod letters;
 mod paint;
+mod pane;
 mod pictures;
 mod pointer;
 mod scaling;

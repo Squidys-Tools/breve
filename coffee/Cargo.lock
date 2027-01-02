@@ -76,6 +76,7 @@ name = "breve-web"
 version = "0.0.0"
 dependencies = [
  "breve-core",
+ "breve-model",
  "breve-stand",
  "breve-ui",
  "instant-coffee",

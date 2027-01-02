@@ -2,16 +2,25 @@
 
 use breve_core::clipboard::Act as Clip;
 use breve_core::launcher::Act as Launch;
+use breve_core::ledge::Act as Ledge;
 use breve_core::{Act, Event as Heard, layout};
 use breve_stand::{keys, wallpaper};
-use breve_ui::{Breve, ClipboardView, LauncherView, NotchView, clipboard, launcher};
+use breve_ui::{
+    Breve, ClipboardView, LauncherView, NotchView, TransformView, clipboard, launcher,
+    transform_keys,
+};
 use coffee::*;
+use model::rise::SIDE;
+
+/// How far what stands in the corner is from it.
+const MARGIN: f32 = 16.0;
 
 pub struct Desk {
     breve: Entity<Breve>,
     notch: Entity<NotchView>,
     launcher: Entity<LauncherView>,
     clipboard: Entity<ClipboardView>,
+    transform: Entity<TransformView>,
     wallpaper: Pixels,
 }
 
@@ -21,12 +30,14 @@ impl Desk {
         notch: Entity<NotchView>,
         launcher: Entity<LauncherView>,
         clipboard: Entity<ClipboardView>,
+        transform: Entity<TransformView>,
     ) -> Self {
         Self {
             breve,
             notch,
             launcher,
             clipboard,
+            transform,
             wallpaper: wallpaper(),
         }
     }
@@ -54,9 +65,19 @@ impl View for Desk {
         desk = desk
             .child(stage(launcher::STAGE.0).child(view(&self.launcher)))
             .child(stage(clipboard::STAGE.0).child(view(&self.clipboard)));
+        let moved = self.breve.read(cx).app.transform.dragged;
+        desk = desk.child(
+            stack()
+                .absolute()
+                .right(MARGIN - SIDE - moved.0)
+                .bottom(MARGIN - moved.1)
+                .passthrough()
+                .child(view(&self.transform)),
+        );
         let toggles = [
             ("l", Act::Launcher(Launch::Toggle)),
             ("y", Act::Clipboard(Clip::Toggle)),
+            ("t", Act::Ledge(Ledge::Transform)),
         ];
         for (key, act) in toggles {
             desk = desk.on_key(key, move |this: &mut Desk, _, cx| {
@@ -70,6 +91,6 @@ impl View for Desk {
                 }
             });
         }
-        desk
+        transform_keys::<Self>(desk, self.breve)
     }
 }

@@ -55,11 +55,11 @@ impl Desk {
 fn it_drops_takes_the_keys_and_gives_them_back() {
     let mut desk = Desk::launcher();
     assert_eq!(desk.app.launcher.sheet.spread().height, SIZE.1);
-    assert!(desk.asks.contains(&Ask::Keys(true)));
+    assert!(desk.asks.contains(&Ask::Keys(Keys::Palette)));
     desk.on(On::Back);
     desk.ms(1000);
     assert!(!desk.app.launcher.sheet.is_seen());
-    assert!(desk.asks.contains(&Ask::Keys(false)));
+    assert!(desk.asks.contains(&Ask::Keys(Keys::None)));
     desk.ticks = 0;
     desk.pass(Duration::from_secs(600));
     assert_eq!(desk.ticks, 1);
